@@ -43,6 +43,15 @@ Documento vivo para retomar el trabajo tras una interrupción. Encargo completo 
 - Datos estructurados: WebApplication, FAQPage, BreadcrumbList, Dataset (tipos de IVA, calendario), Article (guías), CollectionPage (/modelos/).
 - Pendiente de decisión del titular: bloquear o no bots solo de entrenamiento (GPTBot, Google-Extended, CCBot, Applebot-Extended); hoy solo reciben la señal ai-train=no.
 
+## Fase 3 — libros fiscales y exportaciones (rama worktree-agent-ac082d64ceffaf08d, motor 0.3.0; sin integrar en main)
+
+- **Qué hay:** `/app/libros/` (libro registro de ingresos y de gastos por ejercicio y trimestre, totales 1T-4T, tablas accesibles, estados vacíos, enlace «Libros fiscales») y descarga CSV en `GET /api/libros/{ingresos|gastos}?year=&quarter=` (UTF-8 con BOM, «;», coma decimal, fechas dd/mm/aaaa, anti-inyección de fórmulas, `Cache-Control: private, no-store`, 401 sin sesión, límite por usuario, 422 si el libro estaría incompleto).
+- **Una sola fuente de cifras:** `buildLedger` (`packages/tax-engine/src/modules/ledger.ts`, céntimos por factura) alimenta el libro, el modelo 130 y el 303 del panel (`summarize` en `src/server/account.ts`): coinciden al céntimo. El 303 del panel usa la cuota registrada en cada factura (entrada interna `calculateModelo303FromInvoices`, fuera de la API pública y del MCP; la pública no cambia).
+- **Formato:** nombres de columna del diseño de registro de la AEAT (`LSI.xlsx`, hojas EXPEDIDAS_INGRESOS y RECIBIDAS_GASTOS; «Formatos de los Libros Registro de IVA e IRPF», especificaciones 2025-2026, V.18.02.2026, Orden HAC/773/2019).
+- **Avisos en lugar de errores:** tipo de IVA no reconocido (p. ej. 5 %) o 0 % con cuota → fuera del 303 con aviso (siguen en libro y 130); filas con importes o fechas fuera de rango → omitidas con aviso (el libro y su CSV no se entregan incompletos); importes > 8 M€ → acotados con aviso; más de 20 000 facturas → aviso (panel) o error 422 (CSV).
+- **Límites conocidos:** no es el fichero de importación de la AEAT (exige XLSX con todas las columnas: actividad, clave de operación, calificación, bienes de inversión…); una línea por factura (sin `vat_breakdown`, criterio de caja ni conceptos I01/G01); «tipo de factura» F1/F2/R4 inferido (NIF de la contraparte y rectificativa); 390 sin cambios (el panel no lo alimenta).
+- **No verificado:** texto de la Orden HAC/773/2019 en el BOE (solo el documento de la AEAT que la cita); página y descarga con sesión real de Supabase (el e2e solo cubre el rechazo sin sesión; el resto, pruebas unitarias con consultas simuladas); axe sobre `/app/libros/`; build y e2e tras la última revisión (disco).
+
 ## En curso
 
 - Revisión independiente de la fase 1 hecha (código: 9 hallazgos; seguridad: 13). Corregidos en la app:

@@ -1,8 +1,9 @@
 import "server-only";
-import { buildLedger, type LedgerQuarter, type LedgerResult } from "@cuadra/tax-engine";
+import { buildLedger, LedgerEntrySchema, type LedgerEntryInput, type LedgerQuarter, type LedgerResult } from "@cuadra/tax-engine";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { LedgerInvoice } from "@/lib/ledger-csv";
 import { toLedgerEntry } from "@/lib/ledger-entry";
+import { keysetAfter } from "./keyset";
 
 /**
  * Servicio de los libros registro. Recibe un cliente de SESIÓN (RLS) y filtra además por
@@ -30,8 +31,6 @@ export class LedgerTooLargeError extends Error {
 }
 
 const num = (v: unknown) => Number(v ?? 0);
-const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 type Raw = Omit<LedgerInvoice, "base_cents" | "vat_rate" | "vat_cents" | "withholding_rate" | "withholding_cents" | "total_cents" | "deductible_share"> & {
   base_cents: number | string;
@@ -44,12 +43,13 @@ type Raw = Omit<LedgerInvoice, "base_cents" | "vat_rate" | "vat_cents" | "withho
 };
 
 /**
- * Facturas confirmadas del usuario en el ejercicio. Paginación por clave (issue_date, id): estable
- * aunque se inserten filas mientras se lee (con OFFSET se podrían saltar o repetir facturas).
+ * Facturas confirmadas del usuario en el ejercicio, con paginación por clave (issue_date, id).
+ * Si hay más de MAX_LEDGER_INVOICES lanza LedgerTooLargeError; con exactamente ese número de
+ * facturas se pide una página más y solo se falla si realmente hay filas detrás.
  */
 export async function loadLedgerInvoices(supabase: SupabaseClient, userId: string, year: number): Promise<LedgerInvoice[]> {
   const out: LedgerInvoice[] = [];
-  let after: { date: string; id: string } | null = null;
+  let after: { issue_date: string; id: string } | null = null;
   for (;;) {
     let q = supabase
       .from("invoices")
@@ -58,7 +58,7 @@ export async function loadLedgerInvoices(supabase: SupabaseClient, userId: strin
       .eq("status", "confirmed")
       .gte("issue_date", `${year}-01-01`)
       .lte("issue_date", `${year}-12-31`);
-    if (after) q = q.or(`issue_date.gt.${after.date},and(issue_date.eq.${after.date},id.gt.${after.id})`);
+    if (after) q = q.or(keysetAfter(after, "asc"));
     const { data, error } = await q
       .order("issue_date", { ascending: true })
       .order("id", { ascending: true })
@@ -66,6 +66,7 @@ export async function loadLedgerInvoices(supabase: SupabaseClient, userId: strin
       .returns<Raw[]>();
     if (error) throw new Error("No se han podido cargar las facturas");
     const rows = data ?? [];
+    if (out.length + rows.length > MAX_LEDGER_INVOICES) throw new LedgerTooLargeError();
     for (const r of rows) {
       out.push({
         ...r,
@@ -79,11 +80,8 @@ export async function loadLedgerInvoices(supabase: SupabaseClient, userId: strin
       });
     }
     if (rows.length < PAGE) return out;
-    if (out.length >= MAX_LEDGER_INVOICES) throw new LedgerTooLargeError();
     const last = rows[rows.length - 1];
-    // Se interpola en un filtro de PostgREST: solo valores con la forma exacta de una fecha y un uuid.
-    if (!ISO_DATE.test(last.issue_date) || !UUID.test(last.id)) throw new Error("No se han podido cargar las facturas");
-    after = { date: last.issue_date, id: last.id };
+    after = { issue_date: last.issue_date, id: last.id };
   }
 }
 
@@ -92,13 +90,22 @@ export interface LedgerView {
   quarter: LedgerQuarter | null;
   ledger: LedgerResult;
   invoices: LedgerInvoice[];
+  /** Facturas con importes o fechas fuera de rango que NO están en el libro (no se oculta: se avisa). */
+  skipped: number;
 }
 
 /** Carga las facturas del ejercicio y deja que el motor fiscal agrupe y sume. */
 export async function loadLedger(supabase: SupabaseClient, userId: string, year: number, quarter: LedgerQuarter | null): Promise<LedgerView> {
   const invoices = await loadLedgerInvoices(supabase, userId, year);
-  const ledger = buildLedger({ year, quarter: quarter ?? undefined, entries: invoices.map(toLedgerEntry) });
-  return { year, quarter, ledger, invoices };
+  const entries: LedgerEntryInput[] = [];
+  let skipped = 0;
+  for (const i of invoices) {
+    const e = toLedgerEntry(i);
+    if (LedgerEntrySchema.safeParse(e).success) entries.push(e);
+    else skipped += 1;
+  }
+  const ledger = buildLedger({ year, quarter: quarter ?? undefined, entries });
+  return { year, quarter, ledger, invoices, skipped };
 }
 
 /** Parámetros de consulta → ejercicio y trimestre válidos, o null si no lo son. */

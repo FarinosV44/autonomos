@@ -53,6 +53,12 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
         </p>
       ) : null}
 
+      {view && view.skipped > 0 ? (
+        <p role="alert" className="mt-4 rounded-md border border-aviso bg-aviso-claro p-3 text-aviso">
+          {view.skipped === 1 ? "Hay 1 factura" : `Hay ${view.skipped} facturas`} con importes o fechas fuera de rango que no aparece{view.skipped === 1 ? "" : "n"} en estos libros ni en sus totales. Revísa{view.skipped === 1 ? "la" : "las"} en «Ingresos y gastos»; el CSV no se puede descargar hasta entonces.
+        </p>
+      ) : null}
+
       <form method="get" action="/app/libros/" className="mt-6 flex flex-wrap items-end gap-4" aria-label="Elegir periodo">
         <div>
           <label htmlFor="year" className="block text-sm font-medium">Ejercicio</label>

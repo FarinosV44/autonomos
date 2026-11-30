@@ -1,8 +1,9 @@
 import "server-only";
-import { SUPPORTED_YEARS, buildCalendar, buildLedger, LEDGER_QUARTERS, type LedgerBook, type LedgerQuarter, quarterDueDate, calculateModelo130, calculateModelo303, calculateTaxReserve, type FiscalYear, type Region } from "@cuadra/tax-engine";
+import { SUPPORTED_YEARS, buildCalendar, buildLedger, LEDGER_QUARTERS, type LedgerBook, type LedgerQuarter, quarterDueDate, calculateModelo130, calculateModelo303FromInvoices, calculateTaxReserve, LedgerEntrySchema, type LedgerEntryInput, type FiscalYear, type Region } from "@cuadra/tax-engine";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { toLedgerEntry } from "@/lib/ledger-entry";
 import { madridIso } from "@/lib/madrid-date";
+import { keysetAfter } from "./keyset";
 
 export { madridIso };
 
@@ -64,22 +65,35 @@ export function resolveFiscalYear(now = new Date()): { year: FiscalYear; current
 /**
  * Líneas del 303 de un trimestre a partir del libro registro: base y cuota por tipo tal como
  * constan en las facturas (la cuota es la suma de las cuotas registradas, no tipo × base).
- * En los gastos solo cuenta la parte deducible. Un tipo no vigente (p. ej. 5 %) se agrupa con
- * el 0 % pero conserva su cuota registrada, para no perder IVA que figura en la factura.
+ * En los gastos solo cuenta la parte deducible. El libro que llega aquí solo contiene facturas
+ * con un tipo reconocido (ver summarize): las demás se excluyen y se avisan.
  */
 function vatLines(book: LedgerBook, q: LedgerQuarter, deductible: boolean) {
   return book.byRate[q]
     .map((g) => ({
       base: (deductible ? g.deductibleBaseCents : g.baseCents) / 100,
       quota: (deductible ? g.deductibleVatCents : g.vatCents) / 100,
-      rate: rateOf(g.rate),
+      rate: g.rate as 21 | 10 | 4 | 0,
     }))
     .filter((l) => !deductible || l.base !== 0 || l.quota !== 0);
 }
 
 function modelo303Of(ledger: { issued: LedgerBook; received: LedgerBook }, year: FiscalYear, q: LedgerQuarter) {
-  return calculateModelo303({ fiscalYear: year, quarter: q, sales: vatLines(ledger.issued, q, false), purchases: vatLines(ledger.received, q, true) });
+  return calculateModelo303FromInvoices({ fiscalYear: year, quarter: q, sales: vatLines(ledger.issued, q, false), purchases: vatLines(ledger.received, q, true) });
 }
+
+/** Tipos de IVA que el 303 de 2025 y 2026 recoge (21, 10 y 4 %; el 0 % solo sin cuota). */
+function vatRateRecognised(i: InvoiceRow): boolean {
+  const r = Number(i.vat_rate);
+  return r === 21 || r === 10 || r === 4 || (r === 0 && Number(i.vat_cents) === 0);
+}
+const fmtRate = (i: InvoiceRow) => (Number(i.vat_rate) === 0 ? "0 % con cuota" : `${Number(i.vat_rate).toLocaleString("es-ES")} %`);
+
+/**
+ * Tope de importes del panel: 8 M€. La reserva anualiza lo acumulado (×12 como mucho) y el motor
+ * admite hasta 100 M€ anuales; por encima se acota y se avisa en lugar de dar error.
+ */
+const MAX_PANEL_EUR = 8_000_000;
 
 /** Resumen calculado con el motor fiscal a partir de las facturas confirmadas. */
 export function summarize(profile: ProfileRow, invoices: InvoiceRow[], year: FiscalYear, now = new Date()) {
@@ -92,7 +106,33 @@ export function summarize(profile: ProfileRow, invoices: InvoiceRow[], year: Fis
 
   // Única fuente de las cifras: el libro registro del motor (céntimos por factura). El 130 y el 303
   // se alimentan de sus totales, así que nunca discrepan de lo que ve el cliente en /app/libros/.
-  const ledger = buildLedger({ year, entries: confirmed.map(toLedgerEntry) });
+  // Filas con importes o fechas fuera de rango: se omiten y se avisa (el panel nunca debe dar error 500).
+  const valid: { inv: InvoiceRow; entry: LedgerEntryInput }[] = [];
+  let skipped = 0;
+  for (const inv of confirmed) {
+    const entry = toLedgerEntry(inv);
+    if (LedgerEntrySchema.safeParse(entry).success) valid.push({ inv, entry });
+    else skipped += 1;
+  }
+  const ledger = buildLedger({ year, entries: valid.map((v) => v.entry) });
+  // El 303 solo recoge tipos reconocidos: una factura con otro tipo (p. ej. 5 %) se queda en el libro y en
+  // el 130, pero se excluye del 303 con aviso, en lugar de colarla como 0 % con cuota.
+  const unrecognised = valid.filter((v) => !vatRateRecognised(v.inv));
+  const ledger303 = unrecognised.length === 0 ? ledger : buildLedger({ year, entries: valid.filter((v) => vatRateRecognised(v.inv)).map((v) => v.entry) });
+  const warnings: string[] = [];
+  if (skipped > 0) warnings.push(`${skipped === 1 ? "1 factura tiene" : `${skipped} facturas tienen`} importes o fechas fuera de rango y no entra${skipped === 1 ? "" : "n"} en los cálculos: revísa${skipped === 1 ? "la" : "las"}.`);
+  if (unrecognised.length > 0) {
+    const rates = [...new Set(unrecognised.map((v) => fmtRate(v.inv)))].join(", ");
+    warnings.push(`${unrecognised.length === 1 ? "1 factura tiene" : `${unrecognised.length} facturas tienen`} un tipo de IVA no reconocido (${rates}) y no entra${unrecognised.length === 1 ? "" : "n"} en el modelo 303: revísa${unrecognised.length === 1 ? "la" : "las"}.`);
+  }
+  let capped = false;
+  /** Importe no negativo y acotado al máximo del panel. */
+  const nn = (n: number) => {
+    const v = nonNeg(n);
+    if (v <= MAX_PANEL_EUR) return v;
+    capped = true;
+    return MAX_PANEL_EUR;
+  };
   const months = Array.from({ length: 12 }, (_, m) => ({ month: m + 1, income: 0, expenses: 0 }));
   for (const r of ledger.issued.rows) months[Number(r.date.slice(5, 7)) - 1].income += eur(r.baseCents);
   for (const r of ledger.received.rows) months[Number(r.date.slice(5, 7)) - 1].expenses += eur(r.deductibleBaseCents);
@@ -100,7 +140,7 @@ export function summarize(profile: ProfileRow, invoices: InvoiceRow[], year: Fis
   const expensesYtd = eur(ledger.received.year.deductibleBaseCents);
   const withholdingsYtd = eur(ledger.issued.year.withholdingCents);
 
-  const m303 = modelo303Of(ledger, year, currentQ);
+  const m303 = modelo303Of(ledger303, year, currentQ);
 
   // Modelo 130 trimestre a trimestre: cada uno descuenta los pagos fraccionados anteriores
   // (casilla 05). Los acumulados se acotan a cero: un abono no puede dejar el año en negativo.
@@ -117,9 +157,9 @@ export function summarize(profile: ProfileRow, invoices: InvoiceRow[], year: Fis
       const r = calculateModelo130({
         fiscalYear: year,
         quarter: q,
-        cumulativeIncome: nonNeg(eur(cum((k) => ledger.issued.quarters[k].baseCents))),
-        cumulativeExpenses: nonNeg(eur(cum((k) => ledger.received.quarters[k].deductibleBaseCents))),
-        cumulativeWithholdings: nonNeg(eur(cum((k) => ledger.issued.quarters[k].withholdingCents))),
+        cumulativeIncome: nn(eur(cum((k) => ledger.issued.quarters[k].baseCents))),
+        cumulativeExpenses: nn(eur(cum((k) => ledger.received.quarters[k].deductibleBaseCents))),
+        cumulativeWithholdings: nn(eur(cum((k) => ledger.issued.quarters[k].withholdingCents))),
         previousPayments: round2(paid130BeforeCurrent),
       });
       if (q === currentQ) m130 = r;
@@ -136,7 +176,7 @@ export function summarize(profile: ProfileRow, invoices: InvoiceRow[], year: Fis
   let prevVatIn = 0;
   if (currentQ > 1 && quarterDueDate(year, (currentQ - 1) as 1 | 2 | 3) >= todayIso) {
     const prevQ = (currentQ - 1) as 1 | 2 | 3;
-    const prev303 = modelo303Of(ledger, year, prevQ);
+    const prev303 = modelo303Of(ledger303, year, prevQ);
     prevVatOut = prev303.result.totalOutputVat;
     prevVatIn = prev303.result.totalInputVat;
   }
@@ -146,11 +186,11 @@ export function summarize(profile: ProfileRow, invoices: InvoiceRow[], year: Fis
     fiscalYear: year,
     region,
     monthsElapsed,
-    incomeToDate: nonNeg(incomeYtd),
-    expensesToDate: nonNeg(expensesYtd),
-    vatCollectedPending: Math.max(0, round2(m303.result.totalOutputVat + prevVatOut)),
-    vatPaidPending: Math.max(0, round2(m303.result.totalInputVat + prevVatIn)),
-    withholdingsToDate: nonNeg(withholdingsYtd),
+    incomeToDate: nn(incomeYtd),
+    expensesToDate: nn(expensesYtd),
+    vatCollectedPending: nn(m303.result.totalOutputVat + prevVatOut),
+    vatPaidPending: nn(m303.result.totalInputVat + prevVatIn),
+    withholdingsToDate: nn(withholdingsYtd),
     modelo130PaidToDate: round2(paid130Due),
     descendantsAges: profile.descendants_ages ?? [],
     age,
@@ -173,9 +213,13 @@ export function summarize(profile: ProfileRow, invoices: InvoiceRow[], year: Fis
     .sort((a, b) => a.date.localeCompare(b.date))
     .slice(0, 4);
 
+  if (capped) warnings.push("Hay importes superiores a 8 millones de euros: los cálculos se han acotado a ese máximo y no son fiables; revisa tus facturas.");
+
   return {
     year,
     quarter: currentQ,
+    /** Avisos sobre datos que no se han podido usar tal cual (se muestran en el panel y en Impuestos). */
+    warnings,
     incomeYtd: round2(incomeYtd),
     expensesYtd: round2(expensesYtd),
     profitYtd: round2(incomeYtd - expensesYtd),
@@ -193,10 +237,6 @@ export function summarize(profile: ProfileRow, invoices: InvoiceRow[], year: Fis
   };
 }
 
-function rateOf(r: number): 21 | 10 | 4 | 0 {
-  const n = Number(r);
-  return n === 21 || n === 10 || n === 4 ? n : 0;
-}
 function round2(n: number) {
   return Math.round(n * 100) / 100;
 }
@@ -207,31 +247,42 @@ const PAGE = 500;
 const MAX_INVOICES = 20_000;
 
 /**
- * Todas las facturas del usuario, por páginas: Supabase recorta cada respuesta a max_rows
- * (1000 por defecto) y un listado parcial daría cifras fiscales erróneas sin avisar.
+ * Todas las facturas del usuario, por páginas con clave (issue_date desc, id asc): Supabase recorta
+ * cada respuesta a max_rows (1000 por defecto) y un listado parcial daría cifras fiscales erróneas
+ * sin avisar. Al superar MAX_INVOICES devuelve las más recientes con `truncated: true` (se avisa en
+ * pantalla); con exactamente ese número se pide una página más y solo se marca si hay filas detrás.
  */
-async function loadAllInvoices(supabase: SupabaseClient, userId: string): Promise<InvoiceRow[]> {
+export async function loadAllInvoices(supabase: SupabaseClient, userId: string): Promise<{ invoices: InvoiceRow[]; truncated: boolean }> {
   const out: InvoiceRow[] = [];
-  for (let from = 0; from < MAX_INVOICES; from += PAGE) {
-    const { data, error } = await supabase
-      .from("invoices")
-      .select(INVOICE_COLUMNS)
-      .eq("owner_id", userId)
+  let after: { issue_date: string; id: string } | null = null;
+  for (;;) {
+    let q = supabase.from("invoices").select(INVOICE_COLUMNS).eq("owner_id", userId);
+    if (after) q = q.or(keysetAfter(after, "desc"));
+    const { data, error } = await q
       .order("issue_date", { ascending: false })
       .order("id", { ascending: true })
-      .range(from, from + PAGE - 1)
+      .limit(PAGE)
       .returns<InvoiceRow[]>();
     if (error) throw new Error("No se han podido cargar las facturas");
-    out.push(...(data ?? []));
-    if (!data || data.length < PAGE) break;
+    const rows = data ?? [];
+    if (out.length + rows.length > MAX_INVOICES) {
+      out.push(...rows.slice(0, MAX_INVOICES - out.length));
+      return { invoices: out, truncated: true };
+    }
+    out.push(...rows);
+    if (rows.length < PAGE) return { invoices: out, truncated: false };
+    after = { issue_date: rows[rows.length - 1].issue_date, id: rows[rows.length - 1].id };
   }
-  return out;
 }
 
+export const TRUNCATED_WARNING = `Tienes más de ${MAX_INVOICES.toLocaleString("es-ES")} facturas: solo se han cargado las más recientes y las cifras pueden estar incompletas. Contacta con soporte.`;
+
 export async function loadAccount(supabase: SupabaseClient, userId: string) {
-  const [{ data: profile }, invoices] = await Promise.all([
+  const [{ data: profile }, { invoices, truncated }] = await Promise.all([
     supabase.from("profiles").select("*").eq("id", userId).single<ProfileRow>(),
     loadAllInvoices(supabase, userId),
   ]);
-  return { profile, invoices };
+  /** Avisos de carga: se suman a los de summarize() en las pantallas. */
+  const warnings = truncated ? [TRUNCATED_WARNING] : [];
+  return { profile, invoices, warnings };
 }

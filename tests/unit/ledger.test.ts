@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ENGINE_VERSION, buildLedger, calculateModelo303, ledgerQuarterOf, type LedgerEntryInput } from "./engine-under-test";
+import { ENGINE_VERSION, buildLedger, calculateModelo303, calculateModelo303FromInvoices, Modelo303InputSchema, ledgerQuarterOf, type LedgerEntryInput } from "./engine-under-test";
 
 let n = 0;
 const e = (date: string, direction: "issued" | "received", base: number, extra: Partial<LedgerEntryInput> = {}): LedgerEntryInput => {
@@ -135,19 +135,26 @@ describe("buildLedger (libros registro por trimestre)", () => {
     expect(() => buildLedger({ year: 2026, quarter: 5 as 1, entries: [] })).toThrow();
   });
 });
-
-describe("303 con cuotas registradas (opcional por línea)", () => {
+describe("303 del panel con cuotas registradas (entrada interna)", () => {
   const base = { fiscalYear: 2026 as const, quarter: 1 as const };
-  it("sin cuota el cálculo es el de siempre: tipo × suma de bases", () => {
-    expect(calculateModelo303({ ...base, sales: [{ base: 12.35, rate: 21 }, { base: 12.35, rate: 21 }, { base: 12.35, rate: 21 }] }).result.totalOutputVat).toBe(7.78);
+  it("la entrada pública no cambia: sin cuotas, tipo × suma de bases; una cuota enviada se ignora", () => {
+    const lines = [12.35, 12.35, 12.35].map((b) => ({ base: b, rate: 21 as const }));
+    expect(calculateModelo303({ ...base, sales: lines }).result.totalOutputVat).toBe(7.78);
+    const withQuota = lines.map((l) => ({ ...l, quota: 2.59 }));
+    expect(calculateModelo303({ ...base, sales: withQuota as never }).result.totalOutputVat).toBe(7.78);
+    expect("quota" in Modelo303InputSchema.shape.sales.unwrap().element.shape).toBe(false);
   });
-  it("con cuota se suma tal cual (suma de las cuotas de las facturas)", () => {
-    const r = calculateModelo303({ ...base, sales: [12.35, 12.35, 12.35].map((b) => ({ base: b, rate: 21 as const, quota: 2.59 })) });
+  it("la entrada interna suma las cuotas registradas tal cual", () => {
+    const r = calculateModelo303FromInvoices({ ...base, sales: [{ base: 37.05, rate: 21, quota: 7.77 }] });
     expect(r.result.totalOutputVat).toBe(7.77);
     expect(r.assumptions.some((a) => a.includes("registradas"))).toBe(true);
   });
-  it("mezcla líneas con y sin cuota en el mismo tipo", () => {
-    const r = calculateModelo303({ ...base, sales: [{ base: 100, rate: 21, quota: 21.01 }, { base: 100, rate: 21 }] });
-    expect(r.result.totalOutputVat).toBe(42.01);
+  it("rechaza una línea al 0 % con cuota distinta de cero (no se esconde un dato inconsistente)", () => {
+    expect(() => calculateModelo303FromInvoices({ ...base, sales: [{ base: 100, rate: 0, quota: 5 }] })).toThrow();
+    expect(() => calculateModelo303FromInvoices({ ...base, purchases: [{ base: 100, rate: 0, quota: 0.01 }] })).toThrow();
+    expect(() => calculateModelo303FromInvoices({ ...base, sales: [{ base: 100, rate: 0, quota: 0 }] })).not.toThrow();
+  });
+  it("acepta sumas grandes de un periodo (más de 100 M€ en una línea) sin romper", () => {
+    expect(() => calculateModelo303FromInvoices({ ...base, sales: [{ base: 5e8, rate: 21, quota: 1.05e8 }] })).not.toThrow();
   });
 });

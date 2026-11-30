@@ -67,10 +67,25 @@ describe("carga de facturas del libro (filtros de seguridad y paginación)", () 
     expect(queries.flat().some((c) => c[0] === "range")).toBe(false);
   });
 
-  it("al alcanzar el tope falla de forma explícita en lugar de devolver un libro incompleto", async () => {
-    const pages = Array.from({ length: MAX_LEDGER_INVOICES / 500 }, (_, p) => Array.from({ length: 500 }, (_, k) => row(p * 500 + k + 1)));
-    const { client } = fakeSupabase(pages);
+  const fullPages = (n: number) => Array.from({ length: Math.ceil(n / 500) }, (_, p) => Array.from({ length: Math.min(500, n - p * 500) }, (_, k) => row(p * 500 + k + 1)));
+
+  it("con exactamente el tope de facturas NO falla: pide una página más y está vacía", async () => {
+    const { client, queries } = fakeSupabase(fullPages(MAX_LEDGER_INVOICES));
+    const out = await loadLedgerInvoices(client, UID, 2026);
+    expect(out).toHaveLength(MAX_LEDGER_INVOICES);
+    expect(queries).toHaveLength(MAX_LEDGER_INVOICES / 500 + 1);
+  });
+
+  it("con una factura más que el tope falla de forma explícita en lugar de devolver un libro incompleto", async () => {
+    const { client } = fakeSupabase([...fullPages(MAX_LEDGER_INVOICES), [row(MAX_LEDGER_INVOICES + 1)]]);
     await expect(loadLedgerInvoices(client, UID, 2026)).rejects.toBeInstanceOf(LedgerTooLargeError);
+  });
+
+  it("una fila fuera de rango no entra en el libro y se cuenta como omitida", async () => {
+    const { client } = fakeSupabase([[row(1), { ...row(2), base_cents: 2e10 }]]);
+    const v = await loadLedger(client, UID, 2026, null);
+    expect(v.skipped).toBe(1);
+    expect(v.ledger.issued.year.count).toBe(1);
   });
 
   it("no inyecta en el filtro valores que no tengan forma de fecha y uuid", async () => {
