@@ -26,6 +26,9 @@ describe("tablas de los libros (accesibilidad y escape)", () => {
     expect(html).toContain('scope="col"');
     expect(html).toContain('scope="row"');
   });
+  it("el número de factura es la cabecera de su fila", () => {
+    expect(html).toMatch(/<th scope="row"[^>]*>F-1<\/th>/);
+  });
   it("importes en formato español y gasto deducible al 50 %", () => {
     expect(html).toContain("100,00");
     expect(html).toContain("121,00");

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { LedgerRows, QuarterTotals } from "@/components/app/LedgerTables";
 import { madridIso } from "@/lib/madrid-date";
 import { createSessionClient } from "@/lib/supabase/server";
-import { loadLedger, parseLedgerQuery } from "@/server/ledger";
+import { LedgerTooLargeError, loadLedger, parseLedgerQuery, type LedgerView } from "@/server/ledger";
 
 export const metadata: Metadata = { title: "Libros fiscales", robots: { index: false, follow: false } };
 
@@ -16,8 +16,20 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
 
   const supabase = (await createSessionClient())!;
   const { data } = await supabase.auth.getUser();
-  const { ledger, invoices } = await loadLedger(supabase, data.user!.id, year, quarter);
+  let view: LedgerView | null = null;
+  try {
+    view = await loadLedger(supabase, data.user!.id, year, quarter);
+  } catch (e) {
+    if (!(e instanceof LedgerTooLargeError)) throw e;
+  }
 
+  const invoices = view?.invoices ?? [];
+  const books = view
+    ? ([
+        { kind: "ingresos", id: "ingresos", title: "Libro registro de ingresos", sub: "Facturas expedidas y ventas e ingresos", book: view.ledger.issued, empty: "No hay facturas emitidas confirmadas en este periodo." },
+        { kind: "gastos", id: "gastos", title: "Libro registro de gastos", sub: "Facturas recibidas y compras y gastos", book: view.ledger.received, empty: "No hay facturas recibidas confirmadas en este periodo." },
+      ] as const)
+    : [];
   const years = Array.from({ length: 6 }, (_, k) => currentYear - k);
   if (!years.includes(year)) years.push(year);
   years.sort((a, b) => b - a);
@@ -33,6 +45,12 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
       </p>
       {parsed === null ? (
         <p role="alert" className="mt-4 rounded-md border border-aviso bg-aviso-claro p-3 text-aviso">El ejercicio o el trimestre indicados no son válidos; se muestra el ejercicio en curso.</p>
+      ) : null}
+
+      {view === null ? (
+        <p role="alert" className="mt-4 rounded-md border border-aviso bg-aviso-claro p-3 text-aviso">
+          El ejercicio {year} tiene demasiadas facturas para mostrarlo completo. No enseñamos un libro recortado: contacta con soporte para obtenerlo.
+        </p>
       ) : null}
 
       <form method="get" action="/app/libros/" className="mt-6 flex flex-wrap items-end gap-4" aria-label="Elegir periodo">
@@ -57,12 +75,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
         <button className="btn btn-primario">Ver libros</button>
       </form>
 
-      {(
-        [
-          { kind: "ingresos", id: "ingresos", title: "Libro registro de ingresos", sub: "Facturas expedidas y ventas e ingresos", book: ledger.issued, empty: "No hay facturas emitidas confirmadas en este periodo." },
-          { kind: "gastos", id: "gastos", title: "Libro registro de gastos", sub: "Facturas recibidas y compras y gastos", book: ledger.received, empty: "No hay facturas recibidas confirmadas en este periodo." },
-        ] as const
-      ).map((b) => (
+      {books.map((b) => (
         <section key={b.kind} className="mt-10" aria-labelledby={b.id}>
           <div className="flex flex-wrap items-baseline justify-between gap-3">
             <div>
@@ -101,6 +114,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
             Nombres de columna y periodos (1T-4T) según la Orden HAC/773/2019 y el documento de la Agencia Tributaria{" "}
             <a className="underline" href="https://sede.agenciatributaria.gob.es/static_files/Sede/Tema/IVA/Fact_registro/Libros_registro/Formato_Electronico_Comun_Libros_Registro_IVA_IRPF.pdf" rel="noopener noreferrer" target="_blank">
               «Formatos de los Libros Registro de IVA e IRPF»
+              <span className="sr-only"> (se abre en una pestaña nueva)</span>
             </a>{" "}
             (especificaciones 2025-2026, versión de 18/02/2026).
           </li>
@@ -112,6 +126,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
             Cada factura es una sola línea con el tipo de IVA registrado; las facturas con varios tipos de IVA, el criterio de caja y las rectificativas con detalle propio
             no se desglosan todavía. El «tipo de factura» (F1, F2, R4) se deduce de si hay NIF de la contraparte y de si es rectificativa: revísalo antes de presentarlo.
           </li>
+          {view ? <li>Cifras calculadas por el motor fiscal, versión {view.ledger.engineVersion}; son las mismas que alimentan tus modelos 130 y 303 en «Impuestos».</li> : null}
           <li>Los gastos pendientes de revisar o no deducibles figuran con gasto deducible 0,00 hasta que se clasifiquen.</li>
           <li>Es una ayuda para llevar tus libros, no sustituye el criterio de un asesor ni se presenta nada ante Hacienda desde aquí.</li>
         </ul>

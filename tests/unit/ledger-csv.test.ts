@@ -1,6 +1,7 @@
 import { buildLedger } from "@cuadra/tax-engine";
 import { describe, expect, it } from "vitest";
-import { GASTOS_HEADERS, INGRESOS_HEADERS, deductiblePercent, gastosCsv, ingresosCsv, invoiceType, type LedgerInvoice } from "@/lib/ledger-csv";
+import { GASTOS_HEADERS, INGRESOS_HEADERS, gastosCsv, ingresosCsv, invoiceType, type LedgerInvoice } from "@/lib/ledger-csv";
+import { toLedgerEntry } from "@/lib/ledger-entry";
 import { parseLedgerQuery } from "@/server/ledger";
 
 let n = 0;
@@ -29,16 +30,7 @@ const ledgerOf = (invoices: LedgerInvoice[], quarter?: 1 | 2 | 3 | 4) =>
   buildLedger({
     year: 2026,
     quarter,
-    entries: invoices.map((i) => ({
-      id: i.id,
-      direction: i.direction,
-      date: i.issue_date,
-      baseCents: i.base_cents,
-      vatCents: i.vat_cents,
-      withholdingCents: i.withholding_cents,
-      totalCents: i.total_cents,
-      deductiblePercent: deductiblePercent(i),
-    })),
+    entries: invoices.map(toLedgerEntry),
   });
 
 describe("CSV del libro de ingresos", () => {

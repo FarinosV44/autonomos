@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ENGINE_VERSION, buildLedger, ledgerQuarterOf, type LedgerEntryInput } from "./engine-under-test";
+import { ENGINE_VERSION, buildLedger, calculateModelo303, ledgerQuarterOf, type LedgerEntryInput } from "./engine-under-test";
 
 let n = 0;
 const e = (date: string, direction: "issued" | "received", base: number, extra: Partial<LedgerEntryInput> = {}): LedgerEntryInput => {
@@ -42,6 +42,39 @@ describe("buildLedger (libros registro por trimestre)", () => {
     expect(r.received.quarters[2].deductibleBaseCents).toBe(501); // 500,5 → 501
     expect(r.received.quarters[2].deductibleVatCents).toBe(105);
     expect(r.received.quarters[2].baseCents).toBe(2_000);
+  });
+
+  it("el redondeo half-up es simétrico en abonos: -5,005 € de parte deducible → -5,01 €", () => {
+    const r = buildLedger({ year: 2026, entries: [e("2026-05-05", "received", -1_001, { vatCents: -210, deductiblePercent: 50 })] });
+    expect(r.received.quarters[2].deductibleBaseCents).toBe(-501); // -500,5 → -501 (se aleja de cero, como +500,5 → +501)
+    expect(r.received.quarters[2].deductibleVatCents).toBe(-105);
+  });
+
+  it("desglosa cada trimestre por tipo de IVA con las cuotas registradas, del tipo más alto al más bajo", () => {
+    const r = buildLedger({
+      year: 2026,
+      entries: [
+        e("2026-01-10", "issued", 1_235, { vatRate: 21, vatCents: 259 }),
+        e("2026-01-11", "issued", 1_235, { vatRate: 21, vatCents: 259 }),
+        e("2026-01-12", "issued", 1_000, { vatRate: 10, vatCents: 100 }),
+        e("2026-01-13", "issued", 500, { vatRate: 0, vatCents: 0 }),
+      ],
+    });
+    expect(r.issued.byRate[1].map((g) => [g.rate, g.baseCents, g.vatCents])).toEqual([[21, 2_470, 518], [10, 1_000, 100], [0, 500, 0]]);
+    expect(r.issued.byRate[2]).toEqual([]);
+    // la suma del desglose es el total del trimestre
+    expect(r.issued.byRate[1].reduce((a, g) => a + g.vatCents, 0)).toBe(r.issued.quarters[1].vatCents);
+  });
+
+  it("devuelve la versión del motor y la fuente del formato (como el resto de cálculos)", () => {
+    const r = buildLedger({ year: 2026, entries: [] });
+    expect(r.engineVersion).toBe(ENGINE_VERSION);
+    expect(r.sources.map((x) => x.id)).toEqual(["AEAT_LIBROS"]);
+  });
+
+  it("el tope por asiento es el de las líneas del 303 (10^10 céntimos)", () => {
+    expect(() => buildLedger({ year: 2026, entries: [e("2026-02-01", "issued", 1e10, { vatCents: 0, totalCents: 1e10 })] })).not.toThrow();
+    expect(() => buildLedger({ year: 2026, entries: [e("2026-02-01", "issued", 1e10 + 1, { vatCents: 0, totalCents: 0 })] })).toThrow();
   });
 
   it("un abono resta de los totales y mantiene el signo", () => {
@@ -100,5 +133,21 @@ describe("buildLedger (libros registro por trimestre)", () => {
     expect(() => buildLedger({ year: 2026, entries: [e("2026-02-01", "received", 100, { deductiblePercent: 101 })] })).toThrow();
     expect(() => buildLedger({ year: 1999, entries: [] })).toThrow();
     expect(() => buildLedger({ year: 2026, quarter: 5 as 1, entries: [] })).toThrow();
+  });
+});
+
+describe("303 con cuotas registradas (opcional por línea)", () => {
+  const base = { fiscalYear: 2026 as const, quarter: 1 as const };
+  it("sin cuota el cálculo es el de siempre: tipo × suma de bases", () => {
+    expect(calculateModelo303({ ...base, sales: [{ base: 12.35, rate: 21 }, { base: 12.35, rate: 21 }, { base: 12.35, rate: 21 }] }).result.totalOutputVat).toBe(7.78);
+  });
+  it("con cuota se suma tal cual (suma de las cuotas de las facturas)", () => {
+    const r = calculateModelo303({ ...base, sales: [12.35, 12.35, 12.35].map((b) => ({ base: b, rate: 21 as const, quota: 2.59 })) });
+    expect(r.result.totalOutputVat).toBe(7.77);
+    expect(r.assumptions.some((a) => a.includes("registradas"))).toBe(true);
+  });
+  it("mezcla líneas con y sin cuota en el mismo tipo", () => {
+    const r = calculateModelo303({ ...base, sales: [{ base: 100, rate: 21, quota: 21.01 }, { base: 100, rate: 21 }] });
+    expect(r.result.totalOutputVat).toBe(42.01);
   });
 });

@@ -103,6 +103,11 @@ export const SOURCES = {
     title: "Ley 13/1997 de la Generalitat Valenciana (tramo autonómico IRPF)",
     url: "https://www.boe.es/buscar/act.php?id=BOE-A-1998-3836",
   },
+  AEAT_LIBROS: {
+    id: "AEAT_LIBROS",
+    title: "Agencia Tributaria: Formatos de los Libros Registro de IVA e IRPF (Orden HAC/773/2019), especificaciones 2025-2026",
+    url: "https://sede.agenciatributaria.gob.es/static_files/Sede/Tema/IVA/Fact_registro/Libros_registro/Formato_Electronico_Comun_Libros_Registro_IVA_IRPF.pdf",
+  },
   AND_IRPF: {
     id: "AND_IRPF",
     title: "Ley 5/2021 de Andalucía, de Tributos Cedidos",

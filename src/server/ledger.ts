@@ -1,25 +1,39 @@
 import "server-only";
 import { buildLedger, type LedgerQuarter, type LedgerResult } from "@cuadra/tax-engine";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { deductiblePercent, type LedgerInvoice } from "@/lib/ledger-csv";
+import type { LedgerInvoice } from "@/lib/ledger-csv";
+import { toLedgerEntry } from "@/lib/ledger-entry";
 
 /**
- * Servicio de los libros registro. Recibe un cliente de SESIÓN (RLS) y, además de RLS,
- * filtra por owner_id igual que loadAllInvoices: defensa en profundidad. Solo facturas
- * confirmadas (los borradores y las anuladas no son asientos del libro).
+ * Servicio de los libros registro. Recibe un cliente de SESIÓN (RLS) y filtra además por
+ * owner_id. Ese filtro es imprescindible, no cosmético: la política `invoices_select` deja leer
+ * las facturas de los clientes a administradores y profesionales asignados
+ * (`can_access_client`), así que sin él el libro de un profesional mezclaría sus clientes con
+ * los suyos. Solo facturas confirmadas (los borradores y las anuladas no son asientos).
  */
 
 const COLUMNS =
   "id,direction,series,number,issue_date,counterparty_name,counterparty_tax_id,concept,base_cents,vat_rate,vat_cents,withholding_rate,withholding_cents,total_cents,category,deductibility,deductible_share,is_rectifying";
 const PAGE = 500;
-const MAX_INVOICES = 20_000;
+/** Tope de facturas por ejercicio. Si se alcanza NO se devuelve un libro incompleto: se falla. */
+export const MAX_LEDGER_INVOICES = 20_000;
 
 export const LEDGER_MIN_YEAR = 2000;
 export const LEDGER_MAX_YEAR = 2100;
 
-const num = (v: unknown) => Number(v ?? 0);
+/** El ejercicio tiene más facturas de las que se pueden mostrar o exportar con garantías. */
+export class LedgerTooLargeError extends Error {
+  constructor() {
+    super(`El ejercicio tiene ${MAX_LEDGER_INVOICES} facturas o más`);
+    this.name = "LedgerTooLargeError";
+  }
+}
 
-interface RawInvoice extends Omit<LedgerInvoice, "base_cents" | "vat_rate" | "vat_cents" | "withholding_rate" | "withholding_cents" | "total_cents" | "deductible_share"> {
+const num = (v: unknown) => Number(v ?? 0);
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+type Raw = Omit<LedgerInvoice, "base_cents" | "vat_rate" | "vat_cents" | "withholding_rate" | "withholding_cents" | "total_cents" | "deductible_share"> & {
   base_cents: number | string;
   vat_rate: number | string;
   vat_cents: number | string;
@@ -27,25 +41,32 @@ interface RawInvoice extends Omit<LedgerInvoice, "base_cents" | "vat_rate" | "va
   withholding_cents: number | string;
   total_cents: number | string;
   deductible_share: number | string | null;
-}
+};
 
-/** Facturas confirmadas del usuario en el ejercicio, por páginas (Supabase recorta cada respuesta). */
+/**
+ * Facturas confirmadas del usuario en el ejercicio. Paginación por clave (issue_date, id): estable
+ * aunque se inserten filas mientras se lee (con OFFSET se podrían saltar o repetir facturas).
+ */
 export async function loadLedgerInvoices(supabase: SupabaseClient, userId: string, year: number): Promise<LedgerInvoice[]> {
   const out: LedgerInvoice[] = [];
-  for (let from = 0; from < MAX_INVOICES; from += PAGE) {
-    const { data, error } = await supabase
+  let after: { date: string; id: string } | null = null;
+  for (;;) {
+    let q = supabase
       .from("invoices")
       .select(COLUMNS)
       .eq("owner_id", userId)
       .eq("status", "confirmed")
       .gte("issue_date", `${year}-01-01`)
-      .lte("issue_date", `${year}-12-31`)
+      .lte("issue_date", `${year}-12-31`);
+    if (after) q = q.or(`issue_date.gt.${after.date},and(issue_date.eq.${after.date},id.gt.${after.id})`);
+    const { data, error } = await q
       .order("issue_date", { ascending: true })
       .order("id", { ascending: true })
-      .range(from, from + PAGE - 1)
-      .returns<RawInvoice[]>();
+      .limit(PAGE)
+      .returns<Raw[]>();
     if (error) throw new Error("No se han podido cargar las facturas");
-    for (const r of data ?? []) {
+    const rows = data ?? [];
+    for (const r of rows) {
       out.push({
         ...r,
         base_cents: num(r.base_cents),
@@ -57,9 +78,13 @@ export async function loadLedgerInvoices(supabase: SupabaseClient, userId: strin
         deductible_share: r.deductible_share === null ? null : num(r.deductible_share),
       });
     }
-    if (!data || data.length < PAGE) break;
+    if (rows.length < PAGE) return out;
+    if (out.length >= MAX_LEDGER_INVOICES) throw new LedgerTooLargeError();
+    const last = rows[rows.length - 1];
+    // Se interpola en un filtro de PostgREST: solo valores con la forma exacta de una fecha y un uuid.
+    if (!ISO_DATE.test(last.issue_date) || !UUID.test(last.id)) throw new Error("No se han podido cargar las facturas");
+    after = { date: last.issue_date, id: last.id };
   }
-  return out;
 }
 
 export interface LedgerView {
@@ -72,20 +97,7 @@ export interface LedgerView {
 /** Carga las facturas del ejercicio y deja que el motor fiscal agrupe y sume. */
 export async function loadLedger(supabase: SupabaseClient, userId: string, year: number, quarter: LedgerQuarter | null): Promise<LedgerView> {
   const invoices = await loadLedgerInvoices(supabase, userId, year);
-  const ledger = buildLedger({
-    year,
-    quarter: quarter ?? undefined,
-    entries: invoices.map((i) => ({
-      id: i.id,
-      direction: i.direction,
-      date: i.issue_date,
-      baseCents: i.base_cents,
-      vatCents: i.vat_cents,
-      withholdingCents: i.withholding_cents,
-      totalCents: i.total_cents,
-      deductiblePercent: deductiblePercent(i),
-    })),
-  });
+  const ledger = buildLedger({ year, quarter: quarter ?? undefined, entries: invoices.map(toLedgerEntry) });
   return { year, quarter, ledger, invoices };
 }
 

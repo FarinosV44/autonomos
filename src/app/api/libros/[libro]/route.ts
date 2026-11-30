@@ -3,7 +3,7 @@ import { gastosCsv, ingresosCsv, LEDGER_FILE_LABEL, type LedgerKind } from "@/li
 import { madridIso } from "@/lib/madrid-date";
 import { createSessionClient } from "@/lib/supabase/server";
 import { limiters } from "@/server/http";
-import { loadLedger, parseLedgerQuery } from "@/server/ledger";
+import { LedgerTooLargeError, loadLedger, parseLedgerQuery } from "@/server/ledger";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -42,7 +42,9 @@ export async function GET(req: Request, ctx: { params: Promise<{ libro: string }
   let view;
   try {
     view = await loadLedger(supabase, data.user.id, query.year, query.quarter);
-  } catch {
+  } catch (e) {
+    // Nunca se entrega un libro recortado como si estuviera completo.
+    if (e instanceof LedgerTooLargeError) return fail(422, "El ejercicio tiene demasiadas facturas para exportarlo de una vez; contacta con soporte");
     return fail(500, "No se ha podido generar el libro");
   }
 
@@ -52,6 +54,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ libro: string }
     headers: {
       ...NO_STORE,
       "Content-Type": "text/csv; charset=utf-8",
+      "X-Motor-Fiscal": view.ledger.engineVersion,
       "Content-Disposition": `attachment; filename="${filename}"`,
     },
   });

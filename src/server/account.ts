@@ -1,6 +1,7 @@
 import "server-only";
-import { SUPPORTED_YEARS, buildCalendar, quarterDueDate, calculateModelo130, calculateModelo303, calculateTaxReserve, type FiscalYear, type Region } from "@cuadra/tax-engine";
+import { SUPPORTED_YEARS, buildCalendar, buildLedger, LEDGER_QUARTERS, type LedgerBook, type LedgerQuarter, quarterDueDate, calculateModelo130, calculateModelo303, calculateTaxReserve, type FiscalYear, type Region } from "@cuadra/tax-engine";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { toLedgerEntry } from "@/lib/ledger-entry";
 import { madridIso } from "@/lib/madrid-date";
 
 export { madridIso };
@@ -60,10 +61,24 @@ export function resolveFiscalYear(now = new Date()): { year: FiscalYear; current
   return { year: currentYear > max ? max : min, currentYear, unsupported: currentYear > max };
 }
 
-export function deductibleShare(inv: InvoiceRow): number {
-  if (inv.deductibility === "deductible") return 1;
-  if (inv.deductibility === "partial") return Math.min(100, Math.max(0, inv.deductible_share ?? 0)) / 100;
-  return 0;
+/**
+ * Líneas del 303 de un trimestre a partir del libro registro: base y cuota por tipo tal como
+ * constan en las facturas (la cuota es la suma de las cuotas registradas, no tipo × base).
+ * En los gastos solo cuenta la parte deducible. Un tipo no vigente (p. ej. 5 %) se agrupa con
+ * el 0 % pero conserva su cuota registrada, para no perder IVA que figura en la factura.
+ */
+function vatLines(book: LedgerBook, q: LedgerQuarter, deductible: boolean) {
+  return book.byRate[q]
+    .map((g) => ({
+      base: (deductible ? g.deductibleBaseCents : g.baseCents) / 100,
+      quota: (deductible ? g.deductibleVatCents : g.vatCents) / 100,
+      rate: rateOf(g.rate),
+    }))
+    .filter((l) => !deductible || l.base !== 0 || l.quota !== 0);
+}
+
+function modelo303Of(ledger: { issued: LedgerBook; received: LedgerBook }, year: FiscalYear, q: LedgerQuarter) {
+  return calculateModelo303({ fiscalYear: year, quarter: q, sales: vatLines(ledger.issued, q, false), purchases: vatLines(ledger.received, q, true) });
 }
 
 /** Resumen calculado con el motor fiscal a partir de las facturas confirmadas. */
@@ -75,30 +90,17 @@ export function summarize(profile: ProfileRow, invoices: InvoiceRow[], year: Fis
   const monthsElapsed = thisYear === year ? Number(todayIso.slice(5, 7)) : 12;
   const region: Region = profile.region ?? "otra";
 
+  // Única fuente de las cifras: el libro registro del motor (céntimos por factura). El 130 y el 303
+  // se alimentan de sus totales, así que nunca discrepan de lo que ve el cliente en /app/libros/.
+  const ledger = buildLedger({ year, entries: confirmed.map(toLedgerEntry) });
   const months = Array.from({ length: 12 }, (_, m) => ({ month: m + 1, income: 0, expenses: 0 }));
-  let incomeYtd = 0, expensesYtd = 0, withholdingsYtd = 0;
-  for (const inv of confirmed) {
-    const m = Number(inv.issue_date.slice(5, 7)) - 1;
-    if (inv.direction === "issued") {
-      months[m].income += eur(inv.base_cents);
-      incomeYtd += eur(inv.base_cents);
-      withholdingsYtd += eur(inv.withholding_cents);
-    } else {
-      const v = eur(inv.base_cents) * deductibleShare(inv);
-      months[m].expenses += v;
-      expensesYtd += v;
-    }
-  }
+  for (const r of ledger.issued.rows) months[Number(r.date.slice(5, 7)) - 1].income += eur(r.baseCents);
+  for (const r of ledger.received.rows) months[Number(r.date.slice(5, 7)) - 1].expenses += eur(r.deductibleBaseCents);
+  const incomeYtd = eur(ledger.issued.year.baseCents);
+  const expensesYtd = eur(ledger.received.year.deductibleBaseCents);
+  const withholdingsYtd = eur(ledger.issued.year.withholdingCents);
 
-  const inQuarter = confirmed.filter((i) => quarterOf(i.issue_date) === currentQ);
-  const m303 = calculateModelo303({
-    fiscalYear: year,
-    quarter: currentQ,
-    sales: inQuarter.filter((i) => i.direction === "issued").map((i) => ({ base: eur(i.base_cents), rate: rateOf(i.vat_rate) })),
-    purchases: inQuarter
-      .filter((i) => i.direction === "received" && deductibleShare(i) > 0)
-      .map((i) => ({ base: eur(i.base_cents) * deductibleShare(i), rate: rateOf(i.vat_rate) })),
-  });
+  const m303 = modelo303Of(ledger, year, currentQ);
 
   // Modelo 130 trimestre a trimestre: cada uno descuenta los pagos fraccionados anteriores
   // (casilla 05). Los acumulados se acotan a cero: un abono no puede dejar el año en negativo.
@@ -110,13 +112,14 @@ export function summarize(profile: ProfileRow, invoices: InvoiceRow[], year: Fis
   let paid130Due = 0;
   if (directa) {
     for (let q = 1 as 1 | 2 | 3 | 4; q <= currentQ; q = (q + 1) as 1 | 2 | 3 | 4) {
-      const upTo = confirmed.filter((i) => quarterOf(i.issue_date) <= q);
+      const upTo = LEDGER_QUARTERS.filter((k) => k <= q);
+      const cum = (pick: (k: LedgerQuarter) => number) => upTo.reduce((a, k) => a + pick(k), 0);
       const r = calculateModelo130({
         fiscalYear: year,
         quarter: q,
-        cumulativeIncome: nonNeg(upTo.filter((i) => i.direction === "issued").reduce((a, i) => a + eur(i.base_cents), 0)),
-        cumulativeExpenses: nonNeg(upTo.filter((i) => i.direction === "received").reduce((a, i) => a + eur(i.base_cents) * deductibleShare(i), 0)),
-        cumulativeWithholdings: nonNeg(upTo.filter((i) => i.direction === "issued").reduce((a, i) => a + eur(i.withholding_cents), 0)),
+        cumulativeIncome: nonNeg(eur(cum((k) => ledger.issued.quarters[k].baseCents))),
+        cumulativeExpenses: nonNeg(eur(cum((k) => ledger.received.quarters[k].deductibleBaseCents))),
+        cumulativeWithholdings: nonNeg(eur(cum((k) => ledger.issued.quarters[k].withholdingCents))),
         previousPayments: round2(paid130BeforeCurrent),
       });
       if (q === currentQ) m130 = r;
@@ -133,15 +136,7 @@ export function summarize(profile: ProfileRow, invoices: InvoiceRow[], year: Fis
   let prevVatIn = 0;
   if (currentQ > 1 && quarterDueDate(year, (currentQ - 1) as 1 | 2 | 3) >= todayIso) {
     const prevQ = (currentQ - 1) as 1 | 2 | 3;
-    const inPrev = confirmed.filter((i) => quarterOf(i.issue_date) === prevQ);
-    const prev303 = calculateModelo303({
-      fiscalYear: year,
-      quarter: prevQ,
-      sales: inPrev.filter((i) => i.direction === "issued").map((i) => ({ base: eur(i.base_cents), rate: rateOf(i.vat_rate) })),
-      purchases: inPrev
-        .filter((i) => i.direction === "received" && deductibleShare(i) > 0)
-        .map((i) => ({ base: eur(i.base_cents) * deductibleShare(i), rate: rateOf(i.vat_rate) })),
-    });
+    const prev303 = modelo303Of(ledger, year, prevQ);
     prevVatOut = prev303.result.totalOutputVat;
     prevVatIn = prev303.result.totalInputVat;
   }

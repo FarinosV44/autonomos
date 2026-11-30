@@ -14,6 +14,7 @@
  * oficial van al final y con el sufijo «(no AEAT)».
  */
 import type { LedgerBook, LedgerRow } from "@cuadra/tax-engine";
+import { deductiblePercent } from "./ledger-entry";
 import { cents, date, percent, text, toCsv, type CsvCell } from "./csv";
 
 export interface LedgerInvoice {
@@ -52,14 +53,6 @@ const DEDUCTIBILITY_LABEL: Record<string, string> = {
   not_applicable: "No aplica",
 };
 export const deductibilityLabel = (d: string) => DEDUCTIBILITY_LABEL[d] ?? d;
-
-/** Porcentaje deducible de un gasto (0-100) que se entrega al motor. */
-export function deductiblePercent(i: Pick<LedgerInvoice, "direction" | "deductibility" | "deductible_share">): number {
-  if (i.direction !== "received") return 0;
-  if (i.deductibility === "deductible") return 100;
-  if (i.deductibility === "partial") return Math.min(100, Math.max(0, Number(i.deductible_share ?? 0)));
-  return 0; // pendiente de revisar, no deducible o no aplica: no se deduce
-}
 
 /** «F1» con destinatario identificado, «F2» sin identificar, «R4» rectificativa (resto de casos). */
 export function invoiceType(i: Pick<LedgerInvoice, "direction" | "counterparty_tax_id" | "is_rectifying">): string {

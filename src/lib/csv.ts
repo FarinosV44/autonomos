@@ -34,7 +34,8 @@ export function csvText(value: string | null | undefined): string {
 }
 
 function quote(s: string): string {
-  return /[";\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  // También "," y tabulador: otras configuraciones regionales de Excel/LibreOffice parten la celda ahí.
+  return /[",;\t\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 
 /** Céntimos enteros → "1234,56" (coma decimal, sin separador de miles). */

@@ -25,7 +25,9 @@ describe("serializador CSV", () => {
     expect(csvText("a;b")).toBe('"a;b"');
     expect(csvText('di "hola"')).toBe('"di ""hola"""');
     expect(csvText("l1\nl2")).toBe('"l1\nl2"');
-    expect(csvText("Gómez, Ñandú")).toBe("Gómez, Ñandú");
+    expect(csvText("Gómez, Ñandú")).toBe("\"Gómez, Ñandú\""); // la coma también se cita
+    expect(csvText("a\tb")).toBe("\"a\tb\""); // y el tabulador
+    expect(csvText("Ñandú")).toBe("Ñandú");
     expect(csvText(null)).toBe("");
   });
 
@@ -38,6 +40,12 @@ describe("serializador CSV", () => {
         expect(raw.slice(1)).toBe(bad);
       });
     }
+    it("una fórmula tras una coma o un tabulador queda dentro de un campo entrecomillado", () => {
+      expect(csvText("x,=1+1")).toBe("\"x,=1+1\"");
+      expect(csvText("x\t=cmd|a")).toBe("\"x\t=cmd|a\"");
+      expect(csvText(",=1+1")).toBe("\",=1+1\"");
+      expect(csvText("\t=cmd")).toBe("\"'\t=cmd\""); // empieza por tabulador: prefijo y comillas
+    });
     it("no altera texto normal ni el que solo contiene el símbolo en medio", () => {
       expect(csvText("Pago a=b")).toBe("Pago a=b");
       expect(csvText("Ana-María")).toBe("Ana-María");

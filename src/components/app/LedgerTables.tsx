@@ -99,7 +99,7 @@ export function LedgerRows({ kind, book, invoices, caption }: { kind: LedgerKind
                   <td className={`${td} whitespace-nowrap`}>{periodOf(r)}</td>
                   <td className={td}>{invoiceType(i)}</td>
                   <td className={`cifra ${td} whitespace-nowrap`}>{dmy(i.issue_date)}</td>
-                  <td className={td}>{[i.series, i.number].filter(Boolean).join("-") || "—"}</td>
+                  <th scope="row" className={`${td} text-left font-normal`}>{[i.series, i.number].filter(Boolean).join("-") || "—"}</th>
                   <td className={`${td} whitespace-nowrap`}>{i.counterparty_tax_id || "—"}</td>
                   <td className={td}>{i.counterparty_name || "—"}</td>
                   <td className={tdR}>{eur(r.baseCents)}</td>
