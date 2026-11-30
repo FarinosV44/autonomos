@@ -8,7 +8,7 @@ import type { TaxParameters } from "./types";
  */
 export const PARAMS_2025: TaxParameters = {
   year: 2025,
-  version: "2025.1.1",
+  version: "2025.1.2",
   status: "verified",
   updatedAt: "2026-11-30",
   notes: [
@@ -122,6 +122,10 @@ export const PARAMS_2025: TaxParameters = {
   },
 
   iva: { general: 21, reduced: 10, superReduced: 4 },
+
+  // RD 1065/2007 (Reglamento de gestión e inspección tributaria), arts. 33 y 34: operaciones con
+  // un mismo tercero que superen 3.005,06 € al año y cobros en metálico de más de 6.000 €.
+  modelo347: { threshold: 3005.06, cashThreshold: 6000 },
 
   reta: {
     // RDL 13/2022, disposición transitoria primera (tabla 2025)

@@ -14,7 +14,7 @@ export default function Page() {
   return (
     <PageShell
       title="API fiscal española"
-      lead="Integra en tu software los mismos cálculos que usa Asesoría Fiscal Digital: IRPF, cuota de autónomos, IVA, modelos 130 y 303, Sociedades y más. Sin mantener tablas ni perseguir el BOE."
+      lead="Integra en tu software los mismos cálculos que usa Asesoría Fiscal Digital: IRPF, cuota de autónomos, IVA, facturas, modelos 130, 303, 390 y 347, Sociedades y más. Sin mantener tablas ni perseguir el BOE."
       crumbs={[{ href: "/developers/", label: "Desarrolladores" }]}
     >
       <h2>Primer cálculo en 30 segundos</h2>
@@ -23,8 +23,8 @@ export default function Page() {
   -d '{"annualRevenue": 36000, "annualExpenses": 4000, "region": "valencia", "fiscalYear": 2026}'`}</Code>
       <Code label="Respuesta (resumida)">{`{
   "calculationId": "calc_…",
-  "engineVersion": "0.1.0",
-  "rulesetVersion": "2026@2026.1.0",
+  "engineVersion": "0.2.1",
+  "rulesetVersion": "2026@2026.1.1",
   "result": { "netIncomeMonthly": …, "socialSecurityMonthly": …, "irpfAnnual": … },
   "breakdown": [ { "ruleId": "RETA.TRAMO", "label": "…", "value": … } ],
   "sources": [ { "title": "Ley 35/2006 del IRPF", "url": "https://www.boe.es/…" } ],
@@ -38,6 +38,12 @@ export default function Page() {
         </li>
         <li>
           Catálogo con esquemas JSON: <a href="/api/v1/tools">/v1/tools</a>
+        </li>
+        <li>
+          Servidor MCP con las mismas herramientas: <a href="/mcp/">cómo conectarlo</a> y su <a href="/.well-known/mcp/server-card.json">MCP server card</a>
+        </li>
+        <li>
+          Resumen del sitio para LLM: <a href="/llms.txt">/llms.txt</a> y <a href="/llms-full.txt">/llms-full.txt</a>. Cada página tiene versión Markdown añadiendo <code>.md</code> a su URL.
         </li>
       </ul>
       <table className="mt-4 w-full text-left text-[0.95rem]">

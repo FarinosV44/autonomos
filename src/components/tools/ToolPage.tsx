@@ -1,76 +1,53 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { SITE } from "@/content/site";
+import { Breadcrumbs, ContentSections } from "@/components/content/Sections";
+import { SisterText } from "@/components/content/SisterReferral";
+import { JsonLd } from "@/components/seo/JsonLd";
+import { breadcrumbLd, faqLd, tableDatasetLd, webApplicationLd } from "@/components/seo/structured-data";
 import { TOOLS, type ToolDef, toolPath } from "@/content/tools";
 import { formatDate } from "@/lib/format";
-import { JsonLd } from "@/components/seo/JsonLd";
 import { Calculator } from "./Calculator";
+import { ModelDeadlines } from "./ModelDeadlines";
 
 export function toolMetadata(tool: ToolDef): Metadata {
   const path = toolPath(tool.slug);
   return {
     title: { absolute: tool.metaTitle },
     description: tool.metaDescription,
-    alternates: { canonical: path },
+    alternates: { canonical: path, types: { "text/markdown": `${path.replace(/\/$/, "")}.md` } },
     openGraph: { title: tool.metaTitle, description: tool.metaDescription, url: path },
   };
 }
 
-export function ToolPage({ tool, breadcrumb = [] }: { tool: ToolDef; breadcrumb?: Array<{ href: string; label: string }> }) {
+/** Migas de una herramienta: las de modelos cuelgan de /modelos/, el resto de /herramientas/. */
+export function toolCrumbs(tool: ToolDef) {
+  const parent = tool.model ? { href: "/modelos/", label: "Modelos" } : { href: "/herramientas/", label: "Calculadoras" };
+  return [{ href: "/", label: "Inicio" }, parent, { href: toolPath(tool.slug), label: tool.title }];
+}
+
+export function ToolPage({ tool }: { tool: ToolDef }) {
   const path = toolPath(tool.slug);
-  const crumbs = [{ href: "/", label: "Inicio" }, ...(breadcrumb.length ? breadcrumb : [{ href: "/herramientas/", label: "Calculadoras" }]), { href: path, label: tool.title }];
+  const crumbs = toolCrumbs(tool);
   const related = tool.related.map((s) => TOOLS.find((t) => t.slug === s)).filter((t): t is ToolDef => Boolean(t));
+  const datasets = tool.explanation.map((s) => (s.table ? tableDatasetLd(s.table, path, tool.updatedAt) : null)).filter((x) => x !== null);
 
   return (
     <article>
       <JsonLd
         data={[
-          {
-            "@context": "https://schema.org",
-            "@type": "BreadcrumbList",
-            itemListElement: crumbs.map((c, i) => ({ "@type": "ListItem", position: i + 1, name: c.label, item: `${SITE.url}${c.href}` })),
-          },
-          {
-            "@context": "https://schema.org",
-            "@type": "WebApplication",
-            name: tool.title,
-            url: `${SITE.url}${path}`,
-            applicationCategory: "FinanceApplication",
-            operatingSystem: "Web",
-            inLanguage: "es-ES",
-            isAccessibleForFree: true,
-            offers: { "@type": "Offer", price: "0", priceCurrency: "EUR" },
-            dateModified: tool.updatedAt,
-          },
-          {
-            "@context": "https://schema.org",
-            "@type": "FAQPage",
-            mainEntity: tool.faq.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })),
-          },
+          breadcrumbLd(crumbs),
+          webApplicationLd({ name: tool.title, path, description: tool.metaDescription, updatedAt: tool.updatedAt }),
+          ...(tool.faq.length ? [faqLd(tool.faq)] : []),
+          ...datasets,
         ]}
       />
       <div className="mx-auto max-w-6xl px-4 pt-6 sm:px-6">
-        <nav aria-label="Migas de pan" className="text-sm text-tinta-3">
-          <ol className="flex flex-wrap gap-1">
-            {crumbs.map((c, i) => (
-              <li key={c.href} className="flex items-center gap-1">
-                {i > 0 && <span aria-hidden>/</span>}
-                {i < crumbs.length - 1 ? (
-                  <Link href={c.href} className="hover:text-tinta">
-                    {c.label}
-                  </Link>
-                ) : (
-                  <span aria-current="page">{c.label}</span>
-                )}
-              </li>
-            ))}
-          </ol>
-        </nav>
+        <Breadcrumbs crumbs={crumbs} />
         <header className="mt-6 max-w-3xl">
           <h1 className="text-[2rem] font-[750] sm:text-5xl">{tool.h1}</h1>
           <p className="mt-4 text-lg text-tinta-2">{tool.lead}</p>
           <p className="mt-3 text-sm text-tinta-3">
-            Gratis y sin registro · Los datos se calculan en tu navegador · Actualizado el {formatDate(tool.updatedAt)}
+            Gratis y sin registro · Los datos se calculan en tu navegador · Actualizado el <time dateTime={tool.updatedAt}>{formatDate(tool.updatedAt)}</time>
           </p>
         </header>
       </div>
@@ -81,14 +58,8 @@ export function ToolPage({ tool, breadcrumb = [] }: { tool: ToolDef; breadcrumb?
 
       <div className="mx-auto mt-16 grid max-w-6xl gap-12 px-4 sm:px-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <div className="prosa">
-          {tool.explanation.map((s) => (
-            <section key={s.heading}>
-              <h2>{s.heading}</h2>
-              {s.body.map((p) => (
-                <p key={p}>{p}</p>
-              ))}
-            </section>
-          ))}
+          <ContentSections sections={tool.explanation} context={tool.slug} />
+          {tool.model && <ModelDeadlines model={tool.model} />}
           <section>
             <h2>{tool.example.title}</h2>
             <p className="text-sm text-tinta-3">Caso ficticio con fines ilustrativos.</p>
@@ -107,15 +78,17 @@ export function ToolPage({ tool, breadcrumb = [] }: { tool: ToolDef; breadcrumb?
               Todos los cálculos los hace un motor fiscal determinista y versionado: la misma entrada produce siempre el mismo resultado, aquí, en nuestra API y en tu asistente de IA. <Link href="/metodologia/">Así calculamos</Link>.
             </p>
           </section>
-          <section>
-            <h2>Preguntas frecuentes</h2>
-            {tool.faq.map((f) => (
-              <div key={f.q}>
-                <h3>{f.q}</h3>
-                <p>{f.a}</p>
-              </div>
-            ))}
-          </section>
+          {tool.faq.length > 0 && (
+            <section>
+              <h2>Preguntas frecuentes</h2>
+              {tool.faq.map((f) => (
+                <div key={f.q}>
+                  <h3>{f.q}</h3>
+                  <p>{f.sister ? <SisterText text={f.a} context={tool.slug} /> : f.a}</p>
+                </div>
+              ))}
+            </section>
+          )}
         </div>
         <aside className="space-y-6 lg:pt-8">
           <div className="rounded-lg border border-cuadra/30 bg-cuadra-claro p-5">

@@ -16,7 +16,7 @@ export const metadata: Metadata = {
 
 const QUESTIONS = [
   { q: "¿Cuánto estoy ganando?", a: "Tu beneficio real del mes y del año, con ingresos y gastos ya clasificados.", href: "/calculadora-autonomos/" },
-  { q: "¿Cuánto voy a pagar?", a: "El 303, el 130 y la renta estimados con los datos que ya tienes, no al final del trimestre.", href: "/calculadora-iva/" },
+  { q: "¿Cuánto voy a pagar?", a: "El 303, el 130 y la renta estimados con los datos que ya tienes, no al final del trimestre.", href: "/modelos/modelo-303/" },
   { q: "¿Cuánto debo apartar?", a: "La parte de tu cuenta que es de Hacienda, recalculada con cada factura.", href: "/cuanto-reservar-para-hacienda/" },
   { q: "¿Qué tengo pendiente?", a: "Tus plazos con fecha e importe, y en tu calendario con un clic. Los avisos automáticos llegan pronto.", href: "/calendario-fiscal/" },
   { q: "¿Puedo pagar menos legalmente?", a: "Gastos que se te escapan, cambio de tramo, autónomo o sociedad: con números, no con trucos.", href: "/autonomo-o-sociedad-limitada/" },

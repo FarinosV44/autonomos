@@ -3,6 +3,7 @@
  * del motor fiscal (`calculatorId`) + contenido editorial propio. Ninguna herramienta existe
  * sin cálculo real detrás.
  */
+import { calculateInvoice, calculateModelo303, calculateModelo390, calculateVat, checkModelo347, d, eur, getParams } from "@cuadra/tax-engine";
 
 export type FieldDef =
   | { name: string; label: string; type: "money"; help?: string; default: number; suffix?: string }
@@ -18,8 +19,38 @@ export interface Highlight {
   path: string;
   label: string;
   tone: Tone;
-  format?: "eur" | "pct" | "text" | "date";
+  format?: "eur" | "pct" | "text" | "date" | "yesno";
   primary?: boolean;
+}
+
+/** Tabla de contenido editorial (p. ej. tipos de IVA). Con `dataset` se publica también como schema.org/Dataset. */
+export interface ContentTable {
+  caption: string;
+  head: string[];
+  rows: string[][];
+  dataset?: { name: string; description: string };
+}
+
+export interface ContentSection {
+  heading: string;
+  body: string[];
+  /** Lista no ordenada tras los párrafos. */
+  bullets?: string[];
+  /** Pasos numerados (no se usa HowTo: Google lo retiró en 2023). */
+  steps?: string[];
+  table?: ContentTable;
+  /**
+   * Derivación contextual a European Commerce Compliance en una sola línea (SEO-STRATEGY §6.3):
+   * el nombre del despacho dentro del texto se convierte en el enlace.
+   */
+  sisterLine?: string;
+}
+
+/** Pregunta frecuente; con `sister`, el nombre del despacho hermano de la respuesta enlaza a su web. */
+export interface FaqItem {
+  q: string;
+  a: string;
+  sister?: boolean;
 }
 
 export interface ToolDef {
@@ -33,14 +64,16 @@ export interface ToolDef {
   lead: string;
   fields: FieldDef[];
   highlights: Highlight[];
-  /** Texto que interpreta el resultado (con {{ruta}} para insertar cifras). */
-  explanation: Array<{ heading: string; body: string[] }>;
+  /** Texto que interpreta el resultado. */
+  explanation: ContentSection[];
   example: { title: string; body: string[] };
   methodology: string[];
-  faq: Array<{ q: string; a: string }>;
+  faq: FaqItem[];
   related: string[];
   cta: { title: string; body: string; href: string; label: string };
   updatedAt: string;
+  /** Modelo de Hacienda: la página muestra sus próximos plazos desde el calendario del motor. */
+  model?: "130" | "303" | "390" | "347";
 }
 
 const YEAR_FIELD: FieldDef = {
@@ -85,6 +118,28 @@ const CTA_DIGITAL = {
   href: "/registro/",
   label: "Crear cuenta gratis",
 };
+
+/*
+ * Cifras de los textos: salen de los parámetros y del motor fiscal, nunca escritas a mano, para
+ * que el contenido cambie solo cuando cambie la norma.
+ */
+const P = getParams(2026);
+const IVA = P.iva;
+const WH = { general: P.irpf.professionalWithholdingRate, reduced: P.irpf.professionalWithholdingNewRate };
+const M347 = P.modelo347;
+const VAT_ADD = calculateVat({ amount: 1000, rate: 21, mode: "add" }).result;
+const VAT_WRONG = eur(d(VAT_ADD.total).times(100 - IVA.general).div(100));
+const VAT_REFORMA = calculateVat({ amount: 2420, rate: 21, mode: "remove" }).result;
+const INV_GENERAL = calculateInvoice({ amount: 1000, vatRate: 21, withholding: "professional" }).result;
+const INV_NEW = calculateInvoice({ amount: 1500, vatRate: 21, withholding: "professional_new" }).result;
+const M303_EX = calculateModelo303({ fiscalYear: 2026, quarter: 1, sales: [{ base: 9000, rate: 21 }], purchases: [{ base: 1500, rate: 21 }] }).result;
+const M390_EX = calculateModelo390({ fiscalYear: 2026, sales: [{ base: 42000, rate: 21 }], purchases: [{ base: 7500, rate: 21 }], quarterlyResults: [1800, 1650, 1400, 2395] }).result;
+const M347_EX = checkModelo347({ fiscalYear: 2026, operationType: "purchases", amountQ1: 600, amountQ2: 900, amountQ3: 750, amountQ4: 900 }).result;
+
+/** Número en formato español con separador de miles siempre (1.210, 3.005,06). */
+function n(v: number): string {
+  return new Intl.NumberFormat("es-ES", { useGrouping: "always", minimumFractionDigits: Number.isInteger(v) ? 0 : 2, maximumFractionDigits: 2 }).format(v);
+}
 
 export const TOOLS: ToolDef[] = [
   {
@@ -268,14 +323,222 @@ export const TOOLS: ToolDef[] = [
   },
   {
     slug: "calculadora-iva",
+    calculatorId: "vat",
+    category: "autonomos",
+    title: "Calculadora de IVA",
+    h1: "Calculadora de IVA",
+    metaTitle: "Calculadora de IVA 2026 para sumar o quitar el 21, 10 y 4 %",
+    metaDescription: "Calcula el IVA de cualquier importe: añade o quita el 21 %, 10 % o 4 % y obtén base, cuota y total al instante. Gratis y con los tipos vigentes en España.",
+    lead: "Escribe un importe y elige si quieres sumarle el IVA o quitárselo. Te damos la base imponible, la cuota de IVA y el total, redondeados a céntimos como en una factura.",
+    fields: [
+      { name: "amount", label: "Importe", type: "money", default: 1000, help: "Sin IVA si vas a sumarlo; con el IVA incluido si vas a quitarlo." },
+      {
+        name: "mode",
+        label: "Qué quieres hacer",
+        type: "select",
+        default: "add",
+        options: [
+          { value: "add", label: "Sumar el IVA (el importe no lo lleva)" },
+          { value: "remove", label: "Quitar el IVA (el importe ya lo incluye)" },
+        ],
+      },
+      {
+        name: "rate",
+        label: "Tipo de IVA",
+        type: "select",
+        default: IVA.general,
+        options: [
+          { value: IVA.general, label: `${IVA.general} % (general)` },
+          { value: IVA.reduced, label: `${IVA.reduced} % (reducido)` },
+          { value: IVA.superReduced, label: `${IVA.superReduced} % (superreducido)` },
+        ],
+      },
+    ],
+    highlights: [
+      { path: "vatAmount", label: "Cuota de IVA", tone: "hacienda", primary: true },
+      { path: "base", label: "Base imponible (sin IVA)", tone: "neutral" },
+      { path: "total", label: "Total con IVA", tone: "neutral" },
+    ],
+    explanation: [
+      {
+        heading: "Cómo sumar el IVA a un precio",
+        body: [
+          `Multiplica la base por el tipo y divide entre 100: 1.000 € al ${IVA.general} % llevan ${n(VAT_ADD.vatAmount)} € de IVA, y el total es ${n(VAT_ADD.total)} €. Atajo: multiplica la base por 1,${IVA.general}.`,
+          "La cuota se redondea a céntimos. En una factura con varias líneas, lo correcto es calcular el IVA sobre la base total de cada tipo, no línea a línea.",
+        ],
+      },
+      {
+        heading: "Cómo quitar el IVA a un precio",
+        body: [
+          `Divide el total entre 1,${IVA.general} (o 1,${IVA.reduced} o 1,0${IVA.superReduced} según el tipo). Así, ${n(VAT_ADD.total)} € con IVA incluido son ${n(VAT_ADD.base)} € de base y ${n(VAT_ADD.vatAmount)} € de IVA.`,
+          `Un error frecuente es restar el ${IVA.general} % al total: ${n(VAT_ADD.total)} € − ${IVA.general} % da ${n(VAT_WRONG)} €, no ${n(VAT_ADD.base)} €. El IVA se calcula sobre la base, por eso hay que dividir.`,
+        ],
+      },
+      {
+        heading: "Tipos de IVA en España",
+        body: [
+          "La Ley 37/1992 fija tres tipos. El general se aplica a todo lo que no tenga un tipo reducido expresamente previsto en los artículos 91.Uno y 91.Dos.",
+        ],
+        table: {
+          caption: "Tipos de IVA vigentes (península y Baleares)",
+          head: ["Tipo", "Porcentaje", "Ejemplos habituales", "Norma"],
+          rows: [
+            ["General", `${IVA.general} %`, "La mayoría de bienes y servicios: servicios profesionales, ropa, electrónica, reparaciones…", "Art. 90 LIVA"],
+            ["Reducido", `${IVA.reduced} %`, "Hostelería y restauración, transporte de viajeros, alimentos que no tienen el superreducido, entregas de viviendas, gafas graduadas", "Art. 91.Uno LIVA"],
+            ["Superreducido", `${IVA.superReduced} %`, "Pan común, leche, huevos, frutas, verduras, hortalizas, legumbres, libros y periódicos, medicamentos de uso humano", "Art. 91.Dos LIVA"],
+          ],
+          dataset: {
+            name: "Tipos de IVA vigentes en España",
+            description: "Tipos general, reducido y superreducido del Impuesto sobre el Valor Añadido (Ley 37/1992, arts. 90 y 91), con ejemplos de aplicación.",
+          },
+        },
+        sisterLine: "Para los tipos de IVA de otros países de la UE y las ventas a consumidores de otros países, consulta European Commerce Compliance, el despacho de nuestro grupo especializado en comercio electrónico internacional.",
+        bullets: [
+          "Canarias no aplica IVA sino IGIC, y Ceuta y Melilla aplican IPSI, con tipos propios.",
+          "Algunas operaciones están exentas (art. 20 LIVA): servicios sanitarios, enseñanza reglada, seguros y la mayoría de operaciones financieras, entre otras.",
+        ],
+      },
+    ],
+    example: {
+      title: "Ejemplo: presupuesto de una reforma con IVA incluido",
+      body: [
+        `Ana recibe un presupuesto de ${n(VAT_REFORMA.total)} € con IVA incluido al ${IVA.general} %. Para saber la base divide ${n(VAT_REFORMA.total)} entre 1,${IVA.general}: ${n(VAT_REFORMA.base)} € de base y ${n(VAT_REFORMA.vatAmount)} € de IVA.`,
+        `Si Ana es autónoma y la obra es para su local, esos ${n(VAT_REFORMA.vatAmount)} € son IVA soportado que podrá deducirse en su modelo 303.`,
+      ],
+    },
+    methodology: [
+      "Tipos: art. 90 (general) y art. 91 (reducido y superreducido) de la Ley 37/1992 del IVA, según los parámetros fiscales del ejercicio.",
+      "Al sumar: cuota = base × tipo, redondeada a céntimos. Al quitar: base = total ÷ (1 + tipo), redondeada a céntimos, y cuota = base × tipo, redondeada. Si por el redondeo base + cuota no suman exactamente el total, la calculadora lo avisa.",
+    ],
+    faq: [
+      { q: "¿Cómo se calcula el IVA de un importe?", a: `Multiplica el importe sin IVA por el tipo (${IVA.general}, ${IVA.reduced} o ${IVA.superReduced}) y divide entre 100. Para obtener el total, suma esa cuota a la base.` },
+      { q: "¿Cómo quito el IVA a un precio?", a: `Divide el precio con IVA entre 1,${IVA.general} si el tipo es el general. El resultado es la base imponible, y el IVA es esa base por el tipo.` },
+      { q: "¿Qué lleva IVA reducido?", a: `El ${IVA.reduced} % se aplica, entre otros, a la hostelería y la restauración, al transporte de viajeros y a los alimentos que no tienen el ${IVA.superReduced} %. El ${IVA.superReduced} % es para alimentos básicos como el pan, la leche o la fruta, libros, periódicos y medicamentos de uso humano.` },
+      { q: "¿Y el IVA trimestral que pago a Hacienda?", a: "Eso es el modelo 303: el IVA que cobras en tus facturas menos el IVA deducible de tus gastos del trimestre. Tienes un simulador en la página del modelo 303." },
+    ],
+    related: ["calculadora-factura", "modelo-303", "calculadora-autonomos"],
+    cta: CTA_DIGITAL,
+    updatedAt: UPDATED,
+  },
+  {
+    slug: "calculadora-factura",
+    calculatorId: "invoice",
+    category: "autonomos",
+    title: "Calculadora de factura con IVA e IRPF",
+    h1: "Calculadora de factura con IVA e IRPF",
+    metaTitle: "Calculadora de factura con IVA e IRPF para autónomos",
+    metaDescription: `Calcula tu factura de autónomo: base, IVA, retención de IRPF del ${WH.general} % o del ${WH.reduced} % y líquido a cobrar. También al revés, desde lo que quieres cobrar.`,
+    lead: "Indica la base imponible o lo que quieres cobrar, el tipo de IVA y si tu cliente te retiene IRPF. Te mostramos cada línea de la factura y el importe que recibirás.",
+    fields: [
+      {
+        name: "amountType",
+        label: "Parto de",
+        type: "select",
+        default: "base",
+        options: [
+          { value: "base", label: "La base imponible (precio sin impuestos)" },
+          { value: "net", label: "Lo que quiero cobrar (líquido)" },
+        ],
+      },
+      { name: "amount", label: "Importe", type: "money", default: 1000 },
+      {
+        name: "vatRate",
+        label: "IVA",
+        type: "select",
+        default: IVA.general,
+        options: [
+          { value: IVA.general, label: `${IVA.general} % (general)` },
+          { value: IVA.reduced, label: `${IVA.reduced} % (reducido)` },
+          { value: IVA.superReduced, label: `${IVA.superReduced} % (superreducido)` },
+          { value: 0, label: "Exenta o sin IVA" },
+        ],
+      },
+      {
+        name: "withholding",
+        label: "Retención de IRPF",
+        type: "select",
+        default: "professional",
+        help: "Solo si eres profesional y facturas a una empresa o a otro autónomo. A particulares no se retiene.",
+        options: [
+          { value: "professional", label: `${WH.general} % (profesionales, tipo general)` },
+          { value: "professional_new", label: `${WH.reduced} % (inicio de actividad, tres primeros años)` },
+          { value: "none", label: "Sin retención" },
+        ],
+      },
+    ],
+    highlights: [
+      { path: "amountToReceive", label: "Líquido a cobrar", tone: "tuyo", primary: true },
+      { path: "base", label: "Base imponible", tone: "neutral" },
+      { path: "vatAmount", label: "IVA (lo ingresas en el 303)", tone: "hacienda" },
+      { path: "withholdingAmount", label: "Retención de IRPF (la ingresa tu cliente)", tone: "hacienda" },
+      { path: "invoiceTotal", label: "Total de la factura", tone: "neutral" },
+    ],
+    explanation: [
+      {
+        heading: "Cómo se calcula una factura con IVA y retención",
+        body: [
+          "La base imponible es el precio de tu trabajo sin impuestos. Sobre ella se calculan dos cosas por separado: el IVA, que se suma, y la retención de IRPF, que se resta.",
+          `Con 1.000 € de base, IVA del ${IVA.general} % y retención del ${WH.general} %: total de la factura ${n(INV_GENERAL.invoiceTotal)} € y líquido a cobrar ${n(INV_GENERAL.amountToReceive)} €. Tu cliente ingresa los ${n(INV_GENERAL.withholdingAmount)} € de retención en Hacienda a cuenta de tu renta.`,
+        ],
+        steps: [
+          "Base imponible: el precio sin impuestos.",
+          "IVA: base × tipo de IVA.",
+          "Total de la factura: base + IVA.",
+          "Retención: base × tipo de retención (nunca sobre el total con IVA).",
+          "Líquido a cobrar: total de la factura − retención.",
+        ],
+      },
+      {
+        heading: "¿Cuándo se aplica retención de IRPF?",
+        body: [
+          `Cuando eres profesional (actividades de la sección segunda de las tarifas del IAE: diseño, consultoría, abogacía, informática…) y tu cliente es una empresa o un autónomo. El tipo general es del ${WH.general} %. Puedes aplicar el ${WH.reduced} % «en el período impositivo de inicio de actividades y en los dos siguientes, siempre y cuando no hubieran ejercido actividad profesional alguna en el año anterior» a la fecha de inicio, comunicándoselo por escrito a tu cliente (art. 95.1 del Reglamento del IRPF, que desarrolla el art. 101.5.a de la Ley).`,
+          "Si facturas a particulares o tu actividad es empresarial (comercio, hostelería, oficios que no son profesionales), la factura no lleva retención.",
+        ],
+      },
+      {
+        heading: "Qué debe incluir la factura",
+        body: ["El Reglamento de facturación (Real Decreto 1619/2012, art. 6) exige, entre otros datos:"],
+        bullets: [
+          "Número y, en su caso, serie, y fecha de expedición.",
+          "Nombre y apellidos o razón social, NIF y domicilio tuyos y de tu cliente.",
+          "Descripción de la operación, base imponible, tipo de IVA y cuota.",
+          "Si está exenta, la referencia al artículo de la Ley del IVA que lo justifica.",
+        ],
+      },
+    ],
+    example: {
+      title: "Ejemplo: diseñador que empieza su actividad",
+      body: [
+        `Carlos se dio de alta este año y diseña una web para una agencia por 1.500 € de base. Aplica el ${WH.reduced} % de retención por inicio de actividad.`,
+        `Su factura: ${n(INV_NEW.base)} € de base, ${n(INV_NEW.vatAmount)} € de IVA (${IVA.general} %), total ${n(INV_NEW.invoiceTotal)} €, retención de ${n(INV_NEW.withholdingAmount)} € y líquido a cobrar ${n(INV_NEW.amountToReceive)} €.`,
+      ],
+    },
+    methodology: [
+      "IVA: base imponible (art. 78 LIVA) por el tipo vigente (arts. 90 y 91 LIVA).",
+      `Retención: art. 101.5.a) de la Ley del IRPF y art. 95.1 de su Reglamento, ${WH.general} % con carácter general y ${WH.reduced} % en el periodo de inicio y los dos siguientes, sobre la base imponible.`,
+      "Cada cuota se redondea a céntimos. Si partes del líquido, la base se obtiene dividiendo entre (1 + IVA − retención) y puede haber un céntimo de diferencia por redondeo.",
+    ],
+    faq: [
+      { q: "¿La retención se calcula sobre el total con IVA?", a: "No. La retención de IRPF se calcula siempre sobre la base imponible, sin IVA." },
+      { q: "¿Tengo que poner retención si facturo a un particular?", a: "No. Los particulares no están obligados a retener, así que la factura va sin retención." },
+      { q: "¿Qué hago con el IVA que cobro?", a: "No es tuyo: lo declaras e ingresas cada trimestre en el modelo 303, restando el IVA deducible de tus gastos." },
+      { q: "¿Y si casi todos mis clientes me retienen?", a: "Si en el año anterior al menos el 70 % de tus ingresos tuvieron retención, no tienes que presentar el modelo 130." },
+    ],
+    related: ["calculadora-iva", "modelo-303", "modelo-130", "calculadora-autonomos"],
+    cta: CTA_DIGITAL,
+    updatedAt: UPDATED,
+  },
+  {
+    slug: "modelo-303",
     calculatorId: "modelo-303",
     category: "autonomos",
-    title: "Calculadora de IVA trimestral",
-    h1: "Calculadora de IVA trimestral (modelo 303)",
-    metaTitle: "Calculadora IVA trimestral: simulador del modelo 303",
+    title: "Simulador del modelo 303",
+    h1: "Modelo 303: simulador del IVA trimestral",
+    metaTitle: "Modelo 303: qué es, plazos y simulador del IVA trimestral",
     metaDescription:
-      "Calcula el IVA que tienes que pagar este trimestre: IVA repercutido por tipos, IVA soportado deducible, compensaciones y plazo. Simulador del modelo 303 gratis.",
+      "Calcula tu modelo 303: IVA repercutido por tipos, IVA soportado deducible, compensaciones y resultado. Plazos de cada trimestre, quién lo presenta y casos.",
     lead: "Añade las bases imponibles de tus facturas emitidas y de tus gastos con IVA. Te decimos si el 303 sale a ingresar, a compensar o a devolver.",
+    model: "303",
     fields: [
       { name: "sales", label: "Facturas emitidas (bases por tipo)", type: "vatLines", default: [{ base: 9000, rate: 21 }] },
       { name: "purchases", label: "Gastos con IVA deducible (bases por tipo)", type: "vatLines", default: [{ base: 1500, rate: 21 }] },
@@ -293,29 +556,59 @@ export const TOOLS: ToolDef[] = [
     ],
     explanation: [
       {
-        heading: "El IVA no es un coste, pero tampoco es tuyo",
+        heading: "Qué es el modelo 303",
         body: [
-          "Cuando facturas 1.000 € + 21 % de IVA, cobras 1.210 €, pero 210 € son de Hacienda. A cambio, puedes restar el IVA que pagas en tus gastos de la actividad. El 303 es esa resta.",
-          "Si en un trimestre gastas más de lo que facturas, el resultado sale negativo y se compensa en los siguientes. Solo en el último trimestre del año puedes pedir que te lo devuelvan.",
+          "El modelo 303 es la autoliquidación del IVA. Cada trimestre declaras el IVA que has cobrado en tus facturas (IVA repercutido o devengado) y restas el IVA deducible que has pagado en los gastos de tu actividad (IVA soportado). La diferencia es lo que ingresas o, si sale negativa, lo que compensas más adelante.",
+          `Cuando facturas 1.000 € + ${IVA.general} % de IVA, cobras ${n(VAT_ADD.total)} €, pero ${n(VAT_ADD.vatAmount)} € son de Hacienda. El IVA no es un coste ni un ingreso tuyo: solo pasa por tu cuenta.`,
+        ],
+      },
+      {
+        heading: "Quién tiene que presentarlo",
+        body: [
+          "Todos los autónomos y sociedades que realizan operaciones sujetas a IVA, aunque en el trimestre no hayan facturado nada (se presenta sin actividad).",
+        ],
+        bullets: [
+          "No lo presentan quienes solo hacen operaciones exentas sin derecho a deducción, como muchos servicios sanitarios o la enseñanza reglada.",
+          "Las grandes empresas, las inscritas en el REDEME y los grupos de IVA lo presentan cada mes en lugar de cada trimestre.",
+          "Quien tributa en recargo de equivalencia (comercio minorista) no presenta 303 por esas ventas: el recargo se lo cobra su proveedor.",
+        ],
+      },
+      {
+        heading: "Cómo se calcula, paso a paso",
+        body: ["El simulador sigue el mismo orden que el formulario de la Agencia Tributaria:"],
+        steps: [
+          "Suma las bases imponibles de tus facturas emitidas en el trimestre, separadas por tipo de IVA, y calcula la cuota de cada tipo.",
+          "Suma el IVA deducible de tus facturas recibidas: gastos corrientes y, aparte, bienes de inversión.",
+          "Resta: IVA devengado menos IVA deducible. Es el resultado del régimen general.",
+          "Si sale positivo y tienes cuotas pendientes de compensar de trimestres anteriores, puedes aplicarlas.",
+          "El resultado final sale a ingresar, a compensar o, solo en el último periodo del año, a devolver.",
+        ],
+      },
+      {
+        heading: "Qué pasa si sale negativo",
+        body: [
+          "Si en un trimestre has soportado más IVA del que has repercutido, el 303 sale a compensar: ese saldo se resta en los trimestres siguientes. En el cuarto trimestre puedes elegir entre seguir compensando el año siguiente o pedir la devolución.",
+          "El cuarto trimestre se presenta junto con el resumen anual, el modelo 390, salvo que estés exonerado de él.",
         ],
       },
     ],
     example: {
       title: "Ejemplo: consultor en el primer trimestre",
       body: [
-        "Javier factura 9.000 € de base en el 1T (1.890 € de IVA) y compra un software y material por 1.500 € de base (315 € de IVA). Su 303 sale a ingresar 1.575 €, con plazo hasta el 20 de abril.",
+        `Javier factura 9.000 € de base en el 1T (${n(M303_EX.totalOutputVat)} € de IVA) y compra un software y material por 1.500 € de base (${n(M303_EX.totalInputVat)} € de IVA). Su 303 sale a ingresar ${n(M303_EX.finalResult)} €.`,
       ],
     },
     methodology: [
-      "Arts. 90-92 y 99 LIVA. Tipos: 21 %, 10 % y 4 %. Plazos: art. 71 del Reglamento del IVA (días 1-20 del mes siguiente; 4T hasta el 30 de enero).",
+      `Arts. 90-92 y 99 LIVA. Tipos: ${IVA.general} %, ${IVA.reduced} % y ${IVA.superReduced} %. Plazos: art. 71 del Reglamento del IVA (días 1 a 20 del mes siguiente al trimestre; el cuarto trimestre, hasta el 30 de enero).`,
       "El calendario traslada el vencimiento al siguiente día hábil si cae en sábado, domingo o festivo nacional.",
     ],
     faq: [
       { q: "¿Qué pasa si no presento el 303 a tiempo?", a: "Si lo presentas tarde sin requerimiento, pagas un recargo del 1 % más un 1 % adicional por cada mes completo de retraso (hasta el 15 %, y después intereses). Con requerimiento de Hacienda, puede haber sanción." },
       { q: "¿Tengo que presentarlo aunque no haya facturado?", a: "Sí, si estás dado de alta en IVA. Se presenta sin actividad (resultado cero)." },
       { q: "¿Puedo deducir el IVA de la gasolina o el móvil?", a: "Solo la parte afecta a la actividad. Para vehículos, Hacienda presume un 50 % de afectación salvo excepciones." },
+      { q: "¿Qué pasa si vendo a clientes de otros países de la UE?", a: "Los servicios a empresas de otros países de la UE van sin IVA español y se informan en el modelo 349. Si vendes productos a consumidores de otros países por encima del umbral europeo, el IVA se liquida en el país de destino (régimen OSS): ese caso lo lleva European Commerce Compliance, el despacho de nuestro grupo.", sister: true },
     ],
-    related: ["modelo-130", "calculadora-autonomos", "calendario-fiscal"],
+    related: ["calculadora-iva", "modelo-390", "modelo-130", "calculadora-factura"],
     cta: CTA_DIGITAL,
     updatedAt: UPDATED,
   },
@@ -367,7 +660,165 @@ export const TOOLS: ToolDef[] = [
       { q: "¿Qué pasa si el resultado es negativo?", a: "Se presenta con resultado cero y el importe negativo puede restarse en los trimestres siguientes del mismo año (casilla 15)." },
       { q: "¿Cambia el 130 en 2027?", a: "El RDL 43/2026 prevé reducir el porcentaje al 19 % para quienes facturaron menos de 250.000 € y crear un método opcional de tipo medio. Está pendiente de convalidación: lo aplicaremos cuando sea definitivo." },
     ],
-    related: ["calculadora-iva", "calculadora-autonomos", "calendario-fiscal"],
+    related: ["modelo-303", "calculadora-autonomos", "cuanto-reservar-para-hacienda"],
+    cta: CTA_DIGITAL,
+    updatedAt: UPDATED,
+    model: "130",
+  },
+  {
+    slug: "modelo-390",
+    calculatorId: "modelo-390",
+    category: "autonomos",
+    title: "Calculadora del modelo 390",
+    h1: "Modelo 390: resumen anual del IVA con calculadora",
+    metaTitle: "Modelo 390: resumen anual del IVA, plazo y calculadora",
+    metaDescription: "Qué es el modelo 390, quién está exonerado y su plazo. Calcula el resumen anual del IVA con las bases del año y comprueba que cuadra con tus 303.",
+    lead: "Suma las bases de tus facturas emitidas y recibidas de todo el año, por tipo de IVA. Te damos las cifras del resumen anual y el plazo para presentarlo.",
+    model: "390",
+    fields: [
+      { name: "sales", label: "Facturas emitidas del año (bases por tipo)", type: "vatLines", default: [{ base: 42000, rate: 21 }], help: "La suma de las bases de tus cuatro 303 del año." },
+      { name: "purchases", label: "Gastos del año con IVA deducible (bases por tipo)", type: "vatLines", default: [{ base: 7500, rate: 21 }] },
+      { name: "investmentVat", label: "IVA de bienes de inversión del año (cuota)", type: "money", default: 0 },
+      { name: "previousCompensation", label: "IVA a compensar de años anteriores aplicado", type: "money", default: 0 },
+      YEAR_FIELD,
+    ],
+    highlights: [
+      { path: "finalResult", label: "Resultado de las liquidaciones del año", tone: "hacienda", primary: true },
+      { path: "totalOutputVat", label: "IVA devengado del año", tone: "neutral" },
+      { path: "totalInputVat", label: "IVA deducible del año", tone: "tuyo" },
+      { path: "dueDate", label: "Último día para presentar", tone: "neutral", format: "date" },
+    ],
+    explanation: [
+      {
+        heading: "Qué es el modelo 390",
+        body: [
+          "El 390 es la declaración resumen anual del IVA. Recoge en un solo documento lo que has declarado en los cuatro modelos 303 del año: bases y cuotas por tipo, IVA deducible y resultado.",
+          "Es informativo: con el 390 no se paga ni se devuelve nada. Si el último trimestre sale a ingresar, se paga en el 303 del cuarto trimestre, que se presenta en el mismo plazo.",
+        ],
+      },
+      {
+        heading: "Quién está obligado y quién está exonerado",
+        body: ["Lo presenta, con carácter general, quien presenta el 303. No tienen que presentarlo:"],
+        bullets: [
+          "Quienes tienen periodo de liquidación trimestral, tributan solo en territorio común y realizan actividades en régimen simplificado del IVA y/o de arrendamiento de bienes inmuebles urbanos (Orden EHA/3111/2009). A cambio, rellenan el apartado de información anual del 303 del cuarto trimestre.",
+          "Quienes llevan los libros registro del IVA a través de la Sede electrónica de la AEAT (SII).",
+        ],
+      },
+      {
+        heading: "Cómo comprobar que cuadra con tus 303",
+        body: [
+          "La suma de los resultados de tus cuatro 303 (antes de compensaciones) debe coincidir con el resultado anual del 390. Si no cuadra, lo habitual es que falte una factura en algún trimestre o que haya que presentar una autoliquidación rectificativa.",
+          "Nuestra API y el servidor MCP aceptan además los resultados de cada 303 y te dicen la diferencia exacta.",
+        ],
+      },
+    ],
+    example: {
+      title: "Ejemplo: diseñadora con cuatro trimestres a ingresar",
+      body: [
+        `Elena facturó 42.000 € de base al ${IVA.general} % y tuvo 7.500 € de gastos con IVA deducible. Su 390 recoge ${n(M390_EX.totalOutputVat)} € de IVA devengado, ${n(M390_EX.totalInputVat)} € deducibles y un resultado anual de ${n(M390_EX.generalRegimeResult)} €, que coincide con la suma de sus cuatro 303.`,
+      ],
+    },
+    methodology: [
+      "Art. 164.Uno.6.º de la Ley 37/1992 (obligación de presentar declaración resumen anual) y art. 71.7 del Reglamento del IVA (RD 1624/1992).",
+      "Plazo: del 1 al 30 de enero del año siguiente, con traslado al siguiente día hábil si el 30 cae en sábado, domingo o festivo nacional (calendario fiscal del motor).",
+    ],
+    faq: [
+      { q: "¿Cuándo se presenta el modelo 390?", a: "Del 1 al 30 de enero del año siguiente, en el mismo plazo que el 303 del cuarto trimestre. Si el 30 de enero es inhábil, el plazo pasa al siguiente día hábil." },
+      { q: "¿Se paga algo con el 390?", a: "No. Es una declaración informativa. El pago o la devolución del último trimestre se hacen con el 303 del cuarto trimestre." },
+      { q: "¿Qué pasa si no presento el 390?", a: "Es una declaración obligatoria para quien no está exonerado. Presentarla fuera de plazo sin requerimiento tiene una sanción reducida; con requerimiento, mayor." },
+      { q: "¿Desaparece el 390 en 2027?", a: "El RDL 43/2026 crea un régimen de declaración anual del IVA para pequeños empresarios personas físicas desde 2027. Está pendiente de convalidación y no afecta al 390 del ejercicio 2026, que se presenta en enero de 2027." },
+    ],
+    related: ["modelo-303", "modelo-347", "calculadora-iva"],
+    cta: CTA_DIGITAL,
+    updatedAt: UPDATED,
+  },
+  {
+    slug: "modelo-347",
+    calculatorId: "modelo-347",
+    category: "autonomos",
+    title: "Comprobador del modelo 347",
+    h1: "Modelo 347: comprueba si tienes que declarar a un cliente o proveedor",
+    metaTitle: "Modelo 347: quién lo presenta, plazo y comprobador",
+    metaDescription: `Comprueba si un cliente o proveedor va en el modelo 347: umbral de ${n(M347.threshold)} € con IVA, clave A o B, cobros en efectivo, exclusiones y plazo de febrero.`,
+    lead: `Indica lo que has facturado o comprado a un mismo cliente o proveedor en cada trimestre, IVA incluido. Te decimos si supera los ${n(M347.threshold)} € del año y cómo se declara.`,
+    model: "347",
+    fields: [
+      {
+        name: "operationType",
+        label: "Este tercero es",
+        type: "select",
+        default: "sales",
+        options: [
+          { value: "sales", label: "Un cliente (ventas, clave B)" },
+          { value: "purchases", label: "Un proveedor (compras, clave A)" },
+        ],
+      },
+      { name: "amountQ1", label: "Primer trimestre (IVA incluido)", type: "money", default: 900 },
+      { name: "amountQ2", label: "Segundo trimestre (IVA incluido)", type: "money", default: 1200 },
+      { name: "amountQ3", label: "Tercer trimestre (IVA incluido)", type: "money", default: 600 },
+      { name: "amountQ4", label: "Cuarto trimestre (IVA incluido)", type: "money", default: 1000 },
+      { name: "withholdingApplied", label: "Estas facturas llevan retención de IRPF", type: "boolean", default: false, help: "Por ejemplo, facturas de un profesional a una empresa: ya se declaran en el modelo 190." },
+      { name: "cashReceived", label: "Cobrado en efectivo de este cliente en el año", type: "money", default: 0 },
+      YEAR_FIELD,
+    ],
+    highlights: [
+      { path: "mustDeclare", label: "¿Hay que incluirlo en el 347?", tone: "hacienda", format: "yesno", primary: true },
+      { path: "decision", label: "Motivo", tone: "neutral", format: "text" },
+      { path: "annualAmount", label: "Total del año con este tercero", tone: "neutral" },
+      { path: "key", label: "Clave", tone: "neutral", format: "text" },
+      { path: "dueDate", label: "Último día para presentar", tone: "neutral", format: "date" },
+    ],
+    explanation: [
+      {
+        heading: "Qué es el modelo 347",
+        body: [
+          `El 347 es la declaración anual de operaciones con terceras personas. Informa a Hacienda de los clientes y proveedores con los que, en conjunto, has superado ${n(M347.threshold)} € en el año, IVA incluido. Hacienda cruza tu declaración con la de la otra parte para detectar facturas que no cuadran.`,
+          "Es informativa: no se paga nada. Se declara el total anual de cada tercero desglosado por trimestres.",
+        ],
+      },
+      {
+        heading: "Quién lo presenta y quién no",
+        body: ["Lo presentan autónomos, profesionales y empresas que hayan tenido operaciones por encima del umbral con al menos un tercero. No están obligados:"],
+        bullets: [
+          "Quienes llevan los libros registro del IVA por el SII.",
+          "Quienes no han superado el umbral con ningún cliente ni proveedor.",
+          "Quienes tributan en estimación objetiva (módulos) y a la vez en el régimen simplificado o de recargo de equivalencia del IVA, por esas actividades. Ojo: los acogidos al régimen simplificado sí deben declarar las compras de bienes y servicios que anotan en el libro registro de facturas recibidas (art. 32.b del RD 1065/2007 y art. 40.1 del Reglamento del IVA).",
+          "Quienes no tienen en España la sede de su actividad ni un establecimiento permanente.",
+        ],
+      },
+      {
+        heading: "Qué operaciones no se incluyen",
+        body: ["El comprobador ya excluye las operaciones con retención. Tampoco se declaran, entre otras:"],
+        bullets: [
+          "Las operaciones con retención de IRPF, que ya se informan en el modelo 190 o en el 180.",
+          "Las entregas y adquisiciones intracomunitarias, que van en el modelo 349, y las importaciones y exportaciones.",
+          "Las operaciones por las que no se tiene que expedir factura y las realizadas al margen de la actividad.",
+        ],
+      },
+      {
+        heading: "Cobros en efectivo",
+        body: [
+          `Si has cobrado de un mismo cliente más de ${n(M347.cashThreshold)} € en efectivo en el año, ese importe se declara también en el 347, aparte del total de operaciones.`,
+        ],
+      },
+    ],
+    example: {
+      title: "Ejemplo: proveedor de material de oficina",
+      body: [
+        `Roberto compra material a la misma papelería durante todo el año: 600, 900, 750 y 900 € con IVA en cada trimestre. En total, ${n(M347_EX.annualAmount)} €. ${M347_EX.mustDeclare ? "Supera el umbral, así que la incluye en su 347 con la clave A." : "No supera el umbral, así que no la incluye."}`,
+      ],
+    },
+    methodology: [
+      `Arts. 31 a 35 del Reglamento general aprobado por el Real Decreto 1065/2007: umbral de ${n(M347.threshold)} € por persona o entidad y año, con el IVA incluido, y cobros en metálico de más de ${n(M347.cashThreshold)} €.`,
+      "Plazo: durante el mes de febrero del año siguiente; si el último día es inhábil, pasa al siguiente día hábil (calendario fiscal del motor).",
+    ],
+    faq: [
+      { q: "¿Cuándo se presenta el modelo 347?", a: "Durante el mes de febrero del año siguiente al de las operaciones. Si el último día de febrero es inhábil, el plazo se amplía al siguiente día hábil." },
+      { q: "¿El umbral es con IVA o sin IVA?", a: `Con IVA. Se suma todo lo facturado o comprado a la misma persona o empresa en el año y se compara con ${n(M347.threshold)} €.` },
+      { q: "¿Tengo que incluir a un cliente que me retiene IRPF?", a: "No. Las operaciones con retención ya se declaran en otros modelos, así que se excluyen del 347." },
+      { q: "¿Qué es la clave A y la clave B?", a: "La clave A corresponde a las compras y gastos (adquisiciones de bienes y servicios) y la clave B a las ventas e ingresos (entregas de bienes y prestaciones de servicios)." },
+    ],
+    related: ["modelo-390", "modelo-303", "calculadora-factura"],
     cta: CTA_DIGITAL,
     updatedAt: UPDATED,
   },
@@ -626,14 +1077,16 @@ export const TOOLS: ToolDef[] = [
   },
 ];
 
-/** Herramientas que viven bajo otra sección (p. ej. /modelos/). */
-const PATH_OVERRIDES: Record<string, string> = { "modelo-130": "/modelos/modelo-130/" };
-
+/** Las herramientas con `model` viven bajo /modelos/ (p. ej. /modelos/modelo-303/); el resto, en la raíz. */
 export function toolPath(slug: string): string {
-  return PATH_OVERRIDES[slug] ?? `/${slug}/`;
+  const tool = getTool(slug);
+  return tool?.model ? `/modelos/${slug}/` : `/${slug}/`;
 }
 
-export const ROOT_TOOLS = () => TOOLS.filter((t) => !PATH_OVERRIDES[t.slug]);
+export const ROOT_TOOLS = () => TOOLS.filter((t) => !t.model);
+
+/** Páginas de modelos de Hacienda, en orden de número de modelo. */
+export const MODEL_TOOLS = () => TOOLS.filter((t) => t.model).sort((a, b) => Number(a.model) - Number(b.model));
 
 export function getTool(slug: string) {
   return TOOLS.find((t) => t.slug === slug);

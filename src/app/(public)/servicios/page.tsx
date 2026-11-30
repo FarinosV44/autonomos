@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import Link from "next/link";
+import { GUIDES, guidePath } from "@/content/guides";
 import { SERVICES } from "@/content/services";
 import { SisterReferral } from "@/components/content/SisterReferral";
 import { formatEur } from "@/lib/format";
@@ -30,6 +32,11 @@ export default function Page() {
             </ul>
             <p className="mt-4 text-sm font-medium">Necesitarás</p>
             <p className="text-sm text-tinta-2">{s.documents.join(", ")}.</p>
+            {GUIDES.filter((g) => g.serviceId === s.id).map((g) => (
+              <Link key={g.slug} href={guidePath(g.slug)} className="mt-4 text-sm font-medium text-cuadra underline underline-offset-4">
+                Guía: {g.h1.toLowerCase()}
+              </Link>
+            ))}
             <p className="mt-auto pt-5 font-semibold">{s.price ? `${formatEur(s.price)} + IVA` : "Presupuesto cerrado antes de empezar"}</p>
           </li>
         ))}

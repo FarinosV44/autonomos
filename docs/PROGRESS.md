@@ -32,6 +32,17 @@ Documento vivo para retomar el trabajo tras una interrupción. Encargo completo 
 - Factura PRAETORIA TECNOLÓGICA SL (datos legales a tomar de la cuenta de Stripe).
 - Pendiente del usuario: autorizar el conector de Stripe (o ejecutar scripts/stripe-setup.mjs con una clave live), crear el proyecto Supabase (bloqueado por permisos), hacer privado el repo para poder subir a main.
 
+## Quick wins SEO (2026-11-30, integrados en main tras revisión independiente; motor 0.2.1)
+
+- Motor 0.2.0 (parámetros 2025.1.2 / 2026.1.1): `calculateVat`, `calculateInvoice`, `calculateModelo390`, `checkModelo347` (umbral del 347 en parámetros). Disponibles en web, API y MCP.
+- `/calculadora-iva/` es ya la calculadora simple (sumar/quitar 21/10/4 %); el simulador trimestral está en `/modelos/modelo-303/`.
+- Nuevas: `/modelos/` (hub), `/modelos/modelo-390/`, `/modelos/modelo-347/`, `/calculadora-factura/`, guías `/alta-autonomo/` y `/baja-autonomo/` (servicio «contratación próximamente»). Plazos desde el calendario del motor (revalidación diaria).
+- Catálogo único `src/content/catalog.ts` → sitemap, `/llms.txt`, `/llms-full.txt` y Markdown por ruta (solo `<ruta>.md`, sin negociación por Accept).
+- `robots.txt` como ruta de texto con Content-Signal (search=yes, ai-input=yes, ai-train=no) para buscadores y bots de IA; staging sigue cerrado.
+- MCP server card en `/.well-known/mcp/server-card.json`, enlazada desde `/mcp/` y `/developers/`.
+- Datos estructurados: WebApplication, FAQPage, BreadcrumbList, Dataset (tipos de IVA, calendario), Article (guías), CollectionPage (/modelos/).
+- Pendiente de decisión del titular: bloquear o no bots solo de entrenamiento (GPTBot, Google-Extended, CCBot, Applebot-Extended); hoy solo reciben la señal ai-train=no.
+
 ## En curso
 
 - Revisión independiente de la fase 1 hecha (código: 9 hallazgos; seguridad: 13). Corregidos en la app:

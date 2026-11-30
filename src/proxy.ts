@@ -33,7 +33,19 @@ export async function proxy(req: NextRequest) {
 
   const isApi = path.startsWith("/api/");
   const isFile = /\.[a-z0-9]+$/i.test(path);
-  if (!isApi && !isFile && !path.endsWith("/") && (req.method === "GET" || req.method === "HEAD")) {
+  const isRead = req.method === "GET" || req.method === "HEAD";
+
+  // Agentes de IA: versión Markdown solo en `<ruta>.md`. Sin negociación por Accept en la URL HTML,
+  // para que ninguna caché sirva Markdown a un navegador (o al revés) en la misma URL.
+  // Solo se sirven páginas del catálogo público (src/server/agent-markdown.ts); el resto da 404.
+  if (isRead && !isApi) {
+    if (path.endsWith(".md")) {
+      const base = path.replace(/\.md$/, "").replace(/\/+$/, "");
+      const target = base === "" || base === "/index" ? "/api/md/index/" : `/api/md${base}/`;
+      return NextResponse.rewrite(new URL(target, req.url));
+    }
+  }
+  if (!isApi && !isFile && !path.endsWith("/") && isRead) {
     // URL nativa: NextURL normaliza la barra final según la configuración y la perdería.
     const to = new URL(req.url);
     to.pathname = `${path}/`;

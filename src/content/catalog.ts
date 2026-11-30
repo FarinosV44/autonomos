@@ -1,0 +1,49 @@
+/**
+ * Catálogo único de páginas públicas indexables. Alimenta el sitemap, /llms.txt, /llms-full.txt
+ * y la versión Markdown de cada página (patrón de European Commerce Compliance, ver
+ * docs/BUSINESS-SCOPE.md). Una página que no está aquí no se anuncia a buscadores ni a agentes.
+ */
+import { GUIDES, guidePath } from "./guides";
+import { MODEL_TOOLS, ROOT_TOOLS, toolPath } from "./tools";
+
+export type CatalogKind = "inicio" | "herramienta" | "modelo" | "guia" | "seccion" | "desarrolladores" | "pagina";
+
+export interface CatalogEntry {
+  path: string;
+  title: string;
+  description: string;
+  kind: CatalogKind;
+  updatedAt: string;
+  /** Slug de la herramienta o guía de origen, para generar su Markdown. */
+  ref?: string;
+}
+
+const SITE_UPDATED = "2026-11-30";
+
+/** Páginas fijas. El título y la descripción son los de su metadata (o un resumen fiel). */
+export const STATIC_PAGES = {
+  inicio: { path: "/", title: "Asesoría Fiscal Digital · Impuestos de autónomos, bajo control", description: "Asesoría fiscal online para autónomos y microempresas en España: calculadoras gratuitas con fuentes oficiales, plazos y gestión de impuestos.", kind: "inicio" },
+  herramientas: { path: "/herramientas/", title: "Calculadoras fiscales gratis para autónomos y particulares", description: "Calculadoras gratuitas y sin registro: neto de autónomo, cuota de autónomos, IVA, factura, modelos 130 y 303, IRPF, sueldo neto y más.", kind: "seccion" },
+  modelos: { path: "/modelos/", title: "Modelos de Hacienda para autónomos: 130, 303, 390 y 347", description: "Qué modelos de Hacienda presenta un autónomo, para qué sirve cada uno y cuándo vence. Con calculadora del 130, 303 y 390 y comprobador del 347.", kind: "seccion" },
+  calendario: { path: "/calendario-fiscal/", title: "Calendario fiscal 2026 para autónomos: plazos de cada modelo", description: "Calendario fiscal del contribuyente personalizado: fechas del 303, 130, 111, 115, 390, 190, 347 y la renta, descargable para tu agenda.", kind: "herramienta" },
+  servicios: { path: "/servicios/", title: "Servicios fiscales y jurídicos para autónomos", description: "Alta y baja de autónomo, trimestrales, renta, requerimientos de Hacienda, recursos, planificación fiscal y constitución de sociedades.", kind: "pagina" },
+  precios: { path: "/precios/", title: "Precios", description: "Planes de Asesoría Fiscal Digital para autónomos.", kind: "pagina" },
+  mcp: { path: "/mcp/", title: "Servidor MCP de fiscalidad española para Claude, ChatGPT y Cursor", description: "Conecta tu asistente de IA a las calculadoras fiscales de Asesoría Fiscal Digital: cálculos deterministas con desglose y fuentes oficiales.", kind: "desarrolladores" },
+  developers: { path: "/developers/", title: "API fiscal para desarrolladores: IRPF, IVA, autónomos y modelos", description: "API REST con cálculos fiscales españoles deterministas y versionados. OpenAPI 3.1, resultados con desglose y fuentes oficiales.", kind: "desarrolladores" },
+  metodologia: { path: "/metodologia/", title: "Cómo calculamos", description: "Metodología del motor fiscal: determinista, versionado, con aritmética decimal y fuentes oficiales para cada regla.", kind: "pagina" },
+  seguridad: { path: "/seguridad/", title: "Seguridad y privacidad", description: "Cómo protegemos tus datos y documentos fiscales.", kind: "pagina" },
+  contacto: { path: "/contacto/", title: "Contacto", description: "Correo, teléfono y WhatsApp de Asesoría Fiscal Digital.", kind: "pagina" },
+} as const satisfies Record<string, { path: string; title: string; description: string; kind: CatalogKind }>;
+
+export function catalog(): CatalogEntry[] {
+  const fixed = Object.values(STATIC_PAGES).map((p) => ({ ...p, updatedAt: SITE_UPDATED }) as CatalogEntry);
+  const tools = ROOT_TOOLS().map<CatalogEntry>((t) => ({ path: toolPath(t.slug), title: t.metaTitle, description: t.metaDescription, kind: "herramienta", updatedAt: t.updatedAt, ref: t.slug }));
+  const models = MODEL_TOOLS().map<CatalogEntry>((t) => ({ path: toolPath(t.slug), title: t.metaTitle, description: t.metaDescription, kind: "modelo", updatedAt: t.updatedAt, ref: t.slug }));
+  const guides = GUIDES.map<CatalogEntry>((g) => ({ path: guidePath(g.slug), title: g.metaTitle, description: g.metaDescription, kind: "guia", updatedAt: g.updatedAt, ref: g.slug }));
+  return [...fixed, ...tools, ...models, ...guides];
+}
+
+export function catalogEntry(path: string): CatalogEntry | undefined {
+  const p = path.endsWith("/") ? path : `${path}/`;
+  return catalog().find((e) => e.path === p);
+}

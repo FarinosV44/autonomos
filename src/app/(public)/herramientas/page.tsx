@@ -3,8 +3,8 @@ import Link from "next/link";
 import { TOOLS, toolPath } from "@/content/tools";
 
 export const metadata: Metadata = {
-  title: "Calculadoras fiscales gratuitas para autónomos y particulares",
-  description: "Calculadoras gratuitas y sin registro: neto de autónomo, cuota de autónomos, IVA trimestral, modelo 130, IRPF, sueldo neto, autónomo o SL y más. Normativa 2026 con fuentes oficiales.",
+  title: { absolute: "Calculadoras fiscales gratis para autónomos y particulares" },
+  description: "Calculadoras gratuitas y sin registro: neto de autónomo, cuota, IVA, factura con IRPF, modelos 130, 303, 390 y 347, IRPF, sueldo neto y más. Con fuentes oficiales.",
   alternates: { canonical: "/herramientas/" },
 };
 
@@ -35,6 +35,14 @@ export default function Page() {
                   </Link>
                 </li>
               ))}
+              {g.id === "autonomos" && (
+                <li>
+                  <Link href="/modelos/" className="flex h-full flex-col rounded-lg border border-linea bg-blanco p-5 transition-colors hover:border-cuadra">
+                    <span className="font-semibold">Modelos de Hacienda</span>
+                    <span className="mt-2 text-sm text-tinta-2">Qué es cada modelo (130, 303, 390, 347), cuándo vence y cómo prepararlo.</span>
+                  </Link>
+                </li>
+              )}
               {g.id === "autonomos" && (
                 <li>
                   <Link href="/calendario-fiscal/" className="flex h-full flex-col rounded-lg border border-linea bg-blanco p-5 transition-colors hover:border-cuadra">
