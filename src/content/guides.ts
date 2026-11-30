@@ -3,6 +3,7 @@
  * cifras salen de los parámetros del motor. Sin autores inventados: firma la organización.
  */
 import { getParams } from "@cuadra/tax-engine";
+import { HUB_GUIDES } from "./guides-hubs";
 import type { ContentSection } from "./tools";
 
 export interface GuideDef {
@@ -18,6 +19,10 @@ export interface GuideDef {
   sections: ContentSection[];
   faq: Array<{ q: string; a: string }>;
   sources: Array<{ title: string; url: string }>;
+  /** Fecha (AAAA-MM-DD) en que se consultaron las fuentes oficiales; se muestra bajo «Fuentes oficiales». */
+  consultedAt?: string;
+  /** Enlaces internos a otras guías, modelos y glosario (anclas descriptivas). */
+  links?: Array<{ href: string; label: string }>;
   /** Herramientas relacionadas (slugs de src/content/tools.ts). */
   related: string[];
   /** Servicio profesional asociado (src/content/services.ts). */
@@ -42,7 +47,7 @@ const SRC = {
   LGT: { title: "Ley 58/2003, General Tributaria (art. 66, prescripción)", url: "https://www.boe.es/eli/es/l/2003/12/17/58/con" },
 };
 
-export const GUIDES: GuideDef[] = [
+const BASE_GUIDES: GuideDef[] = [
   {
     slug: "alta-autonomo",
     title: "Alta de autónomo",
@@ -181,6 +186,9 @@ export const GUIDES: GuideDef[] = [
     serviceId: "baja-autonomo",
   },
 ];
+
+/** Guías de alta y baja, más los pilares de gastos deducibles e impuestos (src/content/guides-hubs.ts). */
+export const GUIDES: GuideDef[] = [...BASE_GUIDES, ...HUB_GUIDES];
 
 export function getGuide(slug: string) {
   return GUIDES.find((g) => g.slug === slug);
