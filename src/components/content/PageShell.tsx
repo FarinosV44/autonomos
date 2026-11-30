@@ -1,7 +1,7 @@
 import Link from "next/link";
 
 /** Plantilla sobria para páginas de contenido (legales, metodología, desarrolladores). */
-export function PageShell({ title, lead, children, crumbs }: { title: string; lead?: string; children: React.ReactNode; crumbs?: Array<{ href: string; label: string }> }) {
+export function PageShell({ title, lead, children, crumbs, wide }: { title: string; lead?: string; children: React.ReactNode; crumbs?: Array<{ href: string; label: string }>; wide?: boolean }) {
   return (
     <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
       {crumbs && (
@@ -18,7 +18,7 @@ export function PageShell({ title, lead, children, crumbs }: { title: string; le
       )}
       <h1 className="max-w-3xl text-4xl font-[750] sm:text-5xl">{title}</h1>
       {lead && <p className="mt-4 max-w-2xl text-lg text-tinta-2">{lead}</p>}
-      <div className="prosa mt-8">{children}</div>
+      <div className={wide ? "mt-8" : "prosa mt-8"}>{children}</div>
     </div>
   );
 }

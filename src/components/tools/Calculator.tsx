@@ -62,7 +62,7 @@ export function Calculator({ tool }: { tool: Pick<ToolDef, "slug" | "calculatorI
 
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-10">
-      <form className="space-y-5" onSubmit={(e) => e.preventDefault()} aria-label="Datos de la simulación">
+      <form className="formulario-tarjeta space-y-5 self-start p-5 sm:p-6" onSubmit={(e) => e.preventDefault()} aria-label="Datos de la simulación">
         {tool.fields.map((f) => (
           <Field key={f.name} field={f} value={values[f.name]} onChange={(v) => set(f.name, v)} />
         ))}
@@ -129,7 +129,7 @@ function Field({ field, value, onChange }: { field: FieldDef; value: unknown; on
   const id = useId();
   const helpId = `${id}-help`;
   const help = field.help ? (
-    <p id={helpId} className="mt-1 text-sm text-tinta-3">
+    <p id={helpId} className="campo-ayuda">
       {field.help}
     </p>
   ) : null;
@@ -149,7 +149,7 @@ function Field({ field, value, onChange }: { field: FieldDef; value: unknown; on
     case "select":
       return (
         <div>
-          <label htmlFor={id} className="mb-1 block font-medium">
+          <label htmlFor={id} className="campo-etiqueta">
             {field.label}
           </label>
           <select
@@ -178,12 +178,12 @@ function Field({ field, value, onChange }: { field: FieldDef; value: unknown; on
     default:
       return (
         <div>
-          <label htmlFor={id} className="mb-1 block font-medium">
+          <label htmlFor={id} className="campo-etiqueta">
             {field.label}
           </label>
           <div className="relative">
-            <NumberInput id={id} className="campo pr-12" value={value as number} onChange={onChange} describedBy={describedBy} />
-            <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-tinta-3">
+            <NumberInput id={id} className="campo cifra pr-12 font-medium" value={value as number} onChange={onChange} describedBy={describedBy} />
+            <span className="pointer-events-none absolute inset-y-0 right-4 flex items-center font-medium text-tinta-2">
               {field.type === "money" ? "€" : (field.suffix ?? "")}
             </span>
           </div>

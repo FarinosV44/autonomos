@@ -1,20 +1,33 @@
-import Link from "next/link";
-import { Logo } from "@/components/brand/Logo";
+import { LogoMark } from "@/components/brand/Logo";
+import { Anchor } from "@/components/ui/Anchor";
+import { Icon } from "@/components/ui/Icon";
 import { SITE } from "@/content/site";
 import { TOOLS, toolPath } from "@/content/tools";
 
 export function SiteFooter() {
+  const link = "text-white/75 underline-offset-4 hover:text-white hover:underline";
   return (
-    <footer className="mt-24 border-t border-linea bg-blanco">
-      <div className="mx-auto grid max-w-6xl gap-10 px-4 py-12 sm:px-6 md:grid-cols-[1.4fr_1fr_1fr_1fr]">
+    <footer className="mt-24 bg-marino text-white">
+      <div className="mx-auto grid max-w-6xl gap-10 px-4 py-14 sm:px-6 md:grid-cols-[1.4fr_1fr_1fr_1fr]">
         <div>
-          <Logo />
-          <p className="mt-3 max-w-xs text-sm text-tinta-2">
-            Asesoría fiscal online para autónomos. Cálculos deterministas con fuentes oficiales y revisión humana cuando hace falta.
+          <p className="inline-flex items-center gap-2.5">
+            <span className="grid place-items-center rounded-md bg-white px-2 py-1.5">
+              <LogoMark size={22} />
+            </span>
+            <span className="text-lg font-[750] tracking-[-0.02em]">Asesoría Fiscal Digital</span>
           </p>
-          <ul className="mt-4 space-y-1 text-sm">
-            <li><a className="text-tinta-2 hover:text-tinta" href={`mailto:${SITE.contact.email}`}>{SITE.contact.email}</a></li>
-            <li><a className="text-tinta-2 hover:text-tinta" href={`tel:${SITE.contact.phoneIntl}`}>{SITE.contact.phone}</a></li>
+          <p className="mt-4 max-w-xs text-sm text-white/75">
+            Asesoría fiscal online para autónomos y pymes. Cálculos deterministas con fuentes oficiales y revisión humana cuando hace falta.
+          </p>
+          <ul className="mt-5 space-y-2 text-sm">
+            <li className="flex items-center gap-2">
+              <Icon name="mail" className="size-4 text-[#8fd0bd]" />
+              <a className={link} href={`mailto:${SITE.contact.email}`}>{SITE.contact.email}</a>
+            </li>
+            <li className="flex items-center gap-2">
+              <Icon name="phone" className="size-4 text-[#8fd0bd]" />
+              <a className={link} href={`tel:${SITE.contact.phoneIntl}`}>{SITE.contact.phone}</a>
+            </li>
           </ul>
         </div>
         <FooterCol title="Calculadoras" links={TOOLS.slice(0, 6).map((t) => ({ href: toolPath(t.slug), label: t.title }))} />
@@ -44,8 +57,8 @@ export function SiteFooter() {
           ]}
         />
       </div>
-      <div className="border-t border-linea-suave">
-        <p className="mx-auto max-w-6xl px-4 py-5 text-sm text-tinta-3 sm:px-6">
+      <div className="border-t border-marino-linea">
+        <p className="mx-auto max-w-6xl px-4 py-5 text-sm text-white/70 sm:px-6">
           Los resultados de las calculadoras son estimaciones orientativas basadas en la normativa indicada en cada una. No sustituyen el asesoramiento profesional sobre tu caso concreto.
         </p>
       </div>
@@ -60,9 +73,9 @@ function FooterCol({ title, links }: { title: string; links: Array<{ href: strin
       <ul className="mt-3 space-y-2 text-sm">
         {links.map((l) => (
           <li key={l.href}>
-            <Link className="text-tinta-2 hover:text-tinta" href={l.href}>
+            <Anchor className="text-white/75 underline-offset-4 hover:text-white hover:underline" href={l.href}>
               {l.label}
-            </Link>
+            </Anchor>
           </li>
         ))}
       </ul>

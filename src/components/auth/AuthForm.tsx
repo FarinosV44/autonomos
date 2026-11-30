@@ -1,37 +1,64 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { useId, useState } from "react";
+import { useRef, useState } from "react";
+import { CheckField, FormAlert, FormSuccess, SubmitButton, TextField } from "@/components/ui/Form";
+import { Icon } from "@/components/ui/Icon";
+import { PRIVACY_POLICY_VERSION } from "@/content/site";
+import { PASSWORD_MIN, validateCurrentPassword, validateEmail, validateNewPassword } from "@/lib/form-validation";
 import { safeNext } from "@/lib/safe-next";
 import { createBrowserSupabase } from "@/lib/supabase/browser";
-import { PRIVACY_POLICY_VERSION } from "@/content/site";
 
+type Errors = { email?: string | null; password?: string | null; consent?: string | null };
+type FieldEl = HTMLInputElement | HTMLTextAreaElement | null;
 
 export function AuthForm({ mode }: { mode: "signin" | "signup" }) {
-  const id = useId();
   const router = useRouter();
   const params = useSearchParams();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [consent, setConsent] = useState(false);
+  const [errors, setErrors] = useState<Errors>({});
   const [state, setState] = useState<{ kind: "idle" | "loading" | "error" | "sent"; message?: string }>({ kind: "idle" });
+  const emailEl = useRef<FieldEl>(null);
+  const passwordEl = useRef<FieldEl>(null);
+
+  const check = {
+    email: () => validateEmail(email),
+    password: () => (mode === "signup" ? validateNewPassword(password) : validateCurrentPassword(password)),
+    consent: () => (mode === "signup" && !consent ? "Para crear la cuenta tienes que aceptar la política de privacidad." : null),
+  };
+  const blur = (k: keyof Errors) => () => setErrors((prev) => ({ ...prev, [k]: check[k]() }));
+  // Un error ya mostrado se corrige en cuanto el valor es válido, sin esperar a salir del campo.
+  const onEmail = (v: string) => {
+    setEmail(v);
+    if (errors.email) setErrors((prev) => ({ ...prev, email: validateEmail(v) }));
+  };
+  const onPassword = (v: string) => {
+    setPassword(v);
+    if (errors.password) setErrors((prev) => ({ ...prev, password: mode === "signup" ? validateNewPassword(v) : validateCurrentPassword(v) }));
+  };
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    const next: Errors = { email: check.email(), password: check.password(), consent: check.consent() };
+    setErrors(next);
+    if (next.email) return emailEl.current?.focus();
+    if (next.password) return passwordEl.current?.focus();
+    if (next.consent) return;
     const supabase = createBrowserSupabase();
     if (!supabase) return setState({ kind: "error", message: "El acceso no está disponible en este entorno." });
-    if (mode === "signup" && !consent) return setState({ kind: "error", message: "Para crear la cuenta tienes que aceptar la política de privacidad." });
     setState({ kind: "loading" });
     if (mode === "signup") {
       const { error } = await supabase.auth.signUp({
-        email,
+        email: email.trim(),
         password,
         options: { emailRedirectTo: `${window.location.origin}/auth/callback/?next=/app/bienvenida/`, data: { privacy_accepted: true, privacy_policy_version: PRIVACY_POLICY_VERSION } },
       });
       if (error) return setState({ kind: "error", message: translate(error.message) });
       return setState({ kind: "sent" });
     }
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
     if (error) return setState({ kind: "error", message: translate(error.message) });
     router.replace(safeNext(params.get("next")));
     router.refresh();
@@ -39,38 +66,67 @@ export function AuthForm({ mode }: { mode: "signin" | "signup" }) {
 
   if (state.kind === "sent") {
     return (
-      <div role="status" className="rounded-md border border-cuadra/40 bg-cuadra-claro p-4">
-        <p className="font-semibold">Revisa tu correo</p>
-        <p className="mt-1 text-tinta-2">Te hemos enviado un enlace a {email} para confirmar la cuenta.</p>
-      </div>
+      <FormSuccess title="Revisa tu correo">
+        <p>
+          Te hemos enviado un enlace a <strong className="break-all text-tinta">{email.trim()}</strong> para confirmar la cuenta. Si no lo ves, mira en la carpeta de spam.
+        </p>
+      </FormSuccess>
     );
   }
 
+  const loading = state.kind === "loading";
+  const longEnough = password.length >= PASSWORD_MIN;
+
   return (
-    <form onSubmit={submit} className="space-y-4" noValidate>
-      <div>
-        <label htmlFor={`${id}-e`} className="mb-1 block font-medium">Correo electrónico</label>
-        <input id={`${id}-e`} type="email" autoComplete="email" required className="campo" value={email} onChange={(e) => setEmail(e.target.value)} />
-      </div>
-      <div>
-        <label htmlFor={`${id}-p`} className="mb-1 block font-medium">Contraseña</label>
-        <input id={`${id}-p`} type="password" autoComplete={mode === "signup" ? "new-password" : "current-password"} required minLength={10} className="campo" value={password} onChange={(e) => setPassword(e.target.value)} aria-describedby={mode === "signup" ? `${id}-ph` : undefined} />
-        {mode === "signup" && <p id={`${id}-ph`} className="mt-1 text-sm text-tinta-3">Mínimo 10 caracteres.</p>}
-      </div>
+    <form onSubmit={submit} className="space-y-5" noValidate>
+      <TextField label="Correo electrónico" type="email" autoComplete="email" inputMode="email" value={email} onChange={onEmail} onBlur={blur("email")} error={errors.email} inputRef={(el) => (emailEl.current = el)} />
+      <TextField
+        label="Contraseña"
+        type="password"
+        autoComplete={mode === "signup" ? "new-password" : "current-password"}
+        value={password}
+        onChange={onPassword}
+        onBlur={blur("password")}
+        error={errors.password}
+        inputRef={(el) => (passwordEl.current = el)}
+        hint={mode === "signup" ? "Puedes usar una frase fácil de recordar." : undefined}
+        extra={
+          mode === "signup" ? (
+            <p className={`mt-2 flex items-center gap-1.5 text-sm ${longEnough ? "font-medium text-cuadra" : "text-tinta-2"}`}>
+              <Icon name="check" className={`size-4 ${longEnough ? "" : "opacity-30"}`} />
+              {longEnough ? "Longitud suficiente" : `${password.length} de ${PASSWORD_MIN} caracteres`}
+            </p>
+          ) : undefined
+        }
+      />
       {mode === "signup" && (
-        <label className="flex items-start gap-3 text-sm">
-          <input type="checkbox" className="mt-0.5 size-5 accent-[var(--color-cuadra)]" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
-          <span>
-            He leído la <a className="text-cuadra underline" href="/legal/privacidad/" target="_blank">política de privacidad</a>.
-          </span>
-        </label>
+        <CheckField
+          checked={consent}
+          onChange={(v) => {
+            setConsent(v);
+            if (v) setErrors((prev) => ({ ...prev, consent: null }));
+          }}
+          error={errors.consent}
+          label={
+            <>
+              He leído la{" "}
+              <a className="text-cuadra underline underline-offset-2" href="/legal/privacidad/" target="_blank" rel="noopener noreferrer">
+                política de privacidad
+                <span className="sr-only"> (se abre en una pestaña nueva)</span>
+              </a>
+              .
+            </>
+          }
+        />
       )}
-      {state.kind === "error" && <p role="alert" className="rounded-md bg-aviso-claro p-3 text-aviso">{state.message}</p>}
-      <button type="submit" className="btn btn-primario w-full" disabled={state.kind === "loading"}>
-        {state.kind === "loading" ? "Un momento…" : mode === "signup" ? "Crear cuenta" : "Entrar"}
-      </button>
+      {state.kind === "error" && <FormAlert>{state.message}</FormAlert>}
+      <SubmitButton loading={loading}>{mode === "signup" ? "Crear cuenta" : "Entrar"}</SubmitButton>
       {mode === "signin" && (
-        <p className="text-sm"><a href="/recuperar/" className="text-tinta-2 underline">He olvidado mi contraseña</a></p>
+        <p className="text-center text-sm">
+          <a href="/recuperar/" className="text-tinta-2 underline underline-offset-4 hover:text-tinta">
+            He olvidado mi contraseña
+          </a>
+        </p>
       )}
     </form>
   );

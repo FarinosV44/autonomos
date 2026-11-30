@@ -1,25 +1,27 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Suspense } from "react";
 import { AuthForm } from "@/components/auth/AuthForm";
+import { AuthShell } from "@/components/auth/AuthShell";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 
 export const metadata: Metadata = { title: "Entrar", robots: { index: false }, alternates: { canonical: "/acceso/" } };
 
 export default function Page() {
   return (
-    <div className="mx-auto max-w-md px-4 py-16 sm:px-6">
-      <h1 className="text-3xl font-[750]">Entra en tu cuenta</h1>
-      <div className="mt-8">
-        {isSupabaseConfigured() ? (
-          <Suspense><AuthForm mode="signin" /></Suspense>
-        ) : (
-          <p className="rounded-md border border-linea bg-blanco p-4 text-tinta-2">El acceso todavía no está abierto en este entorno.</p>
-        )}
-      </div>
-      <p className="mt-6 text-sm text-tinta-2">
-        ¿No tienes cuenta? <Link className="text-cuadra underline" href="/registro/">Créala gratis</Link>
-      </p>
-    </div>
+    <AuthShell
+      title="Entra en tu cuenta"
+      lead="Tus cifras, tus plazos y tus facturas, donde las dejaste."
+      footer={
+        <>
+          ¿No tienes cuenta? <a className="font-semibold text-cuadra underline underline-offset-2" href="/registro/">Créala gratis</a>
+        </>
+      }
+    >
+      {isSupabaseConfigured() ? (
+        <Suspense><AuthForm mode="signin" /></Suspense>
+      ) : (
+        <p className="rounded-lg border border-linea bg-papel p-4 text-tinta-2">El acceso todavía no está abierto en este entorno.</p>
+      )}
+    </AuthShell>
   );
 }
