@@ -1,0 +1,101 @@
+import type { LegalSource } from "./types";
+
+/** Registro único de fuentes normativas citadas por las reglas. */
+export const SOURCES = {
+  LIRPF: {
+    id: "LIRPF",
+    title: "Ley 35/2006, del Impuesto sobre la Renta de las Personas Físicas",
+    url: "https://www.boe.es/buscar/act.php?id=BOE-A-2006-20764",
+  },
+  RIRPF: {
+    id: "RIRPF",
+    title: "Real Decreto 439/2007, Reglamento del IRPF",
+    url: "https://www.boe.es/buscar/act.php?id=BOE-A-2007-6820",
+  },
+  LIVA: {
+    id: "LIVA",
+    title: "Ley 37/1992, del Impuesto sobre el Valor Añadido",
+    url: "https://www.boe.es/buscar/act.php?id=BOE-A-1992-28740",
+  },
+  LIS: {
+    id: "LIS",
+    title: "Ley 27/2014, del Impuesto sobre Sociedades",
+    url: "https://www.boe.es/buscar/act.php?id=BOE-A-2014-12328",
+  },
+  LEY_7_2024: {
+    id: "LEY_7_2024",
+    title: "Ley 7/2024 (tipos reducidos del Impuesto sobre Sociedades para microempresas y empresas de reducida dimensión)",
+    url: "https://www.boe.es/buscar/act.php?id=BOE-A-2024-26693",
+  },
+  LGSS: {
+    id: "LGSS",
+    title: "Real Decreto Legislativo 8/2015, Ley General de la Seguridad Social",
+    url: "https://www.boe.es/buscar/act.php?id=BOE-A-2015-11724",
+  },
+  RDL_13_2022: {
+    id: "RDL_13_2022",
+    title: "Real Decreto-ley 13/2022, nuevo sistema de cotización por ingresos reales de los autónomos",
+    url: "https://www.boe.es/buscar/act.php?id=BOE-A-2022-12482",
+  },
+  SS_AUTONOMOS: {
+    id: "SS_AUTONOMOS",
+    title: "Seguridad Social: bases y tipos de cotización de autónomos",
+    url: "https://www.seg-social.es/wps/portal/wss/internet/Trabajadores/CotizacionRecaudacionTrabajadores/36537",
+  },
+  SS_GENERAL: {
+    id: "SS_GENERAL",
+    title: "Seguridad Social: bases y tipos de cotización del Régimen General",
+    url: "https://www.seg-social.es/wps/portal/wss/internet/Trabajadores/CotizacionRecaudacionTrabajadores/36537",
+  },
+  AEAT_130: {
+    id: "AEAT_130",
+    title: "Agencia Tributaria: Modelo 130, pago fraccionado IRPF (estimación directa)",
+    url: "https://sede.agenciatributaria.gob.es/Sede/procedimientoini/G601.shtml",
+  },
+  AEAT_303: {
+    id: "AEAT_303",
+    title: "Agencia Tributaria: Modelo 303, autoliquidación de IVA",
+    url: "https://sede.agenciatributaria.gob.es/Sede/procedimientoini/G414.shtml",
+  },
+  AEAT_CALENDARIO: {
+    id: "AEAT_CALENDARIO",
+    title: "Agencia Tributaria: calendario del contribuyente",
+    url: "https://sede.agenciatributaria.gob.es/Sede/calendario-contribuyente.html",
+  },
+  AEAT_MANUAL_RENTA: {
+    id: "AEAT_MANUAL_RENTA",
+    title: "Agencia Tributaria: Manual práctico de Renta",
+    url: "https://sede.agenciatributaria.gob.es/Sede/ayuda/manuales-videos-folletos/manuales-practicos.html",
+  },
+  LEY_12_2023: {
+    id: "LEY_12_2023",
+    title: "Ley 12/2023, por el derecho a la vivienda (reducciones por alquiler de vivienda)",
+    url: "https://www.boe.es/buscar/act.php?id=BOE-A-2023-12203",
+  },
+  MADRID_TR: {
+    id: "MADRID_TR",
+    title: "Decreto Legislativo 1/2010, texto refundido de tributos cedidos de la Comunidad de Madrid",
+    url: "https://www.boe.es/buscar/act.php?id=BOE-A-2010-17307",
+  },
+  CAT_IRPF: {
+    id: "CAT_IRPF",
+    title: "Ley 31/2002 de Cataluña y leyes de medidas posteriores (escala autonómica IRPF)",
+    url: "https://atc.gencat.cat/es/tributs/irpf/",
+  },
+  CV_IRPF: {
+    id: "CV_IRPF",
+    title: "Ley 13/1997 de la Generalitat Valenciana (tramo autonómico IRPF)",
+    url: "https://www.boe.es/buscar/act.php?id=BOE-A-1998-3836",
+  },
+  AND_IRPF: {
+    id: "AND_IRPF",
+    title: "Ley 5/2021 de Andalucía, de Tributos Cedidos",
+    url: "https://www.boe.es/buscar/act.php?id=BOE-A-2021-17463",
+  },
+} as const satisfies Record<string, LegalSource>;
+
+export type SourceId = keyof typeof SOURCES;
+
+export function src(...ids: SourceId[]): LegalSource[] {
+  return ids.map((id) => SOURCES[id]);
+}
