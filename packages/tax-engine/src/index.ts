@@ -34,7 +34,9 @@ import {
   calculateRentalIncomeTax,
   calculateTaxReserve,
 } from "./modules/personal";
+import { Modelo111InputSchema, Modelo115InputSchema, calculateModelo111, calculateModelo115 } from "./modules/retenciones";
 import { RetaInputSchema, calculateReta } from "./modules/reta";
+import { FlatRateInputSchema, checkFlatRate } from "./modules/tarifaplana";
 
 export * from "./types";
 export * from "./money";
@@ -49,8 +51,11 @@ export * from "./modules/employment";
 export * from "./modules/irpf";
 export * from "./modules/modelos";
 export * from "./modules/invoice";
+export * from "./modules/ledger";
 export * from "./modules/personal";
 export * from "./modules/reta";
+export * from "./modules/retenciones";
+export * from "./modules/tarifaplana";
 
 export interface CalculatorDefinition {
   /** Identificador estable (ruta REST: /api/v1/calculations/{id}). */
@@ -140,6 +145,33 @@ export const CALCULATORS: CalculatorDefinition[] = [
       "Comprueba si un cliente o proveedor debe incluirse en el modelo 347 (operaciones con terceras personas superiores a 3.005,06 € anuales, IVA incluido), con la clave, el desglose trimestral, los cobros en efectivo a declarar y el plazo.",
     inputSchema: Modelo347InputSchema,
     run: checkModelo347,
+  }),
+  def({
+    id: "modelo-111",
+    mcpName: "calculate_model_111",
+    title: "Modelo 111 (retenciones de trabajadores y profesionales)",
+    description:
+      "Calcula el modelo 111 trimestral: retenciones de IRPF de nóminas y de facturas de profesionales (15 % general, 7 % de inicio de actividad), casilla a casilla, con el total a ingresar y los plazos del 111 y del resumen anual 190.",
+    inputSchema: Modelo111InputSchema,
+    run: calculateModelo111,
+  }),
+  def({
+    id: "modelo-115",
+    mcpName: "calculate_model_115",
+    title: "Modelo 115 (retención por alquiler de local)",
+    description:
+      "Calcula el modelo 115 trimestral: retención del 19 % sobre la renta del alquiler de un local (sin IVA), con los supuestos sin retención (rentas hasta 900 € anuales, arrendador con actividad de alquiler, vivienda para empleados) y los plazos del 115 y del resumen anual 180.",
+    inputSchema: Modelo115InputSchema,
+    run: calculateModelo115,
+  }),
+  def({
+    id: "flat-rate",
+    mcpName: "check_flat_rate",
+    title: "Tarifa plana de autónomos: comprobador de requisitos",
+    description:
+      "Comprueba si puedes acogerte a la cuota reducida por inicio de actividad (tarifa plana, art. 38 ter de la Ley 20/2007): años sin alta, familiares, discapacidad o violencia de género, segundo periodo según el SMI, y ahorro estimado frente a la cuota ordinaria.",
+    inputSchema: FlatRateInputSchema,
+    run: checkFlatRate,
   }),
   def({
     id: "vat",

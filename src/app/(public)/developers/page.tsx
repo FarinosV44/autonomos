@@ -14,7 +14,7 @@ export default function Page() {
   return (
     <PageShell
       title="API fiscal española"
-      lead="Integra en tu software los mismos cálculos que usa Asesoría Fiscal Digital: IRPF, cuota de autónomos, IVA, facturas, modelos 130, 303, 390 y 347, Sociedades y más. Sin mantener tablas ni perseguir el BOE."
+      lead="Integra en tu software los mismos cálculos que usa Asesoría Fiscal Digital: IRPF, cuota de autónomos, IVA, facturas, modelos 111, 115, 130, 303, 390 y 347, tarifa plana, Sociedades y más. Sin mantener tablas ni perseguir el BOE."
       crumbs={[{ href: "/developers/", label: "Desarrolladores" }]}
     >
       <h2>Primer cálculo en 30 segundos</h2>
@@ -23,8 +23,8 @@ export default function Page() {
   -d '{"annualRevenue": 36000, "annualExpenses": 4000, "region": "valencia", "fiscalYear": 2026}'`}</Code>
       <Code label="Respuesta (resumida)">{`{
   "calculationId": "calc_…",
-  "engineVersion": "0.2.1",
-  "rulesetVersion": "2026@2026.1.1",
+  "engineVersion": "0.4.0",
+  "rulesetVersion": "2026@2026.1.2",
   "result": { "netIncomeMonthly": …, "socialSecurityMonthly": …, "irpfAnnual": … },
   "breakdown": [ { "ruleId": "RETA.TRAMO", "label": "…", "value": … } ],
   "sources": [ { "title": "Ley 35/2006 del IRPF", "url": "https://www.boe.es/…" } ],

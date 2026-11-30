@@ -8,7 +8,7 @@ import type { TaxParameters } from "./types";
  */
 export const PARAMS_2025: TaxParameters = {
   year: 2025,
-  version: "2025.1.2",
+  version: "2025.1.3",
   status: "verified",
   updatedAt: "2026-11-30",
   notes: [
@@ -111,6 +111,9 @@ export const PARAMS_2025: TaxParameters = {
     professionalWithholdingNewRate: 7,
   },
 
+  // Art. 101.8 LIRPF; arts. 75.3.g.2.º, 95.1 y 100 RIRPF
+  retenciones: { rentalRate: 19, rentalMinAnnual: 900, ceutaMelillaReduction: 60 },
+
   modelo130: {
     rate: 20,
     minoracion: [
@@ -158,6 +161,12 @@ export const PARAMS_2025: TaxParameters = {
     genericExpensesRateCorporate: 3,
     flatRateMonthly: 80,
     flatRateMonths: 12,
+    flatRateExtensionMonths: 12,
+    flatRateSpecialMonths: 24,
+    flatRateSpecialExtensionMonths: 36,
+    flatRateSpecialExtensionMonthly: 160,
+    flatRateYearsWithoutAlta: 2,
+    flatRateYearsWithoutAltaRepeat: 3,
     corporateMinBase: 1000,
   },
 

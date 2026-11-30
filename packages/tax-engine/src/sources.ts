@@ -73,6 +73,27 @@ export const SOURCES = {
     url: "https://www.boe.es/eli/es/rd/2007/07/27/1065/con",
     reference: "Arts. 31 a 35 (declaración anual de operaciones con terceras personas)",
   },
+  AEAT_111: {
+    id: "AEAT_111",
+    title: "Agencia Tributaria: Modelo 111, retenciones e ingresos a cuenta (rendimientos del trabajo y de actividades económicas), instrucciones",
+    url: "https://sede.agenciatributaria.gob.es/Sede/todas-gestiones/impuestos-tasas/pagos-cuenta/modelo-111-reten_____moniales-imputaciones-renta-autoliquidacion_/instrucciones.html",
+  },
+  AEAT_115: {
+    id: "AEAT_115",
+    title: "Agencia Tributaria: Modelo 115, retenciones e ingresos a cuenta sobre rendimientos de arrendamientos de inmuebles urbanos",
+    url: "https://sede.agenciatributaria.gob.es/Sede/procedimientos/GH02.shtml",
+  },
+  ORDEN_115_180: {
+    id: "ORDEN_115_180",
+    title: "Orden de 20 de noviembre de 2000, por la que se aprueban los modelos 115 y 180 (retenciones por arrendamientos de inmuebles urbanos)",
+    url: "https://www.boe.es/buscar/act.php?id=BOE-A-2000-21430",
+  },
+  LETA: {
+    id: "LETA",
+    title: "Ley 20/2007, del Estatuto del trabajo autónomo",
+    url: "https://www.boe.es/buscar/act.php?id=BOE-A-2007-13409",
+    reference: "Art. 38 ter (reducciones en la cotización por inicio de una actividad por cuenta propia)",
+  },
   AEAT_CALENDARIO: {
     id: "AEAT_CALENDARIO",
     title: "Agencia Tributaria: calendario del contribuyente",
@@ -102,6 +123,11 @@ export const SOURCES = {
     id: "CV_IRPF",
     title: "Ley 13/1997 de la Generalitat Valenciana (tramo autonómico IRPF)",
     url: "https://www.boe.es/buscar/act.php?id=BOE-A-1998-3836",
+  },
+  AEAT_LIBROS: {
+    id: "AEAT_LIBROS",
+    title: "Agencia Tributaria: Formatos de los Libros Registro de IVA e IRPF (Orden HAC/773/2019), especificaciones 2025-2026",
+    url: "https://sede.agenciatributaria.gob.es/static_files/Sede/Tema/IVA/Fact_registro/Libros_registro/Formato_Electronico_Comun_Libros_Registro_IVA_IRPF.pdf",
   },
   AND_IRPF: {
     id: "AND_IRPF",

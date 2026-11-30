@@ -36,7 +36,7 @@ export function GET() {
         title: "Asesoría Fiscal Digital · API fiscal",
         version: `1.0.0+engine.${ENGINE_VERSION}`,
         description:
-          "Cálculos fiscales españoles deterministas y versionados (IRPF, cuota de autónomos, IVA, modelos 130 y 303, Sociedades...). Cada respuesta incluye desglose, fuentes oficiales, hipótesis y versión de reglas. Resultados orientativos: no constituyen asesoramiento.",
+          "Cálculos fiscales españoles deterministas y versionados (IRPF, cuota de autónomos, IVA, modelos 111, 115, 130, 303, 390 y 347, tarifa plana, Sociedades...). Cada respuesta incluye desglose, fuentes oficiales, hipótesis y versión de reglas. Resultados orientativos: no constituyen asesoramiento.",
         contact: { url: `${SITE.url}/contacto/`, email: SITE.contact.email },
       },
       servers: [{ url: SITE.apiUrl }],

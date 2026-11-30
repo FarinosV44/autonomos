@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createSessionClient } from "@/lib/supabase/server";
 import { loadAccount, resolveFiscalYear, summarize } from "@/server/account";
+import { AccountWarnings } from "@/components/app/AccountWarnings";
 import { YearNotice } from "@/components/app/YearNotice";
 import { SisterReferral } from "@/components/content/SisterReferral";
 import { formatDate, formatEur } from "@/lib/format";
@@ -10,7 +11,7 @@ import { ResultDetails } from "@/components/tools/ResultDetails";
 export default async function Dashboard() {
   const supabase = (await createSessionClient())!;
   const { data } = await supabase.auth.getUser();
-  const { profile, invoices } = await loadAccount(supabase, data.user!.id);
+  const { profile, invoices, warnings: loadWarnings } = await loadAccount(supabase, data.user!.id);
   if (!profile || profile.onboarding_step !== "done") redirect("/app/bienvenida/");
 
   const fy = resolveFiscalYear();
@@ -26,6 +27,7 @@ export default async function Dashboard() {
         {s.quarter}.º trimestre de {year}. Cifras estimadas con tus facturas confirmadas.
       </p>
       <YearNotice fy={fy} ignored={s.outOfYearInvoices} />
+      <AccountWarnings warnings={[...loadWarnings, ...s.warnings]} />
       {profile.intra_eu && <SisterReferral context="panel" className="mt-6" />}
 
       {empty && (

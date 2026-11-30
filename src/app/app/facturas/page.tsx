@@ -1,3 +1,4 @@
+import { AccountWarnings } from "@/components/app/AccountWarnings";
 import { InvoiceForm } from "@/components/app/InvoiceForm";
 import { createSessionClient } from "@/lib/supabase/server";
 import { loadAccount } from "@/server/account";
@@ -14,13 +15,14 @@ const DEDUCT: Record<string, { label: string; cls: string }> = {
 export default async function Page() {
   const supabase = (await createSessionClient())!;
   const { data } = await supabase.auth.getUser();
-  const { invoices } = await loadAccount(supabase, data.user!.id);
+  const { invoices, warnings } = await loadAccount(supabase, data.user!.id);
   return (
     <div>
       <h1 className="text-3xl font-[750]">Ingresos y gastos</h1>
       <p className="mt-1 max-w-2xl text-tinta-2">
         Registra tus facturas. La lectura automática de facturas a partir de una foto o un PDF llegará en la próxima fase; de momento, alta manual.
       </p>
+      <AccountWarnings warnings={warnings} />
       <div className="mt-6">
         <InvoiceForm />
       </div>

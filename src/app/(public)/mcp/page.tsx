@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Code, PageShell } from "@/components/content/PageShell";
+import { STATIC_PAGES } from "@/content/catalog";
 import { SITE } from "@/content/site";
 import { MCP_SERVER_INFO } from "@/server/mcp-info";
 import { PUBLIC_TOOLS } from "@/server/public-tools";
 
 export const metadata: Metadata = {
-  title: "Servidor MCP de fiscalidad española para Claude, ChatGPT y Cursor",
-  description: "Conecta Asesoría Fiscal Digital a Claude, ChatGPT o Cursor: cuota de autónomos, IRPF, IVA, factura y modelos 130, 303, 390 y 347 con fuentes oficiales.",
+  title: STATIC_PAGES.mcp.title,
+  description: STATIC_PAGES.mcp.description,
   alternates: { canonical: "/mcp/", types: { "text/markdown": "/mcp.md" } },
 };
 

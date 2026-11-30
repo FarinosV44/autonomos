@@ -51,6 +51,11 @@ export function esAmount(v: Num): string {
   return esFmt.format(eur(v));
 }
 
+/** Tipo o porcentaje en formato español para textos (2,8; 0,9). */
+export function esRate(v: Num): string {
+  return d(v).toString().replace(".", ",");
+}
+
 /** Porcentaje (0-100) con dos decimales para salida. */
 export function ratio(part: Num, total: Num): number {
   const t = d(total);

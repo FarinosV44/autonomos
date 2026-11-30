@@ -59,6 +59,9 @@ export function Calculator({ tool }: { tool: Pick<ToolDef, "slug" | "calculatorI
   const set = (name: string, v: unknown) => setValues((prev) => ({ ...prev, [name]: v }));
   const primary = tool.highlights.find((h) => h.primary) ?? tool.highlights[0];
   const secondary = tool.highlights.filter((h) => h !== primary);
+  // Las listas (motivos) van en bloques propios: así la cuadrícula de cifras conserva su alternancia de divisores.
+  const lists = secondary.filter((h) => h.format === "list");
+  const stats = secondary.filter((h) => h.format !== "list");
 
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-10">
@@ -88,8 +91,20 @@ export function Calculator({ tool }: { tool: Pick<ToolDef, "slug" | "calculatorI
                 Estimación con normativa {result.fiscalYear} · actualizada el {result.normativeUpdatedAt.split("-").reverse().join("/")}
               </p>
             </div>
+            {lists.map((h) => (
+              <dl key={h.path} className="border-b border-linea-suave p-4 sm:px-6">
+                <dt className="text-sm text-tinta-2">{h.label}</dt>
+                <dd className="mt-1">
+                  <ul className="list-disc space-y-1 pl-5 text-base text-tinta">
+                    {([] as unknown[]).concat(getPath(result.result, h.path) ?? []).map((item) => (
+                      <li key={String(item)}>{String(item)}</li>
+                    ))}
+                  </ul>
+                </dd>
+              </dl>
+            ))}
             <dl className="grid grid-cols-1 sm:grid-cols-2">
-              {secondary.map((h) => (
+              {stats.map((h) => (
                 <div key={h.path} className="border-b border-linea-suave p-4 sm:px-6 sm:odd:border-r">
                   <dt className="text-sm text-tinta-2">{h.label}</dt>
                   <dd className={`cifra mt-0.5 text-xl font-semibold ${h.format === "text" ? "text-base font-normal" : ""} ${TONE_CLASS[h.tone]}`}>

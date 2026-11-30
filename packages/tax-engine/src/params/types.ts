@@ -61,6 +61,16 @@ export interface TaxParameters {
     professionalWithholdingNewRate: number;
   };
 
+  /** Retenciones que practica el autónomo como pagador (modelos 111 y 115). */
+  retenciones: {
+    /** Art. 101.8 LIRPF y art. 100 RIRPF: retención sobre alquileres de inmuebles urbanos (sin IVA). */
+    rentalRate: number;
+    /** Art. 75.3.g.2.º RIRPF: no se retiene si lo pagado a un mismo arrendador no supera esta cifra al año. */
+    rentalMinAnnual: number;
+    /** Arts. 95.1 y 100 RIRPF: reducción (%) de los tipos para rentas con deducción del art. 68.4 LIRPF (Ceuta y Melilla). */
+    ceutaMelillaReduction: number;
+  };
+
   modelo130: {
     rate: number;
     /** Minoración art. 110.3.c RIRPF: [hasta rendimiento año anterior, minoración por trimestre]. */
@@ -88,6 +98,16 @@ export interface TaxParameters {
     genericExpensesRateCorporate: number;
     flatRateMonthly: number;
     flatRateMonths: number;
+    /** Art. 38 ter Ley 20/2007 (RDL 13/2022): segundo periodo si los rendimientos netos son inferiores al SMI anual. */
+    flatRateExtensionMonths: number;
+    /** Art. 38 ter.10: discapacidad >= 33 %, violencia de género o terrorismo (24 y 36 meses). */
+    flatRateSpecialMonths: number;
+    flatRateSpecialExtensionMonths: number;
+    /** DT 5.ª RDL 13/2022: cuota a partir del mes 25 en los casos del art. 38 ter.10. */
+    flatRateSpecialExtensionMonthly: number;
+    /** Años sin alta exigidos para volver a acogerse (art. 38 ter, encabezamiento) y si ya se disfrutó (apartado 4). */
+    flatRateYearsWithoutAlta: number;
+    flatRateYearsWithoutAltaRepeat: number;
     /** Base mínima para autónomos societarios (y familiares colaboradores). */
     corporateMinBase: number;
   };
