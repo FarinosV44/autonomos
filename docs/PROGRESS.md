@@ -21,6 +21,11 @@ Documento vivo para retomar el trabajo tras una interrupción. Encargo completo 
 - Eliminado el servicio de comercio electrónico; derivación contextual con `SisterReferral` (servicios y panel si `intra_eu`).
 - Estrategia SEO con DinoRANK en preparación: `docs/SEO-STRATEGY.md`.
 
+## Último estado (2026-11-30 14:40)
+
+- Commit local bd59102 con toda la fase 1 + delimitación + endurecimiento. NO subido: el push a GitHub está bloqueado mientras el repo FarinosV44/autonomos sea público (Hostinger falla porque main solo tiene el motor).
+- Siguiente: quick wins SEO restantes (calculadora IVA simple + /modelos/modelo-303/, 390 y 347 antes de enero, factura con IVA e IRPF, alta/baja autónomo, llms.txt) y fase 2 (Stripe en modo prueba).
+
 ## En curso
 
 - Revisión independiente de la fase 1 hecha (código: 9 hallazgos; seguridad: 13). Corregidos en la app:
