@@ -10,6 +10,9 @@ test.describe("Calculadoras y modelos nuevos", () => {
     const result = page.locator("#resultado");
     await expect(result.locator("dt", { hasText: "Base imponible (sin IVA)" }).locator("xpath=following-sibling::dd")).toHaveText("10.000,00 €");
     await expect(page.getByRole("table", { name: /Tipos de IVA vigentes/ })).toBeVisible();
+    // Derivación a ECC en una sola línea bajo la tabla, sin la caja completa.
+    await expect(page.getByTestId("sister-line").getByRole("link", { name: /European Commerce Compliance/ })).toHaveAttribute("href", /asesoriafiscalecommerce\.es.*utm_content=calculadora-iva/);
+    await expect(page.getByRole("complementary", { name: "Comercio electrónico internacional" })).toHaveCount(0);
   });
 
   test("calculadora de factura: retención de IRPF y líquido a cobrar", async ({ page }) => {
@@ -28,6 +31,8 @@ test.describe("Calculadoras y modelos nuevos", () => {
     await expect(page.getByRole("heading", { level: 1 })).toContainText("Modelo 303");
     await expect(page.locator("#resultado")).toContainText("Resultado del 303");
     await expect(page.getByTestId("model-deadlines")).toBeVisible();
+    await expect(page.locator("p", { hasText: "régimen OSS" }).getByRole("link", { name: /European Commerce Compliance/ })).toHaveAttribute("href", /utm_content=modelo-303/);
+    await expect(page.getByRole("complementary", { name: "Comercio electrónico internacional" })).toHaveCount(0);
     await expect(page.getByRole("navigation", { name: "Migas de pan" }).getByRole("link", { name: "Modelos" })).toHaveAttribute("href", "/modelos/");
   });
 
@@ -81,8 +86,10 @@ test.describe("Descubrimiento por IA", () => {
     expect(md.status()).toBe(200);
     expect(md.headers()["content-type"]).toContain("text/markdown");
     expect(await md.text()).toContain("# Calculadora de IVA");
+    // Sin negociación de contenido: la URL HTML siempre devuelve HTML.
     const viaAccept = await request.get("/modelos/modelo-347/", { headers: { accept: "text/markdown" } });
-    expect(await viaAccept.text()).toContain("# Modelo 347");
+    expect(viaAccept.headers()["content-type"]).toContain("text/html");
+    expect((await (await request.get("/modelos/modelo-347.md")).text())).toContain("# Modelo 347");
     expect((await request.get("/no-existe.md")).status()).toBe(404);
   });
 
@@ -110,7 +117,8 @@ test.describe("Descubrimiento por IA", () => {
 
   test("robots.txt: fuera de producción sigue cerrado", async ({ request }) => {
     const txt = await (await request.get("/robots.txt")).text();
-    expect(txt).toContain("Disallow: /");
+    expect(txt).toMatch(/^Disallow: \/$/m);
+    expect(txt).not.toMatch(/^Allow: \/$/m);
   });
 
   test("sitemap con las páginas nuevas", async ({ request }) => {

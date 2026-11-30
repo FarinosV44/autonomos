@@ -35,11 +35,11 @@ export async function proxy(req: NextRequest) {
   const isFile = /\.[a-z0-9]+$/i.test(path);
   const isRead = req.method === "GET" || req.method === "HEAD";
 
-  // Agentes de IA: versión Markdown con `<ruta>.md` o con `Accept: text/markdown` (patrón de ECC).
+  // Agentes de IA: versión Markdown solo en `<ruta>.md`. Sin negociación por Accept en la URL HTML,
+  // para que ninguna caché sirva Markdown a un navegador (o al revés) en la misma URL.
   // Solo se sirven páginas del catálogo público (src/server/agent-markdown.ts); el resto da 404.
   if (isRead && !isApi) {
-    const wantsMd = path.endsWith(".md") || (!isFile && (req.headers.get("accept") ?? "").includes("text/markdown"));
-    if (wantsMd) {
+    if (path.endsWith(".md")) {
       const base = path.replace(/\.md$/, "").replace(/\/+$/, "");
       const target = base === "" || base === "/index" ? "/api/md/index/" : `/api/md${base}/`;
       return NextResponse.rewrite(new URL(target, req.url));

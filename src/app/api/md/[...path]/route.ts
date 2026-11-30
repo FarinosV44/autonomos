@@ -3,7 +3,7 @@ import { pageMarkdown } from "@/server/agent-markdown";
 
 /**
  * /api/md/<ruta>/: versión Markdown de una página del catálogo. `/api/md/index/` es la portada.
- * Se llega desde `<ruta>.md` o pidiendo la URL con `Accept: text/markdown` (src/proxy.ts).
+ * Se llega desde `<ruta>.md` (src/proxy.ts); no hay negociación por Accept en la URL HTML.
  * No se indexa: la canónica es la página HTML.
  */
 export async function GET(_req: Request, { params }: { params: Promise<{ path: string[] }> }) {
