@@ -5,7 +5,7 @@
  */
 import { z } from "zod";
 import { Trace, envelope } from "../core";
-import { ZERO, cents, clampZero, d, esAmount, eur, pct } from "../money";
+import { ZERO, cents, clampZero, d, esAmount, esRate, eur, pct } from "../money";
 import { getParams } from "../params";
 import { FiscalYearSchema, MoneySchema } from "../schemas";
 import { src } from "../sources";
@@ -79,8 +79,8 @@ export function calculateModelo111(raw: Modelo111Input): CalculationResult<Model
   const c09 = whGen.plus(whNew);
   t.add("M111.C07", "Casilla 07 · Perceptores de rendimientos de actividades profesionales", i.professionalsCount, "texto");
   t.add("M111.C08", "Casilla 08 · Importe de las contraprestaciones a profesionales", c08);
-  if (gen.gt(0)) t.add("M111.RETENCION_GENERAL", `Retención del ${rateGeneral} % sobre ${esAmount(gen)} €`, whGen, "EUR", `${esAmount(gen)} × ${rateGeneral} / 100`);
-  if (nw.gt(0)) t.add("M111.RETENCION_INICIO", `Retención del ${rateNew} % (tipo reducido) sobre ${esAmount(nw)} €`, whNew, "EUR", `${esAmount(nw)} × ${rateNew} / 100`);
+  if (gen.gt(0)) t.add("M111.RETENCION_GENERAL", `Retención del ${esRate(rateGeneral)} % sobre ${esAmount(gen)} €`, whGen, "EUR", `${esAmount(gen)} × ${esRate(rateGeneral)} / 100`);
+  if (nw.gt(0)) t.add("M111.RETENCION_INICIO", `Retención del ${esRate(rateNew)} % (tipo reducido) sobre ${esAmount(nw)} €`, whNew, "EUR", `${esAmount(nw)} × ${esRate(rateNew)} / 100`);
   t.add("M111.C09", "Casilla 09 · Retenciones sobre actividades profesionales", c09);
 
   const c28 = c03.plus(c09);
@@ -126,7 +126,7 @@ export function calculateModelo111(raw: Modelo111Input): CalculationResult<Model
     ],
     assumptions: [
       "La retención de los trabajadores es la que figura en cada nómina: el motor no la recalcula, la suma tal y como la indicas.",
-      `Las facturas de profesionales llevan retención del ${rateGeneral} % (tipo general) o del ${rateNew} % (tipo reducido: inicio de actividad con comunicación firmada del profesional y demás supuestos del art. 95.1 del Reglamento del IRPF).`,
+      `Las facturas de profesionales llevan retención del ${esRate(rateGeneral)} % (tipo general) o del ${esRate(rateNew)} % (tipo reducido: inicio de actividad con comunicación firmada del profesional y demás supuestos del art. 95.1 del Reglamento del IRPF).`,
       "El tipo se aplica sobre el total de las bases que indicas (sin IVA) y el resultado se redondea a céntimos. Sin las facturas no se puede redondear una a una: la casilla 09 debe coincidir con la suma de las retenciones realmente practicadas en cada factura, que puede diferir en unos céntimos.",
       ...(i.ceutaMelilla ? ["Los tipos se reducen un 60 % porque las rentas tienen derecho a la deducción del art. 68.4 de la Ley del IRPF (Ceuta y Melilla)."] : []),
     ],

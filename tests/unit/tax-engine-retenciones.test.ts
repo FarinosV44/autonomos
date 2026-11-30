@@ -55,6 +55,8 @@ describe("Modelo 111: retenciones de trabajadores y profesionales", () => {
     expect(out.result.professionalWithholdingNewRate).toBe(2.8);
     expect(out.result.boxes["09"]).toBe(88);
     expect(out.assumptions.join(" ")).toContain("68.4");
+    expect(out.breakdown.map((s) => s.label).join(" | ")).toContain("2,8 %");
+    expect(out.breakdown.map((s) => s.label).join(" | ")).not.toContain("2.8");
   });
 
   it("el redondeo es sobre el total de las bases y se dice que la casilla 09 debe coincidir con las facturas reales", () => {
@@ -167,7 +169,29 @@ describe("Tarifa plana: comprobador del art. 38 ter de la Ley 20/2007", () => {
     expect(under.result.extensionEligible).toBe(true);
     expect(under.result.extensionMonths).toBe(12);
     expect(under.result.totalMonths).toBe(24);
-    expect(checkFlatRate({ fiscalYear: 2026, expectedNetIncome: smi }).result.extensionEligible).toBe(false);
+    // El rendimiento se mide como en la cuota (art. 308.1.c LGSS): tras la deducción del 7 %. 18.380 × 0,93 = 17.093,40 < 17.094
+    expect(checkFlatRate({ fiscalYear: 2026, expectedNetIncome: 18380 }).result.extensionEligible).toBe(true);
+    expect(checkFlatRate({ fiscalYear: 2026, expectedNetIncome: 18381 }).result.extensionEligible).toBe(false);
+  });
+
+  it("18.000 € previstos son 16.740 € computables: inferiores al SMI de 2026 (17.094 €), así que puede pedir el segundo periodo", () => {
+    const out = checkFlatRate({ fiscalYear: 2026, expectedNetIncome: 18000 });
+    expect(out.result.extensionEligible).toBe(true);
+    expect(out.result.reasons.join(' ')).toContain('16.740,00');
+    expect(checkFlatRate({ fiscalYear: 2026, expectedNetIncome: 20000 }).result.extensionEligible).toBe(false);
+  });
+
+  it("alta de 2025: se compara con el SMI de 2026 (ya conocido) y no avisa de que no se conoce", () => {
+    const out = checkFlatRate({ fiscalYear: 2025, expectedNetIncome: 16800 });
+    expect(out.result.minimumWageYear).toBe(2026);
+    expect(out.result.annualMinimumWage).toBe(17094);
+    expect(out.result.extensionEligible).toBe(true);
+    expect(out.warnings.join(' ')).not.toContain('no se conoce');
+  });
+
+  it("sin ordinaria no hay ahorro total, aunque cumplas los requisitos", () => {
+    expect(checkFlatRate({ fiscalYear: 2026 }).result.totalSavings).toBeNull();
+    expect(checkFlatRate({ fiscalYear: 2026, familyMember: true }).result.totalSavings).toBeNull();
   });
 
   it("avisa de que el SMI que cuenta es el de los años del segundo periodo, aún desconocido", () => {

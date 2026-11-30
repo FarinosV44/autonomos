@@ -6,12 +6,21 @@
  */
 import { z } from "zod";
 import { Trace, envelope } from "../core";
-import { cents, d, esAmount, eur, pct } from "../money";
+import { cents, d, esAmount, esRate, eur, pct } from "../money";
 import { getParams } from "../params";
 import { FiscalYearSchema, MoneySchema } from "../schemas";
 import { src } from "../sources";
 import type { CalculationResult } from "../types";
 import { computeReta } from "./reta";
+
+/** SMI mensual (14 pagas) del año si el motor tiene sus parámetros. */
+function knownSmi(year: number): number | null {
+  try {
+    return getParams(year as 2025 | 2026).generalRegime.smiMonthly14;
+  } catch {
+    return null;
+  }
+}
 
 const MEI_KEY = "Mecanismo de Equidad Intergeneracional";
 
@@ -46,7 +55,7 @@ export interface FlatRateResult {
   ordinaryMonthlyFee: number | null;
   firstPeriodSavings: number | null;
   annualMinimumWage: number;
-  /** Año del SMI usado como referencia (el del alta). */
+  /** Año del SMI usado: el siguiente al alta si el motor lo conoce; si no, el del alta. */
   minimumWageYear: number;
   /** ¿Se ha evaluado el segundo periodo? (necesita los rendimientos previstos). */
   extensionEvaluated: boolean;
@@ -88,8 +97,12 @@ export function checkFlatRate(raw: FlatRateInput): CalculationResult<FlatRateRes
   const extMonths = i.specialGroup ? r.flatRateSpecialExtensionMonths : r.flatRateExtensionMonths;
   const fee = d(r.flatRateMonthly);
   const extFee = i.specialGroup ? d(r.flatRateSpecialExtensionMonthly) : fee;
-  const smiAnnual = d(p.generalRegime.smiMonthly14).times(14);
-  t.add("TP.SMI", `Salario mínimo interprofesional anual de ${i.fiscalYear} (14 pagas)`, smiAnnual, "EUR");
+  // El SMI que cuenta en el segundo periodo es el de sus años (art. 38 ter.2): el del año siguiente al alta si el motor lo
+  // conoce y, si no, el del año del alta como referencia (con aviso).
+  const nextSmi = knownSmi(i.fiscalYear + 1);
+  const smiYear = nextSmi !== null ? i.fiscalYear + 1 : i.fiscalYear;
+  const smiAnnual = d(nextSmi ?? p.generalRegime.smiMonthly14).times(14);
+  t.add("TP.SMI", `Salario mínimo interprofesional anual de ${smiYear} (14 pagas)`, smiAnnual, "EUR");
 
   const hasIncome = i.expectedNetIncome !== undefined;
   const income = d(i.expectedNetIncome ?? 0);
@@ -97,11 +110,15 @@ export function checkFlatRate(raw: FlatRateInput): CalculationResult<FlatRateRes
   // Cuota ordinaria de comparación: la del sistema por ingresos reales con el rendimiento previsto, SIN el MEI.
   // El MEI no se bonifica (se paga además de la cuota reducida), así que se excluye de las dos cifras.
   let ordinary: ReturnType<typeof cents> | null = null;
+  // Rendimientos medidos como en el cálculo de la cuota (art. 308.1.c LGSS): tras la deducción por gastos genéricos del 7 %.
+  let measured = income;
   if (hasIncome) {
     const reta = computeReta({ fiscalYear: i.fiscalYear, annualNetIncomeBeforeSocialSecurity: income.toNumber() });
+    measured = reta.values.monthly.times(12);
+    t.add("TP.RENDIMIENTO_COMPUTABLE", "Rendimientos netos computables al año (tras la deducción del 7 %)", measured, "EUR");
     const meiRate = r.rateBreakdown[MEI_KEY] ?? 0;
     ordinary = cents(reta.values.fullFee.minus(cents(reta.values.base.times(pct(meiRate)))));
-    t.add("TP.CUOTA_ORDINARIA", "Cuota ordinaria con tus rendimientos previstos, sin MEI", ordinary, "EUR/mes", `Base ${esAmount(reta.values.base)} € × ${d(r.totalRate).minus(meiRate).toString().replace(".", ",")} %`);
+    t.add("TP.CUOTA_ORDINARIA", "Cuota ordinaria con tus rendimientos previstos, sin MEI", ordinary, "EUR/mes", `Base ${esAmount(reta.values.base)} € × ${esRate(d(r.totalRate).minus(meiRate))} %`);
   }
   if (eligible) t.add("TP.CUOTA_REDUCIDA", `Cuota reducida durante ${firstMonths} meses (sin MEI)`, fee, "EUR/mes");
 
@@ -110,14 +127,14 @@ export function checkFlatRate(raw: FlatRateInput): CalculationResult<FlatRateRes
 
   // Segundo periodo: solo se evalúa con los rendimientos previstos.
   const extensionEvaluated = eligible && hasIncome;
-  const extensionEligible = extensionEvaluated && income.lt(smiAnnual);
+  const extensionEligible = extensionEvaluated && measured.lt(smiAnnual);
   if (eligible && !hasIncome) {
     reasons.push("Segundo periodo: no evaluado, porque no has indicado tus rendimientos netos previstos.");
   } else if (extensionEvaluated) {
     reasons.push(
       extensionEligible
-        ? `Segundo periodo: puedes pedirlo, tus rendimientos previstos (${esAmount(income)} €) son inferiores al SMI anual de referencia (${esAmount(smiAnnual)} €).`
-        : `Segundo periodo: no puedes pedirlo, tus rendimientos previstos (${esAmount(income)} €) no son inferiores al SMI anual de referencia (${esAmount(smiAnnual)} €).`,
+        ? `Segundo periodo: puedes pedirlo, tus rendimientos computables (${esAmount(measured)} € al año, tras la deducción del 7 % de gastos genéricos) son inferiores al SMI anual (${esAmount(smiAnnual)} €).`
+        : `Segundo periodo: no puedes pedirlo, tus rendimientos computables (${esAmount(measured)} € al año, tras la deducción del 7 % de gastos genéricos) no son inferiores al SMI anual (${esAmount(smiAnnual)} €).`,
     );
   }
   const extSavings = extensionEligible && ordinary ? ordinary.minus(extFee).times(extMonths) : null;
@@ -131,9 +148,9 @@ export function checkFlatRate(raw: FlatRateInput): CalculationResult<FlatRateRes
       "La disposición transitoria quinta del RDL 13/2022 fija los 80 € (y los 160 € del tramo posterior de los casos de discapacidad, violencia de género o terrorismo) para altas de 2023 a 2025 y remite a la Ley de Presupuestos desde 2026. No hay presupuestos nuevos y aplicamos esas cifras, pero no hemos podido confirmarlo en una norma publicada: comprueba la cuantía en la Seguridad Social antes de darte de alta.",
     );
   }
-  if (extensionEvaluated) {
+  if (extensionEvaluated && nextSmi === null) {
     warnings.push(
-      `El requisito del segundo periodo se mide con el SMI de los años que abarca ese periodo (para un alta de ${i.fiscalYear}, a partir de ${i.fiscalYear + 1}), que aún no se conoce: usamos el SMI de ${i.fiscalYear} (${esAmount(smiAnnual)} €) como referencia y puede ser distinto.`,
+      `El requisito del segundo periodo se mide con el SMI de los años que abarca ese periodo (para un alta de ${i.fiscalYear}, a partir de ${i.fiscalYear + 1}), que aún no se conoce: usamos el SMI de ${smiYear} (${esAmount(smiAnnual)} €) como referencia y puede ser distinto.`,
     );
   }
   if (extensionEligible) {
@@ -156,14 +173,14 @@ export function checkFlatRate(raw: FlatRateInput): CalculationResult<FlatRateRes
       ordinaryMonthlyFee: ordinary ? eur(ordinary) : null,
       firstPeriodSavings: firstSavings ? eur(firstSavings) : null,
       annualMinimumWage: eur(smiAnnual),
-      minimumWageYear: i.fiscalYear,
+      minimumWageYear: smiYear,
       extensionEvaluated,
       extensionEligible,
       extensionMonths: extensionEligible ? extMonths : 0,
       extensionMonthlyFee: feeOrNull(extFee, extensionEligible),
       extensionSavings: extSavings ? eur(extSavings) : null,
       totalMonths,
-      totalSavings: eligible ? (totalSavings ? eur(totalSavings) : null) : 0,
+      totalSavings: ordinary === null ? null : totalSavings ? eur(totalSavings) : 0,
     },
     sources: [
       { ...src("LETA")[0] },
@@ -173,9 +190,9 @@ export function checkFlatRate(raw: FlatRateInput): CalculationResult<FlatRateRes
     ],
     assumptions: [
       "Se compara la cuota reducida con la cuota ordinaria que te correspondería en el sistema de cotización por ingresos reales con tus rendimientos previstos (tramo y base mínima del tramo), sin tarifa plana.",
-      `El Mecanismo de Equidad Intergeneracional (MEI, ${r.rateBreakdown[MEI_KEY] ?? 0} % en ${i.fiscalYear}) no está bonificado: se paga además de la cuota reducida. Para comparar lo mismo con lo mismo, queda fuera de las dos cifras (la ordinaria y la reducida) y del ahorro; tu pago real mensual es la cuota reducida más el MEI.`,
+      `El Mecanismo de Equidad Intergeneracional (MEI, ${esRate(r.rateBreakdown[MEI_KEY] ?? 0)} % en ${i.fiscalYear}) no está bonificado: se paga además de la cuota reducida. Para comparar lo mismo con lo mismo, queda fuera de las dos cifras (la ordinaria y la reducida) y del ahorro; tu pago real mensual es la cuota reducida más el MEI.`,
       "La cuota reducida cubre contingencias comunes y profesionales y exime de cotizar por cese de actividad y formación profesional (art. 38 ter.1).",
-      "Se usa el mismo rendimiento previsto para todo el periodo y el SMI del año del alta como referencia; los rendimientos económicos netos se miden como indica el art. 308.1.c) de la Ley General de la Seguridad Social.",
+      "Se usa el mismo rendimiento previsto para todo el periodo. El rendimiento que se compara con el SMI se mide como en el cálculo de la cuota (art. 308.1.c de la Ley General de la Seguridad Social): el importe previsto menos la deducción del 7 % por gastos genéricos.",
     ],
     limitations: [
       "No comprueba si estás al corriente de pago con la Seguridad Social ni otros requisitos de tramitación: no figuran en el art. 38 ter y no los hemos verificado en otra norma.",

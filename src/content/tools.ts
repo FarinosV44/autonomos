@@ -959,7 +959,7 @@ export const TOOLS: ToolDef[] = [
       title: "Ejemplo: estudio de diseño con un empleado y dos colaboradores",
       body: [
         `En el primer trimestre, Carla paga ${n(4500)} € brutos a su empleado, con ${n(M111_EX.boxes["03"])} € de retención en las nóminas. Además paga ${n(2000)} € de base a una traductora con retención del ${WH.general} % y ${n(800)} € a un fotógrafo que acaba de darse de alta, con retención del ${WH.reduced} %.`,
-        `Casilla 03: ${n(M111_EX.boxes["03"])} €. Casilla 09: ${n(M111_EX.boxes["09"])} €. Casilla 28 y casilla 30: ${n(M111_EX.amountToPay)} €, que ingresa antes del ${formatDate(M111_EX.dueDate)}.`,
+        `Casilla 03: ${n(M111_EX.boxes["03"])} €. Casilla 09: ${n(M111_EX.boxes["09"])} €. Casilla 28 y casilla 30: ${n(M111_EX.amountToPay)} €, que ingresa hasta el ${formatDate(M111_EX.dueDate)}.`,
       ],
     },
     methodology: [
@@ -1080,7 +1080,7 @@ export const TOOLS: ToolDef[] = [
     example: {
       title: "Ejemplo: autónoma con un local de 800 € al mes",
       body: [
-        `Marta paga ${n(800)} € al mes por el local de su estudio, más IVA. En el primer trimestre la base de la retención es de ${n(M115_EX.boxes["02"])} € (sin IVA). La retención del ${RENTAL_RATE} % es de ${n(M115_EX.boxes["03"])} €, que ingresa en el 115 antes del ${formatDate(M115_EX.dueDate)}.`,
+        `Marta paga ${n(800)} € al mes por el local de su estudio, más IVA. En el primer trimestre la base de la retención es de ${n(M115_EX.boxes["02"])} € (sin IVA). La retención del ${RENTAL_RATE} % es de ${n(M115_EX.boxes["03"])} €, que ingresa en el 115 hasta el ${formatDate(M115_EX.dueDate)}.`,
         `En la factura del propietario, Marta le paga la renta más el IVA, menos la retención de ${n(M115_EX.monthlyWithholding)} € cada mes, y esa retención se la ingresa ella a Hacienda con el 115.`,
       ],
     },
@@ -1175,6 +1175,7 @@ export const TOOLS: ToolDef[] = [
         heading: "El segundo año: la prórroga de 12 meses",
         body: [
           `Pasados los 12 primeros meses, puedes pedir otros 12 meses con cuota reducida si tus rendimientos económicos netos anuales son inferiores al salario mínimo interprofesional anual que corresponda a ese periodo. Ese SMI es el de los años que abarca el segundo periodo, que para un alta de 2026 empieza en 2027 y todavía no se conoce: como referencia, el SMI de 2026 (${n(P.generalRegime.smiMonthly14)} € al mes en 14 pagas) son ${n(FLAT_SMI)} € al año.`,
+          `Los rendimientos se miden como en el cálculo de tu cuota (art. 308.1.c de la Ley General de la Seguridad Social): el importe previsto menos la deducción del ${P.reta.genericExpensesRate} % por gastos genéricos. Por eso la calculadora compara con el SMI el ${100 - P.reta.genericExpensesRate} % de lo que indicas.`,
           "Hay que pedirla antes de que empiece ese segundo periodo, con una declaración de que tus rendimientos previstos serán inferiores al SMI. Si el segundo periodo abarca dos años naturales, el requisito se mira en cada uno. Si después superas el SMI, la Seguridad Social regulariza la cuota reducida de ese año.",
         ],
       },
