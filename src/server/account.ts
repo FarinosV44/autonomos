@@ -1,5 +1,5 @@
 import "server-only";
-import { SUPPORTED_YEARS, buildCalendar, buildLedger, LEDGER_QUARTERS, type LedgerBook, type LedgerQuarter, quarterDueDate, calculateModelo130, calculateModelo303FromInvoices, calculateTaxReserve, LedgerEntrySchema, type LedgerEntryInput, type FiscalYear, type Region } from "@cuadra/tax-engine";
+import { SUPPORTED_YEARS, buildCalendar, buildLedger, LEDGER_QUARTERS, type LedgerBook, type LedgerQuarter, quarterDueDate, calculateModelo130, calculateModelo303FromInvoices, calculateTaxReserve, calculateMoneySplit, calculateRetaRegularization, retaMonthlyFee, LedgerEntrySchema, type LedgerEntryInput, type FiscalYear, type Region } from "@cuadra/tax-engine";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { toLedgerEntry } from "@/lib/ledger-entry";
 import { madridIso } from "@/lib/madrid-date";
@@ -44,6 +44,19 @@ export interface ProfileRow {
   birth_year: number | null;
   descendants_ages: number[];
   onboarding_step: string;
+  /** Base de cotización mensual elegida en el RETA (€/mes); null si no se ha indicado. */
+  reta_base_monthly?: number | null;
+}
+
+/** Plazo del calendario con la cifra estimada de su modelo cuando el panel puede calcularla. */
+export interface UpcomingDeadline {
+  key: string;
+  date: string;
+  model: string;
+  title: string;
+  period: string;
+  /** Importe estimado (303 y 130); null si el panel no lo calcula para este modelo. */
+  estimate: { amount: number; outcome: "a_ingresar" | "a_compensar" | "sin_cuota"; provisional: boolean } | null;
 }
 
 const eur = (c: number) => c / 100;
@@ -83,6 +96,27 @@ function modelo303Of(ledger: { issued: LedgerBook; received: LedgerBook }, year:
   return calculateModelo303FromInvoices({ fiscalYear: year, quarter: q, sales: vatLines(ledger.issued, q, false), purchases: vatLines(ledger.received, q, true) });
 }
 
+
+/**
+ * Próximos plazos del calendario para el perfil: el calendario es anual, así que se une con el del año
+ * siguiente para que a final de año sigan apareciendo los vencimientos de enero. Ordenados por fecha.
+ */
+export function relevantDeadlines(profile: Pick<ProfileRow, "entity_type" | "irpf_regime" | "has_employees" | "rents_premises" | "intra_eu">, todayIso: string) {
+  const thisYear = Number(todayIso.slice(0, 4));
+  const calendarInput = {
+    entity: (profile.entity_type === "sociedad" ? "sociedad" : "autonomo") as "sociedad" | "autonomo",
+    irpfRegime: (profile.irpf_regime as "directa" | "modulos" | "exento_130") ?? "directa",
+    employees: profile.has_employees,
+    rentsPremises: profile.rents_premises,
+    intraEu: profile.intra_eu,
+  };
+  const seen = new Set<string>();
+  return [thisYear, thisYear + 1]
+    .filter((y) => y >= 2025 && y <= 2027)
+    .flatMap((y) => buildCalendar({ year: y, ...calendarInput }).deadlines)
+    .filter((d) => d.date >= todayIso && !seen.has(d.key) && (seen.add(d.key), true))
+    .sort((a, b) => a.date.localeCompare(b.date));
+}
 
 /** Tope de importes que admite el motor (MoneySchema): 100 M€. */
 const MAX_ENGINE_EUR = 100_000_000;
@@ -143,8 +177,24 @@ export function summarize(profile: ProfileRow, invoices: InvoiceRow[], year: Fis
   const incomeYtd = eur(ledger.issued.year.baseCents);
   const expensesYtd = eur(ledger.received.year.deductibleBaseCents);
   const withholdingsYtd = eur(ledger.issued.year.withholdingCents);
+  /** Cifras por trimestre natural en céntimos (informes y exportación). El IVA solo recoge tipos reconocidos, como el 303. */
+  const quarterly = LEDGER_QUARTERS.map((q) => ({
+    quarter: q,
+    invoiceCount: ledger.issued.quarters[q].count + ledger.received.quarters[q].count,
+    incomeCents: ledger.issued.quarters[q].baseCents,
+    expenseCents: ledger.received.quarters[q].deductibleBaseCents,
+    vatOutCents: ledger303.issued.quarters[q].vatCents,
+    vatInCents: ledger303.received.quarters[q].deductibleVatCents,
+    withholdingCents: ledger.issued.quarters[q].withholdingCents,
+  }));
 
   const m303 = modelo303Of(ledger303, year, currentQ);
+  // 303 de cada trimestre ya empezado: alimenta los plazos con importe, el IVA ya vencido y los informes.
+  const m303ByQuarter = new Map<number, ReturnType<typeof modelo303Of>>();
+  for (let q = 1 as LedgerQuarter; q <= currentQ; q = (q + 1) as LedgerQuarter) {
+    m303ByQuarter.set(q, q === currentQ ? m303 : modelo303Of(ledger303, year, q));
+    if (q === 4) break;
+  }
 
   // Modelo 130 trimestre a trimestre: cada uno descuenta los pagos fraccionados anteriores
   // (casilla 05). Los acumulados se acotan a cero: un abono no puede dejar el año en negativo.
@@ -154,6 +204,7 @@ export function summarize(profile: ProfileRow, invoices: InvoiceRow[], year: Fis
   // Para la reserva solo se descuenta lo que ya ha vencido: hasta el día 20 del primer mes
   // del trimestre, el 130 del trimestre anterior aún está por pagar.
   let paid130Due = 0;
+  const m130ByQuarter = new Map<number, ReturnType<typeof calculateModelo130>>();
   if (directa) {
     for (let q = 1 as 1 | 2 | 3 | 4; q <= currentQ; q = (q + 1) as 1 | 2 | 3 | 4) {
       const upTo = LEDGER_QUARTERS.filter((k) => k <= q);
@@ -166,6 +217,7 @@ export function summarize(profile: ProfileRow, invoices: InvoiceRow[], year: Fis
         cumulativeWithholdings: money(eur(cum((k) => ledger.issued.quarters[k].withholdingCents))),
         previousPayments: round2(paid130BeforeCurrent),
       });
+      m130ByQuarter.set(q, r);
       if (q === currentQ) m130 = r;
       else {
         paid130BeforeCurrent += r.result.amountToPay;
@@ -200,22 +252,55 @@ export function summarize(profile: ProfileRow, invoices: InvoiceRow[], year: Fis
     age,
   });
 
-  // Próximos plazos: el calendario es anual, así que se une con el del año siguiente
-  // para que a final de año sigan apareciendo los vencimientos de enero.
-  const calendarInput = {
-    entity: (profile.entity_type === "sociedad" ? "sociedad" : "autonomo") as "sociedad" | "autonomo",
-    irpfRegime: (profile.irpf_regime as "directa" | "modulos" | "exento_130") ?? "directa",
-    employees: profile.has_employees,
-    rentsPremises: profile.rents_premises,
-    intraEu: profile.intra_eu,
+  const estimateFor = (key: string): UpcomingDeadline["estimate"] => {
+    const m = /^(303|130)-(\d{4})-([1-4])$/.exec(key);
+    if (!m || Number(m[2]) !== year) return null;
+    const q = Number(m[3]);
+    // El trimestre en curso aún no ha terminado: la cifra cambiará con las facturas que falten.
+    const provisional = thisYear === year && q === quarterOf(todayIso);
+    if (m[1] === "303") {
+      const r = m303ByQuarter.get(q);
+      if (!r) return null;
+      const amount = r.result.finalResult;
+      return { amount: amount > 0 ? amount : 0, outcome: amount > 0 ? "a_ingresar" : amount < 0 ? "a_compensar" : "sin_cuota", provisional };
+    }
+    const r = m130ByQuarter.get(q);
+    if (!r) return null;
+    return { amount: r.result.amountToPay, outcome: r.result.amountToPay > 0 ? "a_ingresar" : "sin_cuota", provisional };
   };
-  const calYears = [thisYear, thisYear + 1].filter((y) => y >= 2025 && y <= 2027);
-  const seen = new Set<string>();
-  const upcoming = calYears
-    .flatMap((y) => buildCalendar({ year: y, ...calendarInput }).deadlines)
-    .filter((d) => d.date >= todayIso && !seen.has(d.key) && (seen.add(d.key), true))
-    .sort((a, b) => a.date.localeCompare(b.date))
-    .slice(0, 4);
+  const upcoming: UpcomingDeadline[] = relevantDeadlines(profile, todayIso)
+    .slice(0, 6)
+    .map((d) => ({ key: d.key, date: d.date, model: d.model, title: d.title, period: d.period, estimate: estimateFor(d.key) }));
+
+  // IVA de trimestres vencidos que se da por ingresado (solo lo positivo: un saldo a compensar no sale de la cuenta).
+  let vatSettled = 0;
+  for (let q = 1 as LedgerQuarter; q < currentQ; q = (q + 1) as LedgerQuarter) {
+    if (quarterDueDate(year, q) < todayIso) vatSettled += Math.max(0, m303ByQuarter.get(q)!.result.finalResult);
+  }
+  const clampSigned = (n: number) => {
+    if (Math.abs(n) <= MAX_ENGINE_EUR) return round2(n);
+    cappedEngine = true;
+    return Math.sign(n) * MAX_ENGINE_EUR;
+  };
+  const retaBase = profile.reta_base_monthly != null && Number.isFinite(Number(profile.reta_base_monthly)) ? Number(profile.reta_base_monthly) : null;
+  const socialSecurityMonthlyFee = retaBase !== null ? retaMonthlyFee(year, retaBase) : 0;
+  const moneySplit = calculateMoneySplit({
+    fiscalYear: year,
+    collectedToDate: clampSigned(eur(ledger.issued.year.totalCents)),
+    paidToDate: clampSigned(eur(ledger.received.year.totalCents)),
+    vatSettledToDate: money(vatSettled),
+    modelo130PaidToDate: money(paid130Due),
+    vatToReserve: reserve.result.vatToReserve,
+    irpfToReserve: reserve.result.irpfToReserve,
+    modelo130ThisQuarter: m130 ? m130.result.amountToPay : 0,
+    socialSecurityMonthlyFee,
+  });
+
+  // Aviso de regularización de la cuota de autónomos: solo con la base elegida y para autónomos.
+  const retaRegularization =
+    retaBase !== null && profile.entity_type === "autonomo" && retaBase >= 300 && retaBase <= 10_000
+      ? calculateRetaRegularization({ fiscalYear: year, chosenMonthlyBase: retaBase, incomeToDate: nn(incomeYtd), expensesToDate: nn(expensesYtd), monthsElapsed })
+      : null;
 
   if (cappedEngine) warnings.push("Hay importes superiores a 100 millones de euros: los cálculos se han acotado a ese máximo y no son fiables; revisa tus facturas.");
   else if (cappedReserve) warnings.push("Tus importes superan los 8 millones de euros: la reserva de impuestos se ha calculado con ese máximo (el 130 y el 303 usan tus cifras reales).");
@@ -225,6 +310,7 @@ export function summarize(profile: ProfileRow, invoices: InvoiceRow[], year: Fis
     quarter: currentQ,
     /** Avisos sobre datos que no se han podido usar tal cual (se muestran en el panel y en Impuestos). */
     warnings,
+    quarterly,
     incomeYtd: round2(incomeYtd),
     expensesYtd: round2(expensesYtd),
     profitYtd: round2(incomeYtd - expensesYtd),
@@ -234,6 +320,15 @@ export function summarize(profile: ProfileRow, invoices: InvoiceRow[], year: Fis
     /** 130 de trimestres anteriores cuyo plazo ya ha vencido (descontados de la reserva). */
     modelo130PaidToDate: round2(paid130Due),
     reserve,
+    /** Reparto del dinero entre Hacienda y el cliente (F1). */
+    moneySplit,
+    /** Cuota de autónomos frente a los rendimientos proyectados; null si no se ha indicado la base. */
+    retaRegularization,
+    /** Cuota mensual de la base elegida (0 si no se ha indicado). */
+    socialSecurityMonthlyFee,
+    /** 303 y 130 de cada trimestre ya empezado (informes). */
+    m303ByQuarter,
+    m130ByQuarter,
     upcoming,
     /** Facturas confirmadas de ejercicios que el motor aún no calcula (no entran en las cifras). */
     outOfYearInvoices: invoices.filter((i) => i.status === "confirmed" && Number(i.issue_date.slice(0, 4)) > year).length,

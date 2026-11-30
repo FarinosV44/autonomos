@@ -1,7 +1,12 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createSessionClient } from "@/lib/supabase/server";
-import { loadAccount, resolveFiscalYear, summarize } from "@/server/account";
+import { explainResult } from "@cuadra/tax-engine";
+import { loadAccount, relevantDeadlines, resolveFiscalYear, summarize } from "@/server/account";
+import { loadAlerts } from "@/server/alerts";
+import { dueAlerts, daysLeftText } from "@/lib/alerts";
+import { madridIso } from "@/lib/madrid-date";
+import { MoneyVsTaxPanel } from "@/components/app/MoneyVsTaxPanel";
 import { AccountWarnings } from "@/components/app/AccountWarnings";
 import { YearNotice } from "@/components/app/YearNotice";
 import { SisterReferral } from "@/components/content/SisterReferral";
@@ -11,7 +16,7 @@ import { ResultDetails } from "@/components/tools/ResultDetails";
 export default async function Dashboard() {
   const supabase = (await createSessionClient())!;
   const { data } = await supabase.auth.getUser();
-  const { profile, invoices, warnings: loadWarnings } = await loadAccount(supabase, data.user!.id);
+  const [{ profile, invoices, warnings: loadWarnings }, alerts] = await Promise.all([loadAccount(supabase, data.user!.id), loadAlerts(supabase, data.user!.id)]);
   if (!profile || profile.onboarding_step !== "done") redirect("/app/bienvenida/");
 
   const fy = resolveFiscalYear();
@@ -19,6 +24,8 @@ export default async function Dashboard() {
   const s = summarize(profile, invoices, year);
   const maxBar = Math.max(1, ...s.months.map((m) => Math.max(m.income, m.expenses)));
   const empty = invoices.length === 0;
+  const today = madridIso();
+  const due = dueAlerts(relevantDeadlines(profile, today), alerts, today);
 
   return (
     <div>
@@ -28,6 +35,19 @@ export default async function Dashboard() {
       </p>
       <YearNotice fy={fy} ignored={s.outOfYearInvoices} />
       <AccountWarnings warnings={[...loadWarnings, ...s.warnings]} />
+      {due.length > 0 && (
+        <section className="mt-4 rounded-lg border border-hacienda bg-hacienda-claro p-4" aria-labelledby="avisos-h" data-testid="due-alerts">
+          <h2 id="avisos-h" className="font-semibold">Avisos de plazos</h2>
+          <ul className="mt-2 space-y-1">
+            {due.map((a) => (
+              <li key={a.deadline.key}>
+                <strong>Modelo {a.deadline.model}</strong> · {a.deadline.title} ({a.deadline.period}): {daysLeftText(a.daysLeft)}, el {formatDate(a.deadline.date)}.
+              </li>
+            ))}
+          </ul>
+          <p className="mt-2 text-sm text-tinta-2"><Link href="/app/alertas/" className="underline underline-offset-2">Cambiar mis avisos</Link></p>
+        </section>
+      )}
       {profile.intra_eu && <SisterReferral context="panel" className="mt-6" />}
 
       {empty && (
@@ -37,6 +57,15 @@ export default async function Dashboard() {
           <Link href="/app/facturas/" className="btn btn-primario mt-4">Añadir factura</Link>
         </div>
       )}
+
+      <MoneyVsTaxPanel
+        split={s.moneySplit}
+        upcoming={s.upcoming}
+        regularization={s.retaRegularization}
+        retaBaseMissing={profile.entity_type === "autonomo" && profile.reta_base_monthly == null}
+        socialSecurityMonthlyFee={s.socialSecurityMonthlyFee}
+        empty={empty}
+      />
 
       <dl className="mt-8 grid gap-px overflow-hidden rounded-lg border border-linea bg-linea sm:grid-cols-2 lg:grid-cols-4">
         <Stat label="¿Cuánto estoy ganando?" value={formatEur(s.profitYtd)} hint={`Beneficio del año: ${formatEur(s.incomeYtd)} de ingresos menos ${formatEur(s.expensesYtd)} de gastos`} tone="text-cuadra" />
@@ -86,7 +115,7 @@ export default async function Dashboard() {
 
       <section className="mt-8 rounded-lg border border-linea bg-blanco" aria-labelledby="det">
         <h2 id="det" className="p-5 pb-0 font-semibold">De dónde sale la reserva recomendada</h2>
-        <ResultDetails result={s.reserve} />
+        <ResultDetails result={s.reserve} explanations={explainResult(s.reserve)} />
       </section>
 
       <section className="mt-8 rounded-lg border border-linea bg-blanco p-5">

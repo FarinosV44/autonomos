@@ -6,6 +6,7 @@ import type { FieldDef, Highlight, ToolDef } from "@/content/tools";
 import { parseEsNumber } from "@/lib/es-number";
 import { formatEur, formatValue, getPath } from "@/lib/format";
 import { ResultDetails } from "./ResultDetails";
+import { SaveSimulation } from "./SaveSimulation";
 
 type Values = Record<string, unknown>;
 
@@ -114,6 +115,7 @@ export function Calculator({ tool }: { tool: Pick<ToolDef, "slug" | "calculatorI
               ))}
             </dl>
             <ResultDetails result={result} />
+            <SaveSimulation slug={tool.slug} values={values} />
           </div>
         )}
       </section>

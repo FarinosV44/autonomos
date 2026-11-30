@@ -19,7 +19,7 @@ export function guideMetadata(g: GuideDef): Metadata {
 }
 
 /** Guía pilar con su servicio profesional dentro (SEO-STRATEGY §3.3 y §5: el servicio vive en el pilar). */
-export function GuidePage({ guide }: { guide: GuideDef }) {
+export function GuidePage({ guide, children }: { guide: GuideDef; children?: React.ReactNode }) {
   const path = guidePath(guide.slug);
   const crumbs = [{ href: "/", label: "Inicio" }, ...(guide.parent ? [guide.parent] : []), { href: path, label: guide.title }];
   const service = SERVICES.find((s) => s.id === guide.serviceId);
@@ -48,6 +48,7 @@ export function GuidePage({ guide }: { guide: GuideDef }) {
 
       <div className="mt-10 grid gap-12 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <div className="prosa">
+          {children}
           <ContentSections sections={guide.sections} context={guide.slug.split(`/`).join(`-`)} />
           <section>
             <h2>Preguntas frecuentes</h2>

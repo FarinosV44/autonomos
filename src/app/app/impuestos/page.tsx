@@ -1,3 +1,4 @@
+import { explainResult } from "@cuadra/tax-engine";
 import { ResultDetails } from "@/components/tools/ResultDetails";
 import { createSessionClient } from "@/lib/supabase/server";
 import { loadAccount, resolveFiscalYear, summarize } from "@/server/account";
@@ -43,7 +44,7 @@ export default async function Page() {
               </div>
               <p className="cifra text-3xl font-[750] text-hacienda-fuerte">{formatEur(it.amount)}</p>
             </div>
-            <ResultDetails result={it.calc} />
+            <ResultDetails result={it.calc} explanations={explainResult(it.calc)} />
           </section>
         ))}
       </div>

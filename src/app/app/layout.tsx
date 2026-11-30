@@ -12,6 +12,10 @@ const NAV = [
   { href: "/app/facturas/", label: "Ingresos y gastos" },
   { href: "/app/impuestos/", label: "Impuestos" },
   { href: "/app/libros/", label: "Libros fiscales" },
+  { href: "/app/informes/", label: "Informes" },
+  { href: "/app/importar/", label: "Importar" },
+  { href: "/app/simulaciones/", label: "Simulaciones" },
+  { href: "/app/alertas/", label: "Avisos" },
   { href: "/app/integraciones/", label: "IA e integraciones" },
   { href: "/app/ajustes/", label: "Ajustes" },
 ];

@@ -4,7 +4,10 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { parseEsNumber } from "@/lib/es-number";
+import { retaBaseRange } from "@cuadra/tax-engine";
+import { buildInvoiceRow, toCents } from "@/lib/invoice-row";
 import { createSessionClient } from "@/lib/supabase/server";
+import { resolveFiscalYear } from "@/server/account";
 
 async function requireUser() {
   const supabase = await createSessionClient();
@@ -32,9 +35,6 @@ const money = z
     return n;
   })
   .pipe(z.number().min(-10_000_000, "Importe demasiado bajo.").max(10_000_000, "Importe demasiado alto."));
-/** Redondeo half-away-from-zero, igual que el motor: un abono anula exactamente su factura. */
-const roundHalfAway = (x: number) => Math.sign(x) * Math.round(Math.abs(x));
-const toCents = (n: number) => roundHalfAway(n * 100);
 
 const InvoiceForm = z.object({
   direction: z.enum(["issued", "received"]),
@@ -64,29 +64,9 @@ export async function createInvoice(_prev: ActionState, form: FormData): Promise
     return { ok: false, message: "Revisa los campos marcados.", errors: Object.fromEntries(parsed.error.issues.map((i) => [String(i.path[0]), i.message])) };
   }
   const v = parsed.data;
-  const base = toCents(v.base);
-  const vat = roundHalfAway((base * v.vat_rate) / 100);
-  const wh = v.direction === "issued" ? roundHalfAway((base * v.withholding_rate) / 100) : 0;
-  const { error } = await supabase.from("invoices").insert({
-    owner_id: user.id,
-    direction: v.direction,
-    issue_date: v.issue_date,
-    number: v.number,
-    counterparty_name: v.counterparty_name,
-    counterparty_tax_id: v.counterparty_tax_id,
-    concept: v.concept,
-    base_cents: base,
-    vat_rate: v.vat_rate,
-    vat_cents: vat,
-    withholding_rate: v.direction === "issued" ? v.withholding_rate : 0,
-    withholding_cents: wh,
-    total_cents: base + vat - wh,
-    category: v.category,
-    // Un ingreso no es "deducible"; un gasto queda pendiente de revisión salvo que el usuario lo confirme.
-    deductibility: v.direction === "issued" ? "not_applicable" : v.deductibility,
-    deductible_share: v.deductibility === "partial" ? (v.deductible_share ?? null) : null,
-    status: "confirmed",
-  });
+  const { error } = await supabase.from("invoices").insert(
+    buildInvoiceRow(user.id, { ...v, base_cents: toCents(v.base), withholding_rate: v.withholding_rate, deductible_share: v.deductible_share ?? null }),
+  );
   if (error) {
     if (error.code === "23505") return { ok: false, message: "Ya tienes registrada una factura con ese número, fecha y contraparte." };
     return { ok: false, message: "No se ha podido guardar. Inténtalo de nuevo." };
@@ -106,12 +86,28 @@ const Onboarding = z.object({
   rents_premises: z.literal("on").optional(),
   intra_eu: z.literal("on").optional(),
   birth_year: z.coerce.number().int().min(new Date().getFullYear() - 100).max(new Date().getFullYear() - 16).optional(),
+  /** Base de cotización mensual del RETA (opcional): dentro de la tabla oficial del ejercicio. */
+  reta_base_monthly: z
+    .string()
+    .transform((v, ctx) => {
+      const n = parseEsNumber(v);
+      const { min, max } = retaBaseRange(resolveFiscalYear().year);
+      if (n === null || n < min || n > max || Math.abs(n * 100 - Math.round(n * 100)) > 1e-6) {
+        ctx.addIssue({ code: "custom", message: `Indica una base entre ${min.toLocaleString("es-ES")} y ${max.toLocaleString("es-ES")} € al mes.` });
+        return z.NEVER;
+      }
+      return n;
+    })
+    .optional(),
 });
 
 export async function saveProfile(_prev: ActionState, form: FormData): Promise<ActionState> {
   const { supabase, user } = await requireUser();
   const parsed = Onboarding.safeParse(Object.fromEntries([...form.entries()].filter(([, v]) => v !== "")));
-  if (!parsed.success) return { ok: false, message: "Revisa los datos." };
+  if (!parsed.success) {
+    const base = parsed.error.issues.find((i) => i.path[0] === "reta_base_monthly");
+    return { ok: false, message: base ? base.message : "Revisa los datos." };
+  }
   const v = parsed.data;
   const { error } = await supabase
     .from("profiles")
@@ -125,6 +121,7 @@ export async function saveProfile(_prev: ActionState, form: FormData): Promise<A
       rents_premises: Boolean(v.rents_premises),
       intra_eu: Boolean(v.intra_eu),
       birth_year: v.birth_year ?? null,
+      reta_base_monthly: v.reta_base_monthly ?? null,
       onboarding_step: "done",
     })
     .eq("id", user.id);

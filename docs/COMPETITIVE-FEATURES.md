@@ -201,7 +201,7 @@ Facilidad de uso (casi todos), asesores concretos con nombre y cercanía (Declar
 **Estado hoy** (de `src/content/pricing.ts`, `docs/PROGRESS.md` y `src/app/app/*`; no he ejecutado la aplicación):
 - Calculadoras públicas (más de 20), calendario fiscal en .ics, API REST, servidor MCP, glosario y guías con fuentes.
 - Área privada: registro **manual** de facturas, cifras del 303 y del 130, reserva fiscal, libros de ingresos y gastos con descarga CSV, página de integraciones de IA.
-- **Anunciado, no disponible:** lectura automática de facturas, asistente fiscal con fuentes, informes, alertas, guardar simulaciones. Stripe cerrado hasta `BILLING_ENABLED=true`. Servicio profesional y presentación **sin habilitar**.
+- **Anunciado, no disponible:** lectura automática de facturas y asistente fiscal con fuentes (los dos con IA, fuera de esta ola). ~~Informes, alertas y guardar simulaciones~~ **hechos** (ver «Estado de implementación» en §7). Stripe cerrado hasta `BILLING_ENABLED=true`. Servicio profesional y presentación **sin habilitar**.
 - **Incoherencia detectada:** `pricing.ts` sigue listando «Libros registro exportables» como «próximamente» (plan Digital), pero `docs/PROGRESS.md` los da por integrados (fase 3). Hay que alinear una de las dos fuentes antes de abrir cobros.
 
 **Brechas frente al mercado (ordenadas por daño comercial)**
@@ -240,6 +240,19 @@ Facilidad de uso (casi todos), asesores concretos con nombre y cercanía (Declar
 | 16 | F14 | Nóminas y gestión laboral | 3 | 2 | 4 | 5 | 4 | 1,6 |
 
 **Matiz de camino crítico:** F5 puntúa 9.º, pero es **la función que justifica el plan con asesor** y tiene los plazos más largos (convenio, seguro, hoja de encargo). Se empieza **en paralelo** con las funciones de software: el trabajo no técnico (§9) no compite con el desarrollo.
+
+### Estado de implementación (ola sin IA, rama worktree-agent-ad378c2d46fa0a05c, motor 0.6.0)
+
+| ID | Estado | Qué hay |
+|---|---|---|
+| F1 | **Hecho** | Panel «Tu dinero frente a Hacienda» en /app: IVA, 130 del trimestre e IRPF de la renta frente a lo tuyo, próximos plazos con importe estimado (303 y 130; el resto sale «sin importe estimado») y aviso de regularización de la cuota del RETA con la base elegida en Ajustes. Cálculo en el motor (`calculateMoneySplit`, `calculateRetaRegularization`). Sin custodia de fondos. Pendiente del RDL 43/2026 (pagos a cuenta de 2027). |
+| F3 | **Hecho** | «¿Por qué esta cifra?» (details/summary, sin scripts) en cada cifra del 303, el 130, la reserva, la cuota y el panel, con qué es, fórmula, cifras de las que depende y precepto. Textos en `packages/tax-engine/src/modules/explain.ts`, versionados con el motor. No cubre aún el 111, el 115 ni los gastos rechazados o parciales de una factura concreta. |
+| F9 | **Hecho (con reserva)** | /app/importar/: CSV con mapeo de columnas, plantillas AEAT, Quipu, Holded, Cuéntica y Billin, vista previa con errores por fila, duplicados (en el archivo y contra lo registrado), mismo camino que el alta manual. **Solo el formato AEAT está contrastado**; las otras cuatro plantillas usan nombres de columna habituales sin verificar con una exportación real. Sin XLSX (solo CSV). |
+| F10 | **Versión ligera** | Lista interactiva pública /alta-baja-cambios-autonomo/ (alta, modificaciones censales y baja; 036 y RETA; plazos y fuentes). No arma el 036 ni presenta nada. |
+| — | **Hecho** | Guardar simulaciones (tabla `simulations` ya existente), informes trimestral y anual imprimibles con CSV, alertas personalizadas dentro de la app y con VALARM en un .ics propio. |
+| F2, F8 | Fuera de esta ola | Llevan IA. |
+| F5, F7, F13, F14, F16 | Fuera de esta ola | Exigen trámites legales o servicios de pago. |
+| F4, F6, F11, F12, F15 | No abordados | Siguen en el backlog. |
 
 ### Olas sugeridas
 - **Ola 0 (empezar ya, sin código):** trámites de F5 (convenio de colaboración o apoderamiento, seguro de responsabilidad civil, hoja de encargo), decisión sobre el proveedor de lectura con IA y revisión del encaje RGPD, alta del proveedor de pagos en modo prueba.
