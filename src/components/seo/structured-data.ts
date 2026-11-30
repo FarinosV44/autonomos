@@ -1,5 +1,6 @@
 import { SITE } from "@/content/site";
 import type { ContentTable } from "@/content/tools";
+import { stripInlineLinks } from "@/lib/inline-links";
 
 /**
  * Constructores de datos estructurados (SEO-STRATEGY §4). Las preguntas de FAQPage deben ser
@@ -67,7 +68,7 @@ export function tableDatasetLd(table: ContentTable, path: string, updatedAt: str
     description: table.dataset.description,
     path,
     updatedAt,
-    extra: { variableMeasured: table.rows.map((r) => `${r[0]}: ${r[1]}`) },
+    extra: { variableMeasured: table.rows.map((r) => `${r[0]}: ${table.head.slice(1).map((h, i) => `${h} ${r[i + 1]}`).join("; ")}`) },
   });
 }
 
@@ -90,7 +91,7 @@ export function articleLd({ headline, description, path, datePublished, dateModi
 
 /** Quita los enlaces internos `[ancla](/ruta/)` de un texto y deja solo el ancla (JSON-LD y texto plano). */
 export function plainText(text: string): string {
-  return text.replace(/\[([^\]]+)\]\(\/[^)\s]*\)/g, `$1`);
+  return stripInlineLinks(text);
 }
 
 export type TermSetRef = { name: string; path: string };

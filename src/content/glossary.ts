@@ -33,7 +33,32 @@ const P = getParams(2026);
 const WH = P.irpf.professionalWithholdingRate;
 const WH_NEW = P.irpf.professionalWithholdingNewRate;
 const IVA = P.iva;
+const M130 = P.modelo130.rate;
+const HARD_RATE = P.irpf.edsHardToJustifyRate;
+const HARD_CAP = P.irpf.edsHardToJustifyCap;
+/** Porcentaje y tope sin la disposición adicional 67.ª (art. 30.2.ª del Reglamento del IRPF: 5 % y 2.000 €). */
+const HARD_BASE = getParams(2025).irpf;
+const DA67_ACTIVE = HARD_RATE !== HARD_BASE.edsHardToJustifyRate || HARD_CAP !== HARD_BASE.edsHardToJustifyCap;
 const UPDATED = `2026-11-30`;
+
+/** Importe en formato español con separador de miles (1.210; 1.050,50). */
+function n(v: number): string {
+  return new Intl.NumberFormat(`es-ES`, { useGrouping: `always`, minimumFractionDigits: Number.isInteger(v) ? 0 : 2, maximumFractionDigits: 2 }).format(v);
+}
+
+/** Ejemplos con una base de 1.000 €: la cuota de IVA y la retención salen de los tipos del motor. */
+const BASE_EJ = 1000;
+/** Recargo de equivalencia del tipo general, art. 161.1.º de la Ley del IVA. */
+const RECARGO_GENERAL = 5.2;
+const IVA_EJ = {
+  cuota: (BASE_EJ * IVA.general) / 100,
+  total: BASE_EJ + (BASE_EJ * IVA.general) / 100,
+  divisor: new Intl.NumberFormat(`es-ES`, { minimumFractionDigits: 2 }).format(1 + IVA.general / 100),
+};
+const RET_EJ = {
+  cuota: (BASE_EJ * WH) / 100,
+  cobrar: BASE_EJ + IVA_EJ.cuota - (BASE_EJ * WH) / 100,
+};
 
 const SRC = {
   LIRPF: { title: `Ley 35/2006, del IRPF`, url: `https://www.boe.es/eli/es/l/2006/11/28/35/con` },
@@ -47,6 +72,7 @@ const SRC = {
   IAE: { title: `Real Decreto Legislativo 1175/1990, Tarifas e Instrucción del IAE`, url: `https://www.boe.es/eli/es/rdlg/1990/09/28/1175/con` },
   TRLRHL: { title: `Real Decreto Legislativo 2/2004, Ley Reguladora de las Haciendas Locales (art. 82)`, url: `https://www.boe.es/eli/es/rdlg/2004/03/05/2/con` },
   RDL43: { title: `Real Decreto-ley 43/2026, de 24 de noviembre`, url: `https://www.boe.es/eli/es/rdl/2026/11/24/43` },
+  HAC1425: { title: `Orden HAC/1425/2025, de 9 de diciembre (módulos del IRPF y régimen simplificado del IVA para 2026)`, url: `https://www.boe.es/buscar/act.php?id=BOE-A-2025-25272` },
 };
 
 const PILAR_IMPUESTOS = { href: `/autonomos/impuestos/`, label: `Qué impuestos paga un autónomo` };
@@ -64,8 +90,8 @@ export const GLOSSARY: GlossaryEntry[] = [
       {
         heading: `En el IVA`,
         body: [
-          `En el IVA, la base imponible es el importe total de la contraprestación de la operación, sin incluir el propio IVA (art. 78 de la Ley del IVA). Incluye, por ejemplo, los portes y los seguros que cargas en la factura, y se reduce con los descuentos concedidos después y debidamente justificados (art. 80). Con una factura de 1.000 € de base y un tipo del ${IVA.general} %, la cuota de IVA es de 210 € y el total, de 1.210 €.`,
-          `Si solo tienes el total con IVA, la base se obtiene dividiendo entre 1,21: 1.210 € entre 1,21 dan una base de 1.000 €. La [calculadora de IVA](/calculadora-iva/) lo hace con los tres tipos.`,
+          `En el IVA, la base imponible es el importe total de la contraprestación de la operación, sin incluir el propio IVA (art. 78 de la Ley del IVA). Incluye, por ejemplo, los portes y los seguros que cargas en la factura, y se reduce con los descuentos concedidos después y debidamente justificados (art. 80). Con una factura de 1.000 € de base y un tipo del ${IVA.general} %, la cuota de IVA es de ${n(IVA_EJ.cuota)} € y el total, de ${n(IVA_EJ.total)} €.`,
+          `Si solo tienes el total con IVA, la base se obtiene dividiendo entre ${IVA_EJ.divisor}: ${n(IVA_EJ.total)} € entre ${IVA_EJ.divisor} dan una base de ${n(BASE_EJ)} €. La [calculadora de IVA](/calculadora-iva/) lo hace con los tres tipos.`,
         ],
       },
       {
@@ -100,7 +126,7 @@ export const GLOSSARY: GlossaryEntry[] = [
       {
         heading: `Un ejemplo en el IVA`,
         body: [
-          `La cuota de una factura con 1.000 € de [base imponible](/glosario/base-imponible/) al ${IVA.general} % es de 210 €. La cuota del trimestre en el [modelo 303](/modelos/modelo-303/) es la suma de las cuotas repercutidas menos la de las cuotas soportadas deducibles.`,
+          `La cuota de una factura con 1.000 € de [base imponible](/glosario/base-imponible/) al ${IVA.general} % es de ${n(IVA_EJ.cuota)} €. La cuota del trimestre en el [modelo 303](/modelos/modelo-303/) es la suma de las cuotas repercutidas menos la de las cuotas soportadas deducibles.`,
         ],
       },
       {
@@ -269,26 +295,26 @@ export const GLOSSARY: GlossaryEntry[] = [
   {
     slug: `retencion`,
     term: `Retención`,
-    metaTitle: `Retención de IRPF: qué es y cuánto se retiene`,
-    metaDescription: `La retención es el adelanto de IRPF que descuenta quien te paga. Cuánto se retiene a un autónomo (15 % o 7 %), con ejemplo en una factura.`,
+    metaTitle: `Retención de IRPF: qué es y quién la practica`,
+    metaDescription: `La retención es el adelanto de IRPF que descuenta quien te paga. Quién está obligado a retener, cuándo y cómo se ve en una factura, con un ejemplo.`,
     definition: `La retención es la parte de un pago que quien paga descuenta y entrega a Hacienda como adelanto del IRPF de quien cobra.`,
     sections: [
       {
         heading: `La retención en las facturas de un autónomo`,
         body: [
-          `Si eres profesional, tus clientes te retienen en cada factura el ${WH} % de la base, sin contar el IVA. Durante el año de inicio de la actividad profesional y los dos siguientes, el tipo es del ${WH_NEW} % si no ejerciste actividad profesional el año anterior y se lo comunicas por escrito al pagador (art. 95.1 del Reglamento del IRPF). Las retenciones son pagos a cuenta del impuesto (art. 99 de la Ley del IRPF).`,
+          `Si eres profesional y tu cliente es una empresa, una entidad u otro autónomo o profesional que te paga en el ejercicio de su actividad, te retiene en cada factura el ${WH} % de la base, sin contar el IVA; un particular no retiene (art. 76.1 del Reglamento del IRPF). Durante el año de inicio de la actividad profesional y los dos siguientes, el tipo es del ${WH_NEW} % si no ejerciste actividad profesional el año anterior y se lo comunicas por escrito al pagador (art. 95.1 del Reglamento del IRPF). Las retenciones son pagos a cuenta del impuesto (art. 99 de la Ley del IRPF).`,
         ],
       },
       {
         heading: `Un ejemplo`,
         body: [
-          `Una factura de 1.000 € más 210 € de IVA con una retención del ${WH} % (150 €) deja un total a cobrar de 1.060 €. Tu cliente ingresa esos 150 € en Hacienda a tu nombre, y tú los restas después en el [modelo 130](/modelos/modelo-130/) y en la declaración de la renta. Pruébalo con la [calculadora de factura con IVA e IRPF](/calculadora-factura/).`,
+          `Una factura de ${n(BASE_EJ)} € más ${n(IVA_EJ.cuota)} € de IVA con una retención del ${WH} % (${n(RET_EJ.cuota)} €) deja un total a cobrar de ${n(RET_EJ.cobrar)} €. Tu cliente ingresa esos ${n(RET_EJ.cuota)} € en Hacienda a tu nombre, y tú los restas después en el [modelo 130](/modelos/modelo-130/) y en la declaración de la renta. Pruébalo con la [calculadora de factura con IVA e IRPF](/calculadora-factura/).`,
         ],
       },
       {
         heading: `Cuando retienes tú`,
         body: [
-          `Los contribuyentes que ejercen actividades económicas están obligados a retener cuando pagan rentas sujetas a retención en el ejercicio de su actividad (art. 76.1.b del Reglamento). Es el caso de los sueldos de tus trabajadores, de los honorarios de profesionales y del alquiler de un local, donde el tipo es del 19 % sobre el importe sin IVA (art. 100). Se ingresa en los modelos 111 y 115 en los primeros 20 días naturales de abril, julio, octubre y enero (art. 108).`,
+          `Los contribuyentes que ejercen actividades económicas están obligados a retener cuando pagan rentas sujetas a retención en el ejercicio de su actividad (art. 76.1.b del Reglamento). Es el caso de los sueldos de tus trabajadores, de los honorarios de profesionales y del alquiler de un local, donde el tipo es del ${P.retenciones.rentalRate} % sobre el importe sin IVA (art. 100). Se ingresa en los modelos 111 y 115 en los primeros 20 días naturales de abril, julio, octubre y enero (art. 108).`,
         ],
       },
     ],
@@ -316,18 +342,18 @@ export const GLOSSARY: GlossaryEntry[] = [
       },
       {
         heading: `Tipos del recargo`,
-        body: [`Se calcula sobre la base imponible de la compra (art. 161):`],
+        body: [`El recargo se calcula sobre la misma base imponible que el IVA (art. 160), con estos tipos (art. 161):`],
         table: {
           caption: `Tipos del recargo de equivalencia`,
           head: [`Compra sujeta a`, `Recargo`],
           rows: [
-            [`Tipo general (${IVA.general} %)`, `5,2 %`],
+            [`Tipo general (${IVA.general} %)`, `${RECARGO_GENERAL.toString().replace(`.`, `,`)} %`],
             [`Tipo reducido (${IVA.reduced} %)`, `1,4 %`],
             [`Tipo superreducido (${IVA.superReduced} %)`, `0,5 %`],
             [`Labores del tabaco`, `1,75 %`],
           ],
         },
-        bullets: [`Ejemplo: una compra de mercancía por 1.000 € lleva 210 € de IVA y 52 € de recargo (el 5,2 % de 1.000), en total 1.262 €.`],
+        bullets: [`Ejemplo: una compra de mercancía por ${n(BASE_EJ)} € lleva ${n(IVA_EJ.cuota)} € de IVA y ${n((BASE_EJ * RECARGO_GENERAL) / 100)} € de recargo (el ${RECARGO_GENERAL.toString().replace(`.`, `,`)} % de ${n(BASE_EJ)}), en total ${n(IVA_EJ.total + (BASE_EJ * RECARGO_GENERAL) / 100)} €.`],
       },
       {
         heading: `Quién entra`,
@@ -398,7 +424,7 @@ export const GLOSSARY: GlossaryEntry[] = [
       {
         heading: `Para qué sirve`,
         body: [
-          `Es la base del pago fraccionado del [modelo 130](/modelos/modelo-130/), el 20 % del rendimiento neto acumulado del año, y la parte de actividad de tu base imponible en la renta. La cuota de autónomos se fija con tus rendimientos netos según las reglas de la Seguridad Social, que no coinciden del todo con las del IRPF: míralo en la [calculadora de cuota de autónomos](/cuota-autonomos/).`,
+          `Es la base del pago fraccionado del [modelo 130](/modelos/modelo-130/), el ${M130} % del rendimiento neto acumulado del año, y la parte de actividad de tu base imponible en la renta. La cuota de autónomos se fija con tus rendimientos netos según las reglas de la Seguridad Social, que no coinciden del todo con las del IRPF: míralo en la [calculadora de cuota de autónomos](/cuota-autonomos/).`,
         ],
       },
     ],
@@ -435,7 +461,7 @@ export const GLOSSARY: GlossaryEntry[] = [
         body: [`Respecto a la modalidad normal, el art. 30 del Reglamento y el art. 68 establecen estas particularidades:`],
         bullets: [
           `Las amortizaciones son lineales, según la tabla simplificada oficial.`,
-          `Las provisiones y los gastos de difícil justificación se cuantifican con un porcentaje del 5 % sobre el rendimiento neto, con un máximo de 2.000 € al año. Para 2026, la disposición adicional 67.ª de la Ley del IRPF, añadida por el Real Decreto-ley 43/2026, lo sube al ${P.irpf.edsHardToJustifyRate} % con un tope de 3.000 €, pendiente de convalidación.`,
+          `Las provisiones y los gastos de difícil justificación se cuantifican con un porcentaje del ${HARD_BASE.edsHardToJustifyRate} % sobre el rendimiento neto, con un máximo de ${n(HARD_BASE.edsHardToJustifyCap)} € al año.${DA67_ACTIVE ? ` Para 2026, la disposición adicional 67.ª de la Ley del IRPF, añadida por el Real Decreto-ley 43/2026, lo sube al ${HARD_RATE} % con un tope de ${n(HARD_CAP)} €, pendiente de convalidación.` : ``}`,
           `Los libros son los de ventas e ingresos, compras y gastos y bienes de inversión (art. 68.4); en actividades profesionales, los cuatro libros del art. 68.5.`,
         ],
       },
@@ -481,7 +507,7 @@ export const GLOSSARY: GlossaryEntry[] = [
       { href: `/glosario/libros-contables-obligatorios/`, label: `Libros contables obligatorios` },
       { href: `/autonomo-o-sociedad-limitada/`, label: `Autónomo o sociedad limitada` },
     ],
-    sources: [SRC.LIRPF, SRC.RIRPF, SRC.RDL43],
+    sources: [SRC.LIRPF, SRC.RIRPF, SRC.RDL43, SRC.HAC1425],
     updatedAt: UPDATED,
   },
   {
@@ -508,7 +534,7 @@ export const GLOSSARY: GlossaryEntry[] = [
         heading: `Cómo se factura y se declara`,
         body: [
           `El proveedor emite la factura sin IVA y con la mención «inversión del sujeto pasivo» (art. 6.1.m del Reglamento de facturación). El cliente declara el IVA devengado y, si tiene derecho, lo deduce en el mismo [modelo 303](/modelos/modelo-303/), usando esa factura como justificante siempre que la operación esté consignada en la declaración (art. 97.Uno.4.º).`,
-          `Ejemplo: un electricista autónomo subcontratado por una constructora para rehabilitar un edificio factura 5.000 € sin IVA con esa mención. La constructora declara 1.050 € de IVA devengado (el ${IVA.general} %) y, si puede deducirlo, los deduce en la misma declaración.`,
+          `Ejemplo: un electricista autónomo subcontratado por una constructora para rehabilitar un edificio factura ${n(5000)} € sin IVA con esa mención. La constructora declara ${n((5000 * IVA.general) / 100)} € de IVA devengado (el ${IVA.general} %) y, si puede deducirlo, los deduce en la misma declaración.`,
         ],
       },
     ],
@@ -524,29 +550,15 @@ export const GLOSSARY: GlossaryEntry[] = [
   {
     slug: `factura-rectificativa`,
     term: `Factura rectificativa`,
-    metaTitle: `Factura rectificativa: cuándo y cómo se emite`,
-    metaDescription: `La factura rectificativa corrige o anula una factura anterior. Cuándo es obligatoria, el plazo de cuatro años, qué datos lleva y su efecto en el IVA.`,
+    metaTitle: `Qué es una factura rectificativa`,
+    metaDescription: `Una factura rectificativa corrige o anula una factura anterior con errores o con condiciones que cambiaron. Definición y casos, con su artículo.`,
     definition: `Una factura rectificativa es la factura que corrige o anula una factura anterior que tenía errores o cuyas condiciones cambiaron después (art. 15 del Reglamento de facturación).`,
     sections: [
       {
-        heading: `Cuándo es obligatoria`,
-        body: [`Hay que emitirla en estos casos (art. 15.1 y 15.2 del Reglamento de facturación):`],
-        bullets: [
-          `La factura original no cumple alguno de los requisitos legales.`,
-          `Las cuotas de IVA repercutidas se determinaron mal.`,
-          `Se dan las circunstancias del art. 80 de la Ley del IVA que modifican la base imponible: devolución de envases, descuentos y bonificaciones posteriores justificados, operaciones que quedan sin efecto, concurso del cliente o créditos incobrables.`,
-        ],
-      },
-      {
-        heading: `Plazo y contenido`,
+        heading: `Cuándo existe una factura rectificativa`,
         body: [
-          `Se emite tan pronto como conozcas la causa y siempre que no hayan pasado cuatro años desde el devengo del impuesto (art. 15.3 del Reglamento y art. 89.Uno de la Ley del IVA). Es una nueva factura que identifica la rectificada y expresa la rectificación, indicando el importe de la corrección o cómo queda tras ella (art. 15.4 y 15.5).`,
-        ],
-      },
-      {
-        heading: `Efecto en tu IVA`,
-        body: [
-          `Si la rectificación aumenta la cuota y no ha mediado requerimiento, presentas una declaración-liquidación rectificativa con el recargo y los intereses que correspondan; si se funda en el art. 80 o en un error fundado de derecho, puedes incluir la diferencia en el [modelo 303](/modelos/modelo-303/) del periodo en que debas rectificar. Si la rectificación reduce la cuota, puedes pedir la rectificación de la autoliquidación o regularizarla en las declaraciones siguientes durante un año, devolviendo al cliente lo cobrado de más (art. 89.Cinco). Calcula la factura corregida con la [calculadora de factura con IVA e IRPF](/calculadora-factura/).`,
+          `Se emite cuando la factura original no cumple algún requisito legal, cuando las cuotas de IVA repercutidas se determinaron mal o cuando se dan las circunstancias del art. 80 de la Ley del IVA que modifican la base imponible, como los descuentos posteriores o los créditos incobrables (art. 15.1 y 15.2 del Reglamento de facturación).`,
+          `Calcula los importes de una factura con la [calculadora de factura con IVA e IRPF](/calculadora-factura/).`,
         ],
       },
     ],
@@ -562,28 +574,15 @@ export const GLOSSARY: GlossaryEntry[] = [
   {
     slug: `epigrafe-iae`,
     term: `Epígrafe del IAE`,
-    metaTitle: `Epígrafe del IAE: qué es y cómo se elige`,
-    metaDescription: `El epígrafe del IAE es el código que clasifica tu actividad en el alta censal. Secciones empresarial, profesional y artística, y por qué importa.`,
-    definition: `El epígrafe del IAE es el código con el que las Tarifas del Impuesto sobre Actividades Económicas clasifican una actividad y que se elige al darse de alta en el censo de Hacienda.`,
+    metaTitle: `Qué es el epígrafe del IAE`,
+    metaDescription: `El epígrafe del IAE es el código que clasifica una actividad económica en las Tarifas del impuesto. Definición y las tres secciones de actividades.`,
+    definition: `El epígrafe del IAE es el código con el que las Tarifas del Impuesto sobre Actividades Económicas clasifican una actividad y que se indica al darse de alta en el censo de Hacienda.`,
     sections: [
       {
-        heading: `Tres secciones de actividades`,
+        heading: `Las tres secciones de las Tarifas`,
         body: [
           `Las Tarifas clasifican las actividades en empresariales (sección 1.ª), profesionales (sección 2.ª, siempre que las ejerza una persona física) y artísticas (sección 3.ª) (regla 3.ª de la Instrucción del IAE, aprobada por el Real Decreto Legislativo 1175/1990).`,
-        ],
-      },
-      {
-        heading: `Por qué importa el epígrafe`,
-        body: [`Elegir bien la sección y el epígrafe tiene consecuencias prácticas:`],
-        bullets: [
-          `Retención en factura: los rendimientos de las secciones segunda y tercera se consideran profesionales a efectos de la retención del ${WH} % o ${WH_NEW} % (art. 95.2.a del Reglamento del IRPF).`,
-          `Libros registro: los que debes llevar dependen de si tu actividad es empresarial o profesional (art. 68 del Reglamento del IRPF).`,
-        ],
-      },
-      {
-        heading: `No se paga, pero hay que darse de alta`,
-        body: [
-          `Las personas físicas están exentas del impuesto (art. 82.1.c del Real Decreto Legislativo 2/2004). Aun así, el mero ejercicio de una actividad económica obliga a presentar la declaración de alta (regla 2.ª de la Instrucción). El epígrafe se indica en el modelo 036 de alta, como explica la guía de [alta de autónomo](/alta-autonomo/).`,
+          `Las personas físicas están exentas del impuesto (art. 82.1.c del Real Decreto Legislativo 2/2004), pero el epígrafe se indica en el alta censal, como explica la guía de [alta de autónomo](/alta-autonomo/).`,
         ],
       },
     ],
@@ -593,7 +592,7 @@ export const GLOSSARY: GlossaryEntry[] = [
       { href: `/glosario/retencion/`, label: `Retención` },
       { href: `/glosario/libros-contables-obligatorios/`, label: `Libros contables obligatorios` },
     ],
-    sources: [SRC.IAE, SRC.TRLRHL, SRC.RIRPF],
+    sources: [SRC.IAE, SRC.TRLRHL],
     updatedAt: UPDATED,
   },
 ];
@@ -602,7 +601,7 @@ export function getGlossaryEntry(slug: string) {
   return GLOSSARY.find((e) => e.slug === slug);
 }
 
-/** Términos ordenados alfabéticamente (el índice los agrupa por letra inicial). */
+/** Términos ordenados alfabéticamente (el índice los lista en ese orden, sin agrupar por letra). */
 export function sortedGlossary(): GlossaryEntry[] {
   return [...GLOSSARY].sort((a, b) => a.term.localeCompare(b.term, `es`));
 }

@@ -3,14 +3,13 @@ import { Fragment } from "react";
 import { SisterText } from "@/components/content/SisterReferral";
 import type { ContentSection, ContentTable } from "@/content/tools";
 import type { Crumb } from "@/components/seo/structured-data";
+import { inlineLinkRegex } from "@/lib/inline-links";
 
-/** Enlace interno dentro de un texto: `[ancla descriptiva](/ruta/)`. Solo rutas del propio sitio. */
-const INLINE_LINK = /\[([^\]]+)\]\((\/[^)\s]*)\)/g;
-/** Convierte los enlaces internos de un texto en `Link` de Next. El resto del texto no se toca. */
+/** Convierte los enlaces internos [ancla](/ruta/) de un texto en Link de Next (ver @/lib/inline-links). El resto del texto no se toca. */
 export function RichText({ text }: { text: string }) {
   const parts: React.ReactNode[] = [];
   let last = 0;
-  for (const m of text.matchAll(INLINE_LINK)) {
+  for (const m of text.matchAll(inlineLinkRegex())) {
     const at = m.index ?? 0;
     if (at > last) parts.push(text.slice(last, at));
     parts.push(

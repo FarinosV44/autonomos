@@ -59,6 +59,17 @@ Documento vivo para retomar el trabajo tras una interrupción. Encargo completo 
 - **Límites conocidos:** no es el fichero de importación de la AEAT (exige XLSX con todas las columnas: actividad, clave de operación, calificación, bienes de inversión…); una línea por factura (sin `vat_breakdown`, criterio de caja ni conceptos I01/G01); «tipo de factura» F1/F2/R4 inferido (NIF de la contraparte y rectificativa); 390 sin cambios (el panel no lo alimenta).
 - **No verificado:** texto de la Orden HAC/773/2019 en el BOE (solo el documento de la AEAT que la cita); página y descarga con sesión real de Supabase (el e2e solo cubre el rechazo sin sesión; el resto, pruebas unitarias con consultas simuladas); axe sobre `/app/libros/`; build y e2e tras la última revisión (disco).
 
+## Fase 6 — pilares y glosario (2026-11-30, rama worktree-agent-adee38756854c2979, pendiente de integrar)
+
+- Páginas: `/gastos-deducibles-autonomos/`, `/autonomos/impuestos/`, `/glosario/` y 15 entradas `/glosario/[termino]/`.
+  Cifras generales tomadas del motor (`getParams`); la disposición adicional 67.ª solo se muestra mientras el motor use
+  un porcentaje distinto del base. Texto único sobre IVA de uso mixto en `src/content/vat-mixed-use.ts` (pilar y FAQ del 303).
+- Fuentes consultadas en el BOE y la AEAT el 30/11/2026; cada página muestra la fecha de consulta.
+- Sin verificar: convalidación del Real Decreto-ley 43/2026 (las páginas dicen "pendiente de convalidación") y deducción
+  proporcional de IVA en bienes o servicios de uso mixto (se remite a un asesor; no se afirma práctica administrativa).
+- Pendiente: enlaces entrantes desde `/modelos/`, `/alta-autonomo/` y las herramientas; páginas satélite (cómo emitir una
+  factura rectificativa, epígrafes por actividad) que hoy solo tienen definición en el glosario.
+
 ## En curso
 
 - Revisión independiente de la fase 1 hecha (código: 9 hallazgos; seguridad: 13). Corregidos en la app:

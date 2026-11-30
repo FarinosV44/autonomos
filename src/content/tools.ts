@@ -18,6 +18,7 @@ import {
   getParams,
 } from "@cuadra/tax-engine";
 import { formatDate } from "@/lib/format";
+import { MIXED_USE_VAT } from "./vat-mixed-use";
 
 export type FieldDef =
   | { name: string; label: string; type: "money"; help?: string; default: number; suffix?: string }
@@ -641,7 +642,7 @@ export const TOOLS: ToolDef[] = [
     faq: [
       { q: "¿Qué pasa si no presento el 303 a tiempo?", a: "Si lo presentas tarde sin requerimiento, pagas un recargo del 1 % más un 1 % adicional por cada mes completo de retraso (hasta el 15 %, y después intereses). Con requerimiento de Hacienda, puede haber sanción." },
       { q: "¿Tengo que presentarlo aunque no haya facturado?", a: "Sí, si estás dado de alta en IVA. Se presenta sin actividad (resultado cero)." },
-      { q: "¿Puedo deducir el IVA de la gasolina o el móvil?", a: "Solo la parte afecta a la actividad. Para vehículos, Hacienda presume un 50 % de afectación salvo excepciones." },
+      { q: "¿Puedo deducir el IVA de la gasolina o el móvil?", a: `El combustible sigue el tratamiento del vehículo: para un turismo se presume afecto el 50 % salvo excepciones (arts. 95.Tres.2.ª y 95.Cuatro de la Ley del IVA). ${MIXED_USE_VAT}` },
       { q: "¿Qué pasa si vendo a clientes de otros países de la UE?", a: "Los servicios a empresas de otros países de la UE van sin IVA español y se informan en el modelo 349. Si vendes productos a consumidores de otros países por encima del umbral europeo, el IVA se liquida en el país de destino (régimen OSS): ese caso lo lleva European Commerce Compliance, el despacho de nuestro grupo.", sister: true },
     ],
     related: ["calculadora-iva", "modelo-390", "modelo-130", "calculadora-factura"],

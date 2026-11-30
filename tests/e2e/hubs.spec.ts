@@ -46,8 +46,16 @@ test.describe(`Pilares`, () => {
       await expect(page.getByRole(`navigation`, { name: `Migas de pan` })).toBeVisible();
       await expect(page.locator(`link[rel=canonical]`)).toHaveAttribute(`href`, new RegExp(path + `$`));
       const types = (await jsonLd(page)).map((d) => d[`@type`]);
-      for (const t of [`Article`, `FAQPage`, `BreadcrumbList`, `Dataset`]) expect(types, t).toContain(t);
+      for (const t of [`Article`, `FAQPage`, `BreadcrumbList`]) expect(types, t).toContain(t);
+      // Solo la tabla numérica de dietas lleva Dataset; la tabla de tratamiento legal y la de obligaciones, no.
+      expect(types.filter((t) => t === `Dataset`)).toHaveLength(path.startsWith(`/gastos`) ? 1 : 0);
       expect(await hrefs(page)).toContain(`/modelos/modelo-130/`);
+      // El texto visible no deja enlaces Markdown sin convertir y los enlaces internos viven dentro de párrafos.
+      const cuerpo = await page.locator(`.prosa`).innerText();
+      expect(cuerpo).not.toContain(`](/`);
+      expect(cuerpo).not.toMatch(/\[[^\]]+\]\(/);
+      await expect(page.locator(`.prosa p a[href="/modelos/modelo-130/"], .prosa li a[href="/modelos/modelo-130/"]`).first()).toBeVisible();
+      expect(await page.locator(`.prosa p a[href^="/"]`).count()).toBeGreaterThan(2);
     });
   }
 
@@ -71,7 +79,9 @@ test.describe(`Pilares`, () => {
     await expect(tabla).toContainText(`3.005,06 €`);
     await expect(page.getByTestId(`sister-line`)).toHaveCount(1);
     const links = await hrefs(page);
-    expect(links.filter((h) => /modelo-(111|115|131)/.test(h))).toEqual([]);
+    for (const l of [`/modelos/modelo-111/`, `/modelos/modelo-115/`, `/tarifa-plana-autonomos/`]) expect(links, l).toContain(l);
+    expect(links.filter((h) => /modelo-(131|100|036)/.test(h))).toEqual([]);
+    await expect(page.locator(`.prosa p a[href="/modelos/modelo-111/"]`).first()).toBeVisible();
     expect(links).toContain(`/calendario-fiscal/`);
   });
 });

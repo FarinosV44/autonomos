@@ -7,17 +7,27 @@
  */
 import { getParams } from "@cuadra/tax-engine";
 import type { GuideDef } from "./guides";
+import { MIXED_USE_VAT, MIXED_USE_VAT_SHORT } from "./vat-mixed-use";
 
 const P = getParams(2026);
 const WH = P.irpf.professionalWithholdingRate;
 const WH_NEW = P.irpf.professionalWithholdingNewRate;
 const M130 = P.modelo130.rate;
+const RENT = P.retenciones.rentalRate;
 const IVA = P.iva;
 const T347 = P.modelo347.threshold;
 const RETA_RATE = P.reta.totalRate;
 const MAX_BASE = Math.max(...P.reta.brackets.map((b) => b.baseMax));
 const HARD_RATE = P.irpf.edsHardToJustifyRate;
 const HARD_CAP = P.irpf.edsHardToJustifyCap;
+/** Porcentaje y tope de difícil justificación sin la disposición adicional 67.ª (art. 30.2.ª del Reglamento: 5 % y 2.000 €). */
+const HARD_BASE = getParams(2025).irpf;
+const HARD_BASE_RATE = HARD_BASE.edsHardToJustifyRate;
+const HARD_BASE_CAP = HARD_BASE.edsHardToJustifyCap;
+/** La disposición adicional 67.ª solo aplica mientras el motor use un porcentaje distinto del base. */
+const DA67_ACTIVE = HARD_RATE !== HARD_BASE_RATE || HARD_CAP !== HARD_BASE_CAP;
+/** Libertad de amortización de elementos nuevos de poco valor, art. 12.3.e de la Ley del IS. */
+const LIBERTAD = { unit: 300, year: 25000 };
 
 /** Número en formato español con separador de miles siempre (3.005,06; 5.101,20). */
 function n(v: number): string {
@@ -33,11 +43,11 @@ const SEGURO_SALUD_DISC = 1500;
 const ORDENADOR = { coef: 26, years: 10 };
 
 const SRC = {
-  LIRPF: { title: `Ley 35/2006, del IRPF (arts. 27 a 30, 96, 99 y 101, y disposición adicional 67.ª)`, url: `https://www.boe.es/eli/es/l/2006/11/28/35/con` },
-  RIRPF: { title: `Real Decreto 439/2007, Reglamento del IRPF (arts. 9, 22, 28 a 30, 68, 95, 100, 108 a 110)`, url: `https://www.boe.es/eli/es/rd/2007/03/30/439/con` },
-  LIVA: { title: `Ley 37/1992, del IVA (arts. 20, 90 a 99)`, url: `https://www.boe.es/eli/es/l/1992/12/28/37/con` },
+  LIRPF: { title: `Ley 35/2006, del IRPF (arts. 27 a 30, 79, 96, 99 y 101, y disposición adicional 67.ª)`, url: `https://www.boe.es/eli/es/l/2006/11/28/35/con` },
+  RIRPF: { title: `Real Decreto 439/2007, Reglamento del IRPF (arts. 9, 22, 28 a 30, 68, 76, 80 a 86, 95, 100, 108 a 110)`, url: `https://www.boe.es/eli/es/rd/2007/03/30/439/con` },
+  LIVA: { title: `Ley 37/1992, del IVA (arts. 3, 20, 90 a 99, 129 y 154)`, url: `https://www.boe.es/eli/es/l/1992/12/28/37/con` },
   RIVA: { title: `Real Decreto 1624/1992, Reglamento del IVA (arts. 62 y 71)`, url: `https://www.boe.es/eli/es/rd/1992/12/29/1624/con` },
-  LIS: { title: `Ley 27/2014, del Impuesto sobre Sociedades (art. 15, gastos no deducibles)`, url: `https://www.boe.es/eli/es/l/2014/11/27/27/con` },
+  LIS: { title: `Ley 27/2014, del Impuesto sobre Sociedades (arts. 12.3, 15 y 103: libertad de amortización, gastos no deducibles y amortización acelerada)`, url: `https://www.boe.es/eli/es/l/2014/11/27/27/con` },
   RDL43: { title: `Real Decreto-ley 43/2026, de 24 de noviembre (medidas tributarias para autónomos)`, url: `https://www.boe.es/eli/es/rdl/2026/11/24/43` },
   ORDEN_COT: { title: `Orden PJC/297/2026, de cotización a la Seguridad Social para 2026`, url: `https://www.boe.es/eli/es/o/2026/03/30/pjc297` },
   TABLA: { title: `Orden de 27 de marzo de 1998, tabla de amortización simplificada del IRPF`, url: `https://www.boe.es/buscar/act.php?id=BOE-A-1998-7200` },
@@ -82,23 +92,26 @@ const GASTOS: GuideDef = {
         rows: [
           [`Coche (turismo)`, `Solo si lo usas exclusivamente para la actividad. En turismos no vale el uso privado accesorio, salvo en transporte de mercancías o viajeros, enseñanza de conductores, representantes o agentes comerciales y cesión de uso habitual y onerosa (art. 22.4 del Reglamento).`, `Se presume afecto el 50 % (art. 95.Tres.2.ª). La presunción es del 100 % en vehículos de transporte, enseñanza de conductores, agentes comerciales y vigilancia, entre otros. Hay que poder probar el uso real.`],
           [`Gasolina, peajes y reparaciones`, `Siguen al vehículo: son deducibles si el vehículo es afecto.`, `Mismo tratamiento que el vehículo (art. 95.Cuatro).`],
-          [`Móvil e internet`, `Gasto de la actividad si se usan para trabajar. Con uso mixto es difícil defender el gasto entero (art. 22.2 del Reglamento).`, `Lo que sirve a la vez a la actividad y a necesidades privadas no da derecho a deducir (art. 95.Dos.2.º).`],
-          [`Tus propias comidas`, `Hasta ${n(DIETA.sinPernoctaEs)} € al día sin pernoctar y ${n(DIETA.conPernoctaEs)} € pernoctando, en hostelería y con pago electrónico (art. 30.2.5.ª c de la Ley y art. 9.A.3 del Reglamento).`, `El IVA de restauración solo es deducible si el gasto lo es en el IRPF (art. 96.Uno.6.º). Alimentos y bebidas, no (art. 96.Uno.3.º).`],
+          [`Móvil e internet`, `Gasto de la actividad si se usan para trabajar. Con uso mixto, solo se considera afecto el uso privado accesorio y notoriamente irrelevante, como el personal en días u horas inhábiles (art. 22.2 y 22.4 del Reglamento).`, MIXED_USE_VAT_SHORT],
+          [`Tus propias comidas`, `Hasta ${n(DIETA.sinPernoctaEs)} € al día sin pernoctar y ${n(DIETA.conPernoctaEs)} € pernoctando, en hostelería y con pago electrónico (art. 30.2.5.ª c de la Ley y art. 9.A.3 del Reglamento).`, `El IVA de restauración solo es deducible si el gasto lo es en el IRPF (art. 96.Uno.6.º). Alimentos y bebidas, no (art. 96.Uno.3.º), salvo los destinados a su reventa o a prestarse como servicio de forma habitual (art. 96.Dos.2.º y 3.º).`],
           [`Comidas con clientes`, `Son atenciones a clientes: deducibles hasta el 1 % del importe neto de la cifra de negocios (art. 15.e de la Ley del IS, aplicable por el art. 28 de la Ley del IRPF).`, `No deducible (art. 96.Uno.5.º).`],
-          [`Ordenador`, `Se amortiza: en estimación directa simplificada, hasta un ${ORDENADOR.coef} % anual y ${ORDENADOR.years} años como máximo (tabla oficial).`, `Deducible si es de uso exclusivo de la actividad (art. 95.Uno).`],
-          [`Suministros de casa`, `El 30 % de la proporción de metros cuadrados dedicados a la actividad, si afectas parte de tu vivienda habitual (art. 30.2.5.ª b).`, `Lo que se usa a la vez para fines privados no da derecho a deducir (art. 95.Dos.2.º): revisa tu caso.`],
+          [`Ordenador`, `Se amortiza: en estimación directa simplificada, hasta un ${ORDENADOR.coef} % anual y ${ORDENADOR.years} años como máximo (tabla oficial). Si cada unidad nueva cuesta ${n(LIBERTAD.unit)} € o menos, hay libertad de amortización hasta ${n(LIBERTAD.year)} € al año (art. 12.3.e de la Ley del IS).`, `Deducible si es de uso exclusivo de la actividad (art. 95.Uno); con uso mixto, ver el móvil.`],
+          [`Suministros de casa`, `El 30 % de la proporción de metros cuadrados dedicados a la actividad, si afectas parte de tu vivienda habitual (art. 30.2.5.ª b).`, MIXED_USE_VAT_SHORT],
           [`Formación`, `Deducible si está vinculada a tu actividad, justificada y registrada (art. 28).`, `La formación y el reciclaje profesional de entidades autorizadas están exentos de IVA (art. 20.Uno.9.º).`],
           [`Cuota de autónomos`, `Deducible: las cotizaciones del titular al RETA son gasto de la actividad.`, `No hay IVA que deducir.`],
           [`Seguro de salud`, `Hasta ${n(SEGURO_SALUD)} € al año por persona (${n(SEGURO_SALUD_DISC)} € con discapacidad): tú, tu cónyuge y tus hijos menores de 25 años que convivan contigo (art. 30.2.5.ª a).`, `Las operaciones de seguro están exentas (art. 20.Uno.16.º): no hay IVA que deducir.`],
         ],
-        dataset: { name: `Tratamiento fiscal de los gastos más habituales de un autónomo`, description: `Resumen por tipo de gasto del tratamiento en el IRPF y en el IVA, con el artículo aplicable, consultado en el BOE el 30 de noviembre de 2026.` },
       },
     },
     {
       heading: `Gastos de difícil justificación en la estimación directa simplificada`,
       body: [
-        `En la modalidad simplificada, el conjunto de provisiones y gastos de difícil justificación se calcula con un porcentaje sobre el rendimiento neto: el 5 % con un máximo de 2.000 € al año (art. 30.2.ª del Reglamento del IRPF; el límite legal está en el art. 30.2.4.ª de la Ley). No se aplica si optas por la reducción del art. 26.1 del Reglamento.`,
-        `Para 2026, la disposición adicional 67.ª de la Ley del IRPF, añadida por el Real Decreto-ley 43/2026, de 24 de noviembre, sube ese porcentaje cinco puntos, hasta el ${HARD_RATE} %, con un tope de ${n(HARD_CAP)} € al año, y lo tiene en cuenta en el pago fraccionado del cuarto trimestre. Es un real decreto-ley y, a fecha de esta guía, está pendiente de convalidación en el Congreso.`,
+        `En la modalidad simplificada, el conjunto de provisiones y gastos de difícil justificación se calcula con un porcentaje sobre el rendimiento neto: el ${HARD_BASE_RATE} % con un máximo de ${n(HARD_BASE_CAP)} € al año (art. 30.2.ª del Reglamento del IRPF; el límite legal está en el art. 30.2.4.ª de la Ley). No se aplica si optas por la reducción del art. 26.1 del Reglamento.`,
+        ...(DA67_ACTIVE
+          ? [
+              `Para 2026, la disposición adicional 67.ª de la Ley del IRPF, añadida por el Real Decreto-ley 43/2026, de 24 de noviembre, sube ese porcentaje ${n(HARD_RATE - HARD_BASE_RATE)} puntos porcentuales, hasta el ${HARD_RATE} %, con un tope de ${n(HARD_CAP)} € al año, y lo tiene en cuenta en el pago fraccionado del cuarto trimestre. Es un real decreto-ley y, a fecha de esta guía, está pendiente de convalidación en el Congreso.`,
+            ]
+          : []),
         `Es una cifra a tanto alzado que fija la propia norma: no hay que justificarla con facturas. Los gastos reales de tu actividad (alquiler, suministros, material, gestoría) se justifican aparte, uno por uno.`,
       ],
     },
@@ -128,8 +141,8 @@ const GASTOS: GuideDef = {
         `Multas y sanciones, recargos del período ejecutivo y recargo por declaración extemporánea sin requerimiento previo: no son deducibles (art. 15.c de la Ley del IS).`,
         `Donativos y liberalidades: no son deducibles (art. 15.e de la Ley del IS).`,
         `Aportaciones del propio autónomo a una mutualidad de previsión social: no son gasto de la actividad (art. 30.2.1.ª de la Ley del IRPF), aunque pueden reducir la base imponible dentro de los límites del art. 51. La excepción son los profesionales no integrados en el RETA con una mutualidad alternativa.`,
-        `Joyas, alimentos, bebidas, tabaco, espectáculos y atenciones a clientes: sin IVA deducible (art. 96.Uno de la Ley del IVA).`,
-        `Bienes que no figuran en tus registros o que usas a la vez para fines privados: no se consideran afectos.`,
+        `Joyas, alimentos, bebidas, tabaco, espectáculos y atenciones a clientes: sin IVA deducible (art. 96.Uno de la Ley del IVA), salvo los bienes y servicios destinados a su reventa o a prestarse como tales de forma habitual (art. 96.Dos).`,
+        `Bienes que no figuran en tus registros o que usas a la vez para fines privados, salvo un uso privado accesorio y notoriamente irrelevante en el IRPF: no se consideran afectos (art. 22.2 del Reglamento del IRPF).`,
       ],
     },
     {
@@ -147,11 +160,11 @@ const GASTOS: GuideDef = {
     },
     {
       q: `¿Es deducible el móvil?`,
-      a: `Sí, si lo usas para tu actividad. En el IRPF, un aparato que sirve a la vez para fines privados no se entiende afecto salvo que ese uso sea accesorio y notoriamente irrelevante (art. 22.2 y 22.4 del Reglamento). En el IVA no se admite deducir lo que se utiliza simultáneamente para la actividad y para necesidades privadas (art. 95.Dos.2.º de la Ley del IVA). Una línea contratada solo para la actividad evita la discusión.`,
+      a: `Sí, si lo usas para tu actividad. En el IRPF, un aparato que sirve a la vez para fines privados no se entiende afecto salvo que ese uso sea accesorio y notoriamente irrelevante, como el uso personal en días u horas inhábiles en los que se interrumpe la actividad (art. 22.2 y 22.4 del Reglamento). ${MIXED_USE_VAT} Una línea contratada solo para la actividad evita la discusión.`,
     },
     {
       q: `¿Son deducibles las comidas?`,
-      a: `Depende de con quién comas. Tus propias comidas en el desarrollo de la actividad son deducibles hasta ${n(DIETA.sinPernoctaEs)} € al día en España si no pernoctas fuera (${n(DIETA.conPernoctaEs)} € si pernoctas), en un establecimiento de hostelería y pagadas con un medio electrónico (art. 30.2.5.ª c de la Ley del IRPF y art. 9.A.3 del Reglamento). Las comidas con clientes son atenciones a clientes: deducibles hasta el 1 % de tu cifra de negocios (art. 15.e de la Ley del IS) y sin IVA deducible (art. 96.Uno.5.º de la Ley del IVA). Los alimentos y bebidas comprados en una tienda no llevan IVA deducible (art. 96.Uno.3.º).`,
+      a: `Depende de con quién comas. Tus propias comidas en el desarrollo de la actividad son deducibles hasta ${n(DIETA.sinPernoctaEs)} € al día en España si no pernoctas fuera (${n(DIETA.conPernoctaEs)} € si pernoctas), en un establecimiento de hostelería y pagadas con un medio electrónico (art. 30.2.5.ª c de la Ley del IRPF y art. 9.A.3 del Reglamento). Las comidas con clientes son atenciones a clientes: deducibles hasta el 1 % de tu cifra de negocios (art. 15.e de la Ley del IS) y sin IVA deducible (art. 96.Uno.5.º de la Ley del IVA). Los alimentos y bebidas comprados en una tienda no llevan IVA deducible (art. 96.Uno.3.º), salvo los que adquieras para revenderlos o prestarlos como servicio de forma habitual (art. 96.Dos.2.º y 3.º).`,
     },
     {
       q: `¿Es deducible la gasolina?`,
@@ -159,11 +172,11 @@ const GASTOS: GuideDef = {
     },
     {
       q: `¿Es deducible el ordenador?`,
-      a: `Sí, pero se deduce mediante amortización a lo largo de su vida útil y no de golpe. En la estimación directa simplificada, la tabla oficial permite amortizar los equipos informáticos hasta un ${ORDENADOR.coef} % anual, con un máximo de ${ORDENADOR.years} años (Orden de 27 de marzo de 1998); en la modalidad normal rigen las tablas del Impuesto sobre Sociedades. El IVA se deduce si el equipo es de uso exclusivo de la actividad (art. 95.Uno de la Ley del IVA). Si también lo usas para fines personales, no se considera afecto (art. 22.2 del Reglamento del IRPF).`,
+      a: `Sí, normalmente mediante amortización a lo largo de su vida útil. En la estimación directa simplificada, la tabla oficial permite amortizar los equipos informáticos hasta un ${ORDENADOR.coef} % anual, con un máximo de ${ORDENADOR.years} años (Orden de 27 de marzo de 1998), y sobre esa tabla se aplican las normas de las entidades de reducida dimensión (art. 30.1.ª del Reglamento del IRPF), entre ellas el coeficiente máximo multiplicado por 2 para elementos nuevos si se cumplen sus requisitos (art. 103 de la Ley del IS). Además, si cada unidad nueva cuesta ${n(LIBERTAD.unit)} € o menos, puedes amortizarla libremente hasta ${n(LIBERTAD.year)} € al año (art. 12.3.e de la Ley del IS); en la modalidad normal rigen las tablas del Impuesto sobre Sociedades. En el IRPF, si lo usas también para fines personales, solo sigue afecto cuando ese uso es accesorio y notoriamente irrelevante, como el uso personal en días u horas inhábiles en los que se interrumpe la actividad (art. 22.2 y 22.4 del Reglamento del IRPF). En el IVA se deduce si el equipo es de uso exclusivo de la actividad (art. 95.Uno de la Ley del IVA). ${MIXED_USE_VAT}`,
     },
     {
       q: `¿Son deducibles los suministros de casa si trabajo desde casa?`,
-      a: `En parte. Si afectas una parte de tu vivienda habitual a la actividad, puedes deducir los suministros (agua, gas, electricidad, telefonía e internet) en el porcentaje que resulte de aplicar el 30 % a la proporción entre los metros cuadrados dedicados a la actividad y la superficie total, salvo que pruebes un porcentaje superior o inferior (art. 30.2.5.ª b de la Ley del IRPF). Por ejemplo, con 10 m² de una vivienda de 100 m², la proporción es del 10 % y el porcentaje deducible, el 3 % de cada factura. En el IVA, lo que se usa a la vez para fines privados no da derecho a deducir (art. 95.Dos.2.º de la Ley del IVA).`,
+      a: `En parte. Si afectas una parte de tu vivienda habitual a la actividad, puedes deducir los suministros (agua, gas, electricidad, telefonía e internet) en el porcentaje que resulte de aplicar el 30 % a la proporción entre los metros cuadrados dedicados a la actividad y la superficie total, salvo que pruebes un porcentaje superior o inferior (art. 30.2.5.ª b de la Ley del IRPF). Por ejemplo, con 10 m² de una vivienda de 100 m², la proporción es del 10 % y el porcentaje deducible, el 3 % de cada factura. ${MIXED_USE_VAT}`,
     },
     {
       q: `¿Es deducible la formación?`,
@@ -226,20 +239,19 @@ const IMPUESTOS: GuideDef = {
           [`IVA: autoliquidación`, `IVA repercutido menos IVA soportado deducible (art. 99 de la Ley del IVA)`, `303`, `Trimestral: primeros 20 días naturales de abril, julio y octubre y primeros 30 de enero (art. 71.4 del Reglamento del IVA)`],
           [`IVA: resumen anual`, `Resumen del año de los cuatro 303 (art. 71.7 del Reglamento del IVA)`, `390`, `Anual, en enero`],
           [`Seguridad Social: cuota de autónomos`, `El ${pct(RETA_RATE)} % de la base de cotización que eliges dentro de tu tramo (Orden PJC/297/2026)`, `Recibo mensual`, `Mensual, por domiciliación`],
-          [`Retenciones que practicas`, `A trabajadores y profesionales, y el 19 % del alquiler de un local (arts. 95 y 100 del Reglamento del IRPF)`, `111 y 115`, `Trimestral: primeros 20 días naturales de abril, julio, octubre y enero (art. 108)`],
+          [`Retenciones que practicas`, `A trabajadores (arts. 80 a 86 del Reglamento del IRPF) y profesionales (art. 95), y el ${pct(RENT)} % del alquiler de un local (art. 100)`, `111 y 115`, `Trimestral: primeros 20 días naturales de abril, julio, octubre y enero (art. 108)`],
           [`Operaciones con terceros`, `Clientes y proveedores con los que superas ${n(T347)} € al año (art. 33 del Reglamento general de gestión e inspección tributaria)`, `347`, `Anual, en febrero`],
           [`IAE`, `Las personas físicas están exentas (art. 82.1.c del Real Decreto Legislativo 2/2004), pero el alta en el censo es obligatoria`, `036 (alta censal)`, `Al empezar la actividad`],
         ],
-        dataset: { name: `Obligaciones fiscales habituales de un autónomo en España`, description: `Impuestos, pagos y declaraciones de un autónomo en estimación directa, con modelo, plazo y artículo, consultados en el BOE el 30 de noviembre de 2026.` },
       },
     },
     {
       heading: `IRPF: retención en factura, pago trimestral y renta`,
       body: [
-        `El IRPF se cobra en tres momentos: la retención que te descuentan tus clientes en la factura, el pago fraccionado trimestral y la declaración anual, donde se calcula el impuesto real del año y se resta lo ya pagado a cuenta (art. 99 de la Ley del IRPF).`,
-        `Retención en factura. Si eres profesional (actividades de las secciones segunda y tercera del IAE), tus clientes te retienen el ${pct(WH)} % de la factura sin IVA. En el año de inicio de la actividad profesional y los dos siguientes el tipo es del ${pct(WH_NEW)} %, siempre que no ejercieras actividad profesional el año anterior y se lo comuniques por escrito al pagador (art. 95.1 del Reglamento del IRPF). Las actividades empresariales no llevan, en general, retención en factura. Mira el efecto en la [calculadora de factura con IVA e IRPF](/calculadora-factura/).`,
+        `El IRPF se cobra en tres momentos: la retención que te descuentan tus clientes en la factura, el pago fraccionado trimestral y la declaración anual, donde se calcula el impuesto real del año y se resta lo ya pagado a cuenta (art. 79 de la Ley del IRPF).`,
+        `Retención en factura. Si eres profesional (actividades de las secciones segunda y tercera del IAE), tus clientes te retienen el ${pct(WH)} % de la factura sin IVA, siempre que el cliente sea una empresa, una entidad u otro autónomo o profesional que te paga en el ejercicio de su actividad; un particular no retiene (art. 76.1 del Reglamento del IRPF). En el año de inicio de la actividad profesional y los dos siguientes el tipo es del ${pct(WH_NEW)} %, siempre que no ejercieras actividad profesional el año anterior y se lo comuniques por escrito al pagador (art. 95.1 del Reglamento del IRPF). Las actividades empresariales no llevan, en general, retención en factura. Mira el efecto en la [calculadora de factura con IVA e IRPF](/calculadora-factura/).`,
         `Pago fraccionado. En estimación directa presentas el [modelo 130](/modelos/modelo-130/) cada trimestre: el ${pct(M130)} % del rendimiento neto acumulado desde el 1 de enero, menos las retenciones soportadas y los pagos de los trimestres anteriores (art. 110.1.a y 110.3.a del Reglamento). Si eres profesional y en el año natural anterior al menos el 70 % de tus ingresos tuvo retención, no tienes que presentarlo (art. 109.2). En módulos el porcentaje es del 4 %, del 3 % con una persona asalariada y del 2 % sin personal.`,
-        `Novedad para 2027: el art. 101.11 de la Ley del IRPF, en la redacción del Real Decreto-ley 43/2026, fija el 19 % si el importe neto de la cifra de negocios del ejercicio anterior es inferior a 250.000 €. Es un real decreto-ley pendiente de convalidación y no afecta a los pagos de 2026.`,
+        `Novedad para 2027: el art. 101.11.a de la Ley del IRPF, en la redacción del Real Decreto-ley 43/2026, fija el 19 % en lugar del 20 % si el importe neto de la cifra de negocios de tus actividades en estimación directa, sin contar las agrícolas, ganaderas, forestales y pesqueras, es inferior a 250.000 € en el último periodo cuyo plazo de declaración haya terminado antes de empezar el plazo del primer pago fraccionado del año; para los pagos de 2027, el de 2025. Es un real decreto-ley pendiente de convalidación y no afecta a los pagos de 2026.`,
         `Renta anual. La declaración del IRPF, el modelo 100, suma todas tus rentas del año. Si en algún momento del periodo impositivo estuviste de alta en el RETA, estás obligado a presentarla sin que valgan los límites de ingresos que eximen a otros contribuyentes (art. 96.2 de la Ley del IRPF). El resultado sale a pagar o a devolver. Puedes estimarlo con el [simulador de IRPF](/simulador-irpf/) y anticipar cuánto apartar con [cuánto reservar para Hacienda](/cuanto-reservar-para-hacienda/).`,
       ],
     },
@@ -247,23 +259,23 @@ const IMPUESTOS: GuideDef = {
       heading: `IVA: lo que cobras no es tuyo`,
       body: [
         `El IVA que añades a tus facturas es dinero de Hacienda. Cada trimestre presentas el [modelo 303](/modelos/modelo-303/) e ingresas la diferencia entre el IVA que has cobrado y el IVA deducible de tus gastos (art. 99 de la Ley del IVA). Los tipos son el ${pct(IVA.general)} % general, el ${pct(IVA.reduced)} % reducido y el ${pct(IVA.superReduced)} % superreducido; con la [calculadora de IVA](/calculadora-iva/) los aplicas a cualquier importe.`,
-        `El 303 se presenta aunque no hayas tenido operaciones en el trimestre, incluso sin cuotas devengadas ni deducciones (art. 71.1 del Reglamento del IVA). No están obligados quienes realizan exclusivamente operaciones exentas de los arts. 20 y 26 de la Ley. El plazo es de los primeros 20 días naturales de abril, julio y octubre y de los primeros 30 de enero para el cuarto trimestre (art. 71.4). En enero se suma el resumen anual, el [modelo 390](/modelos/modelo-390/), salvo exoneración.`,
+        `El 303 se presenta aunque no hayas tenido operaciones en el trimestre, incluso sin cuotas devengadas ni deducciones (art. 71.1 del Reglamento del IVA). No están obligados quienes realizan exclusivamente operaciones exentas de los arts. 20 y 26 de la Ley (art. 71.1 del Reglamento), ni, por esas actividades, quienes solo aplican el [recargo de equivalencia](/glosario/recargo-de-equivalencia/) (art. 154.Dos de la Ley) o solo el régimen especial de la agricultura, ganadería y pesca (art. 129.Uno), con excepciones como las adquisiciones intracomunitarias y la inversión del sujeto pasivo. El plazo es de los primeros 20 días naturales de abril, julio y octubre y de los primeros 30 de enero para el cuarto trimestre (art. 71.4). En enero se suma el resumen anual, el [modelo 390](/modelos/modelo-390/), salvo exoneración. Quién lo presenta, cómo se rellena y los errores habituales están en la página del [modelo 303](/modelos/modelo-303/).`,
         `Si deduces más IVA del que repercutes, el saldo a favor se compensa en las declaraciones siguientes durante cuatro años o, cuando proceda, puedes optar por la devolución (art. 99.Cinco). Se explica en [saldo deudor y acreedor](/glosario/saldo-deudor-y-acreedor/).`,
         `Hay actividades exentas de IVA, como la asistencia sanitaria prestada por profesionales médicos o sanitarios o la enseñanza de centros autorizados (art. 20.Uno.3.º y 9.º). No repercuten IVA, pero tampoco pueden deducir el que soportan (art. 94.Uno.1.º.a). Otras reglas que cambian el 303 están en [recargo de equivalencia](/glosario/recargo-de-equivalencia/), [prorrata de IVA](/glosario/prorrata-de-iva/) e [inversión del sujeto pasivo](/glosario/inversion-del-sujeto-pasivo/).`,
       ],
-      sisterLine: `Si además vendes productos a consumidores de otros países de la UE, esa parte del IVA no se trata aquí: la lleva European Commerce Compliance, el despacho especializado de nuestro grupo.`,
+      sisterLine: `Si vendes bienes a consumidores de otros países de la UE y superas los 10.000 € al año, o te acoges a la ventanilla única del IVA de la UE, esa parte del IVA no se trata aquí: la lleva European Commerce Compliance, el despacho especializado de nuestro grupo. Por debajo de ese importe, tu IVA tributa en España y esta guía te sirve.`,
     },
     {
       heading: `La cuota de autónomos`,
       body: [
         `La cuota a la Seguridad Social no es un impuesto, pero es el otro gran pago fijo. Desde 2023 depende de tus rendimientos netos reales: eliges una base dentro del tramo que te corresponde y pagas el ${pct(RETA_RATE)} % en 2026. Ese tipo suma el 28,3 % de contingencias comunes, el 1,3 % de contingencias profesionales, el 0,9 % del mecanismo de equidad intergeneracional, el 0,9 % de cese de actividad y el 0,1 % de formación profesional (arts. 18 y 37 de la Orden PJC/297/2026). La base máxima es de ${n(MAX_BASE)} € al mes.`,
-        `La Seguridad Social regulariza la diferencia al año siguiente con los rendimientos que le comunica Hacienda. Calcula tu cuota con la [calculadora de cuota de autónomos](/cuota-autonomos/); la cuota reducida de los primeros meses está en la guía de [alta de autónomo](/alta-autonomo/). La cuota es gasto deducible, como se explica en [gastos deducibles de autónomos](/gastos-deducibles-autonomos/).`,
+        `La Seguridad Social regulariza la diferencia al año siguiente con los rendimientos que le comunica Hacienda. Calcula tu cuota con la [calculadora de cuota de autónomos](/cuota-autonomos/); la cuota reducida de los primeros meses está en la guía de [alta de autónomo](/alta-autonomo/) y puedes comprobar si te corresponde con el [comprobador de tarifa plana](/tarifa-plana-autonomos/). La cuota es gasto deducible, como se explica en [gastos deducibles de autónomos](/gastos-deducibles-autonomos/).`,
       ],
     },
     {
       heading: `Retenciones que practicas y declaraciones informativas`,
       body: [
-        `Si pagas a trabajadores o a profesionales, o alquilas un local, eres tú quien retiene. Presentas el modelo 111 (rendimientos del trabajo y de actividades profesionales) y el modelo 115 (alquileres, con una retención del 19 % sobre el importe sin IVA, art. 100 del Reglamento del IRPF) en los primeros 20 días naturales de abril, julio, octubre y enero (art. 108.1 del Reglamento). Para el concepto, mira [retención](/glosario/retencion/).`,
+        `Si pagas a trabajadores o a profesionales, o alquilas un local, eres tú quien retiene. Presentas el [modelo 111](/modelos/modelo-111/) (rendimientos del trabajo y de actividades profesionales) y el [modelo 115](/modelos/modelo-115/) (alquileres, con una retención del ${pct(RENT)} % sobre el importe sin IVA, art. 100 del Reglamento del IRPF) en los primeros 20 días naturales de abril, julio, octubre y enero (art. 108.1 del Reglamento). Para el concepto, mira [retención](/glosario/retencion/).`,
         `El modelo 347 informa de las operaciones con clientes y proveedores que superan ${n(T347)} € en el año natural (art. 33 del Reglamento general de gestión e inspección tributaria). Se presenta en febrero, y el [comprobador del modelo 347](/modelos/modelo-347/) te dice si te toca.`,
       ],
     },
@@ -272,7 +284,7 @@ const IMPUESTOS: GuideDef = {
       body: [
         `Las personas físicas no pagan el Impuesto sobre Actividades Económicas (art. 82.1.c del Real Decreto Legislativo 2/2004), pero sí se dan de alta en el censo con su [epígrafe del IAE](/glosario/epigrafe-iae/), como se explica en la guía de [alta de autónomo](/alta-autonomo/).`,
         `Cómo calculas tu rendimiento depende del método: la [estimación directa simplificada](/glosario/estimacion-directa-simplificada/), que es la habitual hasta 600.000 € de cifra de negocios del año anterior (art. 30.1 de la Ley del IRPF), o el [régimen de módulos](/glosario/regimen-de-modulos/) en las actividades que lo permiten. El resultado se llama [rendimiento neto](/glosario/rendimiento-neto/).`,
-        `Esta guía describe el territorio común. En el País Vasco y Navarra el IRPF y el IVA siguen su normativa foral. Si tus beneficios crecen, compara en [autónomo o sociedad limitada](/autonomo-o-sociedad-limitada/).`,
+        `Esta guía describe el territorio común. En el País Vasco y Navarra el IRPF sigue su normativa foral; las normas del IVA son las del Estado y lo que cambia es la gestión y la recaudación, que corresponden a las haciendas forales (concierto y convenio). En Canarias, Ceuta y Melilla no se aplica el IVA (art. 3 de la Ley del IVA): rigen el IGIC en Canarias y el IPSI en Ceuta y Melilla, y no se presenta el modelo 303. Si tus beneficios crecen, compara en [autónomo o sociedad limitada](/autonomo-o-sociedad-limitada/).`,
       ],
     },
   ],
@@ -282,20 +294,12 @@ const IMPUESTOS: GuideDef = {
       a: `Depende de su actividad, pero lo habitual es el IRPF (con un pago trimestral y la renta anual) y el IVA (modelo 303 cada trimestre), más la cuota de la Seguridad Social, que no es un impuesto. Si tiene empleados, paga a profesionales o alquila un local, se añaden las retenciones de los modelos 111 y 115. Las personas físicas no pagan IAE.`,
     },
     {
-      q: `¿La retención del autónomo es del 7 % o del 15 %?`,
+      q: `¿La retención del autónomo es del ${pct(WH_NEW)} % o del ${pct(WH)} %?`,
       a: `Es del ${pct(WH)} % con carácter general y del ${pct(WH_NEW)} % durante el año de inicio de la actividad profesional y los dos siguientes, si no ejerciste actividad profesional el año anterior y se lo comunicas al pagador (art. 95.1 del Reglamento del IRPF).`,
     },
     {
       q: `¿Tiene que hacer la renta un autónomo?`,
       a: `Sí. Quien en algún momento del año ha estado de alta en el RETA está obligado a declarar, sin que valgan los límites de ingresos que eximen a otros contribuyentes (art. 96.2 de la Ley del IRPF).`,
-    },
-    {
-      q: `¿Hay que presentar el 303 si no he facturado?`,
-      a: `Sí. Los empresarios y profesionales presentan las declaraciones periódicas del IVA incluso cuando no hay cuotas devengadas ni deducciones (art. 71.1 del Reglamento del IVA). Solo quedan fuera quienes realizan exclusivamente operaciones exentas de los arts. 20 y 26 de la Ley del IVA.`,
-    },
-    {
-      q: `¿Cuándo hay que presentar el modelo 303?`,
-      a: `En los primeros 20 días naturales de abril, julio y octubre para los tres primeros trimestres y en los primeros 30 días naturales de enero para el cuarto (art. 71.4 del Reglamento del IVA). Las fechas exactas de cada año están en el [calendario fiscal](/calendario-fiscal/).`,
     },
     {
       q: `¿Pago IVA e IRPF por lo mismo?`,
@@ -317,6 +321,9 @@ const IMPUESTOS: GuideDef = {
     { href: `/modelos/modelo-303/`, label: `Modelo 303` },
     { href: `/modelos/modelo-390/`, label: `Modelo 390` },
     { href: `/modelos/modelo-347/`, label: `Modelo 347` },
+    { href: `/modelos/modelo-111/`, label: `Modelo 111` },
+    { href: `/modelos/modelo-115/`, label: `Modelo 115` },
+    { href: `/tarifa-plana-autonomos/`, label: `Tarifa plana de autónomos` },
     { href: `/calendario-fiscal/`, label: `Calendario fiscal` },
     { href: `/glosario/`, label: `Glosario fiscal` },
   ],

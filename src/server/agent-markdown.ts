@@ -1,5 +1,6 @@
 import { getCalculator } from "@cuadra/tax-engine";
 import { type CatalogEntry, catalog, catalogEntry } from "@/content/catalog";
+import { absolutizeInlineLinks } from "@/lib/inline-links";
 import { GLOSSARY_CONSULTED, GLOSSARY_NAME, type GlossaryEntry, getGlossaryEntry, glossaryEntryPath, sortedGlossary } from "@/content/glossary";
 import { GUIDES, type GuideDef, getGuide } from "@/content/guides";
 import { SERVICES } from "@/content/services";
@@ -23,7 +24,7 @@ const FOOTER = [
 ];
 
 /** Los textos usan enlaces internos [ancla](/ruta/): en Markdown van con URL absoluta. */
-const mdLinks = (s: string) => s.replace(/\]\(\//g, `](${SITE.url}/`);
+const mdLinks = (s: string) => absolutizeInlineLinks(s, SITE.url);
 
 const cell = (s: string) => s.replace(/\|/g, "\\|");
 
