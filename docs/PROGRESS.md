@@ -94,7 +94,7 @@ Documento vivo para retomar el trabajo tras una interrupción. Encargo completo 
 
 - SEO prioridad 1: 111, 115 y tarifa plana — INTEGRADO en main (motor 0.4.0) tras dos revisiones.
 - Fase 3: /app/libros/ y exportación CSV — INTEGRADO en main (5fb7f9d) tras dos revisiones independientes.
-- Fase 6: pilares /gastos-deducibles-autonomos/, /autonomos/impuestos/ y /glosario/.
+- Fase 6: pilares de gastos deducibles e impuestos del autónomo y glosario (15 términos) — INTEGRADO en main tras dos revisiones.
 - Marca: logotipo F geométrica en verde (f06aba4). Hostinger: falta poner Node 22 en la configuración de compilación.
 
 ## Siguiente
