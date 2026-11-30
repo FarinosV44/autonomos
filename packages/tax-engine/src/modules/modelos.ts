@@ -4,7 +4,7 @@ import { type Dec, ZERO, cents, clampZero, d, esAmount, eur, min, pct, sum } fro
 import { getParams } from "../params";
 import { FiscalYearSchema, MoneySchema } from "../schemas";
 import { src } from "../sources";
-import type { CalculationResult } from "../types";
+import type { CalculationResult, FiscalYear } from "../types";
 import { buildCalendar, quarterDueDate } from "./calendar";
 
 /* ------------------------------------------------------------------ */
@@ -144,17 +144,65 @@ export interface Modelo303Result {
   dueDate: string;
 }
 
-function groupByRate(lines: Array<{ base: number; rate: number }>) {
-  const map = new Map<number, Dec>();
-  for (const l of lines) map.set(l.rate, (map.get(l.rate) ?? ZERO).plus(l.base));
+/**
+ * ENTRADA INTERNA (no forma parte de la API pública, REST ni MCP): el 303 que calcula el panel del
+ * cliente a partir de su libro registro. Cada línea es la suma, por tipo, de las facturas del
+ * periodo: la base y la CUOTA REGISTRADA en ellas (suma de las cuotas de cada factura). Esa cuota
+ * se usa tal cual en lugar de recalcular tipo × base, así el 303 coincide al céntimo con el libro.
+ * Los topes son los de una suma de hasta 100 000 asientos de 100 M€ (ver ledger.ts).
+ */
+const MAX_LINE_EUR = 1e13;
+const Vat303InvoiceLineSchema = z
+  .object({
+    base: z.number().min(-MAX_LINE_EUR).max(MAX_LINE_EUR),
+    rate: z.union([z.literal(21), z.literal(10), z.literal(4), z.literal(0)]),
+    quota: z.number().min(-MAX_LINE_EUR).max(MAX_LINE_EUR),
+  })
+  // Una operación al 0 % no tiene cuota: si la tiene, el tipo no es 0 y hay que corregir el dato, no esconderlo.
+  .refine((l) => l.rate !== 0 || l.quota === 0, { message: "Una línea al 0 % no puede llevar cuota", path: ["quota"] });
+
+export const Modelo303FromInvoicesInputSchema = Modelo303InputSchema.extend({
+  sales: z.array(Vat303InvoiceLineSchema).max(500).default([]),
+  purchases: z.array(Vat303InvoiceLineSchema).max(500).default([]),
+});
+export type Modelo303FromInvoicesInput = z.input<typeof Modelo303FromInvoicesInputSchema>;
+
+function groupByRate(lines: Array<{ base: number; rate: number; quota?: number }>) {
+  const map = new Map<number, { base: Dec; unquotedBase: Dec; quota: Dec }>();
+  for (const l of lines) {
+    const g = map.get(l.rate) ?? { base: ZERO, unquotedBase: ZERO, quota: ZERO };
+    g.base = g.base.plus(l.base);
+    // Con cuota registrada se suma tal cual; sin ella, se calcula sobre la suma de bases del tipo.
+    if (l.quota === undefined) g.unquotedBase = g.unquotedBase.plus(l.base);
+    else g.quota = g.quota.plus(l.quota);
+    map.set(l.rate, g);
+  }
   return [...map.entries()]
     .sort(([a], [b]) => b - a)
     // Cuota de cada tipo redondeada a céntimos; el total es la suma de esas cuotas, como en el formulario.
-    .map(([rate, base]) => ({ rate, base, quota: cents(base.times(pct(rate))) }));
+    .map(([rate, g]) => ({ rate, base: g.base, quota: cents(g.quota.plus(cents(g.unquotedBase.times(pct(rate))))) }));
 }
 
 export function calculateModelo303(raw: Modelo303Input): CalculationResult<Modelo303Result> {
-  const i = Modelo303InputSchema.parse(raw);
+  return run303(Modelo303InputSchema.parse(raw));
+}
+
+/** 303 del panel a partir del libro registro (cuotas registradas por línea). Uso interno: ver Vat303InvoiceLineSchema. */
+export function calculateModelo303FromInvoices(raw: Modelo303FromInvoicesInput): CalculationResult<Modelo303Result> {
+  return run303(Modelo303FromInvoicesInputSchema.parse(raw));
+}
+
+interface Parsed303 {
+  fiscalYear: FiscalYear;
+  quarter: 1 | 2 | 3 | 4;
+  sales: Array<{ base: number; rate: number; quota?: number }>;
+  purchases: Array<{ base: number; rate: number; quota?: number }>;
+  investmentVat: number;
+  previousCompensation: number;
+  requestRefund: boolean;
+}
+
+function run303(i: Parsed303): CalculationResult<Modelo303Result> {
   const p = getParams(i.fiscalYear);
   const t = new Trace();
   const out = groupByRate(i.sales);
@@ -199,7 +247,10 @@ export function calculateModelo303(raw: Modelo303Input): CalculationResult<Model
       dueDate: quarterDueDate(i.fiscalYear, i.quarter),
     },
     sources: src("LIVA", "AEAT_303"),
-    assumptions: ["Todo el IVA soportado indicado es deducible al 100 % (sin prorrata, afectación plena)."],
+    assumptions: [
+      "Todo el IVA soportado indicado es deducible al 100 % (sin prorrata, afectación plena).",
+      ...([...i.sales, ...i.purchases].some((l) => l.quota !== undefined) ? ["Las cuotas indicadas en las líneas son las registradas en las facturas y se usan tal cual (no se recalculan como base × tipo)."] : []),
+    ],
     limitations: [
       "No incluye operaciones intracomunitarias, inversión del sujeto pasivo, recargo de equivalencia, criterio de caja ni prorrata.",
       "Las ventas exentas o no sujetas deben introducirse con tipo 0 % solo a efectos informativos.",

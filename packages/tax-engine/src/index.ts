@@ -51,6 +51,7 @@ export * from "./modules/employment";
 export * from "./modules/irpf";
 export * from "./modules/modelos";
 export * from "./modules/invoice";
+export * from "./modules/ledger";
 export * from "./modules/personal";
 export * from "./modules/reta";
 export * from "./modules/retenciones";

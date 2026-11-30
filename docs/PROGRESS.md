@@ -15,7 +15,7 @@ Documento vivo para retomar el trabajo tras una interrupción. Encargo completo 
   - SEO técnico: robots, sitemap, manifest PWA, iconos, imagen Open Graph.
   - Pruebas: 57 unitarias (vitest) y 34 end-to-end (Playwright, escritorio + móvil, axe WCAG 2.2 AA) en verde.
 
-## Modelos 111 y 115 y tarifa plana (2026-11-30, rama worktree-agent-a76f802065744c2ea; motor 0.3.0)
+## Modelos 111 y 115 y tarifa plana (2026-11-30, rama worktree-agent-a76f802065744c2ea; motor 0.4.0 tras fusionar con los libros)
 
 - Nuevas: `/modelos/modelo-111/` (retenciones de nóminas y profesionales, 15 % / 7 % y demás supuestos del art. 95.1 RIRPF, Ceuta y Melilla), `/modelos/modelo-115/` (19 % sobre el alquiler sin IVA, supuestos sin retención del art. 75.3.g) y `/tarifa-plana-autonomos/` (comprobador del art. 38 ter Ley 20/2007). Parámetros 2025.1.3 / 2026.1.2 (bloque `retenciones` y campos de tarifa plana); calendario sin cambios.
 - Pendiente de confirmar en norma publicada: los 80 € (y 160 €) de la tarifa plana para altas de 2026 (la DT 5.ª del RDL 13/2022 fija 2023-2025 y remite a la Ley de Presupuestos desde 2026). La web lo avisa.
@@ -50,6 +50,15 @@ Documento vivo para retomar el trabajo tras una interrupción. Encargo completo 
 - Datos estructurados: WebApplication, FAQPage, BreadcrumbList, Dataset (tipos de IVA, calendario), Article (guías), CollectionPage (/modelos/).
 - Pendiente de decisión del titular: bloquear o no bots solo de entrenamiento (GPTBot, Google-Extended, CCBot, Applebot-Extended); hoy solo reciben la señal ai-train=no.
 
+## Fase 3 — libros fiscales y exportaciones (rama worktree-agent-ac082d64ceffaf08d, motor 0.3.0; sin integrar en main)
+
+- **Qué hay:** `/app/libros/` (libro registro de ingresos y de gastos por ejercicio y trimestre, totales 1T-4T, tablas accesibles, estados vacíos, enlace «Libros fiscales») y descarga CSV en `GET /api/libros/{ingresos|gastos}?year=&quarter=` (UTF-8 con BOM, «;», coma decimal, fechas dd/mm/aaaa, anti-inyección de fórmulas, `Cache-Control: private, no-store`, 401 sin sesión, límite por usuario, 422 si el libro estaría incompleto).
+- **Una sola fuente de cifras:** `buildLedger` (`packages/tax-engine/src/modules/ledger.ts`, céntimos por factura) alimenta el libro, el modelo 130 y el 303 del panel (`summarize` en `src/server/account.ts`): coinciden al céntimo. El 303 del panel usa la cuota registrada en cada factura (entrada interna `calculateModelo303FromInvoices`, fuera de la API pública y del MCP; la pública no cambia).
+- **Formato:** nombres de columna del diseño de registro de la AEAT (`LSI.xlsx`, hojas EXPEDIDAS_INGRESOS y RECIBIDAS_GASTOS; «Formatos de los Libros Registro de IVA e IRPF», especificaciones 2025-2026, V.18.02.2026, Orden HAC/773/2019).
+- **Avisos en lugar de errores:** tipo de IVA no reconocido (p. ej. 5 %) o 0 % con cuota → fuera del 303 con aviso (siguen en libro y 130); filas con importes o fechas fuera de rango → omitidas con aviso (el libro y su CSV no se entregan incompletos); importes > 8 M€ → acotados con aviso; más de 20 000 facturas → aviso (panel) o error 422 (CSV).
+- **Límites conocidos:** no es el fichero de importación de la AEAT (exige XLSX con todas las columnas: actividad, clave de operación, calificación, bienes de inversión…); una línea por factura (sin `vat_breakdown`, criterio de caja ni conceptos I01/G01); «tipo de factura» F1/F2/R4 inferido (NIF de la contraparte y rectificativa); 390 sin cambios (el panel no lo alimenta).
+- **No verificado:** texto de la Orden HAC/773/2019 en el BOE (solo el documento de la AEAT que la cita); página y descarga con sesión real de Supabase (el e2e solo cubre el rechazo sin sesión; el resto, pruebas unitarias con consultas simuladas); axe sobre `/app/libros/`; build y e2e tras la última revisión (disco).
+
 ## En curso
 
 - Revisión independiente de la fase 1 hecha (código: 9 hallazgos; seguridad: 13). Corregidos en la app:
@@ -69,6 +78,13 @@ Documento vivo para retomar el trabajo tras una interrupción. Encargo completo 
 - Ajustes del proyecto Supabase no versionados: longitud mínima de contraseña, protección de contraseñas filtradas,
   cambio de contraseña seguro, confirmación de email, URLs de redirección, MFA del personal.
 - Cabecera X-Forwarded-For del proxy de Hostinger: confirmar antes de producción.
+
+## En marcha (2026-11-30, tanda 3, ramas aisladas)
+
+- SEO prioridad 1: /modelos/modelo-111/, /modelos/modelo-115/, /tarifa-plana-autonomos/ (motor + páginas).
+- Fase 3: /app/libros/ y exportación CSV — INTEGRADO en main (5fb7f9d) tras dos revisiones independientes.
+- Fase 6: pilares /gastos-deducibles-autonomos/, /autonomos/impuestos/ y /glosario/.
+- Marca: logotipo F geométrica en verde (f06aba4). Hostinger: falta poner Node 22 en la configuración de compilación.
 
 ## Siguiente
 
