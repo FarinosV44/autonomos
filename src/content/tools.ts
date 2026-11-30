@@ -1149,7 +1149,7 @@ export const TOOLS: ToolDef[] = [
       },
       { name: "previousNegativeResults", label: "Resultados negativos pendientes (casilla 11)", type: "money", default: 0, help: "Importe «a deducir» de trimestres anteriores del mismo año que todavía no has restado." },
       { name: "ceutaMelilla", label: "Mi actividad está en Ceuta o Melilla con derecho a la deducción del art. 68.4", type: "boolean", default: false, help: `Los porcentajes se reducen un ${M131.ceutaMelillaReduction} %.` },
-      { name: "laPalma", label: "Mi actividad está en La Palma con derecho a la deducción (solo 3T y 4T de 2026)", type: "boolean", default: false, help: `Disposición adicional 57.ª de la Ley del IRPF: los porcentajes se reducen un ${M131.ceutaMelillaReduction} % en el 3T y el 4T de 2026.` },
+      { name: "laPalma", label: "Mi actividad está en La Palma con derecho a la deducción (4T de 2025; 3T y 4T de 2026)", type: "boolean", default: false, help: `Disposición adicional 57.ª de la Ley del IRPF: los porcentajes se reducen un ${M131.ceutaMelillaReduction} % en el 4T de 2025 y en el 3T y el 4T de 2026.` },
       { name: "minorationUsedInModelo130", label: "Minoración ya aplicada en el modelo 130 del trimestre", type: "money", default: 0, help: "Solo si presentas también el 130: la minoración es única entre los dos modelos." },
       YEAR_FIELD,
     ],

@@ -18,7 +18,7 @@ export const PARAMS_2026: TaxParameters = {
     "SMI 2026: 1.221 €/mes en 14 pagas (RD 126/2026).",
     "Tarifa plana 2026: la DT 5.ª del RDL 13/2022 fija 80 €/mes para altas 2023-2025 y remite a la Ley de Presupuestos desde 2026; sin presupuestos nuevos se mantiene 80 €, PENDIENTE DE CONFIRMAR en norma publicada.",
     "Gastos de difícil justificación 2026: 10 % con límite de 3.000 € (DA 67ª LIRPF, RDL 43/2026), PENDIENTE DE CONVALIDACIÓN.",
-    "La Palma 2026 (DA 57.ª LIRPF, RDL 23/2026): porcentajes del modelo 131 reducidos un 60 % en el 3T y 4T (pagos cuyo plazo no había empezado el 8 de septiembre de 2026). Pendiente revisar el modelo 130 y las retenciones (111 y 115).",
+    "La Palma 2026 (DA 57.ª LIRPF, RDL 23/2026): porcentajes del modelo 131 reducidos un 60 % en el 3T y 4T (pagos cuyo plazo no había empezado al entrar en vigor el RDL, el 10 de septiembre de 2026). Pendiente revisar el modelo 130 y las retenciones (111 y 115).",
     "Escalas autonómicas 2026 no contrastadas: se mantienen las de 2025 (la Comunitat Valenciana podría haberla modificado).",
   ],
   irpf: {
