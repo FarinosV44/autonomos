@@ -90,11 +90,21 @@ export function Calculator({ tool }: { tool: Pick<ToolDef, "slug" | "calculatorI
             </div>
             <dl className="grid grid-cols-1 sm:grid-cols-2">
               {secondary.map((h) => (
-                <div key={h.path} className="border-b border-linea-suave p-4 sm:px-6 sm:odd:border-r">
+                <div key={h.path} className={`border-b border-linea-suave p-4 sm:px-6 ${h.format === "list" ? "sm:col-span-2" : "sm:odd:border-r"}`}>
                   <dt className="text-sm text-tinta-2">{h.label}</dt>
-                  <dd className={`cifra mt-0.5 text-xl font-semibold ${h.format === "text" ? "text-base font-normal" : ""} ${TONE_CLASS[h.tone]}`}>
-                    {formatValue(getPath(result.result, h.path), h.format)}
-                  </dd>
+                  {h.format === "list" ? (
+                    <dd className="mt-1">
+                      <ul className="list-disc space-y-1 pl-5 text-base text-tinta">
+                        {([] as unknown[]).concat(getPath(result.result, h.path) ?? []).map((item) => (
+                          <li key={String(item)}>{String(item)}</li>
+                        ))}
+                      </ul>
+                    </dd>
+                  ) : (
+                    <dd className={`cifra mt-0.5 text-xl font-semibold ${h.format === "text" ? "text-base font-normal" : ""} ${TONE_CLASS[h.tone]}`}>
+                      {formatValue(getPath(result.result, h.path), h.format)}
+                    </dd>
+                  )}
                 </div>
               ))}
             </dl>

@@ -53,10 +53,67 @@ test.describe("Calculadoras y modelos nuevos", () => {
     await expect(answer).toHaveText("No");
   });
 
-  test("el hub de modelos enlaza los cuatro modelos", async ({ page }) => {
+  test("modelo 111: retenciones de nóminas y profesionales, casillas y plazos", async ({ page }) => {
+    await page.goto("/modelos/modelo-111/");
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("Modelo 111");
+    const result = page.locator("#resultado");
+    await expect(result.locator("p.cifra").first()).toHaveText("716,00 €");
+    await expect(result.locator("dt", { hasText: "Retenciones de profesionales (casilla 09)" }).locator("xpath=following-sibling::dd")).toHaveText("356,00 €");
+    await page.getByLabel("Facturas de profesionales con retención del 15 % (base sin IVA)").fill("4000");
+    await expect(result.locator("dt", { hasText: "Retenciones de profesionales (casilla 09)" }).locator("xpath=following-sibling::dd")).toHaveText("656,00 €");
+    await expect(page.getByTestId("model-deadlines")).toBeVisible();
+    await expect(page.getByRole("table", { name: "Casillas principales del modelo 111" })).toBeVisible();
+    await expect(page.getByRole("navigation", { name: "Migas de pan" }).getByRole("link", { name: "Modelos" })).toHaveAttribute("href", "/modelos/");
+    await expect(page.getByRole("link", { name: "calendario fiscal" }).first()).toHaveAttribute("href", "/calendario-fiscal/");
+  });
+
+  test("modelo 115: 19 % sobre el alquiler sin IVA y supuestos sin retención", async ({ page }) => {
+    await page.goto("/modelos/modelo-115/");
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("Modelo 115");
+    const result = page.locator("#resultado");
+    await expect(result.locator("p.cifra").first()).toHaveText("456,00 €");
+    await expect(result.locator("dt", { hasText: "Base de la retención (casilla 02)" }).locator("xpath=following-sibling::dd")).toHaveText("2400,00 €");
+    await page.getByLabel("Renta mensual sin IVA").fill("70");
+    await expect(result.locator("p.cifra").first()).toHaveText("0,00 €");
+    await expect(result).toContainText("900");
+    await page.getByLabel("Renta mensual sin IVA").fill("1000");
+    await page.getByLabel("El inmueble está en Ceuta o Melilla").check();
+    await expect(result.locator("dt", { hasText: "Tipo de retención" }).locator("xpath=following-sibling::dd")).toHaveText("7,6 %");
+    await expect(page.getByTestId("model-deadlines")).toBeVisible();
+  });
+
+  test("tarifa plana: comprobador de requisitos y segundo periodo", async ({ page }) => {
+    await page.goto("/tarifa-plana-autonomos/");
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("Tarifa plana de autónomos");
+    const result = page.locator("#resultado");
+    await expect(result.locator("p.cifra").first()).toHaveText("Sí");
+    await expect(result).toContainText("no hemos podido confirmarlo");
+    await page.getByLabel("¿Cuándo fue tu última alta como autónomo?").selectOption("under_2y");
+    await expect(result.locator("p.cifra").first()).toHaveText("No");
+    await expect(result).toContainText("No cumples");
+    await page.getByLabel("¿Cuándo fue tu última alta como autónomo?").selectOption("2_to_3y");
+    await expect(result.locator("p.cifra").first()).toHaveText("Sí");
+    await page.getByLabel("En esa alta anterior disfruté de la tarifa plana").check();
+    await expect(result.locator("p.cifra").first()).toHaveText("No");
+    await expect(result).toContainText("3 años");
+    await page.getByLabel("En esa alta anterior disfruté de la tarifa plana").uncheck();
+    await page.getByLabel("Rendimientos netos previstos al año en el segundo periodo").fill("20000");
+    await expect(result).toContainText("no puedes pedirlo");
+    await expect(page.getByRole("heading", { name: "Requisitos" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Preguntas frecuentes" })).toBeVisible();
+  });
+
+  test("las nuevas páginas están enlazadas desde el hub, el calendario y las herramientas", async ({ page }) => {
+    await page.goto("/calendario-fiscal/");
+    for (const m of ["111", "115"]) await expect(page.locator(`a[href="/modelos/modelo-${m}/"]`).first()).toBeVisible();
+    await page.goto("/herramientas/");
+    await expect(page.locator('a[href="/tarifa-plana-autonomos/"]').first()).toBeVisible();
+  });
+
+  test("el hub de modelos enlaza los seis modelos", async ({ page }) => {
     await page.goto("/modelos/");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Modelos de Hacienda para autónomos");
-    for (const m of ["130", "303", "347", "390"]) await expect(page.locator(`a[href="/modelos/modelo-${m}/"]`).first()).toBeVisible();
+    for (const m of ["111", "115", "130", "303", "347", "390"]) await expect(page.locator(`a[href="/modelos/modelo-${m}/"]`).first()).toBeVisible();
   });
 
   for (const [path, h1] of [
@@ -99,7 +156,23 @@ test.describe("Descubrimiento por IA", () => {
     const card = await r.json();
     expect(card.name).toBe("asesoria-fiscal-digital");
     expect(card.endpoint).toMatch(/\/mcp$/);
-    expect(card.tools.map((t: { name: string }) => t.name)).toEqual(expect.arrayContaining(["calculate_vat", "calculate_invoice", "calculate_model_390", "check_model_347"]));
+    expect(card.tools.map((t: { name: string }) => t.name)).toEqual(expect.arrayContaining(["calculate_vat", "calculate_invoice", "calculate_model_390", "check_model_347", "calculate_model_111", "calculate_model_115", "check_flat_rate"]));
+  });
+
+  test("111, 115 y tarifa plana por REST, con Markdown y llms.txt", async ({ request }) => {
+    const m111 = await (await request.post("/api/v1/tools/modelo-111", { data: { quarter: 1, employeesCount: 1, employeesPaid: 4500, employeesWithheld: 360, professionalsCount: 1, professionalsPaidGeneral: 2000 } })).json();
+    expect(m111.result.amountToPay).toBe(660);
+    const m115 = await (await request.post("/api/v1/tools/modelo-115", { data: { quarter: 1, monthlyRent: 800 } })).json();
+    expect(m115.result.amountToPay).toBe(456);
+    const flat = await (await request.post("/api/v1/tools/flat-rate", { data: { previousAlta: "under_2y" } })).json();
+    expect(flat.result.eligible).toBe(false);
+    for (const p of ["/modelos/modelo-111.md", "/modelos/modelo-115.md", "/tarifa-plana-autonomos.md"]) {
+      const md = await request.get(p);
+      expect(md.status(), p).toBe(200);
+      expect(md.headers()["content-type"]).toContain("text/markdown");
+    }
+    const llms = await (await request.get("/llms.txt")).text();
+    for (const p of ["/modelos/modelo-111/", "/modelos/modelo-115/", "/tarifa-plana-autonomos/"]) expect(llms).toContain(p);
   });
 
   test("las nuevas calculadoras responden igual por REST y MCP", async ({ request }) => {
@@ -123,12 +196,12 @@ test.describe("Descubrimiento por IA", () => {
 
   test("sitemap con las páginas nuevas", async ({ request }) => {
     const xml = await (await request.get("/sitemap.xml")).text();
-    for (const p of ["/modelos/", "/modelos/modelo-303/", "/calculadora-factura/", "/alta-autonomo/", "/baja-autonomo/"]) expect(xml).toContain(p);
+    for (const p of ["/modelos/", "/modelos/modelo-303/", "/modelos/modelo-111/", "/modelos/modelo-115/", "/tarifa-plana-autonomos/", "/calculadora-factura/", "/alta-autonomo/", "/baja-autonomo/"]) expect(xml).toContain(p);
   });
 });
 
 test.describe("Accesibilidad de las páginas nuevas (WCAG 2.2 AA)", () => {
-  for (const path of ["/calculadora-factura/", "/modelos/", "/modelos/modelo-303/", "/modelos/modelo-390/", "/modelos/modelo-347/", "/alta-autonomo/", "/baja-autonomo/", "/developers/"]) {
+  for (const path of ["/calculadora-factura/", "/modelos/", "/modelos/modelo-303/", "/modelos/modelo-390/", "/modelos/modelo-347/", "/modelos/modelo-111/", "/modelos/modelo-115/", "/tarifa-plana-autonomos/", "/calendario-fiscal/", "/alta-autonomo/", "/baja-autonomo/", "/developers/"]) {
     test(`sin violaciones graves en ${path}`, async ({ page }) => {
       await page.goto(path);
       const r = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze();

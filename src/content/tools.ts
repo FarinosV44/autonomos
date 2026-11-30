@@ -3,7 +3,21 @@
  * del motor fiscal (`calculatorId`) + contenido editorial propio. Ninguna herramienta existe
  * sin cálculo real detrás.
  */
-import { calculateInvoice, calculateModelo303, calculateModelo390, calculateVat, checkModelo347, d, eur, getParams } from "@cuadra/tax-engine";
+import {
+  calculateInvoice,
+  calculateModelo111,
+  calculateModelo115,
+  calculateModelo303,
+  calculateModelo390,
+  calculateVat,
+  checkFlatRate,
+  checkModelo347,
+  d,
+  eur,
+  getParams,
+  RENTAL_WITHHOLDING_RATE,
+} from "@cuadra/tax-engine";
+import { formatDate } from "@/lib/format";
 
 export type FieldDef =
   | { name: string; label: string; type: "money"; help?: string; default: number; suffix?: string }
@@ -19,7 +33,7 @@ export interface Highlight {
   path: string;
   label: string;
   tone: Tone;
-  format?: "eur" | "pct" | "text" | "date" | "yesno";
+  format?: "eur" | "pct" | "text" | "date" | "yesno" | "list";
   primary?: boolean;
 }
 
@@ -73,7 +87,7 @@ export interface ToolDef {
   cta: { title: string; body: string; href: string; label: string };
   updatedAt: string;
   /** Modelo de Hacienda: la página muestra sus próximos plazos desde el calendario del motor. */
-  model?: "130" | "303" | "390" | "347";
+  model?: "111" | "115" | "130" | "303" | "390" | "347";
 }
 
 const YEAR_FIELD: FieldDef = {
@@ -127,6 +141,7 @@ const P = getParams(2026);
 const IVA = P.iva;
 const WH = { general: P.irpf.professionalWithholdingRate, reduced: P.irpf.professionalWithholdingNewRate };
 const M347 = P.modelo347;
+const RENTAL_RATE = RENTAL_WITHHOLDING_RATE;
 const VAT_ADD = calculateVat({ amount: 1000, rate: 21, mode: "add" }).result;
 const VAT_WRONG = eur(d(VAT_ADD.total).times(100 - IVA.general).div(100));
 const VAT_REFORMA = calculateVat({ amount: 2420, rate: 21, mode: "remove" }).result;
@@ -134,6 +149,21 @@ const INV_GENERAL = calculateInvoice({ amount: 1000, vatRate: 21, withholding: "
 const INV_NEW = calculateInvoice({ amount: 1500, vatRate: 21, withholding: "professional_new" }).result;
 const M303_EX = calculateModelo303({ fiscalYear: 2026, quarter: 1, sales: [{ base: 9000, rate: 21 }], purchases: [{ base: 1500, rate: 21 }] }).result;
 const M390_EX = calculateModelo390({ fiscalYear: 2026, sales: [{ base: 42000, rate: 21 }], purchases: [{ base: 7500, rate: 21 }], quarterlyResults: [1800, 1650, 1400, 2395] }).result;
+const M111_EX = calculateModelo111({
+  fiscalYear: 2026,
+  quarter: 1,
+  employeesCount: 1,
+  employeesPaid: 4500,
+  employeesWithheld: 360,
+  professionalsCount: 2,
+  professionalsPaidGeneral: 2000,
+  professionalsPaidNewActivity: 800,
+}).result;
+const M115_EX = calculateModelo115({ fiscalYear: 2026, quarter: 1, monthlyRent: 800 }).result;
+const FLAT_EX = checkFlatRate({ fiscalYear: 2026, previousAlta: "never", expectedNetIncome: 14000 });
+const FLAT = FLAT_EX.result;
+const FLAT_FEE = P.reta.flatRateMonthly;
+const FLAT_SMI = FLAT.annualMinimumWage;
 const M347_EX = checkModelo347({ fiscalYear: 2026, operationType: "purchases", amountQ1: 600, amountQ2: 900, amountQ3: 750, amountQ4: 900 }).result;
 
 /** Número en formato español con separador de miles siempre (1.210, 3.005,06). */
@@ -820,6 +850,359 @@ export const TOOLS: ToolDef[] = [
     ],
     related: ["modelo-390", "modelo-303", "calculadora-factura"],
     cta: CTA_DIGITAL,
+    updatedAt: UPDATED,
+  },
+  {
+    slug: "modelo-111",
+    calculatorId: "modelo-111",
+    category: "autonomos",
+    title: "Calculadora del modelo 111",
+    h1: "Modelo 111: retenciones de trabajadores y profesionales",
+    metaTitle: "Modelo 111: qué es, plazos y calculadora de retenciones",
+    metaDescription: `Calcula el modelo 111 casilla a casilla: retenciones de nóminas y de profesionales al ${WH.general} % o ${WH.reduced} %. Quién lo presenta, plazos y un caso resuelto.`,
+    lead: "Indica lo que has pagado en el trimestre a tus trabajadores y a los profesionales que te facturan con retención. Te damos las casillas del 111, lo que tienes que ingresar y el plazo.",
+    model: "111",
+    fields: [
+      { name: "quarter", label: "Trimestre", type: "select", default: 1, options: [1, 2, 3, 4].map((q) => ({ value: q, label: `${q}T` })) },
+      { name: "employeesCount", label: "Trabajadores a los que has pagado (casilla 01)", type: "number", default: 1, min: 0, step: 1 },
+      { name: "employeesPaid", label: "Importe íntegro pagado a trabajadores (casilla 02)", type: "money", default: 4500, help: "El bruto de las nóminas del trimestre, antes de restar la retención." },
+      { name: "employeesWithheld", label: "Retenciones de IRPF de las nóminas (casilla 03)", type: "money", default: 360, help: "Es la suma de lo retenido en cada nómina: lo calcula tu programa de nóminas, no esta calculadora." },
+      { name: "professionalsCount", label: "Profesionales a los que has pagado con retención (casilla 07)", type: "number", default: 2, min: 0, step: 1 },
+      { name: "professionalsPaidGeneral", label: `Facturas de profesionales con retención del ${WH.general} % (base sin IVA)`, type: "money", default: 2000, help: "Suma de las bases imponibles de las facturas del trimestre." },
+      { name: "professionalsPaidNewActivity", label: `Facturas de profesionales con retención del ${WH.reduced} % (base sin IVA)`, type: "money", default: 800, help: "Solo de profesionales que te han comunicado por escrito que están en su periodo de inicio de actividad." },
+      { name: "previousResult", label: "Resultado de la autoliquidación anterior (solo complementaria)", type: "money", default: 0, help: "Déjalo en 0 salvo que corrijas un 111 ya presentado." },
+      YEAR_FIELD,
+    ],
+    highlights: [
+      { path: "amountToPay", label: "A ingresar en el 111", tone: "hacienda", primary: true },
+      { path: "boxes.03", label: "Retenciones de nóminas (casilla 03)", tone: "neutral" },
+      { path: "boxes.09", label: "Retenciones de profesionales (casilla 09)", tone: "neutral" },
+      { path: "dueDate", label: "Último día para presentar", tone: "neutral", format: "date" },
+    ],
+    explanation: [
+      {
+        heading: "Qué es el modelo 111",
+        body: [
+          "El modelo 111 es la autoliquidación en la que ingresas en Hacienda las retenciones de IRPF que has practicado al pagar nóminas y facturas de profesionales. Ese dinero no es tuyo: lo retienes al pagar y lo ingresas por cuenta de quien lo cobra, que lo descontará de su declaración de la renta.",
+          "No lo confundas con las retenciones que te practican a ti tus clientes: esas las recuperas en tu renta y cuentan en tu modelo 130, no en el 111.",
+        ],
+      },
+      {
+        heading: "Quién está obligado a presentarlo",
+        body: [
+          "Están obligados a retener, y por tanto a presentar el 111, las personas jurídicas y los contribuyentes que ejercen actividades económicas cuando pagan rentas sujetas a retención en el ejercicio de su actividad (art. 76.1 del Reglamento del IRPF). En la práctica, un autónomo lo presenta en dos casos:",
+        ],
+        bullets: [
+          "Tienes trabajadores contratados: retienes IRPF en cada nómina.",
+          "Pagas a profesionales (abogado, gestor, traductor, diseñador, fisioterapeuta...) que te facturan con retención: retienes el 15 % de la base de la factura, o el 7 % si el profesional acaba de empezar y te lo ha comunicado.",
+        ],
+      },
+      {
+        heading: "Quién no lo presenta",
+        body: ["No tienes que presentar el 111 si en el periodo no has pagado rentas sujetas a retención. Tampoco retienes a empresarios, a sociedades ni a quien no está obligado a facturar con retención."],
+        bullets: [
+          "Si has pagado rentas sujetas pero, por su cuantía, no has retenido nada, presentas el 111 con resultado negativo (a ingresar cero): art. 108.1 del Reglamento del IRPF.",
+          "Si en el trimestre no has pagado ninguna renta sujeta a retención, no se presenta ninguna declaración negativa.",
+          "Si dejas de tener trabajadores y de pagar a profesionales, comunica la baja de la obligación con el modelo 036 en lugar de seguir presentando 111 vacíos.",
+        ],
+      },
+      {
+        heading: "Tipos de retención más habituales",
+        body: ["Los tipos de las facturas de profesionales son fijos. El de las nóminas depende de cada trabajador."],
+        table: {
+          caption: "Tipos de retención del IRPF en las rentas que se declaran en el 111",
+          head: ["Renta", "Tipo", "Norma"],
+          rows: [
+            ["Factura de un profesional (tipo general)", `${WH.general} % de la base`, "Art. 95.1 del Reglamento del IRPF"],
+            ["Factura de un profesional en su periodo de inicio de actividad", `${WH.reduced} % de la base`, "Art. 95.1 del Reglamento del IRPF"],
+            ["Nómina de un trabajador", "Variable (según sueldo y circunstancias personales)", "Arts. 80 y siguientes del Reglamento del IRPF"],
+          ],
+        },
+      },
+      {
+        heading: "Las casillas del modelo 111",
+        body: ["La calculadora rellena las casillas de dinero y de trabajadores y profesionales que usa un autónomo con empleados o colaboradores:"],
+        table: {
+          caption: "Casillas principales del modelo 111",
+          head: ["Casilla", "Qué lleva"],
+          rows: [
+            ["01", "Número de perceptores de rendimientos del trabajo (dinerarios)"],
+            ["02", "Importe íntegro de las percepciones dinerarias del trabajo"],
+            ["03", "Importe de las retenciones sobre esos rendimientos"],
+            ["07", "Número de perceptores de actividades económicas (profesionales)"],
+            ["08", "Importe íntegro de las contraprestaciones dinerarias"],
+            ["09", "Importe de las retenciones sobre esas contraprestaciones"],
+            ["28", "Suma de retenciones e ingresos a cuenta de todos los apartados"],
+            ["29", "Solo en una complementaria: resultado de las autoliquidaciones anteriores del mismo periodo"],
+            ["30", "Resultado de la autoliquidación: lo que ingresas"],
+          ],
+        },
+      },
+      {
+        heading: "El resumen anual: modelo 190",
+        body: [
+          "Además del 111 de cada trimestre, presentas en enero el modelo 190, el resumen anual de las retenciones del año, con la relación de cada trabajador y profesional y lo que le has retenido. También tienes que darles un certificado de las retenciones practicadas antes de que empiece la campaña de la renta (art. 108 del Reglamento del IRPF).",
+        ],
+      },
+    ],
+    example: {
+      title: "Ejemplo: estudio de diseño con un empleado y dos colaboradores",
+      body: [
+        `En el primer trimestre, Carla paga ${n(4500)} € brutos a su empleado, con ${n(M111_EX.boxes["03"])} € de retención en las nóminas. Además paga ${n(2000)} € de base a una traductora con retención del ${WH.general} % y ${n(800)} € a un fotógrafo que acaba de darse de alta, con retención del ${WH.reduced} %.`,
+        `Casilla 03: ${n(M111_EX.boxes["03"])} €. Casilla 09: ${n(M111_EX.boxes["09"])} €. Casilla 28 y casilla 30: ${n(M111_EX.amountToPay)} €, que ingresa antes del ${formatDate(M111_EX.dueDate)}.`,
+      ],
+    },
+    methodology: [
+      "Arts. 75, 76, 95 y 108 del Reglamento del IRPF (Real Decreto 439/2007) y art. 101 de la Ley del IRPF. Casillas según las instrucciones del modelo 111 de la Agencia Tributaria.",
+      "Plazo: los veinte primeros días naturales de abril, julio, octubre y enero, trasladado al siguiente día hábil si cae en sábado, domingo o festivo nacional (calendario fiscal del motor). El resumen anual 190 se presenta en enero.",
+      "El motor no calcula la retención de las nóminas: suma el importe que le indicas. Sí aplica los tipos de las facturas de profesionales, que salen de los parámetros del ejercicio.",
+    ],
+    faq: [
+      { q: "¿Cuándo se presenta el modelo 111?", a: "Cada trimestre, del 1 al 20 de abril, julio, octubre y enero. Si el día 20 es sábado, domingo o festivo, el plazo pasa al siguiente día hábil. Las grandes empresas lo presentan cada mes." },
+      { q: "¿Qué retención tengo que aplicar a un profesional?", a: `El ${WH.general} % sobre la base de la factura, sin IVA. Si el profesional está en el año de inicio de su actividad o en los dos siguientes y te lo ha comunicado por escrito, el ${WH.reduced} %.` },
+      { q: "¿Tengo que retener a un autónomo que no es profesional?", a: "No. La retención de las facturas se aplica a rendimientos de actividades profesionales. A un empresario (por ejemplo, un comercio o un transportista) no se le retiene salvo supuestos especiales." },
+      { q: "¿Qué hago si me he equivocado en un 111 ya presentado?", a: "Si el resultado correcto es mayor, presentas una autoliquidación complementaria con todos los datos corregidos y el resultado anterior en la casilla 29. Si es menor, se pide la rectificación." },
+      { q: "¿Qué pasa si no presento el 111 a tiempo?", a: "Presentarlo fuera de plazo sin requerimiento lleva un recargo del 1 % más un 1 % por cada mes completo de retraso, hasta el 15 %; con requerimiento de Hacienda hay sanción. Además, tu trabajador o profesional puede ver que no se ha ingresado su retención." },
+    ],
+    related: ["modelo-130", "calculadora-factura", "modelo-115", "modelo-347"],
+    cta: CTA_DIGITAL,
+    updatedAt: UPDATED,
+  },
+  {
+    slug: "modelo-115",
+    calculatorId: "modelo-115",
+    category: "autonomos",
+    title: "Calculadora del modelo 115",
+    h1: "Modelo 115: retención del alquiler de tu local",
+    metaTitle: "Modelo 115: retención del alquiler, plazos y calculadora",
+    metaDescription: `Calcula el modelo 115: la retención del ${RENTAL_RATE} % sobre el alquiler de tu local sin IVA. Quién lo presenta, cuándo no se retiene, plazos y el resumen anual 180.`,
+    lead: "Indica la renta mensual de tu local sin IVA. Te decimos si tienes que retener, cuánto ingresar en el trimestre y cuándo vence el plazo.",
+    model: "115",
+    fields: [
+      { name: "quarter", label: "Trimestre", type: "select", default: 1, options: [1, 2, 3, 4].map((q) => ({ value: q, label: `${q}T` })) },
+      { name: "monthlyRent", label: "Renta mensual sin IVA", type: "money", default: 800, help: "Incluye los demás conceptos que te repercuta el arrendador (comunidad, IBI...), pero no el IVA." },
+      {
+        name: "monthsInQuarter",
+        label: "Meses de alquiler pagados en el trimestre",
+        type: "select",
+        default: 3,
+        options: [1, 2, 3].map((m) => ({ value: m, label: m === 1 ? "1 mes" : `${m} meses` })),
+      },
+      { name: "landlords", label: "Arrendadores a los que pagas (casilla 01)", type: "number", default: 1, min: 1, step: 1, help: "Si el local es de varios propietarios, indica cuántos." },
+      {
+        name: "exemption",
+        label: "¿Se da alguno de estos supuestos sin retención?",
+        type: "select",
+        default: "none",
+        help: "Aparte del límite de 900 € al año por arrendador, que la calculadora ya aplica.",
+        options: [
+          { value: "none", label: "No, retengo" },
+          { value: "iae_861", label: "El arrendador acredita una actividad de alquiler (epígrafe 861) con cuota distinta de cero" },
+          { value: "housing_employees", label: "Es una vivienda que alquila mi empresa para sus empleados" },
+        ],
+      },
+      { name: "ceutaMelilla", label: "El inmueble está en Ceuta o Melilla", type: "boolean", default: false },
+      { name: "previousResult", label: "Resultado de la autoliquidación anterior (solo complementaria)", type: "money", default: 0, help: "Déjalo en 0 salvo que corrijas un 115 ya presentado." },
+      YEAR_FIELD,
+    ],
+    highlights: [
+      { path: "amountToPay", label: "A ingresar en el 115", tone: "hacienda", primary: true },
+      { path: "boxes.02", label: "Base de la retención (casilla 02)", tone: "neutral" },
+      { path: "withholdingRate", label: "Tipo de retención", tone: "neutral", format: "pct" },
+      { path: "dueDate", label: "Último día para presentar", tone: "neutral", format: "date" },
+    ],
+    explanation: [
+      {
+        heading: "Qué es el modelo 115",
+        body: [
+          `El modelo 115 es la autoliquidación con la que ingresas la retención de IRPF del ${RENTAL_RATE} % sobre el alquiler de un inmueble urbano que utilizas para tu actividad. Retienes el ${RENTAL_RATE} % de lo que pagas al propietario, ingresas ese importe en Hacienda y le pagas el resto: él lo descuenta después de su declaración de la renta.`,
+          "La base es todo lo que le pagas al arrendador por el alquiler, sin el IVA (art. 100 del Reglamento del IRPF). Si te repercute además la comunidad o el IBI, forman parte de la base.",
+        ],
+      },
+      {
+        heading: "Quién tiene que presentarlo",
+        body: [
+          "Tiene que retener y presentar el 115 el autónomo (y cualquier empresa) que paga el alquiler de un local, una oficina u otro inmueble urbano afecto a su actividad a un arrendador residente en España, persona física o entidad. Es el inquilino, no el propietario, quien lo presenta.",
+        ],
+        bullets: [
+          "Si el arrendador es una persona física que declara el alquiler en su renta, la retención es el adelanto de ese IRPF.",
+          "Si el arrendador no es residente en España, la retención no va en el 115.",
+          "Si alquilas una vivienda para vivir en ella y no para tu actividad, no eres retenedor.",
+        ],
+      },
+      {
+        heading: "Cuándo no se retiene",
+        body: ["El Reglamento del IRPF (art. 75.3.g) enumera los alquileres de inmuebles urbanos en los que no hay obligación de retener:"],
+        bullets: [
+          "Cuando la renta que pagas a un mismo arrendador no supera los 900 euros anuales.",
+          "Cuando alquilas una vivienda a nombre de la empresa para sus empleados.",
+          "Cuando el arrendador ejerce una actividad de arrendamiento en el epígrafe 861 del IAE (o en otro epígrafe que le faculte para alquilar inmuebles urbanos) y, aplicando las reglas del IAE al valor catastral de sus inmuebles, su cuota no sale cero. Tiene que acreditártelo y te conviene guardar la acreditación.",
+        ],
+      },
+      {
+        heading: "Las casillas del modelo 115",
+        body: ["El impreso es de los más cortos de la Agencia Tributaria:"],
+        table: {
+          caption: "Casillas del modelo 115",
+          head: ["Casilla", "Qué lleva"],
+          rows: [
+            ["01", "Número de perceptores (arrendadores)"],
+            ["02", "Base de las retenciones: lo pagado al arrendador sin IVA"],
+            ["03", `Retenciones e ingresos a cuenta (${RENTAL_RATE} % de la casilla 02)`],
+            ["04", "Solo en una complementaria: resultado de la autoliquidación anterior del mismo periodo"],
+            ["05", "Resultado a ingresar"],
+          ],
+        },
+      },
+      {
+        heading: "El resumen anual: modelo 180",
+        body: [
+          "En enero presentas el modelo 180, el resumen anual de las retenciones por alquiler del año, con los datos de cada arrendador y de cada inmueble. Los importes tienen que coincidir con la suma de tus cuatro 115.",
+        ],
+      },
+      {
+        heading: "Qué ocurre en tu IVA y en tu IRPF",
+        body: [
+          "El alquiler del local es un gasto deducible de tu actividad. El IVA de la factura del arrendador (si lo lleva) es IVA soportado deducible en tu 303; la retención del 115 no afecta a ese IVA, porque se calcula sobre la base sin IVA. Si el arrendador te factura con retención, lo que le transfieres es la factura menos esa retención.",
+        ],
+      },
+    ],
+    example: {
+      title: "Ejemplo: autónoma con un local de 800 € al mes",
+      body: [
+        `Marta paga ${n(800)} € al mes por el local de su estudio, más IVA. En el primer trimestre la base de la retención es de ${n(M115_EX.boxes["02"])} € (sin IVA). La retención del ${RENTAL_RATE} % es de ${n(M115_EX.boxes["03"])} €, que ingresa en el 115 antes del ${formatDate(M115_EX.dueDate)}.`,
+        `En la factura del propietario, Marta le paga la renta más el IVA, menos la retención de ${n(M115_EX.monthlyWithholding)} € cada mes, y esa retención se la ingresa ella a Hacienda con el 115.`,
+      ],
+    },
+    methodology: [
+      `Art. 101.8 de la Ley del IRPF y arts. 75.2.a), 75.3.g), 76 y 100 del Reglamento del IRPF (Real Decreto 439/2007): ${RENTAL_RATE} % sobre todos los conceptos que se satisfagan al arrendador, excluido el IVA. El tipo se reduce un 60 % en Ceuta y Melilla.`,
+      "Plazo (Orden de 20 de noviembre de 2000, que aprueba los modelos 115 y 180): los veinte primeros días naturales de abril, julio, octubre y enero, trasladado al siguiente día hábil si cae en sábado, domingo o festivo nacional (calendario fiscal del motor).",
+      "Las casillas 01 a 05 corresponden al impreso oficial del 115; la AEAT no publica en su sede una descripción casilla a casilla, por lo que las hemos contrastado con las guías de uso habitual.",
+    ],
+    faq: [
+      { q: "¿Cuándo se presenta el modelo 115?", a: "Cada trimestre, del 1 al 20 de abril, julio, octubre y enero. Si el día 20 es sábado, domingo o festivo, el plazo pasa al siguiente día hábil." },
+      { q: "¿Se retiene sobre la renta con IVA o sin IVA?", a: `Sin IVA. La retención del ${RENTAL_RATE} % se calcula sobre todo lo que pagas al arrendador por el alquiler, salvo el IVA.` },
+      { q: "¿Y si el propietario es una empresa?", a: "También se retiene si es una sociedad residente en España, salvo en los supuestos sin retención del art. 75.3.g del Reglamento del IRPF. Pídele que acredite, si es el caso, que su actividad de alquiler está en el epígrafe 861 del IAE." },
+      { q: "¿Se presenta el 115 si el alquiler es inferior a 900 € al año?", a: "No hay obligación de retener cuando lo que pagas a un mismo arrendador no supera 900 € en el año, así que no se presenta." },
+      { q: "¿Qué es el modelo 180?", a: "Es el resumen anual de las retenciones del modelo 115: se presenta en enero e incluye los datos de cada arrendador e inmueble." },
+    ],
+    related: ["modelo-111", "modelo-303", "modelo-347", "calculadora-factura"],
+    cta: CTA_DIGITAL,
+    updatedAt: UPDATED,
+  },
+  {
+    slug: "tarifa-plana-autonomos",
+    calculatorId: "flat-rate",
+    category: "autonomos",
+    title: "Comprobador de la tarifa plana",
+    h1: "Tarifa plana de autónomos: comprueba si puedes pedirla",
+    metaTitle: "Tarifa plana de autónomos 2026: requisitos y comprobador",
+    metaDescription: `Comprueba si puedes pedir la tarifa plana de autónomos: años sin alta, segundo año según el SMI, plazos y cuánto ahorras frente a la cuota ordinaria.`,
+    lead: `La tarifa plana es una cuota reducida de ${FLAT_FEE} € al mes durante los primeros 12 meses (la cifra de 2026, pendiente de confirmar, se explica más abajo). Responde unas preguntas y te decimos si cumples los requisitos, si puedes prorrogarla y cuánto ahorras.`,
+    fields: [
+      {
+        name: "previousAlta",
+        label: "¿Cuándo fue tu última alta como autónomo?",
+        type: "select",
+        default: "never",
+        help: "Cuenta desde la fecha de efectos del alta anterior, no desde la baja.",
+        options: [
+          { value: "never", label: "Nunca he sido autónomo" },
+          { value: "under_2y", label: "Hace menos de 2 años" },
+          { value: "2_to_3y", label: "Hace entre 2 y 3 años" },
+          { value: "over_3y", label: "Hace 3 años o más" },
+        ],
+      },
+      { name: "previouslyEnjoyed", label: "En esa alta anterior disfruté de la tarifa plana", type: "boolean", default: false, help: "Si ya la disfrutaste, tienen que pasar 3 años sin estar de alta, no 2." },
+      { name: "familyMember", label: "Me incorporo como familiar de un autónomo (hasta segundo grado)", type: "boolean", default: false, help: "Parientes por consanguinidad o afinidad hasta el segundo grado, o por adopción, que se incorporan al RETA." },
+      { name: "specialGroup", label: "Tengo discapacidad del 33 % o más, o soy víctima de violencia de género o de terrorismo", type: "boolean", default: false },
+      { name: "expectedNetIncome", label: "Rendimientos netos previstos al año en el segundo periodo", type: "money", default: 14000, help: "Es lo que prevés ganar como autónomo después de gastos. Se compara con el SMI anual." },
+      {
+        name: "fiscalYear",
+        label: "Año del alta",
+        type: "select",
+        default: 2026,
+        options: [
+          { value: 2026, label: "2026" },
+          { value: 2025, label: "2025" },
+        ],
+      },
+    ],
+    highlights: [
+      { path: "eligible", label: "¿Puedes pedir la tarifa plana?", tone: "tuyo", format: "yesno", primary: true },
+      { path: "reasons", label: "Por qué", tone: "neutral", format: "list" },
+      { path: "firstPeriodMonthlyFee", label: "Cuota reducida al mes", tone: "neutral" },
+      { path: "ordinaryMonthlyFee", label: "Cuota ordinaria con la base mínima", tone: "neutral" },
+      { path: "totalSavings", label: "Ahorro total estimado", tone: "tuyo" },
+      { path: "totalMonths", label: "Meses con cuota reducida", tone: "neutral", format: "text" },
+    ],
+    explanation: [
+      {
+        heading: "Qué es la tarifa plana",
+        body: [
+          "La tarifa plana es la cuota reducida por inicio de actividad que regula el art. 38 ter de la Ley 20/2007 del Estatuto del trabajo autónomo. Sustituye a la cuota normal durante los primeros 12 meses naturales completos desde el alta en el RETA y exime de cotizar por cese de actividad y por formación profesional.",
+          "Durante esos meses la cuota no se regulariza con tus rendimientos reales y las prestaciones se calculan con la base mínima del tramo inferior de la tabla general (art. 38 ter, apartados 5 y 6).",
+        ],
+      },
+      {
+        heading: "Requisitos",
+        body: ["La ley pide estar en alguno de estos dos casos y no estar excluido:"],
+        bullets: [
+          "Causar alta inicial en el RETA, o no haber estado de alta en los dos años inmediatamente anteriores, contados desde la fecha de efectos del alta.",
+          "Si ya disfrutaste de las reducciones en tu alta anterior, el plazo sin alta pasa a ser de tres años (apartado 4).",
+          "No ser familiar de un autónomo hasta el segundo grado de consanguinidad o afinidad, o por adopción, que se incorpora al RETA, ni miembro de un instituto de vida consagrada de la Iglesia Católica incluido en el RETA (apartado 11).",
+          "Pedirla al darte de alta: la solicitud se hace en el momento del alta en el RETA (apartado 3).",
+        ],
+      },
+      {
+        heading: "¿Cuánto cuesta la tarifa plana?",
+        body: [
+          `La cuota reducida es de ${FLAT_FEE} € al mes. Esa cifra se fijó en la disposición transitoria quinta del Real Decreto-ley 13/2022 para las altas de 2023 a 2025. Para 2026 en adelante esa norma remite a la Ley de Presupuestos Generales del Estado, y no hay presupuestos nuevos aprobados: muchas guías siguen hablando de ${FLAT_FEE} € y la web de la Seguridad Social describe esa cuota para las altas de 2023 a 2025 sin indicar la de 2026, así que no hemos podido confirmar en una norma publicada la cifra de las altas de 2026. Compruébala en la Seguridad Social cuando te des de alta.`,
+        ],
+      },
+      {
+        heading: "El segundo año: la prórroga de 12 meses",
+        body: [
+          `Pasados los 12 primeros meses, puedes pedir otros 12 meses con cuota reducida si tus rendimientos económicos netos anuales son inferiores al salario mínimo interprofesional anual. Con el SMI de 2026 (${n(P.generalRegime.smiMonthly14)} € al mes en 14 pagas), son ${n(FLAT_SMI)} € al año.`,
+          "Hay que pedirla antes de que empiece ese segundo periodo, con una declaración de que tus rendimientos previstos serán inferiores al SMI. Si el segundo periodo abarca dos años naturales, el requisito se mira en cada uno. Si después superas el SMI, la Seguridad Social regulariza la cuota reducida de ese año.",
+        ],
+      },
+      {
+        heading: "Discapacidad, violencia de género y terrorismo",
+        body: [
+          "Si tienes un grado de discapacidad igual o superior al 33 %, o eres víctima de violencia de género o de terrorismo, el primer periodo es de 24 meses y el segundo de 36 (apartado 10). Según la disposición transitoria quinta del RDL 13/2022, la cuota es de 80 € hasta cumplir los primeros 24 meses y de 160 € a partir del mes 25.",
+        ],
+      },
+      {
+        heading: "Qué pasa cuando termina",
+        body: [
+          "Terminado el máximo de meses con cuota reducida, cotizas por la base y el tipo que te correspondan por tus rendimientos reales, con todas las contingencias, desde el primer día del mes siguiente (apartado 8). Si te das de baja antes de terminar, pierdes el derecho al resto de la reducción (apartado 4).",
+          "Tener trabajadores no te quita la tarifa plana (apartado 7).",
+        ],
+      },
+    ],
+    example: {
+      title: "Ejemplo: diseñadora que se da de alta por primera vez",
+      body: [
+        `Lucía nunca ha sido autónoma y prevé ganar ${n(14000)} € al año como diseñadora freelance. Cumple los requisitos: cotiza ${n(FLAT.firstPeriodMonthlyFee)} € al mes durante ${FLAT.firstPeriodMonths} meses en vez de los ${n(FLAT.ordinaryMonthlyFee)} € de la cuota con la base mínima, un ahorro de ${n(FLAT.firstPeriodSavings)} €.`,
+        `Como sus rendimientos previstos (${n(14000)} €) son inferiores al SMI anual (${n(FLAT_SMI)} €), puede pedir otros ${FLAT.extensionMonths} meses. En total ahorra unos ${n(FLAT.totalSavings)} € en ${FLAT.totalMonths} meses.`,
+      ],
+    },
+    methodology: [
+      "Art. 38 ter de la Ley 20/2007, del Estatuto del trabajo autónomo (texto consolidado, en vigor desde el 1 de enero de 2023 según el RDL 13/2022 y el RDL 14/2022) y disposición transitoria quinta del Real Decreto-ley 13/2022 (cuantía para 2023-2025).",
+      `Cuota ordinaria de comparación: base mínima del primer tramo de la tabla general (art. 38 ter.5) por el tipo total de cotización (${n(P.reta.totalRate)} %). SMI anual: ${n(P.generalRegime.smiMonthly14)} € por 14 pagas.`,
+      "No comprobamos si estás al corriente de pago con la Seguridad Social: ese requisito no figura en el art. 38 ter y no lo hemos verificado en otra norma. Tampoco modelamos las bonificaciones autonómicas ni locales.",
+    ],
+    faq: [
+      { q: "¿Cuánto es la tarifa plana de autónomos en 2026?", a: `${FLAT_FEE} € al mes durante los primeros 12 meses, según las guías especializadas. La norma que la fija (RDL 13/2022) cubre las altas hasta 2025 y desde 2026 remite a la Ley de Presupuestos: no hemos podido confirmar la cifra de las altas de 2026 en una norma publicada.` },
+      { q: "¿Cuántos años tengo que estar sin alta para volver a pedirla?", a: "Dos años desde la fecha de efectos del alta anterior. Si ya disfrutaste de la tarifa plana, tres años." },
+      { q: "¿Puedo tener la tarifa plana dos años?", a: `Sí, si tus rendimientos económicos netos anuales son inferiores al SMI anual (${n(FLAT_SMI)} € en 2026). Hay que pedir el segundo periodo antes de que empiece.` },
+      { q: "¿Se pierde la tarifa plana si contrato a un trabajador?", a: "No. El art. 38 ter.7 dice que se aplica aunque el autónomo emplee a trabajadores por cuenta ajena." },
+      { q: "¿Y si me doy de baja antes de terminar los 12 meses?", a: "El derecho a la reducción se extingue con la baja. Para volver a acogerte tendrás que cumplir de nuevo los años sin alta: tres si ya la disfrutaste." },
+      { q: "¿La tarifa plana afecta a mis prestaciones?", a: "Mientras la disfrutas, las prestaciones se calculan como si cotizaras por la base mínima del tramo inferior de la tabla general (art. 38 ter.5)." },
+    ],
+    related: ["cuota-autonomos", "calculadora-autonomos", "modelo-130", "calculadora-factura"],
+    cta: { title: "¿Te vas a dar de alta?", body: "Te explicamos el alta paso a paso: el 036 en Hacienda y el RETA en la Seguridad Social.", href: "/alta-autonomo/", label: "Guía del alta de autónomo" },
     updatedAt: UPDATED,
   },
   {

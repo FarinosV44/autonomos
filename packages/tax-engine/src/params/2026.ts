@@ -8,7 +8,7 @@ import type { TaxParameters } from "./types";
 export const PARAMS_2026: TaxParameters = {
   ...PARAMS_2025,
   year: 2026,
-  version: "2026.1.1",
+  version: "2026.1.2",
   status: "pending_verification",
   updatedAt: "2026-11-30",
   notes: [
@@ -16,6 +16,7 @@ export const PARAMS_2026: TaxParameters = {
     "RETA 2026 (Orden PJC/297/2026): tramos y bases mínimas congelados; base máxima general 5.101,20 €.",
     "MEI 2026: 0,9 % (0,75 % empresa, 0,15 % trabajador) según la escala del RDL 2/2023.",
     "SMI 2026: 1.221 €/mes en 14 pagas (RD 126/2026).",
+    "Tarifa plana 2026: la DT 5.ª del RDL 13/2022 fija 80 €/mes para altas 2023-2025 y remite a la Ley de Presupuestos desde 2026; sin presupuestos nuevos se mantiene 80 €, PENDIENTE DE CONFIRMAR en norma publicada.",
     "Gastos de difícil justificación 2026: 10 % con límite de 3.000 € (DA 67ª LIRPF, RDL 43/2026), PENDIENTE DE CONVALIDACIÓN.",
     "Escalas autonómicas 2026 no contrastadas: se mantienen las de 2025 (la Comunitat Valenciana podría haberla modificado).",
   ],

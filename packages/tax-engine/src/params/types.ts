@@ -88,6 +88,16 @@ export interface TaxParameters {
     genericExpensesRateCorporate: number;
     flatRateMonthly: number;
     flatRateMonths: number;
+    /** Art. 38 ter Ley 20/2007 (RDL 13/2022): segundo periodo si los rendimientos netos son inferiores al SMI anual. */
+    flatRateExtensionMonths: number;
+    /** Art. 38 ter.10: discapacidad >= 33 %, violencia de género o terrorismo (24 y 36 meses). */
+    flatRateSpecialMonths: number;
+    flatRateSpecialExtensionMonths: number;
+    /** DT 5.ª RDL 13/2022: cuota a partir del mes 25 en los casos del art. 38 ter.10. */
+    flatRateSpecialExtensionMonthly: number;
+    /** Años sin alta exigidos para volver a acogerse (art. 38 ter, encabezamiento) y si ya se disfrutó (apartado 4). */
+    flatRateYearsWithoutAlta: number;
+    flatRateYearsWithoutAltaRepeat: number;
     /** Base mínima para autónomos societarios (y familiares colaboradores). */
     corporateMinBase: number;
   };

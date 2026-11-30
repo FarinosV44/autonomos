@@ -22,7 +22,7 @@ describe("Catálogo de herramientas", () => {
     expect(toolPath("calculadora-iva")).toBe("/calculadora-iva/");
     expect(getTool("modelo-303")!.calculatorId).toBe("modelo-303");
     expect(toolPath("modelo-303")).toBe("/modelos/modelo-303/");
-    expect(MODEL_TOOLS().map((t) => t.model)).toEqual(["130", "303", "347", "390"]);
+    expect(MODEL_TOOLS().map((t) => t.model)).toEqual(["111", "115", "130", "303", "347", "390"]);
     expect(toolPath("calculadora-factura")).toBe("/calculadora-factura/");
   });
 });
@@ -44,7 +44,7 @@ describe("SEO: títulos y descripciones (SEO-STRATEGY §2.1)", () => {
   });
   it("incluye las páginas nuevas", () => {
     const paths = entries.map((e) => e.path);
-    for (const p of ["/modelos/", "/modelos/modelo-303/", "/modelos/modelo-390/", "/modelos/modelo-347/", "/calculadora-factura/", "/alta-autonomo/", "/baja-autonomo/"]) expect(paths).toContain(p);
+    for (const p of ["/modelos/", "/modelos/modelo-303/", "/modelos/modelo-390/", "/modelos/modelo-347/", "/modelos/modelo-111/", "/modelos/modelo-115/", "/tarifa-plana-autonomos/", "/calculadora-factura/", "/alta-autonomo/", "/baja-autonomo/"]) expect(paths).toContain(p);
   });
 });
 
@@ -71,6 +71,45 @@ describe("Correcciones de la revisión", () => {
     for (const slug of ["calculadora-iva", "modelo-303"]) expect(getTool(slug)).not.toHaveProperty("sisterReferral");
     expect(getTool("calculadora-iva")!.explanation.some((s) => s.table && s.sisterLine)).toBe(true);
     expect(getTool("modelo-303")!.faq.some((f) => f.sister)).toBe(true);
+  });
+});
+
+describe("Modelos 111 y 115 y tarifa plana", () => {
+  const text = (slug: string) => JSON.stringify(getTool(slug));
+  it("las páginas existen en las rutas previstas y con el motor", () => {
+    expect(toolPath("modelo-111")).toBe("/modelos/modelo-111/");
+    expect(toolPath("modelo-115")).toBe("/modelos/modelo-115/");
+    expect(toolPath("tarifa-plana-autonomos")).toBe("/tarifa-plana-autonomos/");
+    expect(getTool("modelo-111")!.calculatorId).toBe("modelo-111");
+    expect(getTool("modelo-115")!.calculatorId).toBe("modelo-115");
+    expect(getTool("tarifa-plana-autonomos")!.calculatorId).toBe("flat-rate");
+  });
+  it("111: tipos del 15 % y 7 % del art. 95.1 RIRPF y casillas oficiales", () => {
+    expect(text("modelo-111")).toContain("95.1");
+    expect(text("modelo-111")).toContain("15 %");
+    expect(text("modelo-111")).toContain("7 %");
+    expect(text("modelo-111")).toContain("190");
+  });
+  it("115: 19 % sin IVA y supuestos sin retención del art. 75.3.g", () => {
+    expect(text("modelo-115")).toContain("19 %");
+    expect(text("modelo-115")).toContain("75.3.g");
+    expect(text("modelo-115")).toContain("900");
+    expect(text("modelo-115")).toContain("180");
+  });
+  it("tarifa plana: cita el art. 38 ter y declara que la cuantía de 2026 no está confirmada", () => {
+    const t = text("tarifa-plana-autonomos");
+    expect(t).toContain("38 ter");
+    expect(t).toContain("disposición transitoria quinta");
+    expect(t).toContain("no hemos podido confirmar");
+  });
+  it("no tratan temas de European Commerce Compliance", () => {
+    const all = (text("modelo-111") + text("modelo-115") + text("tarifa-plana-autonomos")).toLowerCase();
+    for (const banned of ["amazon", "marketplace", "ioss", "gpsr", "epr ", "oss "]) expect(all).not.toContain(banned);
+  });
+  it("111 y 115 tienen plazos desde el calendario del motor", () => {
+    expect(upcomingDeadlines("111", "2026-11-30")[0]).toMatchObject({ period: "4T 2026", date: "2027-01-20" });
+    expect(upcomingDeadlines("115", "2026-11-30")[0]).toMatchObject({ period: "4T 2026", date: "2027-01-20" });
+    expect(upcomingDeadlines("190", "2026-11-30")[0]).toMatchObject({ date: "2027-02-01" });
   });
 });
 
