@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { SisterText } from "@/components/content/SisterReferral";
 import type { ContentSection, ContentTable } from "@/content/tools";
 import type { Crumb } from "@/components/seo/structured-data";
 
@@ -61,7 +62,7 @@ export function ContentTableView({ table }: { table: ContentTable }) {
 }
 
 /** Secciones editoriales: párrafos, lista, pasos numerados y tabla. Va dentro de `.prosa`. */
-export function ContentSections({ sections }: { sections: ContentSection[] }) {
+export function ContentSections({ sections, context = "contenido" }: { sections: ContentSection[]; context?: string }) {
   return (
     <>
       {sections.map((s) => (
@@ -78,6 +79,11 @@ export function ContentSections({ sections }: { sections: ContentSection[] }) {
             </ol>
           )}
           {s.table && <ContentTableView table={s.table} />}
+          {s.sisterLine && (
+            <p data-testid="sister-line">
+              <SisterText text={s.sisterLine} context={context} />
+            </p>
+          )}
           {s.bullets && (
             <ul>
               {s.bullets.map((x) => (

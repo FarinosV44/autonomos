@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Breadcrumbs, ContentSections } from "@/components/content/Sections";
-import { SisterReferral } from "@/components/content/SisterReferral";
+import { SisterText } from "@/components/content/SisterReferral";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { breadcrumbLd, faqLd, tableDatasetLd, webApplicationLd } from "@/components/seo/structured-data";
 import { TOOLS, type ToolDef, toolPath } from "@/content/tools";
@@ -58,7 +58,7 @@ export function ToolPage({ tool }: { tool: ToolDef }) {
 
       <div className="mx-auto mt-16 grid max-w-6xl gap-12 px-4 sm:px-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <div className="prosa">
-          <ContentSections sections={tool.explanation} />
+          <ContentSections sections={tool.explanation} context={tool.slug} />
           {tool.model && <ModelDeadlines model={tool.model} />}
           <section>
             <h2>{tool.example.title}</h2>
@@ -84,12 +84,11 @@ export function ToolPage({ tool }: { tool: ToolDef }) {
               {tool.faq.map((f) => (
                 <div key={f.q}>
                   <h3>{f.q}</h3>
-                  <p>{f.a}</p>
+                  <p>{f.sister ? <SisterText text={f.a} context={tool.slug} /> : f.a}</p>
                 </div>
               ))}
             </section>
           )}
-          {tool.sisterReferral && <SisterReferral context={tool.slug} title={tool.sisterReferral.title} body={tool.sisterReferral.body} className="not-prose mt-8" />}
         </div>
         <aside className="space-y-6 lg:pt-8">
           <div className="rounded-lg border border-cuadra/30 bg-cuadra-claro p-5">

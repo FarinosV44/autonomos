@@ -39,6 +39,18 @@ export interface ContentSection {
   /** Pasos numerados (no se usa HowTo: Google lo retiró en 2023). */
   steps?: string[];
   table?: ContentTable;
+  /**
+   * Derivación contextual a European Commerce Compliance en una sola línea (SEO-STRATEGY §6.3):
+   * el nombre del despacho dentro del texto se convierte en el enlace.
+   */
+  sisterLine?: string;
+}
+
+/** Pregunta frecuente; con `sister`, el nombre del despacho hermano de la respuesta enlaza a su web. */
+export interface FaqItem {
+  q: string;
+  a: string;
+  sister?: boolean;
 }
 
 export interface ToolDef {
@@ -56,14 +68,12 @@ export interface ToolDef {
   explanation: ContentSection[];
   example: { title: string; body: string[] };
   methodology: string[];
-  faq: Array<{ q: string; a: string }>;
+  faq: FaqItem[];
   related: string[];
   cta: { title: string; body: string; href: string; label: string };
   updatedAt: string;
   /** Modelo de Hacienda: la página muestra sus próximos plazos desde el calendario del motor. */
   model?: "130" | "303" | "390" | "347";
-  /** Derivación contextual a European Commerce Compliance (docs/BUSINESS-SCOPE.md, SEO-STRATEGY §6.3). */
-  sisterReferral?: { title: string; body: string };
 }
 
 const YEAR_FIELD: FieldDef = {
@@ -382,6 +392,7 @@ export const TOOLS: ToolDef[] = [
             description: "Tipos general, reducido y superreducido del Impuesto sobre el Valor Añadido (Ley 37/1992, arts. 90 y 91), con ejemplos de aplicación.",
           },
         },
+        sisterLine: "Para los tipos de IVA de otros países de la UE y las ventas a consumidores de otros países, consulta European Commerce Compliance, el despacho de nuestro grupo especializado en comercio electrónico internacional.",
         bullets: [
           "Canarias no aplica IVA sino IGIC, y Ceuta y Melilla aplican IPSI, con tipos propios.",
           "Algunas operaciones están exentas (art. 20 LIVA): servicios sanitarios, enseñanza reglada, seguros y la mayoría de operaciones financieras, entre otras.",
@@ -397,21 +408,17 @@ export const TOOLS: ToolDef[] = [
     },
     methodology: [
       "Tipos: art. 90 (general) y art. 91 (reducido y superreducido) de la Ley 37/1992 del IVA, según los parámetros fiscales del ejercicio.",
-      "Al sumar: cuota = base × tipo, redondeada a céntimos. Al quitar: base = total ÷ (1 + tipo), redondeada a céntimos; la cuota es la diferencia, de modo que base + cuota = total.",
+      "Al sumar: cuota = base × tipo, redondeada a céntimos. Al quitar: base = total ÷ (1 + tipo), redondeada a céntimos, y cuota = base × tipo, redondeada. Si por el redondeo base + cuota no suman exactamente el total, la calculadora lo avisa.",
     ],
     faq: [
       { q: "¿Cómo se calcula el IVA de un importe?", a: `Multiplica el importe sin IVA por el tipo (${IVA.general}, ${IVA.reduced} o ${IVA.superReduced}) y divide entre 100. Para obtener el total, suma esa cuota a la base.` },
-      { q: "¿Cómo quito el IVA a un precio?", a: `Divide el precio con IVA entre 1,${IVA.general} si el tipo es el general. El resultado es la base imponible; la diferencia con el precio es el IVA.` },
+      { q: "¿Cómo quito el IVA a un precio?", a: `Divide el precio con IVA entre 1,${IVA.general} si el tipo es el general. El resultado es la base imponible, y el IVA es esa base por el tipo.` },
       { q: "¿Qué lleva IVA reducido?", a: `El ${IVA.reduced} % se aplica, entre otros, a la hostelería y la restauración, al transporte de viajeros y a los alimentos que no tienen el ${IVA.superReduced} %. El ${IVA.superReduced} % es para alimentos básicos como el pan, la leche o la fruta, libros, periódicos y medicamentos de uso humano.` },
       { q: "¿Y el IVA trimestral que pago a Hacienda?", a: "Eso es el modelo 303: el IVA que cobras en tus facturas menos el IVA deducible de tus gastos del trimestre. Tienes un simulador en la página del modelo 303." },
     ],
     related: ["calculadora-factura", "modelo-303", "calculadora-autonomos"],
     cta: CTA_DIGITAL,
     updatedAt: UPDATED,
-    sisterReferral: {
-      title: "¿Necesitas los tipos de IVA de otros países de la UE?",
-      body: "Esta calculadora usa solo los tipos españoles. Los tipos de otros países y el IVA de las ventas a consumidores de la UE los trata nuestro despacho hermano.",
-    },
   },
   {
     slug: "calculadora-factura",
@@ -484,7 +491,7 @@ export const TOOLS: ToolDef[] = [
       {
         heading: "¿Cuándo se aplica retención de IRPF?",
         body: [
-          `Cuando eres profesional (actividades de la sección segunda de las tarifas del IAE: diseño, consultoría, abogacía, informática…) y tu cliente es una empresa o un autónomo. El tipo general es del ${WH.general} %. Durante el año de inicio y los dos siguientes puedes aplicar el ${WH.reduced} % si no ejerciste ninguna actividad el año anterior y se lo comunicas a tu cliente (art. 101.5 del Reglamento del IRPF).`,
+          `Cuando eres profesional (actividades de la sección segunda de las tarifas del IAE: diseño, consultoría, abogacía, informática…) y tu cliente es una empresa o un autónomo. El tipo general es del ${WH.general} %. Puedes aplicar el ${WH.reduced} % «en el período impositivo de inicio de actividades y en los dos siguientes, siempre y cuando no hubieran ejercido actividad profesional alguna en el año anterior» a la fecha de inicio, comunicándoselo por escrito a tu cliente (art. 95.1 del Reglamento del IRPF, que desarrolla el art. 101.5.a de la Ley).`,
           "Si facturas a particulares o tu actividad es empresarial (comercio, hostelería, oficios que no son profesionales), la factura no lleva retención.",
         ],
       },
@@ -508,7 +515,7 @@ export const TOOLS: ToolDef[] = [
     },
     methodology: [
       "IVA: base imponible (art. 78 LIVA) por el tipo vigente (arts. 90 y 91 LIVA).",
-      `Retención: art. 101.5 del Reglamento del IRPF, ${WH.general} % con carácter general y ${WH.reduced} % en el año de inicio y los dos siguientes, sobre la base imponible.`,
+      `Retención: art. 101.5.a) de la Ley del IRPF y art. 95.1 de su Reglamento, ${WH.general} % con carácter general y ${WH.reduced} % en el periodo de inicio y los dos siguientes, sobre la base imponible.`,
       "Cada cuota se redondea a céntimos. Si partes del líquido, la base se obtiene dividiendo entre (1 + IVA − retención) y puede haber un céntimo de diferencia por redondeo.",
     ],
     faq: [
@@ -599,15 +606,11 @@ export const TOOLS: ToolDef[] = [
       { q: "¿Qué pasa si no presento el 303 a tiempo?", a: "Si lo presentas tarde sin requerimiento, pagas un recargo del 1 % más un 1 % adicional por cada mes completo de retraso (hasta el 15 %, y después intereses). Con requerimiento de Hacienda, puede haber sanción." },
       { q: "¿Tengo que presentarlo aunque no haya facturado?", a: "Sí, si estás dado de alta en IVA. Se presenta sin actividad (resultado cero)." },
       { q: "¿Puedo deducir el IVA de la gasolina o el móvil?", a: "Solo la parte afecta a la actividad. Para vehículos, Hacienda presume un 50 % de afectación salvo excepciones." },
-      { q: "¿Qué pasa si vendo a clientes de otros países de la UE?", a: "Los servicios a empresas de otros países de la UE van sin IVA español y se informan en el modelo 349. Si vendes productos a consumidores de otros países por encima del umbral europeo, el IVA se liquida en el país de destino (régimen OSS): ese caso lo lleva nuestro despacho hermano." },
+      { q: "¿Qué pasa si vendo a clientes de otros países de la UE?", a: "Los servicios a empresas de otros países de la UE van sin IVA español y se informan en el modelo 349. Si vendes productos a consumidores de otros países por encima del umbral europeo, el IVA se liquida en el país de destino (régimen OSS): ese caso lo lleva European Commerce Compliance, el despacho de nuestro grupo.", sister: true },
     ],
     related: ["calculadora-iva", "modelo-390", "modelo-130", "calculadora-factura"],
     cta: CTA_DIGITAL,
     updatedAt: UPDATED,
-    sisterReferral: {
-      title: "¿Vendes productos a consumidores de otros países de la UE?",
-      body: "Las ventas a distancia por encima del umbral europeo, el OSS o el IVA de otros países no se declaran en el 303 español.",
-    },
   },
   {
     slug: "modelo-130",
@@ -697,7 +700,7 @@ export const TOOLS: ToolDef[] = [
         heading: "Quién está obligado y quién está exonerado",
         body: ["Lo presenta, con carácter general, quien presenta el 303. No tienen que presentarlo:"],
         bullets: [
-          "Quienes tienen periodo de liquidación trimestral y solo tributan en el régimen simplificado del IVA o solo por arrendamiento de inmuebles urbanos. A cambio, rellenan el apartado de información anual del 303 del cuarto trimestre.",
+          "Quienes tienen periodo de liquidación trimestral, tributan solo en territorio común y realizan actividades en régimen simplificado del IVA y/o de arrendamiento de bienes inmuebles urbanos (Orden EHA/3111/2009). A cambio, rellenan el apartado de información anual del 303 del cuarto trimestre.",
           "Quienes llevan los libros registro del IVA a través de la Sede electrónica de la AEAT (SII).",
         ],
       },
@@ -779,7 +782,7 @@ export const TOOLS: ToolDef[] = [
         bullets: [
           "Quienes llevan los libros registro del IVA por el SII.",
           "Quienes no han superado el umbral con ningún cliente ni proveedor.",
-          "Quienes tributan en estimación objetiva (módulos) y en el régimen simplificado o de recargo de equivalencia del IVA, salvo por las operaciones por las que emitan factura.",
+          "Quienes tributan en estimación objetiva (módulos) y a la vez en el régimen simplificado o de recargo de equivalencia del IVA, por esas actividades. Ojo: los acogidos al régimen simplificado sí deben declarar las compras de bienes y servicios que anotan en el libro registro de facturas recibidas (art. 32.b del RD 1065/2007 y art. 40.1 del Reglamento del IVA).",
           "Quienes no tienen en España la sede de su actividad ni un establecimiento permanente.",
         ],
       },

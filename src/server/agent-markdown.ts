@@ -32,6 +32,7 @@ function sectionsMd(sections: ContentSection[]): string[] {
       out.push(`${s.table.caption}:`, "", `| ${s.table.head.map(cell).join(" | ")} |`, `|${s.table.head.map(() => "---").join("|")}|`);
       out.push(...s.table.rows.map((r) => `| ${r.map(cell).join(" | ")} |`), "");
     }
+    if (s.sisterLine) out.push(s.sisterLine.replace(SITE.sister.name, `[${SITE.sister.name}](${SITE.sister.url})`), "");
     if (s.bullets) out.push(...s.bullets.map((x) => `- ${x}`), "");
   }
   return out;

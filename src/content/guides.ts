@@ -57,7 +57,7 @@ export const GUIDES: GuideDef[] = [
         heading: "Los dos trámites del alta",
         body: [
           "En Hacienda te das de alta en el censo de empresarios, profesionales y retenedores con la declaración censal, el modelo 036, antes de iniciar la actividad (art. 9 del Real Decreto 1065/2007). Desde el 3 de febrero de 2025 ya no existe el modelo 037 simplificado: la Orden HAC/1526/2024 lo suprimió y todo se hace con el 036.",
-          "En la Seguridad Social te das de alta en el RETA a través de Import@ss. La solicitud se presenta con carácter previo al inicio de la actividad y puede hacerse hasta 60 días antes (Real Decreto 84/1996).",
+          "En la Seguridad Social te das de alta en el RETA a través de Import@ss. La solicitud se presenta con carácter previo al inicio de la actividad y nunca antes de los 60 días naturales anteriores a la fecha prevista de inicio (art. 32.3.1.º del Real Decreto 84/1996).",
           "Los dos trámites son gratuitos y se hacen en línea con certificado digital, DNI electrónico o Cl@ve.",
         ],
       },
@@ -106,7 +106,7 @@ export const GUIDES: GuideDef[] = [
     faq: [
       { q: "¿Qué va primero, Hacienda o la Seguridad Social?", a: "Lo habitual es empezar por el alta censal en Hacienda con el modelo 036 y seguir con el alta en el RETA. Las dos deben estar hechas antes de iniciar la actividad." },
       { q: "¿Sigue existiendo el modelo 037?", a: "No. La Orden HAC/1526/2024 suprimió el modelo 037 desde el 3 de febrero de 2025. Altas, modificaciones y bajas se presentan con el modelo 036." },
-      { q: "¿Con cuánta antelación puedo darme de alta en el RETA?", a: "La solicitud se presenta antes de empezar la actividad y puede hacerse hasta 60 días antes de la fecha de inicio." },
+      { q: "¿Con cuánta antelación puedo darme de alta en el RETA?", a: "La solicitud se presenta antes de empezar la actividad y, como pronto, 60 días naturales antes de la fecha prevista de inicio (art. 32.3.1.º del Real Decreto 84/1996)." },
       { q: "¿Tengo que pagar el IAE?", a: "No, si eres persona física: estás exento del impuesto. Aun así, el alta en el censo con tu epígrafe es obligatoria." },
       { q: "¿Cuánto voy a pagar de cuota?", a: "Depende de tus rendimientos netos previstos. Con la calculadora de la cuota de autónomos ves tu tramo, tu base y la cuota mensual." },
     ],
@@ -127,7 +127,7 @@ export const GUIDES: GuideDef[] = [
       {
         heading: "Las dos bajas",
         body: [
-          "En la Seguridad Social solicitas la baja en el RETA a través de Import@ss. Puedes pedirla con antelación, hasta 60 días antes del cese, o después del cese dentro del plazo que fija el Reglamento aprobado por el Real Decreto 84/1996. Comprueba el plazo vigente en Import@ss antes de dejarlo para el final: si la comunicas tarde, puedes tener que seguir cotizando hasta que la Seguridad Social conozca el cese.",
+          "En la Seguridad Social solicitas la baja en el RETA a través de Import@ss dentro de los seis días naturales siguientes al cese (art. 32.3.2.º del Real Decreto 84/1996, en la redacción del Real Decreto 643/2026, vigente desde el 1 de agosto de 2026). Si la comunicas tarde, puedes tener que seguir cotizando hasta que la Seguridad Social conozca el cese.",
           "En Hacienda presentas el modelo 036 de baja en el plazo de un mes desde el día siguiente al cese de la actividad (art. 11 del Real Decreto 1065/2007).",
         ],
       },
@@ -136,7 +136,7 @@ export const GUIDES: GuideDef[] = [
         body: ["Para cerrar la actividad sin dejar nada pendiente:"],
         steps: [
           "Fija la fecha de cese y emite las últimas facturas. Lo que cobres después por trabajos anteriores sigue siendo rendimiento de tu actividad.",
-          "Solicita la baja en el RETA en Import@ss, indicando la fecha real de cese.",
+          "Solicita la baja en el RETA en Import@ss en los seis días naturales siguientes al cese, indicando la fecha real en que dejaste la actividad.",
           "Presenta el modelo 036 de baja en el censo dentro del mes siguiente al cese.",
           "Presenta las declaraciones del trimestre del cese: el modelo 303 y, si te corresponde, el 130.",
           "En enero, el resumen anual del IVA (modelo 390), salvo exoneración, y en febrero el 347 si superaste el umbral con algún cliente o proveedor.",
@@ -171,7 +171,7 @@ export const GUIDES: GuideDef[] = [
     ],
     faq: [
       { q: "¿Cuánto tiempo tengo para darme de baja en Hacienda?", a: "Un mes desde el día siguiente al cese de la actividad, con el modelo 036 de baja (art. 11 del Real Decreto 1065/2007)." },
-      { q: "¿Puedo pedir la baja en el RETA antes de dejar la actividad?", a: "Sí. Puedes solicitarla hasta 60 días antes del cese indicando la fecha en que dejarás la actividad." },
+      { q: "¿Cuánto tiempo tengo para darme de baja en el RETA?", a: "Los seis días naturales siguientes al del cese en la actividad (art. 32.3.2.º del Real Decreto 84/1996, vigente desde el 1 de agosto de 2026)." },
       { q: "¿Tengo que presentar el 303 y el 130 del último trimestre?", a: "Sí. Las declaraciones del trimestre en que cesas se presentan en su plazo normal, y también el resumen anual del IVA y, si corresponde, el 347." },
       { q: "¿Pago la cuota del mes entero si me doy de baja a mitad de mes?", a: "No, en las tres primeras bajas del año solicitadas en plazo: la baja tiene efectos desde el día del cese y solo cotizas por los días de alta." },
       { q: "¿Puedo volver a darme de alta más adelante?", a: "Sí. Ten en cuenta que la tarifa plana solo se aplica si no has estado de alta en el RETA en los dos años anteriores, o en los tres anteriores si ya la disfrutaste." },

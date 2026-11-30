@@ -48,6 +48,32 @@ describe("SEO: títulos y descripciones (SEO-STRATEGY §2.1)", () => {
   });
 });
 
+describe("Correcciones de la revisión", () => {
+  const text = (slug: string) => JSON.stringify(getTool(slug));
+  it("347: módulos y simplificado declaran las compras del libro de facturas recibidas", () => {
+    expect(text("modelo-347")).not.toContain("por las que emitan factura");
+    expect(text("modelo-347")).toContain("libro registro de facturas recibidas");
+  });
+  it("390: exoneración con «y/o» y «solo en territorio común»", () => {
+    expect(text("modelo-390")).toContain("y/o");
+    expect(text("modelo-390")).toContain("territorio común");
+  });
+  it("el alta ya no menciona el modelo 037 como vigente", () => {
+    expect(SERVICES.find((s) => s.id === "alta-autonomo")!.summary).not.toContain("037");
+  });
+  it("baja en el RETA: seis días naturales (art. 32.3.2.º RD 84/1996) y sin los 60 días de antelación", () => {
+    const baja = JSON.stringify(GUIDES.find((g) => g.slug === "baja-autonomo"));
+    expect(baja).toContain("seis días naturales");
+    expect(baja).toContain("32.3");
+    expect(baja).not.toContain("60 días");
+  });
+  it("derivación a ECC en IVA y 303: una línea contextual, no la caja completa", () => {
+    for (const slug of ["calculadora-iva", "modelo-303"]) expect(getTool(slug)).not.toHaveProperty("sisterReferral");
+    expect(getTool("calculadora-iva")!.explanation.some((s) => s.table && s.sisterLine)).toBe(true);
+    expect(getTool("modelo-303")!.faq.some((f) => f.sister)).toBe(true);
+  });
+});
+
 describe("Guías", () => {
   it("citan fuentes oficiales (BOE, AEAT o Seguridad Social)", () => {
     for (const g of GUIDES) {
