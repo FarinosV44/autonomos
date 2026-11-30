@@ -26,6 +26,17 @@ Documento vivo para retomar el trabajo tras una interrupción. Encargo completo 
 - Commit local bd59102 con toda la fase 1 + delimitación + endurecimiento. NO subido: el push a GitHub está bloqueado mientras el repo FarinosV44/autonomos sea público (Hostinger falla porque main solo tiene el motor).
 - Siguiente: quick wins SEO restantes (calculadora IVA simple + /modelos/modelo-303/, 390 y 347 antes de enero, factura con IVA e IRPF, alta/baja autónomo, llms.txt) y fase 2 (Stripe en modo prueba).
 
+## Quick wins SEO (2026-11-30, rama de trabajo, sin publicar)
+
+- Motor 0.2.0 (parámetros 2025.1.2 / 2026.1.1): `calculateVat`, `calculateInvoice`, `calculateModelo390`, `checkModelo347` (umbral del 347 en parámetros). Disponibles en web, API y MCP.
+- `/calculadora-iva/` es ya la calculadora simple (sumar/quitar 21/10/4 %); el simulador trimestral está en `/modelos/modelo-303/`.
+- Nuevas: `/modelos/` (hub), `/modelos/modelo-390/`, `/modelos/modelo-347/`, `/calculadora-factura/`, guías `/alta-autonomo/` y `/baja-autonomo/` (servicio «contratación próximamente»). Plazos desde el calendario del motor (revalidación diaria).
+- Catálogo único `src/content/catalog.ts` → sitemap, `/llms.txt`, `/llms-full.txt` y Markdown por ruta (`<ruta>.md` o `Accept: text/markdown`).
+- `robots.txt` como ruta de texto con Content-Signal (search=yes, ai-input=yes, ai-train=no) para buscadores y bots de IA; staging sigue cerrado.
+- MCP server card en `/.well-known/mcp/server-card.json`, enlazada desde `/mcp/` y `/developers/`.
+- Datos estructurados: WebApplication, FAQPage, BreadcrumbList, Dataset (tipos de IVA, calendario), Article (guías), CollectionPage (/modelos/).
+- Pendiente de decisión del titular: bloquear o no bots solo de entrenamiento (GPTBot, Google-Extended, CCBot, Applebot-Extended); hoy solo reciben la señal ai-train=no.
+
 ## En curso
 
 - Revisión independiente de la fase 1 hecha (código: 9 hallazgos; seguridad: 13). Corregidos en la app:
