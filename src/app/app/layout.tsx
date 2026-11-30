@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Logo } from "@/components/brand/Logo";
 import { createSessionClient } from "@/lib/supabase/server";
+import { InstallApp } from "@/components/pwa/InstallApp";
 import { signOut } from "./actions";
 
 export const metadata: Metadata = { title: "Tu cuenta", robots: { index: false, follow: false } };
@@ -12,6 +13,10 @@ const NAV = [
   { href: "/app/facturas/", label: "Ingresos y gastos" },
   { href: "/app/impuestos/", label: "Impuestos" },
   { href: "/app/libros/", label: "Libros fiscales" },
+  { href: "/app/informes/", label: "Informes" },
+  { href: "/app/importar/", label: "Importar" },
+  { href: "/app/simulaciones/", label: "Simulaciones" },
+  { href: "/app/alertas/", label: "Avisos" },
   { href: "/app/integraciones/", label: "IA e integraciones" },
   { href: "/app/ajustes/", label: "Ajustes" },
 ];
@@ -41,6 +46,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             ))}
           </ul>
         </nav>
+        <InstallApp className="px-3 pb-3 pt-3 lg:pt-6" />
         <form action={signOut} className="hidden px-3 pt-6 lg:block">
           <p className="truncate px-3 text-sm text-tinta-3">{data.user.email}</p>
           <button className="mt-1 rounded-md px-3 py-2 text-sm text-tinta-2 hover:bg-linea-suave">Cerrar sesión</button>

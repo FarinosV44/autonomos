@@ -1,4 +1,5 @@
 import { LogoMark } from "@/components/brand/Logo";
+import { InstallApp } from "@/components/pwa/InstallApp";
 import { Icon } from "@/components/ui/Icon";
 import { SiteLink } from "./SiteLink";
 import { SITE } from "@/content/site";
@@ -29,6 +30,7 @@ export function SiteFooter() {
               <a className={link} href={`tel:${SITE.contact.phoneIntl}`}>{SITE.contact.phone}</a>
             </li>
           </ul>
+          <InstallApp tone="dark" className="mt-5" />
         </div>
         <FooterCol title="Calculadoras" links={TOOLS.slice(0, 6).map((t) => ({ href: toolPath(t.slug), label: t.title }))} />
         <FooterCol

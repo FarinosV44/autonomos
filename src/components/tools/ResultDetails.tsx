@@ -1,8 +1,62 @@
-import type { CalculationResult } from "@cuadra/tax-engine";
+import { Fragment } from "react";
+import type { CalculationResult, StepExplanation, TraceStep } from "@cuadra/tax-engine";
 import { formatValue } from "@/lib/format";
 
-/** "¿De dónde sale esta cifra?": desglose paso a paso, fuentes e hipótesis. */
-export function ResultDetails({ result }: { result: CalculationResult<unknown> }) {
+const stepValue = (s: Pick<TraceStep, "value" | "unit">) => (s.unit === "texto" ? s.value : s.unit === "%" ? `${s.value} %` : formatValue(s.value as number));
+
+/**
+ * «¿Por qué esta cifra?»: qué es, fórmula, cifras de las que depende y precepto que la ampara.
+ * Desplegable nativo (details/summary): accesible con teclado y lector de pantalla, sin scripts.
+ * El texto sale del motor (`explainStep`), redactado una vez y versionado con él.
+ */
+export function WhyFigure({ explanation, className = "" }: { explanation: StepExplanation; className?: string }) {
+  return (
+    <details className={`why-figure text-sm ${className}`}>
+      <summary className="cursor-pointer text-cuadra-oscuro underline underline-offset-2">
+        ¿Por qué esta cifra?<span className="sr-only">: {explanation.label}</span>
+      </summary>
+      <div className="mt-2 space-y-2 rounded-md bg-linea-suave/60 p-3 text-tinta-2">
+        <p>{explanation.what}</p>
+        <p>
+          <span className="font-medium text-tinta">Cómo se obtiene: </span>
+          {explanation.formula}
+        </p>
+        {explanation.inputs.length > 0 && (
+          <div>
+            <p className="font-medium text-tinta">Cifras de las que depende</p>
+            <ul className="mt-1 space-y-0.5">
+              {explanation.inputs.map((s) => (
+                <li key={s.ruleId} className="flex justify-between gap-3">
+                  <span>{s.label}</span>
+                  <span className="cifra whitespace-nowrap text-tinta">{stepValue(s)}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        <div>
+          <p className="font-medium text-tinta">Fuente legal</p>
+          <ul className="mt-1 space-y-1">
+            {explanation.sources.map((s) => (
+              <li key={s.id}>
+                <a className="underline underline-offset-2 hover:text-cuadra" href={s.url} target="_blank" rel="noopener noreferrer">
+                  {s.title}
+                </a>
+                {s.reference && <span className="block text-tinta-3">{s.reference}</span>}
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    </details>
+  );
+}
+
+/**
+ * "¿De dónde sale esta cifra?": desglose paso a paso, fuentes e hipótesis.
+ * Con `explanations` (una por paso, de `explainResult`) cada cifra lleva su desplegable «¿Por qué esta cifra?».
+ */
+export function ResultDetails({ result, explanations }: { result: CalculationResult<unknown>; explanations?: Array<StepExplanation | null> }) {
   return (
     <div className="divide-y divide-linea-suave text-[0.95rem]">
       {result.warnings.length > 0 && (
@@ -25,18 +79,30 @@ export function ResultDetails({ result }: { result: CalculationResult<unknown> }
         <table className="mt-3 w-full border-collapse">
           <caption className="sr-only">Desglose del cálculo</caption>
           <tbody>
-            {result.breakdown.map((s, i) => (
-              <tr key={`${s.ruleId}-${i}`} className="border-t border-linea-suave first:border-t-0 align-top">
-                <th scope="row" className="py-1.5 pr-3 text-left font-normal text-tinta-2">
-                  {s.label}
-                  {s.detail && <span className="block text-sm text-tinta-3">{s.detail}</span>}
-                </th>
-                <td className="cifra whitespace-nowrap py-1.5 text-right">
-                  {s.unit === "texto" ? s.value : s.unit === "%" ? `${s.value} %` : formatValue(s.value as number)}
-                  {s.unit === "EUR/mes" && <span className="text-sm text-tinta-3"> /mes</span>}
-                </td>
-              </tr>
-            ))}
+            {result.breakdown.map((s, i) => {
+              const why = explanations?.[i];
+              return (
+                <Fragment key={`${s.ruleId}-${i}`}>
+                  <tr className="border-t border-linea-suave align-top first:border-t-0">
+                    <th scope="row" className="py-1.5 pr-3 text-left font-normal text-tinta-2">
+                      {s.label}
+                      {s.detail && <span className="block text-sm text-tinta-3">{s.detail}</span>}
+                    </th>
+                    <td className="cifra whitespace-nowrap py-1.5 text-right">
+                      {stepValue(s)}
+                      {s.unit === "EUR/mes" && <span className="text-sm text-tinta-3"> /mes</span>}
+                    </td>
+                  </tr>
+                  {why && (
+                    <tr>
+                      <td colSpan={2} className="pb-2">
+                        <WhyFigure explanation={why} />
+                      </td>
+                    </tr>
+                  )}
+                </Fragment>
+              );
+            })}
           </tbody>
         </table>
       </details>

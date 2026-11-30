@@ -46,7 +46,6 @@ const TRUST: Array<{ icon: IconName; title: string; text: string }> = [
 
 const UPCOMING = [
   { icon: "sparkle" as IconName, title: "Lectura automática de facturas", text: "Una foto o un reenvío y leemos importes, IVA y retenciones. Te pedimos confirmación cuando algo no cuadre." },
-  { icon: "calendar" as IconName, title: "Avisos de plazos", text: "Recordatorios automáticos de tus modelos antes de cada vencimiento, con fecha e importe estimado." },
   { icon: "sparkle" as IconName, title: "Asistente fiscal con fuentes", text: "Respuestas que citan la norma. Los importes los calcula siempre el motor fiscal, nunca la IA." },
 ];
 
@@ -290,6 +289,37 @@ export default function Home() {
             </dl>
           </article>
 
+          {/* 4. Tu cuenta: dinero frente a Hacienda, avisos, informes e importador */}
+          <article className="mt-20 grid items-start gap-8 rounded-2xl border border-linea bg-papel p-6 sm:p-10 lg:grid-cols-[1fr_1.1fr] lg:gap-14">
+            <div>
+              <span className="etiqueta-estado">Disponible hoy</span>
+              <h3 className="mt-3 text-2xl font-[740] sm:text-3xl">Tu dinero frente a Hacienda, avisos e informes</h3>
+              <p className="mt-4 text-tinta-2">El resumen de tu cuenta separa lo que es de Hacienda (IVA e IRPF) de lo que es tuyo, te dice cuánto toca pagar en cada plazo y explica de dónde sale cada cifra, con la norma. Puedes importar tus facturas desde otro programa, guardar simulaciones, elegir con cuántos días de antelación te avisamos de cada plazo e imprimir el informe del trimestre.</p>
+              <div className="mt-6 flex flex-wrap gap-3">
+                <SiteLink href="/registro/" className="btn btn-primario">
+                  Crear mi cuenta
+                </SiteLink>
+                <SiteLink href="/alta-baja-cambios-autonomo/" className="btn btn-secundario">
+                  Lista de alta, baja y cambios
+                </SiteLink>
+              </div>
+            </div>
+            <dl className="space-y-4">
+              <div>
+                <dt className="font-semibold">Qué hace</dt>
+                <dd className="text-tinta-2">Calcula con tus facturas el IVA y el IRPF del trimestre, los próximos plazos con su importe estimado, un aviso si la cuota de autónomos no encaja con tus rendimientos y un desplegable «¿Por qué esta cifra?» con la fórmula y la fuente.</dd>
+              </div>
+              <div>
+                <dt className="font-semibold">Para quién</dt>
+                <dd className="text-tinta-2">Autónomos que quieren saber cuánto dinero es realmente suyo. Todo se calcula con tus facturas confirmadas; no leemos tu banco.</dd>
+              </div>
+              <div>
+                <dt className="font-semibold">Ejemplo</dt>
+                <dd className="text-tinta-2">Al cerrar el trimestre, el panel te muestra cuánto es IVA, cuánto es el adelanto del 130 y cuánto queda para ti, y te recuerda el 303 con los días de margen que hayas elegido.</dd>
+              </div>
+            </dl>
+          </article>
+
           {/* Más calculadoras */}
           <div className="mt-20">
             <h3 className="text-xl font-[740]">Las calculadoras más usadas</h3>
@@ -309,7 +339,7 @@ export default function Home() {
           <div className="mt-20">
             <h3 className="text-xl font-[740]">Lo que llega después</h3>
             <p className="mt-1 text-tinta-2">Está en desarrollo. Te lo contamos como «próximamente» hasta que funcione de verdad.</p>
-            <ul className="mt-5 grid gap-4 md:grid-cols-3">
+            <ul className="mt-5 grid gap-4 md:grid-cols-2">
               {UPCOMING.map((u) => (
                 <li key={u.title} className="rounded-xl border border-dashed border-linea bg-papel p-5">
                   <span className="flex items-center justify-between">

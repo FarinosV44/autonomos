@@ -3,6 +3,7 @@
  * cifras salen de los parámetros del motor. Sin autores inventados: firma la organización.
  */
 import { getParams } from "@cuadra/tax-engine";
+import { CHECKLIST_GUIDE } from "./guides-checklist";
 import { HUB_GUIDES } from "./guides-hubs";
 import type { ContentSection } from "./tools";
 
@@ -132,6 +133,7 @@ const BASE_GUIDES: GuideDef[] = [
     related: ["cuota-autonomos", "calculadora-autonomos", "calculadora-factura", "cuanto-facturar-autonomo"],
     links: [
       { href: "/modelos/modelo-036/", label: "Modelo 036: alta, modificación y baja censal" },
+      { href: "/alta-baja-cambios-autonomo/", label: "Alta, baja y cambios: lista de pasos" },
       { href: "/modelos/modelo-131/", label: "Modelo 131: pago fraccionado en módulos" },
       { href: "/gastos-deducibles-autonomos/", label: "Gastos deducibles de un autónomo" },
       { href: "/autonomos/impuestos/", label: "Qué impuestos paga un autónomo" },
@@ -206,6 +208,7 @@ const BASE_GUIDES: GuideDef[] = [
     links: [
       { href: "/modelos/modelo-036/", label: "Modelo 036: alta, modificación y baja censal" },
       { href: "/alta-autonomo/", label: "Cómo darse de alta como autónomo" },
+      { href: "/alta-baja-cambios-autonomo/", label: "Alta, baja y cambios: lista de pasos" },
       { href: "/autonomos/impuestos/", label: "Qué impuestos paga un autónomo" },
       { href: "/glosario/", label: "Glosario fiscal para autónomos" },
     ],
@@ -328,6 +331,7 @@ const BASE_GUIDES: GuideDef[] = [
     links: [
       { href: "/alta-autonomo/", label: "Cómo darse de alta como autónomo" },
       { href: "/baja-autonomo/", label: "Cómo darse de baja como autónomo" },
+      { href: "/alta-baja-cambios-autonomo/", label: "Alta, baja y cambios: lista de pasos" },
       { href: "/modelos/", label: "Todos los modelos de Hacienda para autónomos" },
       { href: "/autonomos/impuestos/", label: "Qué impuestos paga un autónomo" },
     ],
@@ -337,7 +341,7 @@ const BASE_GUIDES: GuideDef[] = [
 ];
 
 /** Guías de alta y baja, más los pilares de gastos deducibles e impuestos (src/content/guides-hubs.ts). */
-export const GUIDES: GuideDef[] = [...BASE_GUIDES, ...HUB_GUIDES];
+export const GUIDES: GuideDef[] = [...BASE_GUIDES, ...HUB_GUIDES, CHECKLIST_GUIDE];
 
 export function getGuide(slug: string) {
   return GUIDES.find((g) => g.slug === slug);

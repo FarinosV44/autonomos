@@ -163,7 +163,8 @@ export function calculateTaxReserve(raw: TaxReserveInput): CalculationResult<{ v
       irpfAccruedToDate: eur(accrued),
       irpfToReserve: eur(irpfReserve),
       totalToReserve: eur(total),
-      safeToSpend: eur(netToDate.plus(i.withholdingsToDate).minus(irpfReserve).minus(i.modelo130PaidToDate)),
+      // Beneficio acumulado (sin IVA) menos lo que ya te retuvieron tus clientes y lo ya adelantado en el 130 (no llegó a tu cuenta) y menos el IRPF que aún hay que apartar.
+      safeToSpend: eur(netToDate.minus(i.withholdingsToDate).minus(irpfReserve).minus(i.modelo130PaidToDate)),
     },
     sources: src("LIRPF", "RIRPF", "LIVA"),
     assumptions: ["El ritmo de ingresos y gastos de lo que queda de año es similar al actual."],
