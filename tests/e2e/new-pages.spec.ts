@@ -115,14 +115,14 @@ test.describe("Calculadoras y modelos nuevos", () => {
     // 18.000 − 5.000 = 13.000 €; 2T: 20 % = 2.600 € − 1.200 € ya pagados = 1.400 €.
     await expect(result.locator("p.cifra").first()).toHaveText("1400,00 €");
     await expect(rate).toHaveText("20 %");
-    await page.getByLabel("Mi actividad está en La Palma con derecho a la deducción").check();
+    await page.getByLabel("Resido en La Palma y mi actividad está allí, con derecho a la deducción").check();
     await expect(result.locator("p.cifra").first()).toHaveText("1400,00 €");
     await expect(result).toContainText("La Palma");
     await page.getByRole("combobox", { name: "Trimestre", exact: true }).selectOption("3");
     await page.getByLabel("Pagado en 130 de trimestres anteriores").fill("400");
     await expect(rate).toHaveText("8 %");
     await expect(result.locator("p.cifra").first()).toHaveText("640,00 €");
-    await page.getByLabel("Mi actividad está en La Palma con derecho a la deducción").uncheck();
+    await page.getByLabel("Resido en La Palma y mi actividad está allí, con derecho a la deducción").uncheck();
     await expect(result.locator("p.cifra").first()).toHaveText("2200,00 €");
     await page.getByLabel("Mi actividad está en Ceuta o Melilla con derecho a la deducción del art. 68.4").check();
     await expect(rate).toHaveText("8 %");

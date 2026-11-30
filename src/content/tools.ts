@@ -680,7 +680,7 @@ export const TOOLS: ToolDef[] = [
       { name: "previousNegativeResults", label: "Resultados negativos pendientes (casilla 15)", type: "money", default: 0 },
       { name: "previousYearNetIncome", label: "Rendimiento neto del año pasado", type: "money", default: 20000, help: "Si fue de 12.000 € o menos, puedes restar hasta 100 € por trimestre." },
       { name: "ceutaMelilla", label: "Mi actividad está en Ceuta o Melilla con derecho a la deducción del art. 68.4", type: "boolean", default: false, help: `El 20 % se reduce un ${P.modelo130.ceutaMelillaReduction} % (art. 110.2 del Reglamento del IRPF): se aplica el 8 %.` },
-      { name: "laPalma", label: `Mi actividad está en La Palma con derecho a la deducción (${LP_WINDOW})`, type: "boolean", default: false, help: `Disposición adicional 57.ª de la Ley del IRPF: el 20 % se reduce un ${P.modelo130.ceutaMelillaReduction} % (8 %) en el 4T de 2025 y en el 3T y el 4T de 2026. No se acumula con Ceuta y Melilla.` },
+      { name: "laPalma", label: `Resido en La Palma y mi actividad está allí, con derecho a la deducción (${LP_WINDOW})`, type: "boolean", default: false, help: `Disposición adicional 57.ª de la Ley del IRPF: el 20 % se reduce un ${P.modelo130.ceutaMelillaReduction} % (8 %) en el 4T de 2025 y en el 3T y el 4T de 2026. No se acumula con Ceuta y Melilla.` },
       YEAR_FIELD,
     ],
     highlights: [
@@ -703,7 +703,7 @@ export const TOOLS: ToolDef[] = [
         heading: "Ceuta, Melilla y La Palma: el 8 % en lugar del 20 %",
         body: [
           `Si tu actividad tiene derecho a la deducción del art. 68.4 de la Ley del IRPF (Ceuta y Melilla), el porcentaje del 130 se reduce un ${P.modelo130.ceutaMelillaReduction} %: el 8 % del rendimiento neto acumulado (art. 110.2 del Reglamento del IRPF). Es la casilla 04 del impreso.`,
-          `La Palma recibe el mismo trato por la disposición adicional 57.ª de la Ley del IRPF, pero solo en los pagos fraccionados cuyo plazo de presentación no había empezado al entrar en vigor el real decreto-ley del año: el Real Decreto-ley 13/2025 (en vigor el ${LP_DATE_2025}) alcanza al 4T de 2025 y el Real Decreto-ley 23/2026 (en vigor el ${LP_DATE_2026}) alcanza al 3T y al 4T de 2026. Los pagos de los trimestres anteriores no se rehacen: en la casilla 05 restas lo que de verdad ingresaste, y si con el 8 % sale un resultado negativo, no hay nada que ingresar.`,
+          `La Palma recibe el mismo trato por la disposición adicional 57.ª de la Ley del IRPF, pero solo en los pagos fraccionados cuyo plazo de presentación no había empezado al entrar en vigor el real decreto-ley del año: el Real Decreto-ley 13/2025 (en vigor el ${LP_DATE_2025}) alcanza al 4T de 2025 y el Real Decreto-ley 23/2026 (en vigor el ${LP_DATE_2026}) alcanza al 3T y al 4T de 2026. Los pagos de los trimestres anteriores no se rehacen: en la casilla 05 va la suma de las casillas 07 positivas de los trimestres anteriores (calculadas al 20 %), y si con el 8 % sale un resultado negativo, no hay nada que ingresar.`,
           "La reducción no se acumula con la de Ceuta y Melilla. Si solo una parte de tus actividades tiene derecho a la deducción, calcula el resto aparte: la calculadora aplica un único porcentaje.",
         ],
       },
@@ -1183,7 +1183,7 @@ export const TOOLS: ToolDef[] = [
       },
       { name: "previousNegativeResults", label: "Resultados negativos pendientes (casilla 11)", type: "money", default: 0, help: "Importe «a deducir» de trimestres anteriores del mismo año que todavía no has restado." },
       { name: "ceutaMelilla", label: "Mi actividad está en Ceuta o Melilla con derecho a la deducción del art. 68.4", type: "boolean", default: false, help: `Los porcentajes se reducen un ${M131.ceutaMelillaReduction} %.` },
-      { name: "laPalma", label: "Mi actividad está en La Palma con derecho a la deducción (4T de 2025; 3T y 4T de 2026)", type: "boolean", default: false, help: `Disposición adicional 57.ª de la Ley del IRPF: los porcentajes se reducen un ${M131.ceutaMelillaReduction} % en el 4T de 2025 y en el 3T y el 4T de 2026.` },
+      { name: "laPalma", label: "Resido en La Palma y mi actividad está allí, con derecho a la deducción (4T de 2025; 3T y 4T de 2026)", type: "boolean", default: false, help: `Disposición adicional 57.ª de la Ley del IRPF: los porcentajes se reducen un ${M131.ceutaMelillaReduction} % en el 4T de 2025 y en el 3T y el 4T de 2026.` },
       { name: "minorationUsedInModelo130", label: "Minoración ya aplicada en el modelo 130 del trimestre", type: "money", default: 0, help: "Solo si presentas también el 130: la minoración es única entre los dos modelos." },
       YEAR_FIELD,
     ],

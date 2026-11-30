@@ -130,7 +130,7 @@ export function calculateModelo130(raw: Modelo130Input): CalculationResult<Model
         ? [`La reducción para La Palma (DA 57.ª de la Ley del IRPF) solo se aplica a los pagos fraccionados del ${p.laPalma.fromQuarter}T y posteriores de ${i.fiscalYear}: en este trimestre no se ha aplicado.`]
         : []),
       ...(laPalmaApplies && !i.ceutaMelilla && c05.gt(0)
-        ? ["Los pagos de trimestres anteriores (casilla 05) se ingresaron al 20 %, sin la reducción de La Palma: al aplicar ahora el 8 % sobre el rendimiento acumulado el resultado puede salir negativo. Ese importe se podrá restar en los pagos siguientes del mismo año (casilla 15); el del 4T no se devuelve con el 130, se regulariza en la renta."]
+        ? ["Los pagos de trimestres anteriores (casilla 05) se ingresaron al 20 %, sin la reducción de La Palma: al aplicar ahora el 8 % sobre el rendimiento acumulado el resultado puede salir negativo. Si la casilla 07 sale negativa, la casilla 12 se pone a cero: no va a la casilla 15. El exceso se absorbe solo en los trimestres siguientes, porque la casilla 05 sigue sumando lo ingresado; lo que quede al cierre del año se regulariza en la renta."]
         : []),
       ...(c19.lt(0) ? ["Resultado negativo: no hay que ingresar nada este trimestre y el importe podrá restarse en los siguientes del mismo año."] : []),
     ],

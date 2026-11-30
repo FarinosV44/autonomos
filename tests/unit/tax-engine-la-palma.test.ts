@@ -258,3 +258,12 @@ describe("La Palma: formularios y textos de las calculadoras 130, 111 y 115", ()
     expect(t.highlights.map((h) => h.path)).toContain("rate");
   });
 });
+
+describe("aviso de La Palma en el 130 (revisión)", () => {
+  it("no indica llevar el negativo a la casilla 15", async () => {
+    const mod = await import("../../packages/tax-engine/src/modules/modelos");
+    const src = (await import("node:fs")).readFileSync("packages/tax-engine/src/modules/modelos.ts", "utf8");
+    expect(mod).toBeTruthy();
+    expect(src).not.toMatch(/restar en los pagos siguientes del mismo año \(casilla 15\)/);
+  });
+});
