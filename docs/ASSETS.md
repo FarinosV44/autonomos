@@ -6,11 +6,11 @@ Se descargaron desde `https://unsplash.com/photos/<id>/download?force=true` el 2
 
 | Archivo | Uso | Origen | Autor | Licencia | Tamaño |
 |---|---|---|---|---|---|
-| `public/images/autonomo-portatil.webp` (1000x1150) | Hero de la home (recorte vertical) | https://unsplash.com/photos/woman-working-on-a-laptop-in-a-cozy-living-room-OfuwkI80iPY | Vitaly Gariev (@silverkblack) | Unsplash License | 52 KB |
+| `public/images/autonoma-negocio.webp` (1000x1150) | Hero de la home (recorte vertical) | https://unsplash.com/photos/woman-in-apron-holding-tablet-in-restaurant-0e2eYxBiP6A | Vitaly Gariev (@silverkblack) | Unsplash License | 28 KB |
 | `public/images/escritorio-calculadora.webp` (1200x800) | Home, función «Calculadoras» | https://unsplash.com/photos/desk-with-calculator-notebook-pencil-and-plant-QfQW294I8sQ | Cht Gsml (@karepesinde) | Unsplash License | 23 KB |
 | `public/images/equipo-pyme.webp` (1200x800) | Home, sección «Pymes y microempresas» | https://unsplash.com/photos/two-women-sitting-at-a-table-with-a-laptop-mlwrIzr7yNs | Creatopy (@creatopy) | Unsplash License | 51 KB |
 
-Total: unos 126 KB.
+Total: unos 102 KB.
 
 Notas:
 

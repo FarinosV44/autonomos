@@ -11,8 +11,8 @@ export function HeroVisual({ netMonthly, example, nextModel, nextDate }: { netMo
       <div aria-hidden className="absolute -inset-3 -z-10 translate-x-3 translate-y-3 rounded-[2rem] bg-cuadra-claro" />
       <div className="relative aspect-[4/4.2] overflow-hidden rounded-[1.75rem] border border-white shadow-[var(--shadow-pop)] sm:aspect-[4/3.6] lg:aspect-[4/4.6]">
         <Image
-          src="/images/autonomo-portatil.webp"
-          alt="Una autónoma trabaja con su portátil en el salón de casa, con una libreta, el móvil y una taza sobre la mesa"
+          src="/images/autonoma-negocio.webp"
+          alt="Una autónoma con delantal y una libreta en la mano, en su propio local"
           fill
           priority
           fetchPriority="high"
