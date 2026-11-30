@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { STATIC_PAGES } from "@/content/catalog";
 import { TOOLS, toolPath } from "@/content/tools";
 
 export const metadata: Metadata = {
-  title: { absolute: "Calculadoras fiscales gratis para autónomos y particulares" },
-  description: "Calculadoras gratuitas y sin registro: neto de autónomo, cuota, IVA, factura con IRPF, modelos 130, 303, 390 y 347, IRPF, sueldo neto y más. Con fuentes oficiales.",
+  title: { absolute: STATIC_PAGES.herramientas.title },
+  description: STATIC_PAGES.herramientas.description,
   alternates: { canonical: "/herramientas/" },
 };
 
@@ -39,7 +40,7 @@ export default function Page() {
                 <li>
                   <Link href="/modelos/" className="flex h-full flex-col rounded-lg border border-linea bg-blanco p-5 transition-colors hover:border-cuadra">
                     <span className="font-semibold">Modelos de Hacienda</span>
-                    <span className="mt-2 text-sm text-tinta-2">Qué es cada modelo (130, 303, 390, 347), cuándo vence y cómo prepararlo.</span>
+                    <span className="mt-2 text-sm text-tinta-2">Qué es cada modelo (111, 115, 130, 303, 347, 390), cuándo vence y cómo prepararlo.</span>
                   </Link>
                 </li>
               )}

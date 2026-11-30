@@ -298,8 +298,8 @@ export interface Modelo390Result {
 }
 
 /** Fecha límite de una declaración anual según el calendario fiscal del motor. */
-export function annualDueDate(model: "390" | "347", fiscalYear: number): string {
-  const due = buildCalendar({ year: fiscalYear + 1, vat: true, operations3005: true }).deadlines.find((x) => x.model === model && x.period === String(fiscalYear));
+export function annualDueDate(model: "390" | "347" | "190" | "180", fiscalYear: number): string {
+  const due = buildCalendar({ year: fiscalYear + 1, vat: true, operations3005: true, employees: true, rentsPremises: true }).deadlines.find((x) => x.model === model && x.period === String(fiscalYear));
   if (!due) throw new Error(`Sin plazo del modelo ${model} para ${fiscalYear}`);
   return due.date;
 }
