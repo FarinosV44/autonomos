@@ -1,0 +1,354 @@
+/**
+ * «¿Por qué esta cifra?»: explicación de cada paso del desglose de un cálculo.
+ *
+ * Los textos se redactan una sola vez y se versionan con el motor (no se generan en tiempo real):
+ * cada regla del desglose (`ruleId`) tiene qué es, la fórmula, de qué cifras depende y el
+ * precepto que la ampara. Función pura y determinista; sirve igual en servidor y navegador.
+ */
+import { SOURCES, type SourceId } from "../sources";
+import type { CalculationResult, LegalSource, TraceStep } from "../types";
+
+interface RuleDoc {
+  /** Qué es esta cifra, en lenguaje llano. */
+  what: string;
+  /** Cómo se obtiene. Las casillas se citan por su número. */
+  formula: string;
+  /** Pasos del mismo desglose de los que depende (por `ruleId`; `*` al final admite cualquier sufijo). */
+  inputs?: string[];
+  /** Fuente y, si procede, el precepto concreto. */
+  sources: Array<[SourceId, string?]>;
+}
+
+const IRPF_130 = "Art. 110.1.a) del Reglamento del IRPF (pago fraccionado en estimación directa)";
+const INSTR_130 = "Instrucciones de cumplimentación del modelo 130";
+const INSTR_303 = "Instrucciones de cumplimentación del modelo 303";
+
+export const RULE_DOCS: Record<string, RuleDoc> = {
+  /* ---------------- Modelo 130 ---------------- */
+  "M130.C01": {
+    what: "Todo lo que has facturado desde el 1 de enero hasta el último día del trimestre, sin IVA.",
+    formula: "Suma de las bases imponibles de tus facturas emitidas del año hasta el cierre del trimestre.",
+    sources: [["RIRPF", IRPF_130], ["AEAT_130", INSTR_130]],
+  },
+  "M130.C02": {
+    what: "Los gastos de tu actividad que Hacienda admite, acumulados desde enero, sin IVA.",
+    formula: "Suma de las bases de tus gastos deducibles (solo la parte que corresponde a la actividad) hasta el cierre del trimestre.",
+    sources: [["LIRPF", "Art. 28 (rendimiento neto de actividades económicas)"], ["RIRPF", IRPF_130], ["AEAT_130", INSTR_130]],
+  },
+  "M130.C03": {
+    what: "Tu beneficio acumulado del año.",
+    formula: "Casilla 01 − casilla 02.",
+    inputs: ["M130.C01", "M130.C02"],
+    sources: [["RIRPF", IRPF_130], ["AEAT_130", INSTR_130]],
+  },
+  "M130.C04": {
+    what: "La parte de tu beneficio que adelantas a Hacienda a cuenta de la renta.",
+    formula: "Casilla 03 × 20 % (8 % si tienes derecho a la reducción de Ceuta y Melilla o de La Palma).",
+    inputs: ["M130.C03"],
+    sources: [["RIRPF", IRPF_130 + " y art. 110.2"], ["AEAT_130", INSTR_130]],
+  },
+  "M130.C05": {
+    what: "Lo que ya ingresaste en el 130 de los trimestres anteriores de este año, que se resta para no pagarlo dos veces.",
+    formula: "Suma de los importes a ingresar de los 130 de trimestres anteriores del mismo año.",
+    sources: [["RIRPF", IRPF_130], ["AEAT_130", INSTR_130]],
+  },
+  "M130.C06": {
+    what: "Las retenciones que tus clientes ya han pagado a Hacienda en tu nombre (las que ves en tus facturas emitidas).",
+    formula: "Suma de las retenciones de IRPF de tus facturas emitidas del año hasta el cierre del trimestre.",
+    sources: [["RIRPF", IRPF_130], ["AEAT_130", INSTR_130]],
+  },
+  "M130.C07": {
+    what: "El pago fraccionado antes de aplicar minoraciones.",
+    formula: "Casilla 04 − casilla 05 − casilla 06.",
+    inputs: ["M130.C04", "M130.C05", "M130.C06"],
+    sources: [["RIRPF", IRPF_130], ["AEAT_130", INSTR_130]],
+  },
+  "M130.C13": {
+    what: "Una reducción para quienes tuvieron rendimientos bajos el año anterior.",
+    formula: "Importe fijo según el rendimiento neto del año anterior (tabla del art. 110.3.c) del Reglamento).",
+    sources: [["RIRPF", "Art. 110.3.c) (minoración por rendimientos bajos)"], ["AEAT_130", INSTR_130]],
+  },
+  "M130.C15": {
+    what: "Resultados negativos de trimestres anteriores que se descuentan ahora.",
+    formula: "Importe negativo de trimestres anteriores del mismo año, pendiente de deducir.",
+    sources: [["RIRPF", IRPF_130], ["AEAT_130", INSTR_130]],
+  },
+  "M130.C19": {
+    what: "Lo que pagas con el 130 este trimestre. Si es negativo, no pagas nada y el importe se descuenta en los siguientes.",
+    formula: "Casilla 07 − minoración (casilla 13) − resultados negativos anteriores (casilla 15).",
+    inputs: ["M130.C07", "M130.C13", "M130.C15"],
+    sources: [["RIRPF", IRPF_130], ["AEAT_130", INSTR_130]],
+  },
+
+  /* ---------------- Modelo 303 ---------------- */
+  "M303.DEVENGADO.*": {
+    what: "El IVA que has repercutido a tus clientes con este tipo: no es tuyo, lo ingresas a Hacienda.",
+    formula: "Suma de las cuotas de IVA de tus facturas emitidas del trimestre con este tipo (la cuota que figura en cada factura).",
+    sources: [["LIVA", "Arts. 90 y 91 (tipos impositivos)"], ["AEAT_303", INSTR_303]],
+  },
+  "M303.C27": {
+    what: "Todo el IVA que has repercutido en el trimestre.",
+    formula: "Suma de las cuotas devengadas de todos los tipos.",
+    inputs: ["M303.DEVENGADO.*"],
+    sources: [["LIVA", "Arts. 90 y 91 (tipos impositivos)"], ["AEAT_303", INSTR_303]],
+  },
+  "M303.DEDUCIBLE.*": {
+    what: "El IVA que has pagado en tus gastos con este tipo y que puedes descontar.",
+    formula: "Suma de las cuotas de IVA de tus gastos del trimestre con este tipo, solo en la parte deducible (si un gasto es en parte personal, solo cuenta su porcentaje de actividad).",
+    sources: [["LIVA", "Arts. 92 a 114 (deducciones)"], ["AEAT_303", INSTR_303]],
+  },
+  "M303.BIENES_INVERSION": {
+    what: "IVA de bienes de inversión que se deduce aparte.",
+    formula: "Cuota de IVA soportado en bienes de inversión indicada.",
+    sources: [["LIVA", "Arts. 92 a 114 (deducciones)"], ["AEAT_303", INSTR_303]],
+  },
+  "M303.C45": {
+    what: "Todo el IVA que puedes descontar este trimestre.",
+    formula: "Suma de las cuotas deducibles (y de bienes de inversión).",
+    inputs: ["M303.DEDUCIBLE.*", "M303.BIENES_INVERSION"],
+    sources: [["LIVA", "Arts. 92 a 114 (deducciones)"], ["AEAT_303", INSTR_303]],
+  },
+  "M303.C46": {
+    what: "La diferencia entre el IVA que cobraste y el que puedes descontar.",
+    formula: "Casilla 27 − casilla 45.",
+    inputs: ["M303.C27", "M303.C45"],
+    sources: [["LIVA", "Art. 99 (liquidación y compensación)"], ["AEAT_303", INSTR_303]],
+  },
+  "M303.C78": {
+    what: "Saldos a favor de trimestres anteriores que se aplican ahora.",
+    formula: "El menor entre la casilla 46 y las cuotas pendientes de compensar.",
+    inputs: ["M303.C46"],
+    sources: [["LIVA", "Art. 99 (compensación)"], ["AEAT_303", INSTR_303]],
+  },
+  "M303.C71": {
+    what: "Lo que pagas (positivo) o dejas a compensar (negativo) con el 303 de este trimestre.",
+    formula: "Casilla 46 − cuotas compensadas (casilla 78).",
+    inputs: ["M303.C46", "M303.C78"],
+    sources: [["LIVA", "Arts. 99 y 115 (liquidación, compensación y devolución)"], ["AEAT_303", INSTR_303]],
+  },
+
+  /* ---------------- Reserva fiscal ---------------- */
+  "RES.NETO_HOY": {
+    what: "Tu beneficio acumulado del año hasta hoy.",
+    formula: "Ingresos − gastos deducibles − cuota de autónomos pagada (si se ha indicado).",
+    sources: [["LIRPF", "Art. 28 (rendimiento neto de actividades económicas)"]],
+  },
+  "RES.PROYECCION": {
+    what: "Lo que ganarías en el año si mantienes el ritmo actual.",
+    formula: "Beneficio acumulado × 12 / meses transcurridos.",
+    inputs: ["RES.NETO_HOY"],
+    sources: [["LIRPF", "Arts. 28 y 30 (rendimiento de actividades económicas)"]],
+  },
+  "RES.IRPF_ANUAL": {
+    what: "El IRPF que saldría de toda tu renta del año con ese beneficio, tras aplicar los mínimos personales y familiares.",
+    formula: "Escala estatal más autonómica sobre (proyección − gastos de difícil justificación − mínimos personales y familiares).",
+    inputs: ["RES.PROYECCION"],
+    sources: [["LIRPF", "Arts. 56 a 61 (mínimos), 63 y 74 (escalas estatal y autonómica)"], ["RIRPF", "Art. 30 (gastos de difícil justificación en estimación directa simplificada)"]],
+  },
+  "RES.IRPF_DEVENGADO": {
+    what: "La parte de ese IRPF que corresponde a lo que ya has ganado.",
+    formula: "IRPF anual proyectado ÷ (12 / meses transcurridos).",
+    inputs: ["RES.IRPF_ANUAL"],
+    sources: [["LIRPF", "Arts. 63 y 74 (escalas)"]],
+  },
+  "RES.IRPF_RESERVA": {
+    what: "El IRPF que todavía tienes que apartar: lo devengado menos lo que ya se ha adelantado.",
+    formula: "IRPF devengado − retenciones de tus clientes − pagos fraccionados (130) ya vencidos; nunca menos de cero.",
+    inputs: ["RES.IRPF_DEVENGADO"],
+    sources: [["RIRPF", IRPF_130], ["LIRPF", "Art. 99 (retenciones y pagos a cuenta)"]],
+  },
+  "RES.IVA": {
+    what: "El IVA que has cobrado y todavía no has ingresado, una vez descontado el IVA de tus gastos.",
+    formula: "IVA repercutido pendiente − IVA soportado deducible pendiente; nunca menos de cero.",
+    sources: [["LIVA", "Arts. 90 a 99 (devengo, deducciones y liquidación)"]],
+  },
+  "RES.TOTAL": {
+    what: "Lo que no es tuyo y deberías tener apartado hoy.",
+    formula: "IRPF pendiente + IVA pendiente.",
+    inputs: ["RES.IRPF_RESERVA", "RES.IVA"],
+    sources: [["LIRPF"], ["LIVA"]],
+  },
+
+  /* ---------------- Cuota de autónomos ---------------- */
+  "RETA.RENDIMIENTO": {
+    what: "Lo que prevés ganar en el año antes de pagar la propia cuota de autónomos.",
+    formula: "Ingresos − gastos de la actividad (sin la cuota de autónomos).",
+    sources: [["LGSS", "Art. 308 (cotización por rendimientos reales)"], ["RDL_13_2022"]],
+  },
+  "RETA.GASTOS_GENERICOS": {
+    what: "Una reducción automática que la Seguridad Social aplica a tu rendimiento.",
+    formula: "Rendimiento neto × porcentaje de gastos genéricos del ejercicio.",
+    inputs: ["RETA.RENDIMIENTO"],
+    sources: [["LGSS", "Art. 308 (rendimientos computables)"], ["RDL_13_2022"]],
+  },
+  "RETA.MENSUAL": {
+    what: "Con lo que se te sitúa en la tabla de tramos.",
+    formula: "(Rendimiento neto − gastos genéricos) ÷ 12.",
+    inputs: ["RETA.RENDIMIENTO", "RETA.GASTOS_GENERICOS"],
+    sources: [["LGSS", "Art. 308 (rendimientos computables)"], ["RDL_13_2022"]],
+  },
+  "RETA.TRAMO": {
+    what: "El tramo de la tabla oficial en el que cae tu rendimiento mensual.",
+    formula: "Se busca el tramo cuyo intervalo contiene el rendimiento mensual.",
+    inputs: ["RETA.MENSUAL"],
+    sources: [["RDL_13_2022", "Tabla de tramos de rendimientos y bases de cotización"], ["SS_AUTONOMOS"]],
+  },
+  "RETA.BASE": {
+    what: "La base sobre la que se calcula tu cuota (dentro del mínimo y el máximo del tramo).",
+    formula: "Base mínima del tramo salvo que elijas otra dentro de su horquilla.",
+    inputs: ["RETA.TRAMO"],
+    sources: [["RDL_13_2022", "Tabla de tramos de rendimientos y bases de cotización"], ["SS_AUTONOMOS"]],
+  },
+  "RETA.CUOTA": {
+    what: "Lo que pagas cada mes a la Seguridad Social.",
+    formula: "Base de cotización × tipo total de cotización del ejercicio.",
+    inputs: ["RETA.BASE"],
+    sources: [["LGSS", "Art. 308 (tipo de cotización)"], ["SS_AUTONOMOS"]],
+  },
+  "RETA.TARIFA_PLANA": {
+    what: "La cuota reducida de los primeros meses.",
+    formula: "Importe fijo mensual de la tarifa plana.",
+    sources: [["LETA", "Art. 38 ter (cuota reducida por inicio de actividad)"], ["SS_AUTONOMOS"]],
+  },
+
+  /* ---------------- Panel «tu dinero frente a Hacienda» ---------------- */
+  "SPLIT.COBRADO": {
+    what: "Lo que han pagado tus clientes según las facturas que has registrado, con su IVA y ya sin las retenciones.",
+    formula: "Suma del total de tus facturas emitidas confirmadas del año.",
+    sources: [["AEAT_LIBROS"]],
+  },
+  "SPLIT.PAGADO": {
+    what: "Lo que has pagado en gastos, con su IVA.",
+    formula: "Suma del total de tus facturas de gastos confirmadas del año.",
+    sources: [["AEAT_LIBROS"]],
+  },
+  "SPLIT.IVA_INGRESADO": {
+    what: "El IVA de trimestres cuyo plazo ya pasó: se supone que lo ingresaste y ya no está en tu cuenta.",
+    formula: "Suma de los resultados a ingresar de los 303 de trimestres vencidos.",
+    sources: [["LIVA", "Art. 99"], ["AEAT_303"]],
+  },
+  "SPLIT.130_INGRESADO": {
+    what: "Los pagos del 130 de trimestres cuyo plazo ya pasó: se supone que los ingresaste.",
+    formula: "Suma de los importes a ingresar de los 130 de trimestres vencidos.",
+    sources: [["RIRPF", IRPF_130], ["AEAT_130"]],
+  },
+  "SPLIT.DINERO": {
+    what: "El dinero que tendrías si todo lo registrado estuviera cobrado y pagado y hubieras ingresado lo vencido.",
+    formula: "Cobrado − pagado − IVA ya ingresado − 130 ya ingresados.",
+    inputs: ["SPLIT.COBRADO", "SPLIT.PAGADO", "SPLIT.IVA_INGRESADO", "SPLIT.130_INGRESADO"],
+    sources: [["AEAT_LIBROS"]],
+  },
+  "SPLIT.IVA": {
+    what: "El IVA pendiente de ingresar: lo cobraste a tus clientes, pero no es tuyo.",
+    formula: "IVA repercutido pendiente − IVA soportado deducible pendiente (trimestre en curso y, si aún no venció, el anterior).",
+    sources: [["LIVA", "Arts. 90 a 99"], ["AEAT_303"]],
+  },
+  "SPLIT.IRPF_130": {
+    what: "El adelanto de IRPF que ingresas en el próximo 130.",
+    formula: "Resultado del modelo 130 del trimestre en curso.",
+    sources: [["RIRPF", IRPF_130], ["AEAT_130"]],
+  },
+  "SPLIT.IRPF_RENTA": {
+    what: "El IRPF que no cubre el 130 y que se ajustará cuando presentes la renta.",
+    formula: "IRPF pendiente de la reserva − 130 del trimestre (nunca menos de cero).",
+    inputs: ["SPLIT.IRPF_130"],
+    sources: [["LIRPF", "Arts. 63 y 74"], ["RIRPF", IRPF_130]],
+  },
+  "SPLIT.HACIENDA": {
+    what: "Todo lo que, de lo que tienes, es de Hacienda.",
+    formula: "IVA + IRPF del trimestre + IRPF de la renta.",
+    inputs: ["SPLIT.IVA", "SPLIT.IRPF_130", "SPLIT.IRPF_RENTA"],
+    sources: [["LIVA"], ["LIRPF"]],
+  },
+  "SPLIT.TUYO": {
+    what: "Lo que queda para ti una vez apartado lo de Hacienda.",
+    formula: "Dinero estimado − total que es de Hacienda.",
+    inputs: ["SPLIT.DINERO", "SPLIT.HACIENDA"],
+    sources: [["LIVA"], ["LIRPF"]],
+  },
+  "SPLIT.TUYO_TRAS_CUOTA": {
+    what: "Lo tuyo después de reservar la próxima cuota de autónomos.",
+    formula: "Lo que es tuyo − cuota mensual de autónomos de la base elegida.",
+    inputs: ["SPLIT.TUYO"],
+    sources: [["LGSS", "Art. 308"], ["SS_AUTONOMOS"]],
+  },
+
+  /* ---------------- Regularización de la cuota de autónomos ---------------- */
+  "REG.PROYECCION": {
+    what: "Lo que ganarías en el año, antes de pagar la cuota de autónomos, si mantienes el ritmo.",
+    formula: "(Ingresos − gastos sin la cuota) × 12 / meses transcurridos.",
+    sources: [["LGSS", "Art. 308"], ["RDL_13_2022"]],
+  },
+  "REG.BASE_ELEGIDA": {
+    what: "La base de cotización mensual con la que estás pagando ahora.",
+    formula: "Dato de tu ficha (Ajustes).",
+    sources: [["LGSS", "Art. 308"]],
+  },
+  "REG.TRAMO_ESPERADO": {
+    what: "La horquilla de bases que corresponde al tramo de tu rendimiento proyectado.",
+    formula: "Base mínima y máxima del tramo de la tabla en el que cae el rendimiento mensual proyectado.",
+    inputs: ["RETA.TRAMO"],
+    sources: [["RDL_13_2022", "Tabla de tramos de rendimientos y bases de cotización"], ["SS_AUTONOMOS"]],
+  },
+  "REG.DIFERENCIA_BASE": {
+    what: "Cuánto te separa tu base de la horquilla que te corresponde.",
+    formula: "Base mínima del tramo − tu base (si cotizas por debajo), o base máxima − tu base (si cotizas por encima).",
+    inputs: ["REG.BASE_ELEGIDA", "REG.TRAMO_ESPERADO"],
+    sources: [["LGSS", "Art. 308"]],
+  },
+  "REG.DIFERENCIA_ANUAL": {
+    what: "Lo que se te reclamaría o devolvería al regularizar el año, con tus datos de hoy.",
+    formula: "Diferencia de base × tipo total de cotización × 12 meses.",
+    inputs: ["REG.DIFERENCIA_BASE"],
+    sources: [["LGSS", "Art. 308 (regularización con los rendimientos comunicados por la AEAT)"], ["RDL_13_2022"]],
+  },
+};
+
+export interface StepExplanation {
+  ruleId: string;
+  label: string;
+  value: number | string;
+  unit?: TraceStep["unit"];
+  /** Qué es esta cifra. */
+  what: string;
+  /** Cómo se obtiene. */
+  formula: string;
+  /** Cifras del mismo cálculo de las que depende. */
+  inputs: TraceStep[];
+  /** Fuentes con el precepto concreto. */
+  sources: LegalSource[];
+}
+
+function lookup(ruleId: string): RuleDoc | undefined {
+  if (RULE_DOCS[ruleId]) return RULE_DOCS[ruleId];
+  const cut = ruleId.lastIndexOf(".");
+  return cut > 0 ? RULE_DOCS[`${ruleId.slice(0, cut)}.*`] : undefined;
+}
+
+function pick(steps: TraceStep[], pattern: string): TraceStep[] {
+  if (pattern.endsWith("*")) return steps.filter((s) => s.ruleId.startsWith(pattern.slice(0, -1)));
+  const found = steps.find((s) => s.ruleId === pattern);
+  return found ? [found] : [];
+}
+
+/** Explicación de un paso del desglose, o `null` si la regla no está documentada. */
+export function explainStep(result: Pick<CalculationResult<unknown>, "breakdown">, step: TraceStep): StepExplanation | null {
+  const doc = lookup(step.ruleId);
+  if (!doc) return null;
+  const inputs = (doc.inputs ?? []).flatMap((p) => pick(result.breakdown, p)).filter((s) => s !== step);
+  return {
+    ruleId: step.ruleId,
+    label: step.label,
+    value: step.value,
+    ...(step.unit ? { unit: step.unit } : {}),
+    what: doc.what,
+    formula: doc.formula,
+    inputs,
+    sources: doc.sources.map(([id, reference]) => (reference ? { ...SOURCES[id], reference } : { ...SOURCES[id] })),
+  };
+}
+
+/** Explicación de todos los pasos del desglose, en el mismo orden (`null` donde no hay texto). */
+export function explainResult(result: Pick<CalculationResult<unknown>, "breakdown">): Array<StepExplanation | null> {
+  return result.breakdown.map((s) => explainStep(result, s));
+}

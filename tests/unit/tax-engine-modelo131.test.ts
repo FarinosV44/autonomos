@@ -218,7 +218,7 @@ describe("Registro de calculadoras: modelo 131", () => {
     expect(CALCULATORS.map((c) => c.mcpName)).toContain("calculate_model_131");
     expect(getCalculator("modelo-131")?.mcpName).toBe("calculate_model_131");
   });
-  it("la versión del motor es 0.5.1 (La Palma en el 130, el 111 y el 115)", () => {
-    expect(ENGINE_VERSION).toBe("0.5.1");
+  it("la versión del motor es 0.6.0 (panel Hacienda, explicaciones y regularización del RETA)", () => {
+    expect(ENGINE_VERSION).toBe("0.6.0");
   });
 });

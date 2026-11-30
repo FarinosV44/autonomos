@@ -144,23 +144,46 @@ function fold(line: string): string {
   return parts.join("\r\n");
 }
 
+export interface IcsOptions {
+  /**
+   * Avisos (VALARM) por modelo: días de antelación a las 9:00 (hora local del calendario).
+   * 0 = el mismo día. Un modelo sin entrada no lleva aviso. Sin opciones el .ics es el de siempre.
+   */
+  alarmDaysByModel?: Record<string, number>;
+}
+
+/** Máximo de días de antelación admitido para un aviso. */
+export const MAX_ALARM_DAYS = 60;
+
+/** TRIGGER de un aviso a las 9:00 `days` días antes del plazo (el evento es de día completo y empieza a las 00:00). */
+export function alarmTrigger(days: number): string {
+  if (!Number.isInteger(days) || days < 0 || days > MAX_ALARM_DAYS) throw new Error("Días de aviso no válidos");
+  if (days === 0) return "PT9H";
+  return days === 1 ? "-PT15H" : `-P${days - 1}DT15H`;
+}
+
 /** Calendario .ics (RFC 5545) con un evento de día completo por plazo. `stamp` fijo para reproducibilidad. */
-export function toIcs(list: Deadline[], stamp: string, host = "asesoriafiscaldigital.es"): string {
+export function toIcs(list: Deadline[], stamp: string, host = "asesoriafiscaldigital.es", options: IcsOptions = {}): string {
   const dtstamp = stamp.replace(/[-:]/g, "").replace(/\.\d+/, "");
   const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Asesoria Fiscal Digital//Calendario fiscal//ES", "CALSCALE:GREGORIAN", "X-WR-CALNAME:Calendario fiscal"];
   for (const d of list) {
     const next = new Date(`${d.date}T00:00:00Z`);
     next.setUTCDate(next.getUTCDate() + 1);
+    const summary = `${/^\d/.test(d.model) ? "Modelo " : ""}${d.model} · ${d.title} (${d.period})`;
     lines.push(
       "BEGIN:VEVENT",
       `UID:${d.key}@${host}`,
       `DTSTAMP:${dtstamp}`,
       `DTSTART;VALUE=DATE:${d.date.replace(/-/g, "")}`,
       `DTEND;VALUE=DATE:${next.toISOString().slice(0, 10).replace(/-/g, "")}`,
-      fold(`SUMMARY:${icsEscape(`${/^\d/.test(d.model) ? "Modelo " : ""}${d.model} · ${d.title} (${d.period})`)}`),
+      fold(`SUMMARY:${icsEscape(summary)}`),
       fold(`DESCRIPTION:${icsEscape(`${d.explanation} Último día orientativo; comprueba festivos autonómicos.`)}`),
-      "END:VEVENT",
     );
+    const days = options.alarmDaysByModel?.[d.model];
+    if (days !== undefined) {
+      lines.push("BEGIN:VALARM", "ACTION:DISPLAY", fold(`DESCRIPTION:${icsEscape(`Recordatorio: ${summary}`)}`), `TRIGGER:${alarmTrigger(days)}`, "END:VALARM");
+    }
+    lines.push("END:VEVENT");
   }
   lines.push("END:VCALENDAR");
   return lines.join("\r\n") + "\r\n";
