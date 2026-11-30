@@ -16,3 +16,4 @@ supabase/.temp/
 # Capturas locales de revisión visual (se regeneran con tests/e2e/screens.mjs)
 docs/screenshots/
 .claude/settings.local.json
+.claude/worktrees/

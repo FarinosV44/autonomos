@@ -9,6 +9,7 @@ const DOCS = {
   "aviso-legal": { title: "Aviso legal", description: "Datos identificativos del titular del sitio y condiciones de uso." },
   privacidad: { title: "Política de privacidad", description: "Cómo tratamos tus datos personales." },
   cookies: { title: "Política de cookies", description: "Qué cookies y tecnologías similares usamos." },
+  condiciones: { title: "Condiciones de contratación", description: "Condiciones de las suscripciones de pago: precio, renovación, cancelación y facturación." },
 } as const;
 type DocId = keyof typeof DOCS;
 
@@ -57,6 +58,28 @@ export default async function Page({ params }: { params: Promise<{ doc: string }
           <p>Cuando usas la lectura automática de facturas o el asistente, el contenido necesario se envía a proveedores de IA con contrato de encargado del tratamiento y sin uso para entrenamiento.</p>
           <h2>Tus derechos</h2>
           <p>Acceso, rectificación, supresión, oposición, limitación y portabilidad, y reclamación ante la Agencia Española de Protección de Datos.</p>
+        </>
+      )}
+      {id === "condiciones" && (
+        <>
+          <h2>Quién presta el servicio</h2>
+          <p>{p.legalName ?? "El titular indicado en el aviso legal"}{p.taxId ? `, NIF ${p.taxId}` : ""}. Es quien te factura las suscripciones. Contacto: {SITE.contact.email}.</p>
+          <h2>Qué contratas</h2>
+          <p>Una suscripción a la plataforma con las funciones que el plan elegido indica como disponibles en la página de precios. Las marcadas como «próximamente» no forman parte de lo contratado hasta que se publiquen.</p>
+          <h2>Precio, impuestos y pago</h2>
+          <p>Los precios se muestran sin IVA; el IVA aplicable se añade en el pago y aparece desglosado en la factura. El cobro se hace por adelantado, mensual o anual, a través de Stripe. No guardamos los datos de tu tarjeta.</p>
+          <h2>Renovación y cancelación</h2>
+          <p>La suscripción se renueva automáticamente al final de cada periodo. Puedes cancelarla en cualquier momento desde Ajustes, sin permanencia: seguirás teniendo acceso hasta el final del periodo pagado y no se te volverá a cobrar.</p>
+          <h2>Desistimiento</h2>
+          <p>Si contratas como consumidor, tienes 14 días naturales para desistir desde la contratación. Si solicitas que el servicio empiece de inmediato y lo usas, se descontará la parte proporcional al tiempo disfrutado. Escríbenos a {SITE.contact.email} para ejercerlo.</p>
+          <h2>Cambios de precio</h2>
+          <p>Te avisaremos con al menos 30 días de antelación de cualquier cambio de precio, que se aplicará en la siguiente renovación. Si no estás de acuerdo, puedes cancelar antes.</p>
+          <h2>Alcance de los cálculos</h2>
+          <p>Las cifras se calculan con el motor fiscal y la normativa citada en cada resultado. Son estimaciones basadas en los datos que introduces y no sustituyen la revisión profesional de tu caso, salvo en los planes o servicios que la incluyen expresamente.</p>
+          <h2>Facturas</h2>
+          <p>Recibirás la factura de cada cobro por correo y podrás descargarlas desde Ajustes. Para que la factura incluya tu NIF, indícalo al pagar.</p>
+          <h2>Ley aplicable</h2>
+          <p>Ley española. Si eres consumidor, puedes acudir a los tribunales de tu domicilio.</p>
         </>
       )}
       {id === "cookies" && (

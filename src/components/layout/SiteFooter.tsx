@@ -36,6 +36,7 @@ export function SiteFooter() {
             { href: "/metodologia/", label: "Cómo calculamos" },
             { href: "/legal/privacidad/", label: "Política de privacidad" },
             { href: "/legal/aviso-legal/", label: "Aviso legal" },
+            { href: "/legal/condiciones/", label: "Condiciones de contratación" },
             { href: "/legal/cookies/", label: "Cookies" },
           ]}
         />

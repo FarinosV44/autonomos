@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { PLANS, PRICING_APPROVED } from "@/content/pricing";
+import { PLANS } from "@/content/pricing";
+import { billingEnabled } from "@/server/billing/stripe";
+import { SELF_SERVE_PLANS } from "@/server/billing/plans";
 import { formatEur } from "@/lib/format";
 
 export const metadata: Metadata = {
@@ -9,14 +11,17 @@ export const metadata: Metadata = {
   alternates: { canonical: "/precios/" },
 };
 
+export const dynamic = "force-dynamic";
+
 export default function Page() {
+  const open = billingEnabled();
   return (
     <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
       <h1 className="text-4xl font-[750] sm:text-5xl">Precios</h1>
       <p className="mt-4 max-w-2xl text-lg text-tinta-2">Mensual, sin permanencia y sin extras sorpresa. Cancelas desde tu cuenta cuando quieras. Precios sin IVA.</p>
-      {!PRICING_APPROVED && (
+      {!open && (
         <p className="mt-4 max-w-2xl rounded-md border border-hacienda/40 bg-hacienda-claro p-3 text-hacienda-fuerte">
-          Precios en validación. No se realizará ningún cobro hasta el lanzamiento comercial.
+          Aún no aceptamos pagos: abriremos la contratación en el lanzamiento comercial. Mientras tanto, la cuenta gratuita incluye todo lo disponible.
         </p>
       )}
       <ul className="mt-10 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
@@ -37,10 +42,22 @@ export default function Page() {
                   {f}
                 </li>
               ))}
+              {p.upcoming?.map((f) => (
+                <li key={f} className="flex gap-2 text-tinta-3">
+                  <span aria-hidden className="mt-2 size-2 shrink-0 rounded-sm border border-tinta-3" />
+                  <span>{f} <span className="text-xs font-medium uppercase tracking-wide">· próximamente</span></span>
+                </li>
+              ))}
             </ul>
-            <Link href={`/registro/?plan=${p.id}`} className={`btn mt-6 ${p.highlighted ? "btn-primario" : "btn-secundario"}`}>
-              {p.monthly === 0 ? "Crear cuenta gratis" : `Elegir ${p.name}`}
-            </Link>
+            {p.monthly === 0 ? (
+              <Link href="/registro/" className="btn btn-secundario mt-6">Crear cuenta gratis</Link>
+            ) : !SELF_SERVE_PLANS.includes(p.id) ? (
+              <Link href="/contacto/" className="btn btn-secundario mt-6">Hablar con nosotros</Link>
+            ) : open ? (
+              <Link href={`/app/suscripcion/?plan=${p.id}`} className={`btn mt-6 ${p.highlighted ? "btn-primario" : "btn-secundario"}`}>Contratar {p.name}</Link>
+            ) : (
+              <Link href="/registro/" className="btn btn-secundario mt-6">Empieza gratis</Link>
+            )}
           </li>
         ))}
       </ul>
