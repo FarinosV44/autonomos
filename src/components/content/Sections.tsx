@@ -1,7 +1,35 @@
 import Link from "next/link";
+import { Fragment } from "react";
 import { SisterText } from "@/components/content/SisterReferral";
 import type { ContentSection, ContentTable } from "@/content/tools";
 import type { Crumb } from "@/components/seo/structured-data";
+
+/** Enlace interno dentro de un texto: `[ancla descriptiva](/ruta/)`. Solo rutas del propio sitio. */
+const INLINE_LINK = /\[([^\]]+)\]\((\/[^)\s]*)\)/g;
+/** Convierte los enlaces internos de un texto en `Link` de Next. El resto del texto no se toca. */
+export function RichText({ text }: { text: string }) {
+  const parts: React.ReactNode[] = [];
+  let last = 0;
+  for (const m of text.matchAll(INLINE_LINK)) {
+    const at = m.index ?? 0;
+    if (at > last) parts.push(text.slice(last, at));
+    parts.push(
+      <Link key={`${at}-${m[2]}`} href={m[2]}>
+        {m[1]}
+      </Link>,
+    );
+    last = at + m[0].length;
+  }
+  if (last === 0) return <>{text}</>;
+  if (last < text.length) parts.push(text.slice(last));
+  return (
+    <>
+      {parts.map((p, i) => (
+        <Fragment key={i}>{p}</Fragment>
+      ))}
+    </>
+  );
+}
 
 /** Migas de pan visibles (las de JSON-LD salen de la misma lista). */
 export function Breadcrumbs({ crumbs }: { crumbs: Crumb[] }) {
@@ -69,12 +97,12 @@ export function ContentSections({ sections, context = "contenido" }: { sections:
         <section key={s.heading}>
           <h2>{s.heading}</h2>
           {s.body.map((p) => (
-            <p key={p}>{p}</p>
+            <p key={p}><RichText text={p} /></p>
           ))}
           {s.steps && (
             <ol>
               {s.steps.map((x) => (
-                <li key={x}>{x}</li>
+                <li key={x}><RichText text={x} /></li>
               ))}
             </ol>
           )}
@@ -87,7 +115,7 @@ export function ContentSections({ sections, context = "contenido" }: { sections:
           {s.bullets && (
             <ul>
               {s.bullets.map((x) => (
-                <li key={x}>{x}</li>
+                <li key={x}><RichText text={x} /></li>
               ))}
             </ul>
           )}

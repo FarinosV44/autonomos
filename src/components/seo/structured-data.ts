@@ -21,7 +21,7 @@ export function faqLd(faq: Array<{ q: string; a: string }>) {
   return {
     "@context": "https://schema.org",
     "@type": "FAQPage",
-    mainEntity: faq.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })),
+    mainEntity: faq.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: plainText(f.a) } })),
   };
 }
 
@@ -85,5 +85,41 @@ export function articleLd({ headline, description, path, datePublished, dateModi
     // Sin autor persona inventado (MASTER-PROMPT §17): firma la organización.
     author: ORG,
     publisher: ORG,
+  };
+}
+
+/** Quita los enlaces internos `[ancla](/ruta/)` de un texto y deja solo el ancla (JSON-LD y texto plano). */
+export function plainText(text: string): string {
+  return text.replace(/\[([^\]]+)\]\(\/[^)\s]*\)/g, `$1`);
+}
+
+export type TermSetRef = { name: string; path: string };
+
+/** DefinedTermSet del glosario con todos sus términos (SEO-STRATEGY §4.8). */
+export function definedTermSetLd(set: TermSetRef & { description: string; updatedAt: string; terms: Array<{ name: string; description: string; path: string }> }) {
+  return {
+    [`@context`]: `https://schema.org`,
+    [`@type`]: `DefinedTermSet`,
+    name: set.name,
+    description: set.description,
+    url: `${SITE.url}${set.path}`,
+    inLanguage: `es-ES`,
+    dateModified: set.updatedAt,
+    publisher: ORG,
+    hasDefinedTerm: set.terms.map((t) => ({ [`@type`]: `DefinedTerm`, name: t.name, description: t.description, url: `${SITE.url}${t.path}` })),
+  };
+}
+
+/** DefinedTerm de una entrada del glosario, enlazado a su DefinedTermSet. */
+export function definedTermLd(t: { name: string; description: string; path: string; updatedAt: string; set: TermSetRef }) {
+  return {
+    [`@context`]: `https://schema.org`,
+    [`@type`]: `DefinedTerm`,
+    name: t.name,
+    description: t.description,
+    url: `${SITE.url}${t.path}`,
+    inLanguage: `es-ES`,
+    dateModified: t.updatedAt,
+    inDefinedTermSet: { [`@type`]: `DefinedTermSet`, name: t.set.name, url: `${SITE.url}${t.set.path}` },
   };
 }

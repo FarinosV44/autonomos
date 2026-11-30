@@ -1,5 +1,6 @@
 import { getCalculator } from "@cuadra/tax-engine";
 import { type CatalogEntry, catalog, catalogEntry } from "@/content/catalog";
+import { GLOSSARY_CONSULTED, GLOSSARY_NAME, type GlossaryEntry, getGlossaryEntry, glossaryEntryPath, sortedGlossary } from "@/content/glossary";
 import { GUIDES, type GuideDef, getGuide } from "@/content/guides";
 import { SERVICES } from "@/content/services";
 import { SITE } from "@/content/site";
@@ -21,25 +22,28 @@ const FOOTER = [
   `Calculadoras también disponibles por API REST (${SITE.url}/developers/) y servidor MCP (${SITE.mcpUrl}).`,
 ];
 
+/** Los textos usan enlaces internos [ancla](/ruta/): en Markdown van con URL absoluta. */
+const mdLinks = (s: string) => s.replace(/\]\(\//g, `](${SITE.url}/`);
+
 const cell = (s: string) => s.replace(/\|/g, "\\|");
 
 function sectionsMd(sections: ContentSection[]): string[] {
   const out: string[] = [];
   for (const s of sections) {
-    out.push(`## ${s.heading}`, "", ...s.body.flatMap((p) => [p, ""]));
-    if (s.steps) out.push(...s.steps.map((x, i) => `${i + 1}. ${x}`), "");
+    out.push(`## ${s.heading}`, "", ...s.body.flatMap((p) => [mdLinks(p), ""]));
+    if (s.steps) out.push(...s.steps.map((x, i) => `${i + 1}. ${mdLinks(x)}`), "");
     if (s.table) {
       out.push(`${s.table.caption}:`, "", `| ${s.table.head.map(cell).join(" | ")} |`, `|${s.table.head.map(() => "---").join("|")}|`);
       out.push(...s.table.rows.map((r) => `| ${r.map(cell).join(" | ")} |`), "");
     }
     if (s.sisterLine) out.push(s.sisterLine.replace(SITE.sister.name, `[${SITE.sister.name}](${SITE.sister.url})`), "");
-    if (s.bullets) out.push(...s.bullets.map((x) => `- ${x}`), "");
+    if (s.bullets) out.push(...s.bullets.map((x) => `- ${mdLinks(x)}`), "");
   }
   return out;
 }
 
 function faqMd(faq: Array<{ q: string; a: string }>): string[] {
-  return faq.length ? ["## Preguntas frecuentes", "", ...faq.flatMap((f) => [`### ${f.q}`, "", f.a, ""])] : [];
+  return faq.length ? ["## Preguntas frecuentes", "", ...faq.flatMap((f) => [`### ${f.q}`, "", mdLinks(f.a), ""])] : [];
 }
 
 export function toolMarkdown(t: ToolDef): string {
@@ -69,7 +73,8 @@ export function guideMarkdown(g: GuideDef): string {
   const out = [`# ${g.h1}`, "", `> ${g.lead}`, "", `Publicado el ${formatDate(g.publishedAt)} · actualizado el ${formatDate(g.updatedAt)} · pendiente de revisión profesional.`, ""];
   out.push(...sectionsMd(g.sections));
   out.push(...faqMd(g.faq));
-  out.push("## Fuentes oficiales", "", ...g.sources.map((s) => `- [${s.title}](${s.url})`), "");
+  out.push("## Fuentes oficiales", "", ...(g.consultedAt ? [`Consultadas el ${formatDate(g.consultedAt)}.`, ""] : []), ...g.sources.map((s) => `- [${s.title}](${s.url})`), "");
+  if (g.links?.length) out.push("## Guías y modelos relacionados", "", ...g.links.map((l) => `- [${l.label}](${abs(l.href)})`), "");
   if (service) out.push(`## Servicio de ${service.name.toLowerCase()}`, "", service.summary, "", service.active ? `Contratación: ${abs("/servicios/")}` : "Contratación próximamente.", "");
   const related = g.related.map((s) => getTool(s)).filter((t): t is ToolDef => Boolean(t));
   if (related.length) out.push("## Calculadoras relacionadas", "", ...related.map((t) => `- [${t.title}](${abs(toolPath(t.slug))})`), "");
@@ -89,6 +94,10 @@ export function pageMarkdown(rawPath: string): string | null {
   if (entry.ref) {
     const tool = getTool(entry.ref);
     if (tool && (entry.kind === "herramienta" || entry.kind === "modelo")) return toolMarkdown(tool);
+    if (entry.kind === `glosario`) {
+      const term = getGlossaryEntry(entry.ref);
+      if (term) return glossaryMarkdown(term);
+    }
     const guide = getGuide(entry.ref);
     if (guide) return guideMarkdown(guide);
   }
@@ -99,6 +108,8 @@ export function pageMarkdown(rawPath: string): string | null {
       return listMd("Calculadoras fiscales", entry.description, all.filter((e) => e.kind === "herramienta"), entry.path);
     case "/modelos/":
       return listMd("Modelos de Hacienda para autónomos", entry.description, all.filter((e) => e.kind === "modelo"), entry.path);
+    case `/glosario/`:
+      return listMd(GLOSSARY_NAME, entry.description, all.filter((e) => e.kind === `glosario`), entry.path);
     default:
       return [`# ${entry.title}`, "", `> ${entry.description}`, "", `Página completa: ${abs(entry.path)}`, "", ...FOOTER, ""].join("\n");
   }
@@ -130,6 +141,11 @@ export function llmsTxt(): string {
     "",
     ...by("guia").map(line),
     "",
+    "## Glosario",
+    "",
+    ...all.filter((e) => e.path === "/glosario/").map(line),
+    ...by("glosario").map(line),
+    "",
     "## Para agentes y desarrolladores",
     "",
     ...by("desarrolladores").map(line),
@@ -141,7 +157,7 @@ export function llmsTxt(): string {
     "",
     "## Optional",
     "",
-    ...all.filter((e) => e.kind === "inicio" || e.kind === "pagina" || (e.kind === "seccion" && e.path !== "/modelos/")).map(line),
+    ...all.filter((e) => e.kind === "inicio" || e.kind === "pagina" || (e.kind === "seccion" && e.path !== "/modelos/" && e.path !== "/glosario/")).map(line),
     "",
   ].join("\n");
 }
@@ -153,6 +169,18 @@ export function llmsFullTxt(): string {
     ...ROOT_TOOLS().map(toolMarkdown),
     ...MODEL_TOOLS().map(toolMarkdown),
     ...GUIDES.map(guideMarkdown),
+    ...sortedGlossary().map(glossaryMarkdown),
   ];
   return parts.join("\n\n");
+}
+
+/** Markdown de una entrada del glosario: definición en la primera línea, fuentes oficiales al final. */
+export function glossaryMarkdown(e: GlossaryEntry): string {
+  const path = glossaryEntryPath(e.slug);
+  const out = [`# ${e.term}`, ``, `> ${e.definition}`, ``, `${GLOSSARY_NAME} de ${SITE.brand}. Actualizado el ${formatDate(e.updatedAt)}.`, ``];
+  out.push(...sectionsMd(e.sections));
+  out.push(`## Sigue leyendo`, ``, `- [${e.pillar.label}](${abs(e.pillar.href)})`, ...e.related.map((r) => `- [${r.label}](${abs(r.href)})`), ``);
+  out.push(`## Fuentes oficiales`, ``, `Consultadas el ${formatDate(GLOSSARY_CONSULTED)}.`, ``, ...e.sources.map((s) => `- [${s.title}](${s.url})`), ``);
+  out.push(...FOOTER, `URL: ${abs(path)}`, ``);
+  return out.join(`\n`);
 }

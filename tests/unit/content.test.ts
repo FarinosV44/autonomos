@@ -35,7 +35,7 @@ describe("SEO: títulos y descripciones (SEO-STRATEGY §2.1)", () => {
     for (const p of paths) expect(p).toMatch(/^\/([a-z0-9-]+\/)*$/);
   });
   it("títulos de herramientas, modelos y guías de 60 caracteres o menos", () => {
-    for (const e of entries.filter((x) => ["herramienta", "modelo", "guia", "seccion"].includes(x.kind))) {
+    for (const e of entries.filter((x) => ["herramienta", "modelo", "guia", "glosario", "seccion"].includes(x.kind))) {
       expect(e.title.length, `${e.path}: ${e.title}`).toBeLessThanOrEqual(60);
     }
   });
