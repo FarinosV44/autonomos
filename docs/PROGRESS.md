@@ -72,6 +72,13 @@ Documento vivo para retomar el trabajo tras una interrupción. Encargo completo 
   cambio de contraseña seguro, confirmación de email, URLs de redirección, MFA del personal.
 - Cabecera X-Forwarded-For del proxy de Hostinger: confirmar antes de producción.
 
+## En marcha (2026-11-30, tanda 3, ramas aisladas)
+
+- SEO prioridad 1: /modelos/modelo-111/, /modelos/modelo-115/, /tarifa-plana-autonomos/ (motor + páginas).
+- Fase 3: /app/libros/ y exportación CSV — INTEGRADO en main (5fb7f9d) tras dos revisiones independientes.
+- Fase 6: pilares /gastos-deducibles-autonomos/, /autonomos/impuestos/ y /glosario/.
+- Marca: logotipo F geométrica en verde (f06aba4). Hostinger: falta poner Node 22 en la configuración de compilación.
+
 ## Siguiente
 
 - Fase 2 — Plataforma SaaS (suscripciones Stripe en modo prueba, onboarding, área privada completa).
