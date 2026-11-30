@@ -3,7 +3,8 @@ import Link from "next/link";
 /** Plantilla sobria para páginas de contenido (legales, metodología, desarrolladores). */
 export function PageShell({ title, lead, children, crumbs, wide }: { title: string; lead?: string; children: React.ReactNode; crumbs?: Array<{ href: string; label: string }>; wide?: boolean }) {
   return (
-    <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
+    // Sin «wide», una sola columna de lectura centrada; con «wide», el ancho completo del sitio.
+    <div className={`mx-auto px-4 py-12 sm:px-6 ${wide ? "max-w-6xl" : "max-w-3xl"}`}>
       {crumbs && (
         <nav aria-label="Migas de pan" className="mb-6 text-sm text-tinta-3">
           <ol className="flex flex-wrap gap-1">
@@ -18,7 +19,7 @@ export function PageShell({ title, lead, children, crumbs, wide }: { title: stri
       )}
       <h1 className="max-w-3xl text-4xl font-[750] sm:text-5xl">{title}</h1>
       {lead && <p className="mt-4 max-w-2xl text-lg text-tinta-2">{lead}</p>}
-      <div className={wide ? "mt-8" : "prosa mt-8"}>{children}</div>
+      <div className={wide ? "mt-8" : "prosa mt-8 max-w-none"}>{children}</div>
     </div>
   );
 }
