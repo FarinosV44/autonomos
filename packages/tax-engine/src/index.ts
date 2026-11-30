@@ -34,6 +34,7 @@ import {
   calculateRentalIncomeTax,
   calculateTaxReserve,
 } from "./modules/personal";
+import { Modelo131InputSchema, calculateModelo131 } from "./modules/modelo131";
 import { Modelo111InputSchema, Modelo115InputSchema, calculateModelo111, calculateModelo115 } from "./modules/retenciones";
 import { RetaInputSchema, calculateReta } from "./modules/reta";
 import { FlatRateInputSchema, checkFlatRate } from "./modules/tarifaplana";
@@ -49,6 +50,7 @@ export * from "./modules/calendar";
 export * from "./modules/company";
 export * from "./modules/employment";
 export * from "./modules/irpf";
+export * from "./modules/modelo131";
 export * from "./modules/modelos";
 export * from "./modules/invoice";
 export * from "./modules/ledger";
@@ -119,6 +121,15 @@ export const CALCULATORS: CalculatorDefinition[] = [
     description: "Calcula el pago fraccionado trimestral del IRPF (modelo 130) en estimación directa, casilla a casilla, con minoración del art. 110.3.c RIRPF.",
     inputSchema: Modelo130InputSchema,
     run: calculateModelo130,
+  }),
+  def({
+    id: "modelo-131",
+    mcpName: "calculate_model_131",
+    title: "Modelo 131 (pago fraccionado en módulos)",
+    description:
+      "Calcula el pago fraccionado trimestral del IRPF en estimación objetiva (modelo 131), casilla a casilla: 2 %, 3 % o 4 % del rendimiento neto de módulos según el personal asalariado (art. 110.1.b RIRPF), retenciones, minoración por rendimientos bajos, resultados negativos previos y plazo.",
+    inputSchema: Modelo131InputSchema,
+    run: calculateModelo131,
   }),
   def({
     id: "modelo-303",

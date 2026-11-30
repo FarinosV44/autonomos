@@ -497,7 +497,7 @@ export const GLOSSARY: GlossaryEntry[] = [
       {
         heading: `Pago fraccionado y renuncia`,
         body: [
-          `El pago fraccionado trimestral es el 4 % del rendimiento neto, el 3 % si la actividad tiene una sola persona asalariada y el 2 % si no tiene personal (art. 101.11.b de la Ley del IRPF). Si renuncias o te excluyen, tributas por estimación directa durante los tres años siguientes (art. 31.1.5.ª). En módulos, la obligación se limita a conservar las facturas y los justificantes de los módulos, con algún libro registro en ciertos casos (art. 68.6 y 68.7 del Reglamento).`,
+          `El pago fraccionado trimestral, que se presenta con el [modelo 131](/modelos/modelo-131/), es el 4 % del rendimiento neto, el 3 % si la actividad tiene una sola persona asalariada y el 2 % si no tiene personal (art. 101.11.b de la Ley del IRPF). Si renuncias o te excluyen, tributas por estimación directa durante los tres años siguientes (art. 31.1.5.ª). En módulos, la obligación se limita a conservar las facturas y los justificantes de los módulos, con algún libro registro en ciertos casos (art. 68.6 y 68.7 del Reglamento).`,
         ],
       },
     ],
@@ -506,6 +506,7 @@ export const GLOSSARY: GlossaryEntry[] = [
       { href: `/glosario/estimacion-directa-simplificada/`, label: `Estimación directa simplificada` },
       { href: `/glosario/libros-contables-obligatorios/`, label: `Libros contables obligatorios` },
       { href: `/autonomo-o-sociedad-limitada/`, label: `Autónomo o sociedad limitada` },
+      { href: `/modelos/modelo-131/`, label: `Modelo 131: pago fraccionado en módulos` },
     ],
     sources: [SRC.LIRPF, SRC.RIRPF, SRC.RDL43, SRC.HAC1425],
     updatedAt: UPDATED,
@@ -582,13 +583,14 @@ export const GLOSSARY: GlossaryEntry[] = [
         heading: `Las tres secciones de las Tarifas`,
         body: [
           `Las Tarifas clasifican las actividades en empresariales (sección 1.ª), profesionales (sección 2.ª, siempre que las ejerza una persona física) y artísticas (sección 3.ª) (regla 3.ª de la Instrucción del IAE, aprobada por el Real Decreto Legislativo 1175/1990).`,
-          `Las personas físicas están exentas del impuesto (art. 82.1.c del Real Decreto Legislativo 2/2004), pero el epígrafe se indica en el alta censal, como explica la guía de [alta de autónomo](/alta-autonomo/).`,
+          `Las personas físicas están exentas del impuesto (art. 82.1.c del Real Decreto Legislativo 2/2004), pero el epígrafe se indica en el alta censal con el [modelo 036](/modelos/modelo-036/), como explica la guía de [alta de autónomo](/alta-autonomo/).`,
         ],
       },
     ],
     pillar: PILAR_ALTA,
     related: [
       { href: `/alta-autonomo/`, label: `Alta de autónomo` },
+      { href: `/modelos/modelo-036/`, label: `Modelo 036: alta censal` },
       { href: `/glosario/retencion/`, label: `Retención` },
       { href: `/glosario/libros-contables-obligatorios/`, label: `Libros contables obligatorios` },
     ],

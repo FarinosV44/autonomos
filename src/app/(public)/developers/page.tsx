@@ -23,8 +23,8 @@ export default function Page() {
   -d '{"annualRevenue": 36000, "annualExpenses": 4000, "region": "valencia", "fiscalYear": 2026}'`}</Code>
       <Code label="Respuesta (resumida)">{`{
   "calculationId": "calc_…",
-  "engineVersion": "0.4.0",
-  "rulesetVersion": "2026@2026.1.2",
+  "engineVersion": "0.5.0",
+  "rulesetVersion": "2026@2026.1.3",
   "result": { "netIncomeMonthly": …, "socialSecurityMonthly": …, "irpfAnnual": … },
   "breakdown": [ { "ruleId": "RETA.TRAMO", "label": "…", "value": … } ],
   "sources": [ { "title": "Ley 35/2006 del IRPF", "url": "https://www.boe.es/…" } ],

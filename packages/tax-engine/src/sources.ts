@@ -52,6 +52,16 @@ export const SOURCES = {
     title: "Agencia Tributaria: Modelo 130, pago fraccionado IRPF (estimación directa)",
     url: "https://sede.agenciatributaria.gob.es/Sede/procedimientoini/G601.shtml",
   },
+  AEAT_131: {
+    id: "AEAT_131",
+    title: "Agencia Tributaria: Modelo 131, pago fraccionado del IRPF en estimación objetiva, instrucciones",
+    url: "https://sede.agenciatributaria.gob.es/Sede/impuestos-tasas/impuesto-sobre-renta-personas-fisicas/modelo-131-irpf______sionales-estimacion-objetiva-fraccionado_/instrucciones.html",
+  },
+  ORDEN_130_131: {
+    id: "ORDEN_130_131",
+    title: "Orden EHA/672/2007, de 19 de marzo, por la que se aprueban los modelos 130 y 131 de pagos fraccionados del IRPF",
+    url: "https://www.boe.es/eli/es/o/2007/03/19/eha672/con",
+  },
   AEAT_303: {
     id: "AEAT_303",
     title: "Agencia Tributaria: Modelo 303, autoliquidación de IVA",

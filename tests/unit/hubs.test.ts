@@ -139,7 +139,9 @@ describe(`Pilar de impuestos del autónomo`, () => {
       expect(links, l).toContain(l);
       expect(paths.has(l), l).toBe(true);
     }
-    for (const l of links) expect(l).not.toMatch(/modelo-(131|100|036)/);
+    // Las páginas de los modelos 131 y 036 ya existen (motor 0.5.0): lo que no puede haber son enlaces a páginas inexistentes, como el modelo 100.
+    for (const l of links) expect(paths.has(l), l).toBe(true);
+    for (const l of links) expect(l).not.toMatch(/modelo-100/);
   });
   it(`el pilar no compite con la página del modelo 303: sin preguntas propias sobre el 303 y con enlace a ella`, () => {
     for (const f of g.faq) expect(f.q, f.q).not.toMatch(/\b303\b/);
@@ -179,7 +181,7 @@ describe(`Markdown, llms.txt y JSON-LD de los nuevos contenidos`, () => {
     }
   });
   it(`las guías nuevas siguen la plantilla de las guías existentes`, () => {
-    expect(GUIDES.map((x) => x.slug)).toEqual([`alta-autonomo`, `baja-autonomo`, ...HUB_SLUGS]);
+    expect(GUIDES.map((x) => x.slug)).toEqual([`alta-autonomo`, `baja-autonomo`, `modelos/modelo-036`, ...HUB_SLUGS]);
   });
 });
 

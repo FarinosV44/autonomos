@@ -61,6 +61,9 @@ export default function Page() {
               <Link href={toolPath(t.slug)}>{t.title}</Link>
             </li>
           ))}
+          <li>
+            <Link href="/modelos/modelo-036/">Modelo 036: alta, modificación y baja censal</Link>
+          </li>
         </ul>
       </section>
     </div>
