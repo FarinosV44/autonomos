@@ -144,3 +144,11 @@ Documento vivo para retomar el trabajo tras una interrupción. Encargo completo 
 - Cabecera: barra de contacto solo en escritorio y desplegable «Más» (lg+). El menú móvil no cambia (cuatro entradas). Enlaces a /acceso/, /registro/, /precios/ y /app/ con `<a>` simple (`src/components/ui/Anchor.tsx`).
 - Formularios: `src/components/ui/Form.tsx` (etiqueta, ayuda, error en línea con aria-describedby/aria-invalid, carga y éxito); acceso, registro y recuperar con `AuthShell`; contacto con redactor de mensaje (correo o WhatsApp, sin envío por servidor); calculadoras con campos y tarjeta de formulario nuevos (lógica intacta).
 - Imágenes y licencias en `docs/ASSETS.md` (3 fotos, 126 KB en total).
+
+## Backoffice interno /admin (2026-11-30, rama worktree-agent-aa75e1da49fe86996)
+
+- Hecho: panel de solo lectura al estilo de DECA profesional (menú lateral por grupos, buscador, KPI, tablas con filtros, CSV, ficha de usuario). Secciones: Resumen, Usuarios, Suscripciones y cobros, Contenido y SEO, Estado del sistema, Auditoría. Detalle, seguridad y alta de admins en `docs/ADMIN.md`.
+- Acceso: fila activa en `public.staff` con `role = 'admin'` (se reutiliza la tabla existente) + `ADMIN_EMAILS` opcional + MFA `aal2`. Todo lo demás da la misma 404 (sin redirección a /acceso/). Sin Supabase, falla cerrado.
+- Migración nueva (NO aplicada, no hay proyecto Supabase): `20261201000000_admin_backoffice.sql` (`admin_audit_log` solo inserción y cuatro funciones de lectura solo para `service_role`).
+- Pruebas nuevas: `admin-access`, `admin-rls`, `admin-helpers` (vitest) y `admin.spec.ts` (e2e). El proxy ya no redirige a /acceso/ en /admin.
+- RIESGO / PENDIENTE: el área privada no tiene pantalla de inscripción ni de verificación de MFA, así que en producción nadie llega a `aal2` y /admin da 404 a todos. Construir `/acceso/mfa/` antes de usar el backoffice. Sin verificar con Supabase real (la interfaz se revisó con datos simulados).
