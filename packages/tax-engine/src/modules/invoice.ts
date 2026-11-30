@@ -4,7 +4,7 @@
  */
 import { z } from "zod";
 import { Trace, envelope } from "../core";
-import { type Dec, cents, d, eur, pct } from "../money";
+import { type Dec, cents, d, esAmount, eur, pct } from "../money";
 import { getParams } from "../params";
 import type { TaxParameters } from "../params";
 import { FiscalYearSchema, MoneySchema } from "../schemas";
@@ -142,7 +142,7 @@ export function calculateInvoice(raw: InvoiceInput): CalculationResult<InvoiceRe
   t.add("FACTURA.A_COBRAR", "Líquido a cobrar", toReceive);
 
   if (i.amountType === "net" && !toReceive.eq(cents(i.amount))) {
-    warnings.push(`Por el redondeo a céntimos, el líquido exacto es ${eur(toReceive).toFixed(2).replace(".", ",")} € en lugar de ${eur(i.amount).toFixed(2).replace(".", ",")} €.`);
+    warnings.push(`Por el redondeo a céntimos, el líquido exacto es ${esAmount(toReceive)} € en lugar de ${esAmount(i.amount)} €.`);
   }
   if (i.vatRate === 0) warnings.push("Con IVA al 0 % la factura debe indicar el artículo de la Ley del IVA que justifica la exención.");
 

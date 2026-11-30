@@ -44,6 +44,13 @@ export function sum(values: Num[]): Dec {
   return values.reduce<Dec>((acc, v) => acc.plus(d(v)), ZERO);
 }
 
+const esFmt = new Intl.NumberFormat("es-ES", { useGrouping: "always", minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+/** Importe en formato español para textos de avisos (3.005,06), siempre con separador de miles. */
+export function esAmount(v: Num): string {
+  return esFmt.format(eur(v));
+}
+
 /** Porcentaje (0-100) con dos decimales para salida. */
 export function ratio(part: Num, total: Num): number {
   const t = d(total);

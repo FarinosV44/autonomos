@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { Trace, envelope } from "../core";
-import { type Dec, ZERO, cents, clampZero, d, eur, min, pct, sum } from "../money";
+import { type Dec, ZERO, cents, clampZero, d, esAmount, eur, min, pct, sum } from "../money";
 import { getParams } from "../params";
 import { FiscalYearSchema, MoneySchema } from "../schemas";
 import { src } from "../sources";
@@ -252,7 +252,6 @@ export function annualDueDate(model: "390" | "347", fiscalYear: number): string 
   return due.date;
 }
 
-const esAmount = (v: Dec | number) => eur(v).toLocaleString("es-ES", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 export function calculateModelo390(raw: Modelo390Input): CalculationResult<Modelo390Result> {
   const i = Modelo390InputSchema.parse(raw);
