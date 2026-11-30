@@ -5,12 +5,13 @@
  */
 import { z } from "zod";
 import { Trace, envelope } from "../core";
-import { ZERO, cents, clampZero, d, esAmount, esRate, eur, pct } from "../money";
+import { type Dec, ZERO, cents, clampZero, d, esAmount, esRate, eur, pct } from "../money";
 import { getParams } from "../params";
 import { FiscalYearSchema, MoneySchema } from "../schemas";
 import { src } from "../sources";
 import type { CalculationResult } from "../types";
 import { quarterDueDate } from "./calendar";
+import { laPalmaEntryLabel, laPalmaWithholdingPeriod } from "./lapalma";
 import { annualDueDate } from "./modelos";
 
 const QuarterSchema = z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]);
@@ -40,16 +41,37 @@ export const Modelo111InputSchema = z
     ),
     /** Rentas con derecho a la deducción del art. 68.4 LIRPF (Ceuta y Melilla): los tipos se reducen un 60 %. */
     ceutaMelilla: z.boolean().default(false).describe("Las rentas pagadas tienen derecho a la deducción del art. 68.4 LIRPF (Ceuta y Melilla): tipos reducidos un 60 %"),
+    /**
+     * Profesional con residencia habitual y efectiva en La Palma (DA 57.ª LIRPF, RDL 13/2025 y RDL 23/2026): mismos tipos reducidos que
+     * Ceuta y Melilla, solo en los rendimientos satisfechos desde la entrada en vigor del real decreto-ley del año (27/11/2025; 10/09/2026).
+     */
+    laPalma: z
+      .boolean()
+      .default(false)
+      .describe("Los profesionales tienen derecho a la deducción del art. 68.4.1.º LIRPF por residir en La Palma (DA 57.ª LIRPF): tipos reducidos un 60 % solo en lo satisfecho desde el 27/11/2025 (2025) o el 10/09/2026 (2026); no se acumula con Ceuta y Melilla"),
+    /** Solo en el trimestre que contiene la entrada en vigor: parte de las facturas del tipo general pagada antes de esa fecha (mantiene el tipo normal). */
+    generalPaidBeforeLaPalma: MoneySchema.default(0).describe(
+      "Solo con La Palma en el trimestre que contiene la entrada en vigor (4T de 2025, 3T de 2026): parte de la base de las facturas del tipo general pagada antes de esa fecha, que mantiene el tipo normal",
+    ),
+    /** Idem para las facturas del tipo reducido del 7 %. */
+    newActivityPaidBeforeLaPalma: MoneySchema.default(0).describe(
+      "Solo con La Palma en el trimestre que contiene la entrada en vigor (4T de 2025, 3T de 2026): parte de la base de las facturas del 7 % pagada antes de esa fecha, que mantiene el tipo normal",
+    ),
     /** Casilla 29: resultado de la autoliquidación anterior (solo si presentas una complementaria). */
     previousResult: MoneySchema.default(0).describe("Solo en una complementaria: resultado de la autoliquidación anterior del mismo periodo"),
   })
-  .refine((v) => v.employeesWithheld <= v.employeesPaid, { path: ["employeesWithheld"], message: "La retención no puede superar lo pagado" });
+  .refine((v) => v.employeesWithheld <= v.employeesPaid, { path: ["employeesWithheld"], message: "La retención no puede superar lo pagado" })
+  .refine((v) => v.generalPaidBeforeLaPalma <= v.professionalsPaidGeneral, { path: ["generalPaidBeforeLaPalma"], message: "No puede superar la base de las facturas del tipo general" })
+  .refine((v) => v.newActivityPaidBeforeLaPalma <= v.professionalsPaidNewActivity, { path: ["newActivityPaidBeforeLaPalma"], message: "No puede superar la base de las facturas del 7 %" });
 export type Modelo111Input = z.input<typeof Modelo111InputSchema>;
 
 export interface Modelo111Result {
   boxes: Record<string, number>;
+  /** Tipo general de la retención de profesionales; si hay reducción (Ceuta y Melilla o La Palma), el tipo reducido que se aplica a las facturas con derecho. */
   professionalWithholdingRate: number;
   professionalWithholdingNewRate: number;
+  /** La reducción de La Palma ha alcanzado a alguna factura (no cuenta si ya se aplica la de Ceuta y Melilla). */
+  laPalmaApplied: boolean;
   totalWithheld: number;
   amountToPay: number;
   isNegative: boolean;
@@ -61,9 +83,21 @@ export function calculateModelo111(raw: Modelo111Input): CalculationResult<Model
   const i = Modelo111InputSchema.parse(raw);
   const p = getParams(i.fiscalYear);
   const t = new Trace();
-  const keep = i.ceutaMelilla ? d(100).minus(p.retenciones.ceutaMelillaReduction).div(100) : d(1);
-  const rateGeneral = d(p.irpf.professionalWithholdingRate).times(keep).toNumber();
-  const rateNew = d(p.irpf.professionalWithholdingNewRate).times(keep).toNumber();
+  const keep = d(100).minus(p.retenciones.ceutaMelillaReduction).div(100);
+  // Ceuta y Melilla (art. 95.1 RIRPF) y La Palma (DA 57.ª LIRPF, solo en lo satisfecho desde la entrada en vigor del RDL del año): mismo -60 %, sin acumularse.
+  const period = laPalmaWithholdingPeriod(p, i.fiscalYear, i.quarter);
+  const laPalmaFull = i.laPalma && !i.ceutaMelilla && period === "full";
+  const laPalmaPartial = i.laPalma && !i.ceutaMelilla && period === "partial";
+  const laPalmaApplied = laPalmaFull || laPalmaPartial;
+  const allReduced = i.ceutaMelilla || laPalmaFull;
+  const entry = laPalmaEntryLabel(p);
+  const normalGeneral = d(p.irpf.professionalWithholdingRate);
+  const normalNew = d(p.irpf.professionalWithholdingNewRate);
+  const reducedGeneral = normalGeneral.times(keep);
+  const reducedNew = normalNew.times(keep);
+  const anyReduced = allReduced || laPalmaPartial;
+  const rateGeneral = (anyReduced ? reducedGeneral : normalGeneral).toNumber();
+  const rateNew = (anyReduced ? reducedNew : normalNew).toNumber();
 
   const c02 = cents(i.employeesPaid);
   const c03 = cents(i.employeesWithheld);
@@ -73,14 +107,32 @@ export function calculateModelo111(raw: Modelo111Input): CalculationResult<Model
 
   const gen = cents(i.professionalsPaidGeneral);
   const nw = cents(i.professionalsPaidNewActivity);
-  const whGen = cents(gen.times(pct(rateGeneral)));
-  const whNew = cents(nw.times(pct(rateNew)));
   const c08 = gen.plus(nw);
-  const c09 = whGen.plus(whNew);
   t.add("M111.C07", "Casilla 07 · Perceptores de rendimientos de actividades profesionales", i.professionalsCount, "texto");
   t.add("M111.C08", "Casilla 08 · Importe de las contraprestaciones a profesionales", c08);
-  if (gen.gt(0)) t.add("M111.RETENCION_GENERAL", `Retención del ${esRate(rateGeneral)} % sobre ${esAmount(gen)} €`, whGen, "EUR", `${esAmount(gen)} × ${esRate(rateGeneral)} / 100`);
-  if (nw.gt(0)) t.add("M111.RETENCION_INICIO", `Retención del ${esRate(rateNew)} % (tipo reducido) sobre ${esAmount(nw)} €`, whNew, "EUR", `${esAmount(nw)} × ${esRate(rateNew)} / 100`);
+
+  // Cada bucket se parte, solo en el trimestre que contiene la entrada en vigor de La Palma, entre lo pagado antes (tipo normal) y desde la fecha (tipo reducido).
+  const portions = (id: string, base: Dec, before: Dec, normal: Dec, reduced: Dec, name: string): Array<{ id: string; label: string; base: Dec; rate: Dec }> => {
+    if (allReduced) return [{ id, label: name, base, rate: reduced }];
+    if (laPalmaPartial) {
+      return [
+        { id: `${id}_ANTES`, label: `${name} (pagadas antes del ${entry})`, base: before, rate: normal },
+        { id: `${id}_LA_PALMA`, label: `${name} (pagadas desde el ${entry}, La Palma)`, base: base.minus(before), rate: reduced },
+      ];
+    }
+    return [{ id, label: name, base, rate: normal }];
+  };
+  const parts = [
+    ...portions("M111.RETENCION_GENERAL", gen, cents(i.generalPaidBeforeLaPalma), normalGeneral, reducedGeneral, ""),
+    ...portions("M111.RETENCION_INICIO", nw, cents(i.newActivityPaidBeforeLaPalma), normalNew, reducedNew, " (tipo reducido)"),
+  ];
+  let c09 = ZERO;
+  for (const part of parts) {
+    if (part.base.lte(0)) continue;
+    const wh = cents(part.base.times(pct(part.rate)));
+    c09 = c09.plus(wh);
+    t.add(part.id, `Retención del ${esRate(part.rate)} %${part.label} sobre ${esAmount(part.base)} €`, wh, "EUR", `${esAmount(part.base)} × ${esRate(part.rate)} / 100`);
+  }
   t.add("M111.C09", "Casilla 09 · Retenciones sobre actividades profesionales", c09);
 
   const c28 = c03.plus(c09);
@@ -99,6 +151,19 @@ export function calculateModelo111(raw: Modelo111Input): CalculationResult<Model
   if (i.employeesPaid > 0 && i.employeesCount === 0) warnings.push("Has indicado un importe pagado a trabajadores sin indicar cuántos son (casilla 01).");
   if (c08.gt(0) && i.professionalsCount === 0) warnings.push("Has indicado facturas de profesionales sin indicar cuántos son (casilla 07).");
   if (c29.gt(0) && c30.lte(0)) warnings.push("Una autoliquidación complementaria solo procede si el resultado es una cantidad a ingresar positiva: revisa el importe de la anterior.");
+  if (i.laPalma && period === "before") {
+    warnings.push(`La reducción para La Palma (DA 57.ª de la Ley del IRPF) solo alcanza a los rendimientos satisfechos desde el ${entry}: en este trimestre no se ha aplicado.`);
+  }
+  if (laPalmaPartial) {
+    warnings.push(`En este trimestre la reducción de La Palma solo alcanza a los rendimientos satisfechos desde el ${entry}: lo que pagaste antes mantiene el tipo normal. Indica en los campos «pagadas antes» la base de esas facturas (ahora: ${esAmount(cents(i.generalPaidBeforeLaPalma).plus(cents(i.newActivityPaidBeforeLaPalma)))} €).`);
+  }
+  if (i.laPalma && !laPalmaPartial && (i.generalPaidBeforeLaPalma > 0 || i.newActivityPaidBeforeLaPalma > 0)) {
+    warnings.push("Los importes «pagadas antes de la entrada en vigor» solo cuentan en el trimestre que contiene esa fecha: en este trimestre se han ignorado.");
+  }
+  if (i.laPalma && i.ceutaMelilla) warnings.push("La reducción de Ceuta y Melilla y la de La Palma no se acumulan: se ha aplicado una sola, del 60 %.");
+  if (i.laPalma && c02.gt(0)) {
+    warnings.push(`La retención de las nóminas (casilla 03) es la que calcula tu programa de nóminas: con residencia en La Palma el pagador debe tenerla en cuenta en los rendimientos satisfechos desde el ${entry} (art. 82 del Reglamento del IRPF), regularizándola en las primeras nóminas.`);
+  }
 
   return envelope({
     calculation: "modelo_111",
@@ -112,6 +177,7 @@ export function calculateModelo111(raw: Modelo111Input): CalculationResult<Model
       ),
       professionalWithholdingRate: rateGeneral,
       professionalWithholdingNewRate: rateNew,
+      laPalmaApplied,
       totalWithheld: eur(c28),
       amountToPay: eur(clampZero(c30)),
       isNegative: c28.isZero() && !noRents,
@@ -120,8 +186,11 @@ export function calculateModelo111(raw: Modelo111Input): CalculationResult<Model
     },
     sources: [
       ...src("AEAT_111"),
-      { ...src("RIRPF")[0], reference: "Arts. 75 y 76 (rentas sujetas y obligados a retener) y 95.1 (tipos de las actividades profesionales)" },
-      { ...src("LIRPF")[0], reference: "Art. 101.5 (retenciones sobre rendimientos de actividades económicas)" },
+      { ...src("RIRPF")[0], reference: "Arts. 75 y 76 (rentas sujetas y obligados a retener) y 95.1 (tipos de las actividades profesionales y reducción del 60 % con la deducción del art. 68.4 LIRPF)" },
+      {
+        ...src("LIRPF")[0],
+        reference: `Art. 101.5 (retenciones sobre rendimientos de actividades económicas)${i.laPalma ? " y disposición adicional 57.ª (La Palma), en la redacción del RDL 13/2025 (ejercicio 2025) y del RDL 23/2026 (ejercicio 2026)" : ""}`,
+      },
       ...src("AEAT_CALENDARIO"),
     ],
     assumptions: [
@@ -129,6 +198,9 @@ export function calculateModelo111(raw: Modelo111Input): CalculationResult<Model
       `Las facturas de profesionales llevan retención del ${esRate(rateGeneral)} % (tipo general) o del ${esRate(rateNew)} % (tipo reducido: inicio de actividad con comunicación firmada del profesional y demás supuestos del art. 95.1 del Reglamento del IRPF).`,
       "El tipo se aplica sobre el total de las bases que indicas (sin IVA) y el resultado se redondea a céntimos. Sin las facturas no se puede redondear una a una: la casilla 09 debe coincidir con la suma de las retenciones realmente practicadas en cada factura, que puede diferir en unos céntimos.",
       ...(i.ceutaMelilla ? ["Los tipos se reducen un 60 % porque las rentas tienen derecho a la deducción del art. 68.4 de la Ley del IRPF (Ceuta y Melilla)."] : []),
+      ...(laPalmaApplied
+        ? [`Los tipos de las facturas de profesionales se reducen un ${p.retenciones.ceutaMelillaReduction} % por la DA 57.ª de la Ley del IRPF (La Palma): el profesional debe tener su residencia habitual y efectiva en la isla y la actividad efectivamente realizada en ella, y solo cuenta lo satisfecho desde el ${entry}${laPalmaPartial ? "; lo pagado antes mantiene el tipo normal" : ""}.`]
+        : []),
     ],
     limitations: [
       "Solo recoge rentas dinerarias de trabajo y de actividades profesionales (casillas 01 a 03 y 07 a 09). No incluye retribuciones en especie, actividades agrícolas, ganaderas o forestales, estimación objetiva, premios, aprovechamientos forestales ni derechos de imagen.",
@@ -161,15 +233,34 @@ export const Modelo115InputSchema = z.object({
     .describe("Supuesto sin retención: none (se retiene), iae_861 (el arrendador acredita ejercer una actividad de arrendamiento cuya cuota no es cero) o housing_employees (vivienda alquilada por la empresa para sus empleados)"),
   /** Inmueble en Ceuta o Melilla: el tipo se reduce un 60 % (art. 100 RIRPF). */
   ceutaMelilla: z.boolean().default(false).describe("El inmueble está en Ceuta o Melilla"),
+  /**
+   * Inmueble de un arrendador con residencia habitual y efectiva en La Palma (DA 57.ª LIRPF, RDL 13/2025 y RDL 23/2026): mismo tipo reducido
+   * que Ceuta y Melilla, solo en los alquileres satisfechos desde la entrada en vigor del real decreto-ley del año (27/11/2025; 10/09/2026).
+   */
+  laPalma: z
+    .boolean()
+    .default(false)
+    .describe("El inmueble está en La Palma y el arrendador tiene derecho a la deducción del art. 68.4.1.º LIRPF por residir en la isla (DA 57.ª LIRPF): tipo reducido un 60 % solo en lo satisfecho desde el 27/11/2025 (2025) o el 10/09/2026 (2026); no se acumula con Ceuta y Melilla"),
+  /** Solo en el trimestre que contiene la entrada en vigor: mensualidades pagadas antes de esa fecha (mantienen el tipo normal). */
+  monthsPaidBeforeLaPalma: z
+    .number()
+    .int()
+    .min(0)
+    .max(3)
+    .default(0)
+    .describe("Solo con La Palma en el trimestre que contiene la entrada en vigor (4T de 2025, 3T de 2026): mensualidades del trimestre pagadas antes de esa fecha, que mantienen el tipo normal"),
   /** Casilla 04: resultado de la autoliquidación anterior (solo complementaria). */
   previousResult: MoneySchema.default(0).describe("Solo en una complementaria: resultado de la autoliquidación anterior del mismo periodo"),
-});
+}).refine((v) => v.monthsPaidBeforeLaPalma <= v.monthsInQuarter, { path: ["monthsPaidBeforeLaPalma"], message: "No puede superar los meses del trimestre en que pagas alquiler" });
 export type Modelo115Input = z.input<typeof Modelo115InputSchema>;
 
 
 export interface Modelo115Result {
   boxes: Record<string, number>;
+  /** Tipo de retención; si hay reducción (Ceuta y Melilla o La Palma), el tipo reducido que se aplica a lo satisfecho con derecho. */
   withholdingRate: number;
+  /** La reducción de La Palma ha alcanzado a alguna mensualidad (no cuenta si ya se aplica la de Ceuta y Melilla). */
+  laPalmaApplied: boolean;
   withholdingApplies: boolean;
   exemptionReason: string | null;
   amountToPay: number;
@@ -184,7 +275,17 @@ export function calculateModelo115(raw: Modelo115Input): CalculationResult<Model
   const p = getParams(i.fiscalYear);
   const t = new Trace();
   const R = p.retenciones;
-  const rate = i.ceutaMelilla ? d(R.rentalRate).times(d(100).minus(R.ceutaMelillaReduction)).div(100) : d(R.rentalRate);
+  const normalRate = d(R.rentalRate);
+  const reducedRate = normalRate.times(d(100).minus(R.ceutaMelillaReduction)).div(100);
+  // Ceuta y Melilla (art. 100 RIRPF) y La Palma (DA 57.ª LIRPF, solo en lo satisfecho desde la entrada en vigor del RDL del año): mismo -60 %, sin acumularse.
+  const period = laPalmaWithholdingPeriod(p, i.fiscalYear, i.quarter);
+  const laPalmaFull = i.laPalma && !i.ceutaMelilla && period === "full";
+  const laPalmaPartial = i.laPalma && !i.ceutaMelilla && period === "partial";
+  const laPalmaApplied = laPalmaFull || laPalmaPartial;
+  const entry = laPalmaEntryLabel(p);
+  const monthsReduced = i.ceutaMelilla || laPalmaFull ? i.monthsInQuarter : laPalmaPartial ? i.monthsInQuarter - i.monthsPaidBeforeLaPalma : 0;
+  const monthsNormal = i.monthsInQuarter - monthsReduced;
+  const rate = monthsReduced > 0 ? reducedRate : normalRate;
 
   const monthly = cents(i.monthlyRent);
   const base = monthly.times(i.monthsInQuarter);
@@ -199,13 +300,13 @@ export function calculateModelo115(raw: Modelo115Input): CalculationResult<Model
   const applies = exemptionReason === null;
 
   const c02 = base;
-  const c03 = applies ? cents(c02.times(pct(rate))) : ZERO;
+  const c03 = applies ? cents(monthly.times(monthsReduced).times(pct(reducedRate))).plus(cents(monthly.times(monthsNormal).times(pct(normalRate)))) : ZERO;
   const c04 = cents(i.previousResult);
   const c05 = c03.minus(c04);
   t.add("M115.C01", "Casilla 01 · Número de perceptores (arrendadores)", i.landlords, "texto");
   t.add("M115.C02", `Casilla 02 · Base de las retenciones (${i.monthsInQuarter} ${i.monthsInQuarter === 1 ? "mes" : "meses"} de renta sin IVA)`, c02, "EUR", `${esAmount(monthly)} × ${i.monthsInQuarter}`);
-  t.add("M115.TIPO", "Tipo de retención", rate.toDecimalPlaces(2).toNumber(), "%");
-  t.add("M115.C03", applies ? `Casilla 03 · Retención del ${rate.toDecimalPlaces(2).toString().replace(".", ",")} %` : "Casilla 03 · Retención (no procede)", c03);
+  t.add("M115.TIPO", laPalmaPartial && monthsReduced > 0 && monthsNormal > 0 ? `Tipo de retención (${monthsNormal} ${monthsNormal === 1 ? "mes" : "meses"} al ${esRate(normalRate)} %, pagados antes del ${entry}; ${monthsReduced} al ${esRate(reducedRate)} % en La Palma)` : "Tipo de retención", rate.toDecimalPlaces(2).toNumber(), "%");
+  t.add("M115.C03", applies ? `Casilla 03 · Retención del ${rate.toDecimalPlaces(2).toString().replace(".", ",")} %${monthsReduced > 0 && monthsNormal > 0 ? " (con parte de las mensualidades al tipo normal)" : ""}` : "Casilla 03 · Retención (no procede)", c03);
   if (c04.gt(0)) t.add("M115.C04", "Casilla 04 · Resultado de autoliquidaciones anteriores (complementaria)", c04.neg());
   t.add("M115.C05", "Casilla 05 · Resultado a ingresar", c05);
 
@@ -213,6 +314,16 @@ export function calculateModelo115(raw: Modelo115Input): CalculationResult<Model
   if (!applies) warnings.push("En este caso no hay que retener ni presentar el 115 por este alquiler. Conserva la acreditación del arrendador si tu caso es el del epígrafe del IAE.");
   if (c04.gt(0) && c05.lte(0)) warnings.push("Una autoliquidación complementaria solo procede si el resultado es una cantidad a ingresar positiva: revisa el importe de la anterior.");
   if (i.ceutaMelilla) warnings.push(`El tipo del ${R.rentalRate} % se reduce un ${R.ceutaMelillaReduction} % para inmuebles con derecho a la deducción del art. 68.4 de la Ley del IRPF, en Ceuta y Melilla (art. 100 del Reglamento del IRPF).`);
+  if (i.laPalma && period === "before") {
+    warnings.push(`La reducción para La Palma (DA 57.ª de la Ley del IRPF) solo alcanza a los alquileres satisfechos desde el ${entry}: en este trimestre no se ha aplicado.`);
+  }
+  if (laPalmaPartial) {
+    warnings.push(`En este trimestre la reducción de La Palma solo alcanza a los alquileres satisfechos desde el ${entry}: las mensualidades pagadas antes mantienen el tipo normal. Indica cuántas pagaste antes (ahora: ${i.monthsPaidBeforeLaPalma} de ${i.monthsInQuarter}).`);
+  }
+  if (i.laPalma && !laPalmaPartial && i.monthsPaidBeforeLaPalma > 0) {
+    warnings.push("Las mensualidades «pagadas antes de la entrada en vigor» solo cuentan en el trimestre que contiene esa fecha: en este trimestre se han ignorado.");
+  }
+  if (i.laPalma && i.ceutaMelilla) warnings.push("La reducción de Ceuta y Melilla y la de La Palma no se acumulan: se ha aplicado una sola, del 60 %.");
 
   return envelope({
     calculation: "modelo_115",
@@ -223,6 +334,7 @@ export function calculateModelo115(raw: Modelo115Input): CalculationResult<Model
     result: {
       boxes: Object.fromEntries(Object.entries({ "02": c02, "03": c03, "04": c04, "05": c05 }).map(([k, v]) => [k, eur(v)])),
       withholdingRate: rate.toDecimalPlaces(2).toNumber(),
+      laPalmaApplied,
       withholdingApplies: applies,
       exemptionReason,
       amountToPay: eur(clampZero(c05)),
@@ -232,12 +344,16 @@ export function calculateModelo115(raw: Modelo115Input): CalculationResult<Model
     },
     sources: [
       ...src("AEAT_115", "ORDEN_115_180"),
-      { ...src("RIRPF")[0], reference: "Arts. 75.2.a) y 75.3.g) (sujeción y supuestos sin retención), 76 (obligados) y 100 (19 % sin IVA)" },
+      { ...src("RIRPF")[0], reference: "Arts. 75.2.a) y 75.3.g) (sujeción y supuestos sin retención), 76 (obligados) y 100 (19 % sin IVA, reducido un 60 % con la deducción del art. 68.4 LIRPF)" },
+      ...(i.laPalma ? [{ ...src("LIRPF")[0], reference: "Art. 101.8 y disposición adicional 57.ª (La Palma), en la redacción del RDL 13/2025 (ejercicio 2025) y del RDL 23/2026 (ejercicio 2026)" }] : []),
       ...src("AEAT_CALENDARIO"),
     ],
     assumptions: [
       `La retención es el ${R.rentalRate} % de todos los conceptos que pagas al arrendador, excluido el IVA (art. 100 del Reglamento del IRPF).`,
       ...(i.ceutaMelilla ? ["El tipo se reduce un 60 % porque el inmueble da derecho a la deducción del art. 68.4 de la Ley del IRPF (Ceuta y Melilla)."] : []),
+      ...(laPalmaApplied
+        ? [`El tipo se reduce un ${R.ceutaMelillaReduction} % por la DA 57.ª de la Ley del IRPF (La Palma): el arrendador debe tener su residencia habitual y efectiva en la isla y el inmueble estar en ella, y solo cuenta lo satisfecho desde el ${entry}${laPalmaPartial ? "; las mensualidades pagadas antes mantienen el tipo normal" : ""}.`]
+        : []),
       "La renta es la misma todos los meses del año para comprobar el umbral anual de 900 € por arrendador.",
       "El arrendador es residente en España. Si no lo es, la retención se ingresa con el modelo 216 y no con el 115.",
     ],

@@ -71,8 +71,21 @@ export interface TaxParameters {
     ceutaMelillaReduction: number;
   };
 
+  /**
+   * La Palma (DA 57.ª LIRPF, RDL 13/2025 para 2025 y RDL 23/2026 para 2026): el art. 68.4.1.º de la Ley, el art. 101 y su desarrollo
+   * reglamentario se aplican a la isla como a Ceuta y Melilla, pero solo desde la entrada en vigor del real decreto-ley del año.
+   */
+  laPalma: {
+    /** Primer trimestre cuyo pago fraccionado (modelos 130 y 131) tenía el plazo sin empezar al entrar en vigor el real decreto-ley. */
+    fromQuarter: number;
+    /** Entrada en vigor del real decreto-ley del año (AAAA-MM-DD): primer día de pagos con retención o ingreso a cuenta reducidos (modelos 111 y 115). */
+    entryInForce: string;
+  };
+
   modelo130: {
     rate: number;
+    /** Reducción (%) del porcentaje con deducción del art. 68.4 LIRPF (art. 110.2 RIRPF). */
+    ceutaMelillaReduction: number;
     /** Minoración art. 110.3.c RIRPF: [hasta rendimiento año anterior, minoración por trimestre]. */
     minoracion: Array<[number, number]>;
   };
@@ -93,11 +106,6 @@ export interface TaxParameters {
     youngFarmerReduction: number;
     /** Reducción (%) de los porcentajes en actividades con deducción del art. 68.4 LIRPF (art. 110.2 RIRPF). */
     ceutaMelillaReduction: number;
-    /**
-     * Primer trimestre del ejercicio al que se aplica la reducción para residentes en La Palma (DA 57.ª LIRPF): los pagos
-     * fraccionados cuyo plazo no había empezado al entrar en vigor el real decreto-ley del año (RDL 13/2025 y RDL 23/2026).
-     */
-    laPalmaFromQuarter: number;
   };
 
   iva: {

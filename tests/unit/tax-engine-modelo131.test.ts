@@ -17,10 +17,9 @@ describe("Modelo 131: porcentaje según el personal asalariado", () => {
   it("sale de los parámetros del ejercicio", () => {
     const m = getParams(2026).modelo131;
     expect([m.rateNoEmployees, m.rateOneEmployee, m.rateMoreThanOne]).toEqual([2, 3, 4]);
-    const { laPalmaFromQuarter: _a, ...rest25 } = getParams(2025).modelo131;
-    const { laPalmaFromQuarter: _b, ...rest26 } = m;
-    expect(rest25).toEqual(rest26);
-    expect([getParams(2025).modelo131.laPalmaFromQuarter, m.laPalmaFromQuarter]).toEqual([4, 3]);
+    expect(getParams(2025).modelo131).toEqual(m);
+    // La Palma (DA 57.ª LIRPF): parámetro compartido con el 130 y las retenciones.
+    expect([getParams(2025).laPalma.fromQuarter, getParams(2026).laPalma.fromQuarter]).toEqual([4, 3]);
   });
   it("aplica el porcentaje a la casilla 01 completa, sin dividirla entre cuatro", () => {
     const base = { fiscalYear: 2026 as const, quarter: 1 as const, netIncome: 20000, previousYearNetIncome: 15000 };
@@ -210,7 +209,7 @@ describe("Modelo 131: casillas, deducciones y resultado", () => {
     expect(a.engineVersion).toBe(ENGINE_VERSION);
     const ids = a.sources.map((s) => s.id);
     expect(ids).toEqual(expect.arrayContaining(["AEAT_131", "ORDEN_130_131", "RIRPF", "AEAT_CALENDARIO"]));
-    expect(a.rulesetVersion).toBe("2026@2026.1.4");
+    expect(a.rulesetVersion).toBe("2026@2026.1.5");
   });
 });
 
@@ -219,7 +218,7 @@ describe("Registro de calculadoras: modelo 131", () => {
     expect(CALCULATORS.map((c) => c.mcpName)).toContain("calculate_model_131");
     expect(getCalculator("modelo-131")?.mcpName).toBe("calculate_model_131");
   });
-  it("la versión del motor es 0.5.0 (calculadora pública nueva)", () => {
-    expect(ENGINE_VERSION).toBe("0.5.0");
+  it("la versión del motor es 0.5.1 (La Palma en el 130, el 111 y el 115)", () => {
+    expect(ENGINE_VERSION).toBe("0.5.1");
   });
 });

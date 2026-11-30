@@ -50,6 +50,7 @@ export * from "./modules/calendar";
 export * from "./modules/company";
 export * from "./modules/employment";
 export * from "./modules/irpf";
+export * from "./modules/lapalma";
 export * from "./modules/modelo131";
 export * from "./modules/modelos";
 export * from "./modules/invoice";

@@ -1,11 +1,12 @@
 import { z } from "zod";
 import { Trace, envelope } from "../core";
-import { type Dec, ZERO, cents, clampZero, d, esAmount, eur, min, pct, sum } from "../money";
+import { type Dec, ZERO, cents, clampZero, d, esAmount, esRate, eur, min, pct, sum } from "../money";
 import { getParams } from "../params";
 import { FiscalYearSchema, MoneySchema } from "../schemas";
 import { src } from "../sources";
 import type { CalculationResult, FiscalYear } from "../types";
 import { buildCalendar, quarterDueDate } from "./calendar";
+import { laPalmaPaymentApplies } from "./lapalma";
 
 /* ------------------------------------------------------------------ */
 /* Modelo 130 — pago fraccionado IRPF, estimación directa              */
@@ -28,11 +29,20 @@ export const Modelo130InputSchema = z.object({
   previousYearNetIncome: z.number().min(-10_000_000).max(100_000_000).optional(),
   /** Incluir la provisión del 5 % de gastos de difícil justificación en estimación directa simplificada. */
   includeHardToJustify: z.boolean().default(false),
+  /** Actividades con derecho a la deducción del art. 68.4 LIRPF (Ceuta y Melilla): el porcentaje del art. 110.1.a) se reduce un 60 % (art. 110.2 RIRPF). */
+  ceutaMelilla: z.boolean().default(false).describe("Las actividades tienen derecho a la deducción del art. 68.4 LIRPF (Ceuta y Melilla): el 20 % se reduce un 60 % (8 %, art. 110.2 RIRPF)"),
+  /**
+   * Residente con actividad en La Palma (DA 57.ª LIRPF, RDL 13/2025 y RDL 23/2026): mismo porcentaje reducido que Ceuta y Melilla,
+   * solo en los pagos fraccionados cuyo plazo no había empezado al entrar en vigor el real decreto-ley (4T de 2025; 3T y 4T de 2026).
+   */
+  laPalma: z.boolean().default(false).describe("Actividades con derecho a la deducción del art. 68.4 LIRPF por residir en La Palma (DA 57.ª LIRPF): el 20 % se reduce un 60 % (8 %) solo en el 4T de 2025 y en el 3T y 4T de 2026; en otros trimestres no se aplica"),
 });
 export type Modelo130Input = z.input<typeof Modelo130InputSchema>;
 
 export interface Modelo130Result {
   boxes: Record<string, number>;
+  /** Porcentaje aplicado al rendimiento neto (casilla 04): 20 %, o 8 % con la reducción de Ceuta y Melilla o de La Palma. */
+  rate: number;
   amountToPay: number;
   isNegative: boolean;
   dueDate: string;
@@ -42,6 +52,10 @@ export function calculateModelo130(raw: Modelo130Input): CalculationResult<Model
   const i = Modelo130InputSchema.parse(raw);
   const p = getParams(i.fiscalYear);
   const t = new Trace();
+  // Ceuta y Melilla (art. 110.2 RIRPF) y La Palma (DA 57.ª LIRPF, solo en los trimestres que fija el parámetro del ejercicio): mismo -60 %, sin acumularse.
+  const laPalmaApplies = i.laPalma && laPalmaPaymentApplies(p, i.quarter);
+  const reduced = i.ceutaMelilla || laPalmaApplies;
+  const rate = reduced ? d(p.modelo130.rate).times(d(100).minus(p.modelo130.ceutaMelillaReduction)).div(100) : d(p.modelo130.rate);
   const c01 = d(i.cumulativeIncome);
   let c02 = d(i.cumulativeExpenses);
   if (i.includeHardToJustify) {
@@ -49,11 +63,11 @@ export function calculateModelo130(raw: Modelo130Input): CalculationResult<Model
     if (pre.gt(0)) c02 = c02.plus(min(pre.times(pct(p.irpf.edsHardToJustifyRate)), p.irpf.edsHardToJustifyCap));
   }
   const c03 = c01.minus(c02);
-  const c04 = c03.gt(0) ? c03.times(pct(p.modelo130.rate)) : ZERO;
+  const c04 = c03.gt(0) ? c03.times(pct(rate)) : ZERO;
   t.add("M130.C01", "Casilla 01 · Ingresos computables acumulados", c01);
   t.add("M130.C02", "Casilla 02 · Gastos fiscalmente deducibles acumulados", c02);
   t.add("M130.C03", "Casilla 03 · Rendimiento neto acumulado", c03);
-  t.add("M130.C04", `Casilla 04 · ${p.modelo130.rate} % del rendimiento neto`, c04);
+  t.add("M130.C04", `Casilla 04 · ${esRate(rate)} % del rendimiento neto`, c04, "EUR", `${esAmount(c03)} × ${esRate(rate)} / 100`);
   const c05 = d(i.previousPayments);
   const c06 = d(i.cumulativeWithholdings);
   t.add("M130.C05", "Casilla 05 · Pagos fraccionados de trimestres anteriores", c05.neg());
@@ -85,12 +99,22 @@ export function calculateModelo130(raw: Modelo130Input): CalculationResult<Model
       boxes: Object.fromEntries(
         Object.entries({ "01": c01, "02": c02, "03": c03, "04": c04, "05": c05, "06": c06, "07": c07, "12": c12, "13": c13, "14": c14, "15": c15, "17": c17, "19": c19 }).map(([k, v]) => [k, eur(v)]),
       ),
+      rate: rate.toDecimalPlaces(2).toNumber(),
       amountToPay: eur(clampZero(c19)),
       isNegative: c19.lt(0),
       dueDate: quarterDueDate(i.fiscalYear, i.quarter),
     },
-    sources: src("LIRPF", "RIRPF", "AEAT_130"),
+    sources: [
+      ...src("LIRPF", "RIRPF", "AEAT_130").map((s) => {
+        if (s.id === "RIRPF" && reduced) return { ...s, reference: "Art. 110.1.a) y 110.2 (porcentaje del 20 % y reducción del 60 % con la deducción del art. 68.4 LIRPF)" };
+        if (s.id === "LIRPF" && i.laPalma) return { ...s, reference: "Disposición adicional 57.ª (La Palma), en la redacción del RDL 13/2025 (ejercicio 2025) y del RDL 23/2026 (ejercicio 2026)" };
+        return s;
+      }),
+    ],
     assumptions: [
+      ...(reduced
+        ? [`El porcentaje de la casilla 04 es el ${esRate(rate)} % (el ${p.modelo130.rate} % del art. 110.1.a del Reglamento del IRPF reducido un ${p.modelo130.ceutaMelillaReduction} %, art. 110.2${laPalmaApplies && !i.ceutaMelilla ? "; La Palma, DA 57.ª de la Ley del IRPF" : ""}). Si solo parte de tus actividades tiene derecho a la deducción, calcula el resto aparte.`]
+        : []),
       "Todos los importes son acumulados del 1 de enero al último día del trimestre.",
       i.includeHardToJustify
         ? "Se incluye la provisión de gastos de difícil justificación en el rendimiento."
@@ -101,9 +125,15 @@ export function calculateModelo130(raw: Modelo130Input): CalculationResult<Model
       "No sustituye la presentación: es un borrador de cálculo para revisar antes de presentar.",
       "Están exonerados del modelo 130 quienes en el año anterior tuvieron retención en al menos el 70 % de sus ingresos.",
     ],
-    warnings: c19.lt(0)
-      ? ["Resultado negativo: no hay que ingresar nada este trimestre y el importe podrá restarse en los siguientes del mismo año."]
-      : [],
+    warnings: [
+      ...(i.laPalma && !laPalmaApplies
+        ? [`La reducción para La Palma (DA 57.ª de la Ley del IRPF) solo se aplica a los pagos fraccionados del ${p.laPalma.fromQuarter}T y posteriores de ${i.fiscalYear}: en este trimestre no se ha aplicado.`]
+        : []),
+      ...(laPalmaApplies && !i.ceutaMelilla && c05.gt(0)
+        ? ["Los pagos de trimestres anteriores (casilla 05) se ingresaron al 20 %, sin la reducción de La Palma: al aplicar ahora el 8 % sobre el rendimiento acumulado el resultado puede salir negativo. Ese importe se podrá restar en los pagos siguientes del mismo año (casilla 15); el del 4T no se devuelve con el 130, se regulariza en la renta."]
+        : []),
+      ...(c19.lt(0) ? ["Resultado negativo: no hay que ingresar nada este trimestre y el importe podrá restarse en los siguientes del mismo año."] : []),
+    ],
   });
 }
 
