@@ -48,12 +48,16 @@ select id, 'admin', 'Tu nombre' from auth.users where email = 'tu@correo.es';
 4. Opcional: define `ADMIN_EMAILS=tu@correo.es` en el entorno del servidor.
 5. Para darte de baja: `update public.staff set active = false where user_id = '<uuid>';`
 
-### MFA pendiente (bloquea el uso en producción)
+### Activar el MFA (obligatorio en producción)
 
-El área privada aún no tiene pantalla para **inscribir** ni **verificar** el segundo factor (TOTP). Mientras no exista, una
-sesión nunca llega a `aal2` y, en producción, `/admin` seguirá dando 404 incluso a un admin legítimo. Hay que construir
-`/acceso/mfa/` (inscripción con QR y desafío tras el login con `supabase.auth.mfa.challengeAndVerify`) antes de usar el
-backoffice en producción. Para desarrollar en local: `ADMIN_REQUIRE_MFA=false` con `next dev`.
+La verificación en dos pasos (TOTP) se gestiona con Supabase Auth, sin servicios externos:
+
+1. Con tu cuenta ya dada de alta como admin, entra en `/app/ajustes/seguridad/` (Ajustes → Seguridad), pulsa «Activar verificación en dos pasos», escanea el QR (o escribe la clave) con una aplicación de autenticación y confirma con el código de 6 dígitos.
+2. A partir de ahí, al entrar con contraseña, `/acceso/` te lleva a `/acceso/mfa/`, donde pides el código; al verificarlo la sesión pasa a `aal2` y vas al destino (`/acceso/?next=/admin/` te deja en el backoffice). Sin ese paso `/admin` da 404.
+3. Desactivarlo exige un código vigente. El MFA es opcional para clientes normales; solo es obligatorio para `/admin`.
+4. Antes de usarlo en producción, comprobar en el proyecto Supabase que MFA TOTP está habilitado (Authentication → Multi-factor).
+
+Para desarrollar en local sin MFA: `ADMIN_REQUIRE_MFA=false` con `next dev` (nunca surte efecto en producción).
 
 ## Seguridad
 
@@ -84,6 +88,7 @@ backoffice en producción. Para desarrollar en local: `ADMIN_REQUIRE_MFA=false` 
 - `tests/unit/admin-rls.test.ts`: la migración sobre PGlite (nadie lee el registro, nadie se concede el rol, las funciones solo
   las ejecuta `service_role`, paginación por clave, sin datos fiscales).
 - `tests/unit/admin-helpers.test.ts`: parámetros, cursor, MRR, menú, inventario de contenido, CSV, estado del sistema.
+- `tests/unit/mfa.test.ts` y `tests/e2e/mfa.spec.ts`: inscripción, desafío y destinos sin redirección abierta.
 - `tests/e2e/admin.spec.ts`: sin sesión, todas las rutas dan 404 sin redirigir, con nonce, `noindex` y sin pistas.
 - No hay una página de administrador renderizada en el e2e: sin Supabase no hay forma legítima de iniciar sesión como admin y no
   se añade ninguna puerta trasera de pruebas. La interfaz se revisó a mano con datos simulados (escritorio y móvil, axe sin

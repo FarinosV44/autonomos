@@ -43,6 +43,11 @@ export default async function Page() {
           {billingEnabled() && plan.id === "free" && <Link href="/precios/" className="btn btn-primario">Ver planes</Link>}
         </div>
       </section>
+      <section className="mt-12 max-w-xl" aria-labelledby="seguridad-h">
+        <h2 id="seguridad-h" className="text-xl font-semibold">Seguridad</h2>
+        <p className="mt-2 text-tinta-2">Protege tu cuenta con un segundo paso al entrar: un código de tu aplicación de autenticación.</p>
+        <Link href="/app/ajustes/seguridad/" className="btn btn-secundario mt-4">Verificación en dos pasos</Link>
+      </section>
       <section className="mt-12 max-w-xl">
         <h2 className="text-xl font-semibold">Tus datos</h2>
         <p className="mt-2 text-tinta-2">
