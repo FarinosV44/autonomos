@@ -59,6 +59,31 @@ describe("deadline_alerts", () => {
     await fails(A, `update public.deadline_alerts set model = '130' where model = '303'`);
   });
 
+  it("el upsert directo (el que genera PostgREST) falla con los grants reales; la función save_deadline_alerts sí funciona", async () => {
+    await db.exec(`delete from public.deadline_alerts`);
+    await fails(A, `insert into public.deadline_alerts (owner_id, model, days_before) values ($1, '303', 2) on conflict (owner_id, model) do update set owner_id = excluded.owner_id, model = excluded.model, days_before = excluded.days_before`, [A]);
+    // Crear, actualizar y mezclar en una sola llamada, como el usuario autenticado.
+    await as(A, `select public.save_deadline_alerts(array['303', '130'], array[3, 7]::smallint[])`);
+    await as(A, `select public.save_deadline_alerts(array['303', '111'], array[10, 1]::smallint[])`);
+    const rows = await as<{ model: string; days_before: number }>(A, `select model, days_before from public.deadline_alerts order by model`);
+    expect(rows).toEqual([{ model: "111", days_before: 1 }, { model: "130", days_before: 7 }, { model: "303", days_before: 10 }]);
+  });
+
+  it("save_deadline_alerts nunca escribe a nombre de otro, ni como anónimo, ni con datos inválidos", async () => {
+    await db.exec(`delete from public.deadline_alerts`);
+    await as(B, `select public.save_deadline_alerts(array['303'], array[5]::smallint[])`);
+    // La función no admite titular: siempre es quien llama.
+    expect((await as(A, `select * from public.deadline_alerts`))).toHaveLength(0);
+    expect((await as<{ owner_id: string }>(B, `select owner_id from public.deadline_alerts`))[0].owner_id).toBe(B);
+    await fails(null, `select public.save_deadline_alerts(array['303'], array[5]::smallint[])`);
+    await fails(A, `select public.save_deadline_alerts(array['303'], array[99]::smallint[])`);
+    await fails(A, `select public.save_deadline_alerts(array['abc'], array[5]::smallint[])`);
+    await fails(A, `select public.save_deadline_alerts(array['303', '130'], array[5]::smallint[])`);
+    // Una actualización por la función no puede mover la fila de otro usuario.
+    await as(A, `select public.save_deadline_alerts(array['303'], array[1]::smallint[])`);
+    expect((await as<{ days_before: number }>(B, `select days_before from public.deadline_alerts`))[0].days_before).toBe(5);
+  });
+
   it("tope de 30 alertas por usuario", async () => {
     await db.exec(`delete from public.deadline_alerts`);
     for (let n = 0; n < 30; n += 1) await as(A, `insert into public.deadline_alerts (owner_id, model, days_before) values ($1, $2, 1)`, [A, String(100 + n)]);
@@ -70,20 +95,30 @@ describe("deadline_alerts", () => {
 
 describe("simulations (simulaciones guardadas)", () => {
   const ins = `insert into public.simulations (owner_id, tool_id, input, result, calculation_id, ruleset_version, title) values ($1, 'irpf', '{}', '{}', 'calc_x', '2026@1', $2)`;
-  it("aislamiento entre usuarios", async () => {
-    await as(A, ins, [A, "A1"]);
-    await as(B, ins, [B, "B1"]);
-    expect((await as<{ title: string }>(A, `select title from public.simulations`)).map((r) => r.title)).toEqual(["A1"]);
-    await fails(A, ins, [B, "intruso"]);
-    await as(B, `delete from public.simulations where owner_id = $1`, [A]);
-    expect(await as(A, `select 1 from public.simulations`)).toHaveLength(1);
+  // El alta la hace la acción de servidor con service_role (aquí, el rol propietario de la conexión, que no pasa por RLS ni por GRANT).
+  const asService = (owner: string, title: string) => db.query(ins, [owner, title]);
+
+  it("el cliente autenticado ya no puede insertar ni modificar simulaciones (resultado inventado)", async () => {
+    await fails(A, ins, [A, "a mano"]);
+    await asService(A, "A1");
+    await fails(A, `update public.simulations set result = '{"falso":true}' where owner_id = $1`, [A]);
+    await fails(A, `update public.simulations set title = 'x' where owner_id = $1`, [A]);
   });
 
-  it("tope de 100 simulaciones por usuario", async () => {
+  it("aislamiento entre usuarios: cada uno lee y borra solo las suyas", async () => {
+    await asService(B, "B1");
+    expect((await as<{ title: string }>(A, `select title from public.simulations`)).map((r) => r.title)).toEqual(["A1"]);
+    await as(B, `delete from public.simulations where owner_id = $1`, [A]);
+    expect(await as(A, `select 1 from public.simulations`)).toHaveLength(1);
+    await as(A, `delete from public.simulations where owner_id = $1`, [A]);
+    expect(await as(A, `select 1 from public.simulations`)).toHaveLength(0);
+  });
+
+  it("tope de 100 simulaciones por usuario (también para el alta de servidor)", async () => {
     await db.exec(`delete from public.simulations`);
     await db.exec(`insert into public.simulations (owner_id, tool_id, input, result, calculation_id, ruleset_version) select '${A}', 'irpf', '{}', '{}', 'c', 'r' from generate_series(1, 100)`);
-    await fails(A, ins, [A, "una más"]);
-    await as(B, ins, [B, "otro usuario"]);
+    await expect(asService(A, "una más")).rejects.toThrow();
+    await asService(B, "otro usuario");
   });
 });
 

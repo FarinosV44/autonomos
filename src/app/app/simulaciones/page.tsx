@@ -5,6 +5,7 @@ import { ResultDetails } from "@/components/tools/ResultDetails";
 import { getTool, toolPath } from "@/content/tools";
 import { formatDate, formatValue, getPath } from "@/lib/format";
 import { createSessionClient } from "@/lib/supabase/server";
+import { featureAccess } from "@/server/billing/features";
 import { deleteSimulation } from "./actions";
 
 export const metadata: Metadata = { title: "Simulaciones guardadas", robots: { index: false, follow: false } };
@@ -20,6 +21,7 @@ interface Row {
 export default async function Page() {
   const supabase = (await createSessionClient())!;
   const { data: auth } = await supabase.auth.getUser();
+  const why = (await featureAccess(supabase, auth.user!.id, "explicaciones")).allowed;
   const { data, error } = await supabase
     .from("simulations")
     .select("id,tool_id,title,created_at,result")
@@ -71,7 +73,7 @@ export default async function Page() {
               {r.result?.breakdown && (
                 <details className="border-t border-linea-suave">
                   <summary className="cursor-pointer p-4 font-semibold sm:px-6">Ver el desglose y las fuentes</summary>
-                  <ResultDetails result={r.result} explanations={explainResult(r.result)} />
+                  <ResultDetails result={r.result} explanations={why ? explainResult(r.result) : undefined} />
                 </details>
               )}
             </li>

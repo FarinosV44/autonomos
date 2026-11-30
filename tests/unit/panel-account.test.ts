@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { dueAlerts, alarmDaysByModel, daysBetween, daysLeftText, isValidAlertDays } from "@/lib/alerts";
 import { buildReport, parseReportQuery, reportCsv } from "@/lib/report";
-import { relevantDeadlines, summarize, type InvoiceRow, type ProfileRow } from "@/server/account";
+import { activityMonths, relevantDeadlines, summarize, type InvoiceRow, type ProfileRow } from "@/server/account";
 
 const profile: ProfileRow = {
   id: "u1", full_name: "Ana", region: "madrid", entity_type: "autonomo", irpf_regime: "directa",
@@ -102,6 +102,39 @@ describe("panel: regularización de la cuota de autónomos", () => {
     const ok = summarize({ ...profile, reta_base_monthly: 1_600 }, quarterly, 2026, NOV30);
     expect(ok.retaRegularization!.result.outcome).toBe("sin_diferencia");
   });
+  it("si empezaste la actividad este año, la proyección cuenta los meses desde el inicio (no desde enero)", () => {
+    const recent = [inv("2026-08-10", "issued", 10_000), inv("2026-11-10", "issued", 10_000)];
+    const started = summarize({ ...profile, reta_base_monthly: 960.78, activity_start_date: "2026-07-01" }, recent, 2026, NOV30);
+    // Julio a noviembre = 5 meses: 20.000 x 12/5 = 48.000 → 3.720 €/mes → tramo 13, base mínima 1.601,31 (calculado a mano)
+    expect(started.retaRegularization!.result.projectedAnnualNetIncome).toBe(48_000);
+    expect(started.retaRegularization!.result.expectedBracket).toBe(13);
+    expect(started.retaRegularization!.result.annualDifference).toBe(2_421.2);
+    // Sin la fecha de inicio se dividiría entre 11 meses y saldría una proyección mucho menor.
+    const fromJan = summarize({ ...profile, reta_base_monthly: 960.78 }, recent, 2026, NOV30);
+    expect(fromJan.retaRegularization!.result.projectedAnnualNetIncome).toBe(21_818.18);
+  });
+  it("meses de actividad: desde enero, desde el mes de inicio si es de este año, y nunca fuera de 1 a 12", () => {
+    expect(activityMonths(11, 2026, null)).toBe(11);
+    expect(activityMonths(11, 2026, "2026-07-15")).toBe(5);
+    expect(activityMonths(11, 2026, "2026-11-30")).toBe(1);
+    expect(activityMonths(11, 2026, "2026-12-01")).toBe(1);
+    expect(activityMonths(11, 2026, "2025-03-01")).toBe(11);
+    expect(activityMonths(11, 2026, "2027-03-01")).toBe(11);
+    expect(activityMonths(12, 2025, "2025-04-01")).toBe(9);
+    expect(activityMonths(11, 2026, "mal")).toBe(11);
+  });
+  it("con la tarifa plana vigente no se regulariza y se explica; vencida, sí", () => {
+    const flat = summarize({ ...profile, reta_base_monthly: 960.78, flat_rate_until: "2027-03-01" }, quarterly, 2026, NOV30);
+    expect(flat.retaRegularization).toBeNull();
+    expect(flat.retaRegularizationSkipped).toBe("tarifa_plana");
+    expect(flat.socialSecurityMonthlyFee).toBe(80); // la cuota fija de la tarifa plana, no base x tipo
+    expect(summarize({ ...profile, reta_base_monthly: 960.78, flat_rate_until: "2026-11-30" }, quarterly, 2026, NOV30).retaRegularization).toBeNull();
+    const expired = summarize({ ...profile, reta_base_monthly: 960.78, flat_rate_until: "2026-11-29" }, quarterly, 2026, NOV30);
+    expect(expired.retaRegularization).not.toBeNull();
+    expect(expired.retaRegularizationSkipped).toBeNull();
+    // Sin base elegida no hay nada que omitir.
+    expect(summarize({ ...profile, flat_rate_until: "2027-03-01" }, quarterly, 2026, NOV30).retaRegularizationSkipped).toBeNull();
+  });
   it("no se calcula para sociedades", () => {
     expect(summarize({ ...profile, entity_type: "sociedad", reta_base_monthly: 960.78 }, quarterly, 2026, NOV30).retaRegularization).toBeNull();
   });
@@ -128,13 +161,20 @@ describe("informes", () => {
     expect(early.rows[1].vat303Cents).not.toBeNull();
   });
   it("CSV: cabecera, cinco filas, coma decimal y versión del motor", () => {
-    const csv = reportCsv(2026, report, "0.6.0");
+    const csv = reportCsv(2026, report, "0.6.1");
     const lines = csv.replace(/^﻿/, "").trim().split("\r\n");
     expect(lines).toHaveLength(6);
     expect(lines[0].split(";")[0]).toBe("Ejercicio");
-    expect(lines[1]).toBe("2026;1T;2;10000,00;2000,00;8000,00;2100,00;420,00;1680,00;0,00;1600,00;0.6.0");
+    expect(lines[1]).toBe("2026;1T;2;10000,00;2000,00;8000,00;2100,00;420,00;1680,00;0,00;1600,00;0.6.1");
     expect(lines[5].startsWith("2026;Total;")).toBe(true);
     expect(csv.charCodeAt(0)).toBe(0xfeff);
+  });
+  it("CSV con trimestre: solo esa fila, sin el total del ejercicio", () => {
+    const lines = reportCsv(2026, report, "0.6.1", 3).replace(/^﻿/, "").trim().split("\r\n");
+    expect(lines).toHaveLength(2);
+    expect(lines[1].startsWith("2026;3T;")).toBe(true);
+    expect(lines[1]).not.toContain("Total");
+    expect(reportCsv(2026, report, "0.6.1", null).trim().split("\r\n")).toHaveLength(6);
   });
   it("parámetros del informe: solo ejercicios con cálculo y trimestre válido", () => {
     const ys = [2025, 2026];

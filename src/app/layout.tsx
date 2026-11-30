@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import { PwaRegister } from "@/components/pwa/PwaRegister";
 import { SITE } from "@/content/site";
 
 export const metadata: Metadata = {
@@ -9,6 +10,9 @@ export const metadata: Metadata = {
   applicationName: SITE.brand,
   openGraph: { type: "website", locale: "es_ES", siteName: SITE.brand },
   twitter: { card: "summary_large_image" },
+  // iOS: icono de pantalla de inicio (apple-touch-icon) y modo de aplicación a pantalla completa.
+  appleWebApp: { capable: true, title: "Fiscal Digital", statusBarStyle: "default" },
+  formatDetection: { telephone: false },
   icons: { icon: [{ url: "/favicon.svg", type: "image/svg+xml" }], apple: "/icons/180" },
   robots: SITE.isProduction ? undefined : { index: false, follow: false },
 };
@@ -22,7 +26,10 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="es">
-      <body className="min-h-dvh antialiased">{children}</body>
+      <body className="min-h-dvh antialiased">
+        {children}
+        <PwaRegister />
+      </body>
     </html>
   );
 }

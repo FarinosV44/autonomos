@@ -190,7 +190,7 @@ export const CHECKLISTS: Checklist[] = [
         id: "baja-reta",
         title: "Solicita la baja en el RETA",
         detail: "Si la comunicas tarde, puedes tener que seguir cotizando hasta que la Seguridad Social conozca el cese. Las tres primeras bajas de cada año natural solicitadas en plazo tienen efectos desde el día del cese.",
-        when: "Seis días naturales siguientes al cese (art. 32.3.2.º del Real Decreto 84/1996, vigente desde el 1 de agosto de 2026)",
+        when: "Seis días naturales siguientes al cese (art. 32.3.2.º del Real Decreto 84/1996)",
         where: "Import@ss (Seguridad Social)",
         source: SRC.SS_BAJA,
         link: { href: "/baja-autonomo/", label: "Guía de baja de autónomo" },

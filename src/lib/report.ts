@@ -91,8 +91,11 @@ export const REPORT_HEADERS = [
   "Motor fiscal",
 ] as const;
 
-/** CSV del resumen (trimestres y total del ejercicio), con el formato y las protecciones de `csv.ts`. */
-export function reportCsv(year: number, report: { rows: ReportRow[]; total: ReportRow }, engineVersion: string): string {
+/**
+ * CSV del resumen con el formato y las protecciones de `csv.ts`. Sin `quarter`: los cuatro trimestres y el total del
+ * ejercicio; con `quarter`: solo la fila de ese trimestre.
+ */
+export function reportCsv(year: number, report: { rows: ReportRow[]; total: ReportRow }, engineVersion: string, quarter: 1 | 2 | 3 | 4 | null = null): string {
   const row = (r: ReportRow): CsvCell[] => [
     text(String(year)),
     text(r.quarter ? `${r.quarter}T` : "Total"),
@@ -107,5 +110,6 @@ export function reportCsv(year: number, report: { rows: ReportRow[]; total: Repo
     cents(r.irpf130Cents),
     text(engineVersion),
   ];
-  return toCsv(REPORT_HEADERS, [...report.rows.map(row), row(report.total)]);
+  const lines = quarter ? report.rows.filter((r) => r.quarter === quarter).map(row) : [...report.rows.map(row), row(report.total)];
+  return toCsv(REPORT_HEADERS, lines);
 }

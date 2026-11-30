@@ -134,9 +134,11 @@ export function retaBaseRange(fiscalYear: 2025 | 2026): { min: number; max: numb
   return { min: Math.min(...b.map((x) => x.baseMin)), max: Math.max(...b.map((x) => x.baseMax)) };
 }
 
-/** Cuota mensual de autónomos de una base de cotización elegida (base × tipo total del ejercicio), a céntimos. */
-export function retaMonthlyFee(fiscalYear: 2025 | 2026, monthlyBase: number): number {
+/** Cuota mensual de autónomos de una base de cotización elegida (base × tipo total del ejercicio, o la cuota fija de la tarifa plana), a céntimos. */
+export function retaMonthlyFee(fiscalYear: 2025 | 2026, monthlyBase: number, flatRate = false): number {
   const p = getParams(fiscalYear);
+  // Con la tarifa plana vigente la cuota es la fija del ejercicio, no base × tipo.
+  if (flatRate) return p.reta.flatRateMonthly;
   return eur(d(monthlyBase).times(d(p.reta.totalRate).div(100)));
 }
 
@@ -194,7 +196,8 @@ export function calculateRetaRegularization(raw: RetaRegularizationInput): Calcu
   // Con el sistema de ingresos reales se cotiza dentro de la horquilla del tramo que corresponde al rendimiento real:
   // por debajo de la base mínima se paga la diferencia; por encima de la máxima se devuelve el exceso (art. 308 LGSS).
   const minBase = i.corporate ? max(bracket.baseMin, p.reta.corporateMinBase) : d(bracket.baseMin);
-  const maxBase = d(bracket.baseMax);
+  // Con la base mínima específica de los societarios (1.000 €) puede superar la máxima del tramo: la horquilla nunca queda invertida.
+  const maxBase = max(bracket.baseMax, minBase);
   const rate = d(p.reta.totalRate).div(100);
   let gap: Dec = ZERO;
   let outcome: RetaRegularizationResult["outcome"] = "sin_diferencia";

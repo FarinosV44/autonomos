@@ -7,6 +7,9 @@ import { loadAlerts } from "@/server/alerts";
 import { dueAlerts, daysLeftText } from "@/lib/alerts";
 import { madridIso } from "@/lib/madrid-date";
 import { MoneyVsTaxPanel } from "@/components/app/MoneyVsTaxPanel";
+import { UpgradeNotice } from "@/components/app/UpgradeNotice";
+import { allFeatureAccess, FEATURE_MIN_PLAN, FEATURE_NAME } from "@/server/billing/features";
+import { getPlan } from "@/content/pricing";
 import { AccountWarnings } from "@/components/app/AccountWarnings";
 import { YearNotice } from "@/components/app/YearNotice";
 import { SisterReferral } from "@/components/content/SisterReferral";
@@ -16,7 +19,9 @@ import { ResultDetails } from "@/components/tools/ResultDetails";
 export default async function Dashboard() {
   const supabase = (await createSessionClient())!;
   const { data } = await supabase.auth.getUser();
-  const [{ profile, invoices, warnings: loadWarnings }, alerts] = await Promise.all([loadAccount(supabase, data.user!.id), loadAlerts(supabase, data.user!.id)]);
+  const [{ profile, invoices, warnings: loadWarnings }, alertRows, can] = await Promise.all([loadAccount(supabase, data.user!.id), loadAlerts(supabase, data.user!.id), allFeatureAccess(supabase, data.user!.id)]);
+  // Con el cobro activo, los avisos son de Pro; con los cobros cerrados no se limita nada.
+  const alerts = can.alertas ? alertRows : [];
   if (!profile || profile.onboarding_step !== "done") redirect("/app/bienvenida/");
 
   const fy = resolveFiscalYear();
@@ -58,14 +63,16 @@ export default async function Dashboard() {
         </div>
       )}
 
-      <MoneyVsTaxPanel
+      {!can.panel && <div className="mt-8"><UpgradeNotice name={FEATURE_NAME.panel} plan={getPlan(FEATURE_MIN_PLAN.panel).name} /></div>}
+      {can.panel && <MoneyVsTaxPanel
         split={s.moneySplit}
         upcoming={s.upcoming}
         regularization={s.retaRegularization}
+        regularizationSkipped={s.retaRegularizationSkipped}
         retaBaseMissing={profile.entity_type === "autonomo" && profile.reta_base_monthly == null}
         socialSecurityMonthlyFee={s.socialSecurityMonthlyFee}
         empty={empty}
-      />
+      />}
 
       <dl className="mt-8 grid gap-px overflow-hidden rounded-lg border border-linea bg-linea sm:grid-cols-2 lg:grid-cols-4">
         <Stat label="¿Cuánto estoy ganando?" value={formatEur(s.profitYtd)} hint={`Beneficio del año: ${formatEur(s.incomeYtd)} de ingresos menos ${formatEur(s.expensesYtd)} de gastos`} tone="text-cuadra" />
@@ -115,7 +122,7 @@ export default async function Dashboard() {
 
       <section className="mt-8 rounded-lg border border-linea bg-blanco" aria-labelledby="det">
         <h2 id="det" className="p-5 pb-0 font-semibold">De dónde sale la reserva recomendada</h2>
-        <ResultDetails result={s.reserve} explanations={explainResult(s.reserve)} />
+        <ResultDetails result={s.reserve} explanations={can.explicaciones ? explainResult(s.reserve) : undefined} />
       </section>
 
       <section className="mt-8 rounded-lg border border-linea bg-blanco p-5">

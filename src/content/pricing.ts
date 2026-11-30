@@ -47,7 +47,7 @@ export const PLANS: Plan[] = [
       "Libros registro de ingresos y gastos, exportables a CSV",
       "Panel «Tu dinero frente a Hacienda»: lo que es de Hacienda y lo que es tuyo, con los próximos plazos y su importe estimado",
       "«¿Por qué esta cifra?»: fórmula, datos y norma en cada cálculo",
-      "Importador de facturas desde CSV (libros de la AEAT, Quipu, Holded, Cuéntica y Billin)",
+      "Importador CSV (formato AEAT y mapeo de columnas)",
       "Apoyas el desarrollo y fijas tu precio de lanzamiento",
     ],
     upcoming: ["Lectura automática de 30 facturas al mes", "Asistente fiscal con fuentes"],

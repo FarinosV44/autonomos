@@ -86,6 +86,8 @@ const Onboarding = z.object({
   rents_premises: z.literal("on").optional(),
   intra_eu: z.literal("on").optional(),
   birth_year: z.coerce.number().int().min(new Date().getFullYear() - 100).max(new Date().getFullYear() - 16).optional(),
+  activity_start_date: z.iso.date().optional(),
+  flat_rate_until: z.iso.date().optional(),
   /** Base de cotización mensual del RETA (opcional): dentro de la tabla oficial del ejercicio. */
   reta_base_monthly: z
     .string()
@@ -122,6 +124,8 @@ export async function saveProfile(_prev: ActionState, form: FormData): Promise<A
       intra_eu: Boolean(v.intra_eu),
       birth_year: v.birth_year ?? null,
       reta_base_monthly: v.reta_base_monthly ?? null,
+      activity_start_date: v.activity_start_date ?? null,
+      flat_rate_until: v.flat_rate_until ?? null,
       onboarding_step: "done",
     })
     .eq("id", user.id);

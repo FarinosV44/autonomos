@@ -4,6 +4,8 @@ import { madridIso } from "@/lib/madrid-date";
 import { createSessionClient } from "@/lib/supabase/server";
 import { loadAccount, relevantDeadlines } from "@/server/account";
 import { loadAlerts } from "@/server/alerts";
+import { UpgradeNotice } from "@/components/app/UpgradeNotice";
+import { FEATURE_NAME, featureAccess } from "@/server/billing/features";
 
 export const metadata = { title: "Avisos de plazos" };
 
@@ -11,6 +13,8 @@ export default async function Page() {
   const supabase = (await createSessionClient())!;
   const { data } = await supabase.auth.getUser();
   const userId = data.user!.id;
+  const access = await featureAccess(supabase, userId, "alertas");
+  if (!access.allowed) return (<div><h1 className="text-3xl font-[750]">Avisos de plazos</h1><div className="mt-6 max-w-2xl"><UpgradeNotice name={FEATURE_NAME.alertas} plan={access.requiredPlan} /></div></div>);
   const [{ profile }, alerts] = await Promise.all([loadAccount(supabase, userId), loadAlerts(supabase, userId)]);
   const today = madridIso();
   // Un renglón por modelo del calendario de tu perfil, con su próxima fecha.

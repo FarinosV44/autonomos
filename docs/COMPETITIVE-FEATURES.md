@@ -241,7 +241,7 @@ Facilidad de uso (casi todos), asesores concretos con nombre y cercanía (Declar
 
 **Matiz de camino crítico:** F5 puntúa 9.º, pero es **la función que justifica el plan con asesor** y tiene los plazos más largos (convenio, seguro, hoja de encargo). Se empieza **en paralelo** con las funciones de software: el trabajo no técnico (§9) no compite con el desarrollo.
 
-### Estado de implementación (ola sin IA, rama worktree-agent-ad378c2d46fa0a05c, motor 0.6.0)
+### Estado de implementación (ola sin IA, rama worktree-agent-ad378c2d46fa0a05c, motor 0.6.1)
 
 | ID | Estado | Qué hay |
 |---|---|---|

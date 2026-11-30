@@ -22,6 +22,9 @@ interface RuleDoc {
 const IRPF_130 = "Art. 110.1.a) del Reglamento del IRPF (pago fraccionado en estimación directa)";
 const INSTR_130 = "Instrucciones de cumplimentación del modelo 130";
 const INSTR_303 = "Instrucciones de cumplimentación del modelo 303";
+const LIVA_DEVENGO = "Art. 75 (devengo) y arts. 90 y 91 (tipos impositivos)";
+const LIVA_DECLARACION = "Art. 164 (declaración-liquidación del IVA)";
+const COTIZACION = "Tipos de cotización del ejercicio: ley de presupuestos y orden anual de cotización de la Seguridad Social";
 
 export const RULE_DOCS: Record<string, RuleDoc> = {
   /* ---------------- Modelo 130 ---------------- */
@@ -84,13 +87,13 @@ export const RULE_DOCS: Record<string, RuleDoc> = {
   "M303.DEVENGADO.*": {
     what: "El IVA que has repercutido a tus clientes con este tipo: no es tuyo, lo ingresas a Hacienda.",
     formula: "Suma de las cuotas de IVA de tus facturas emitidas del trimestre con este tipo (la cuota que figura en cada factura).",
-    sources: [["LIVA", "Arts. 90 y 91 (tipos impositivos)"], ["AEAT_303", INSTR_303]],
+    sources: [["LIVA", LIVA_DEVENGO], ["AEAT_303", INSTR_303]],
   },
   "M303.C27": {
     what: "Todo el IVA que has repercutido en el trimestre.",
     formula: "Suma de las cuotas devengadas de todos los tipos.",
     inputs: ["M303.DEVENGADO.*"],
-    sources: [["LIVA", "Arts. 90 y 91 (tipos impositivos)"], ["AEAT_303", INSTR_303]],
+    sources: [["LIVA", LIVA_DEVENGO], ["AEAT_303", INSTR_303]],
   },
   "M303.DEDUCIBLE.*": {
     what: "El IVA que has pagado en tus gastos con este tipo y que puedes descontar.",
@@ -112,7 +115,7 @@ export const RULE_DOCS: Record<string, RuleDoc> = {
     what: "La diferencia entre el IVA que cobraste y el que puedes descontar.",
     formula: "Casilla 27 − casilla 45.",
     inputs: ["M303.C27", "M303.C45"],
-    sources: [["LIVA", "Art. 99 (liquidación y compensación)"], ["AEAT_303", INSTR_303]],
+    sources: [["LIVA", LIVA_DECLARACION], ["AEAT_303", INSTR_303]],
   },
   "M303.C78": {
     what: "Saldos a favor de trimestres anteriores que se aplican ahora.",
@@ -124,7 +127,7 @@ export const RULE_DOCS: Record<string, RuleDoc> = {
     what: "Lo que pagas (positivo) o dejas a compensar (negativo) con el 303 de este trimestre.",
     formula: "Casilla 46 − cuotas compensadas (casilla 78).",
     inputs: ["M303.C46", "M303.C78"],
-    sources: [["LIVA", "Arts. 99 y 115 (liquidación, compensación y devolución)"], ["AEAT_303", INSTR_303]],
+    sources: [["LIVA", LIVA_DECLARACION + "; arts. 99 y 115 (compensación y devolución)"], ["AEAT_303", INSTR_303]],
   },
 
   /* ---------------- Reserva fiscal ---------------- */
@@ -160,7 +163,7 @@ export const RULE_DOCS: Record<string, RuleDoc> = {
   "RES.IVA": {
     what: "El IVA que has cobrado y todavía no has ingresado, una vez descontado el IVA de tus gastos.",
     formula: "IVA repercutido pendiente − IVA soportado deducible pendiente; nunca menos de cero.",
-    sources: [["LIVA", "Arts. 90 a 99 (devengo, deducciones y liquidación)"]],
+    sources: [["LIVA", "Arts. 75, 90 y 91 (devengo y tipos), 92 a 114 (deducciones) y 164 (declaración-liquidación)"]],
   },
   "RES.TOTAL": {
     what: "Lo que no es tuyo y deberías tener apartado hoy.",
@@ -203,7 +206,7 @@ export const RULE_DOCS: Record<string, RuleDoc> = {
     what: "Lo que pagas cada mes a la Seguridad Social.",
     formula: "Base de cotización × tipo total de cotización del ejercicio.",
     inputs: ["RETA.BASE"],
-    sources: [["LGSS", "Art. 308 (tipo de cotización)"], ["SS_AUTONOMOS"]],
+    sources: [["LGSS", "Art. 308 (base de cotización por rendimientos reales)"], ["SS_AUTONOMOS", COTIZACION]],
   },
   "RETA.TARIFA_PLANA": {
     what: "La cuota reducida de los primeros meses.",
@@ -225,7 +228,7 @@ export const RULE_DOCS: Record<string, RuleDoc> = {
   "SPLIT.IVA_INGRESADO": {
     what: "El IVA de trimestres cuyo plazo ya pasó: se supone que lo ingresaste y ya no está en tu cuenta.",
     formula: "Suma de los resultados a ingresar de los 303 de trimestres vencidos.",
-    sources: [["LIVA", "Art. 99"], ["AEAT_303"]],
+    sources: [["LIVA", LIVA_DECLARACION], ["AEAT_303"]],
   },
   "SPLIT.130_INGRESADO": {
     what: "Los pagos del 130 de trimestres cuyo plazo ya pasó: se supone que los ingresaste.",
@@ -241,7 +244,7 @@ export const RULE_DOCS: Record<string, RuleDoc> = {
   "SPLIT.IVA": {
     what: "El IVA pendiente de ingresar: lo cobraste a tus clientes, pero no es tuyo.",
     formula: "IVA repercutido pendiente − IVA soportado deducible pendiente (trimestre en curso y, si aún no venció, el anterior).",
-    sources: [["LIVA", "Arts. 90 a 99"], ["AEAT_303"]],
+    sources: [["LIVA", "Arts. 75, 90 y 91 (devengo y tipos), 92 a 114 (deducciones) y 164 (declaración-liquidación)"], ["AEAT_303"]],
   },
   "SPLIT.IRPF_130": {
     what: "El adelanto de IRPF que ingresas en el próximo 130.",
@@ -270,7 +273,7 @@ export const RULE_DOCS: Record<string, RuleDoc> = {
     what: "Lo tuyo después de reservar la próxima cuota de autónomos.",
     formula: "Lo que es tuyo − cuota mensual de autónomos de la base elegida.",
     inputs: ["SPLIT.TUYO"],
-    sources: [["LGSS", "Art. 308"], ["SS_AUTONOMOS"]],
+    sources: [["LGSS", "Art. 308"], ["SS_AUTONOMOS", COTIZACION]],
   },
 
   /* ---------------- Regularización de la cuota de autónomos ---------------- */
@@ -300,7 +303,7 @@ export const RULE_DOCS: Record<string, RuleDoc> = {
     what: "Lo que se te reclamaría o devolvería al regularizar el año, con tus datos de hoy.",
     formula: "Diferencia de base × tipo total de cotización × 12 meses.",
     inputs: ["REG.DIFERENCIA_BASE"],
-    sources: [["LGSS", "Art. 308 (regularización con los rendimientos comunicados por la AEAT)"], ["RDL_13_2022"]],
+    sources: [["LGSS", "Art. 308 (regularización con los rendimientos comunicados por la AEAT)"], ["RDL_13_2022"], ["SS_AUTONOMOS", COTIZACION]],
   },
 };
 

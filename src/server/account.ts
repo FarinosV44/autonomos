@@ -46,6 +46,19 @@ export interface ProfileRow {
   onboarding_step: string;
   /** Base de cotización mensual elegida en el RETA (€/mes); null si no se ha indicado. */
   reta_base_monthly?: number | null;
+  /** Inicio de la actividad (aaaa-mm-dd): el rendimiento anual se proyecta solo desde esa fecha. */
+  activity_start_date?: string | null;
+  /** Fin de la tarifa plana (aaaa-mm-dd): mientras dure, la cuota no se regulariza. */
+  flat_rate_until?: string | null;
+}
+
+/**
+ * Meses de actividad en el ejercicio hasta hoy: desde enero, o desde el mes de inicio de la actividad si empezó
+ * este año (mes de inicio incluido). Un inicio futuro o de otro año no cambia nada. Entre 1 y 12.
+ */
+export function activityMonths(monthsFromJanuary: number, year: number, startDate: string | null | undefined): number {
+  if (!startDate || !/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(startDate) || Number(startDate.slice(0, 4)) !== year) return monthsFromJanuary;
+  return Math.min(12, Math.max(1, monthsFromJanuary - Number(startDate.slice(5, 7)) + 1));
 }
 
 /** Plazo del calendario con la cifra estimada de su modelo cuando el panel puede calcularla. */
@@ -283,7 +296,9 @@ export function summarize(profile: ProfileRow, invoices: InvoiceRow[], year: Fis
     return Math.sign(n) * MAX_ENGINE_EUR;
   };
   const retaBase = profile.reta_base_monthly != null && Number.isFinite(Number(profile.reta_base_monthly)) ? Number(profile.reta_base_monthly) : null;
-  const socialSecurityMonthlyFee = retaBase !== null ? retaMonthlyFee(year, retaBase) : 0;
+  
+  const onFlatRate = Boolean(profile.flat_rate_until) && (profile.flat_rate_until as string) >= todayIso;
+  const socialSecurityMonthlyFee = onFlatRate ? retaMonthlyFee(year, 0, true) : retaBase !== null ? retaMonthlyFee(year, retaBase) : 0;
   const moneySplit = calculateMoneySplit({
     fiscalYear: year,
     collectedToDate: clampSigned(eur(ledger.issued.year.totalCents)),
@@ -297,9 +312,12 @@ export function summarize(profile: ProfileRow, invoices: InvoiceRow[], year: Fis
   });
 
   // Aviso de regularización de la cuota de autónomos: solo con la base elegida y para autónomos.
+  // Con la tarifa plana vigente no se regulariza (art. 38 ter.5 y 6 de la Ley 20/2007): no se calcula y se dice por qué.
+  const retaApplies = retaBase !== null && profile.entity_type === "autonomo" && retaBase >= 300 && retaBase <= 10_000;
+  const retaRegularizationSkipped: "tarifa_plana" | null = retaApplies && onFlatRate ? "tarifa_plana" : null;
   const retaRegularization =
-    retaBase !== null && profile.entity_type === "autonomo" && retaBase >= 300 && retaBase <= 10_000
-      ? calculateRetaRegularization({ fiscalYear: year, chosenMonthlyBase: retaBase, incomeToDate: nn(incomeYtd), expensesToDate: nn(expensesYtd), monthsElapsed })
+    retaApplies && !onFlatRate
+      ? calculateRetaRegularization({ fiscalYear: year, chosenMonthlyBase: retaBase!, incomeToDate: nn(incomeYtd), expensesToDate: nn(expensesYtd), monthsElapsed: activityMonths(monthsElapsed, year, profile.activity_start_date) })
       : null;
 
   if (cappedEngine) warnings.push("Hay importes superiores a 100 millones de euros: los cálculos se han acotado a ese máximo y no son fiables; revisa tus facturas.");
@@ -324,6 +342,8 @@ export function summarize(profile: ProfileRow, invoices: InvoiceRow[], year: Fis
     moneySplit,
     /** Cuota de autónomos frente a los rendimientos proyectados; null si no se ha indicado la base. */
     retaRegularization,
+    /** Motivo por el que no se calcula la regularización teniendo la base elegida. */
+    retaRegularizationSkipped,
     /** Cuota mensual de la base elegida (0 si no se ha indicado). */
     socialSecurityMonthlyFee,
     /** 303 y 130 de cada trimestre ya empezado (informes). */

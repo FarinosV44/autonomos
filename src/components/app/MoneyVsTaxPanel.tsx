@@ -36,6 +36,7 @@ export function MoneyVsTaxPanel({
   split,
   upcoming,
   regularization,
+  regularizationSkipped = null,
   retaBaseMissing,
   socialSecurityMonthlyFee,
   empty,
@@ -43,6 +44,8 @@ export function MoneyVsTaxPanel({
   split: Split;
   upcoming: readonly UpcomingDeadline[];
   regularization: Regularization | null;
+  /** Motivo por el que no se calcula la regularización aunque haya base elegida. */
+  regularizationSkipped?: "tarifa_plana" | null;
   retaBaseMissing: boolean;
   socialSecurityMonthlyFee: number;
   empty: boolean;
@@ -127,6 +130,11 @@ export function MoneyVsTaxPanel({
       </p>
 
       {regularization && <RetaNotice reg={regularization} />}
+      {regularizationSkipped === "tarifa_plana" && (
+        <p className="mt-6 rounded-md border border-linea bg-papel p-3 text-tinta-2" data-testid="reta-flat-rate">
+          Estás en tarifa plana: durante esos meses la cuota no se regulariza con tus rendimientos, así que no calculamos ninguna diferencia. Volveremos a avisarte cuando termine.
+        </p>
+      )}
       {retaBaseMissing && (
         <p className="mt-6 rounded-md border border-linea bg-papel p-3 text-tinta-2">
           Indica en <Link href="/app/ajustes/" className="underline underline-offset-2">Ajustes</Link> la base de cotización que has elegido en el RETA y te avisaremos si tus rendimientos apuntan a una regularización de la cuota.

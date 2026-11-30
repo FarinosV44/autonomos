@@ -3,6 +3,7 @@ import { rateLimitHeaders } from "@cuadra/shared";
 import { buildReport, parseReportQuery, reportCsv } from "@/lib/report";
 import { createSessionClient } from "@/lib/supabase/server";
 import { loadAccount, resolveFiscalYear, summarize } from "@/server/account";
+import { featureAccess } from "@/server/billing/features";
 import { limiters } from "@/server/http";
 
 export const runtime = "nodejs";
@@ -22,6 +23,7 @@ export async function GET(req: Request) {
   if (!supabase) return fail(401, "Inicia sesión para descargar tus informes");
   const { data } = await supabase.auth.getUser();
   if (!data.user) return fail(401, "Inicia sesión para descargar tus informes");
+  if (!(await featureAccess(supabase, data.user.id, "informes")).allowed) return fail(403, "Los informes no están incluidos en tu plan");
   const rate = limiters.api.check(`informes:${data.user.id}`);
   if (!rate.ok) return fail(429, "Demasiadas descargas seguidas; espera un minuto", rateLimitHeaders(rate));
 
@@ -34,7 +36,7 @@ export async function GET(req: Request) {
     const { profile, invoices, warnings } = await loadAccount(supabase, data.user.id);
     // Un resumen calculado con facturas truncadas no se entrega como si estuviera completo.
     if (warnings.length > 0 || !profile) return fail(422, "No se ha podido cargar el conjunto completo de facturas; contacta con soporte");
-    body = reportCsv(query.year, buildReport(summarize(profile, invoices, query.year as FiscalYear)), ENGINE_VERSION);
+    body = reportCsv(query.year, buildReport(summarize(profile, invoices, query.year as FiscalYear)), ENGINE_VERSION, query.quarter);
   } catch {
     return fail(500, "No se ha podido generar el informe");
   }

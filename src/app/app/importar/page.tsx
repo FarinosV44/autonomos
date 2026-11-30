@@ -1,10 +1,17 @@
 import type { Metadata } from "next";
 import { ImportWizard } from "@/components/app/ImportWizard";
+import { UpgradeNotice } from "@/components/app/UpgradeNotice";
 import { IMPORT_LIMITS } from "@/lib/import";
+import { createSessionClient } from "@/lib/supabase/server";
+import { FEATURE_NAME, featureAccess } from "@/server/billing/features";
 
 export const metadata: Metadata = { title: "Importar facturas", robots: { index: false, follow: false } };
 
-export default function Page() {
+export default async function Page() {
+  const supabase = (await createSessionClient())!;
+  const { data } = await supabase.auth.getUser();
+  const access = await featureAccess(supabase, data.user!.id, "importador");
+  if (!access.allowed) return (<div><h1 className="text-3xl font-[750]">Importar facturas</h1><div className="mt-6 max-w-2xl"><UpgradeNotice name={FEATURE_NAME.importador} plan={access.requiredPlan} /></div></div>);
   return (
     <div>
       <h1 className="text-3xl font-[750]">Importar facturas</h1>

@@ -5,6 +5,7 @@ import { loadAccount, resolveFiscalYear, summarize } from "@/server/account";
 import { AccountWarnings } from "@/components/app/AccountWarnings";
 import { YearNotice } from "@/components/app/YearNotice";
 import { formatDate, formatEur } from "@/lib/format";
+import { featureAccess } from "@/server/billing/features";
 
 const STEPS = ["Simulación", "Borrador", "Revisada", "Autorizada", "Presentada", "Justificante recibido"];
 
@@ -12,6 +13,7 @@ export default async function Page() {
   const supabase = (await createSessionClient())!;
   const { data } = await supabase.auth.getUser();
   const { profile, invoices, warnings: loadWarnings } = await loadAccount(supabase, data.user!.id);
+  const why = (await featureAccess(supabase, data.user!.id, "explicaciones")).allowed;
   const fy = resolveFiscalYear();
   const year = fy.year;
   const s = summarize(profile!, invoices, year);
@@ -44,7 +46,7 @@ export default async function Page() {
               </div>
               <p className="cifra text-3xl font-[750] text-hacienda-fuerte">{formatEur(it.amount)}</p>
             </div>
-            <ResultDetails result={it.calc} explanations={explainResult(it.calc)} />
+            <ResultDetails result={it.calc} explanations={why ? explainResult(it.calc) : undefined} />
           </section>
         ))}
       </div>

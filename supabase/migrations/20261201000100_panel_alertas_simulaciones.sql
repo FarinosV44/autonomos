@@ -43,10 +43,29 @@ revoke all on function app_private.limit_rows_per_owner() from public, anon, aut
 create trigger deadline_alerts_limit before insert on public.deadline_alerts for each row execute function app_private.limit_rows_per_owner('30');
 create trigger simulations_limit before insert on public.simulations for each row execute function app_private.limit_rows_per_owner('100');
 
--- 4. RLS y GRANT explícito. `simulations` ya tiene RLS (simulations_own) y GRANT en la migración core.
+-- 4. Guardar o cambiar alertas: función SECURITY INVOKER (usa los privilegios del cliente, no los eleva).
+--    El upsert que genera PostgREST (ON CONFLICT ... DO UPDATE SET owner_id, model, days_before) exige UPDATE sobre
+--    columnas que el cliente no puede cambiar a propósito; aquí solo se actualiza days_before y el titular sale siempre
+--    de auth.uid(), nunca de un parámetro. Nota: el trigger de tope se ejecuta antes del conflicto, así que con 30 filas
+--    ya guardadas ni siquiera una actualización pasaría; la app solo ofrece ~13 modelos.
+create or replace function public.save_deadline_alerts(p_models text[], p_days smallint[]) returns void
+language sql security invoker set search_path = public, pg_temp as $$
+  insert into public.deadline_alerts (owner_id, model, days_before)
+  select auth.uid(), t.m, t.d from unnest(p_models, p_days) as t(m, d)
+  on conflict (owner_id, model) do update set days_before = excluded.days_before
+$$;
+revoke all on function public.save_deadline_alerts(text[], smallint[]) from public, anon, authenticated;
+grant execute on function public.save_deadline_alerts(text[], smallint[]) to authenticated;
+
+-- 5. RLS y GRANT explícito.
 alter table public.deadline_alerts enable row level security;
 create policy deadline_alerts_own on public.deadline_alerts for all to authenticated using (owner_id = auth.uid()) with check (owner_id = auth.uid());
 grant select, delete on public.deadline_alerts to authenticated;
 grant insert (owner_id, model, days_before) on public.deadline_alerts to authenticated;
 grant update (days_before) on public.deadline_alerts to authenticated;
 grant all on public.deadline_alerts to service_role;
+
+-- 6. Simulaciones guardadas: el cliente solo lee y borra las suyas. El alta la hace la acción de servidor con
+--    service_role tras comprobar la sesión y volver a calcular el resultado con el motor, así que un usuario no puede
+--    escribir directamente un resultado inventado (core concedía insert y update a authenticated).
+revoke insert, update on public.simulations from authenticated;

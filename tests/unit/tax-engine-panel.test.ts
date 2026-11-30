@@ -118,9 +118,34 @@ describe("Regularización de la cuota de autónomos (calculateRetaRegularization
     expect(reg.result.expectedBaseMin).toBe(reta.result.contributionBase);
   });
 
+  it("societario: la base mínima específica (1.000 €) no invierte la horquilla del tramo", () => {
+    // Rendimiento bajo (tramo 1, base máxima 718,94): para un societario la mínima es 1.000 y la horquilla es [1.000, 1.000].
+    const ok = calculateRetaRegularization({ fiscalYear: 2026, chosenMonthlyBase: 1_000, incomeToDate: 12_000, expensesToDate: 3_600, monthsElapsed: 12, corporate: true });
+    expect(ok.result.expectedBaseMin).toBe(1_000);
+    expect(ok.result.expectedBaseMax).toBeGreaterThanOrEqual(ok.result.expectedBaseMin);
+    expect(ok.result.outcome).toBe("sin_diferencia");
+    const below = calculateRetaRegularization({ fiscalYear: 2026, chosenMonthlyBase: 900, incomeToDate: 12_000, expensesToDate: 3_600, monthsElapsed: 12, corporate: true });
+    expect(below.result.outcome).toBe("a_pagar");
+    expect(below.result.monthlyBaseGap).toBe(100);
+  });
+
   it("valida la base elegida", () => {
     expect(() => calculateRetaRegularization({ fiscalYear: 2026, chosenMonthlyBase: 50, incomeToDate: 1, monthsElapsed: 1 })).toThrow();
     expect(() => calculateRetaRegularization({ fiscalYear: 2026, chosenMonthlyBase: 900, incomeToDate: 1, monthsElapsed: 13 })).toThrow();
+  });
+});
+
+describe("Reserva fiscal: safeToSpend (corrección en 0.6.1)", () => {
+  it("es el beneficio menos retenciones, 130 ya adelantados e IRPF por apartar (antes sumaba las retenciones)", () => {
+    const r = calculateTaxReserve({ fiscalYear: 2026, region: "madrid", incomeToDate: 30_000, expensesToDate: 8_000, monthsElapsed: 9, withholdingsToDate: 1_500, modelo130PaidToDate: 200 });
+    // Beneficio 22.000 - retenciones 1.500 - 130 pagado 200 - IRPF pendiente.
+    expect(r.result.safeToSpend).toBeCloseTo(22_000 - 1_500 - 200 - r.result.irpfToReserve, 2);
+    // Sin retenciones ni 130 es el beneficio menos el IRPF pendiente: nunca más que el beneficio.
+    const plain = calculateTaxReserve({ fiscalYear: 2026, region: "madrid", incomeToDate: 30_000, expensesToDate: 8_000, monthsElapsed: 9 });
+    expect(plain.result.safeToSpend).toBeCloseTo(22_000 - plain.result.irpfToReserve, 2);
+    // Lo retenido y lo adelantado ya estaba descontado del IRPF por apartar: lo libre es el mismo, beneficio menos IRPF devengado (antes salía 2 x retenciones de más).
+    expect(r.result.irpfToReserve).toBeLessThan(plain.result.irpfToReserve);
+    expect(r.result.safeToSpend).toBeCloseTo(plain.result.safeToSpend, 2);
   });
 });
 

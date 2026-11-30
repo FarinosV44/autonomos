@@ -6,7 +6,9 @@ import { formatDate, formatEur } from "@/lib/format";
 import { madridIso } from "@/lib/madrid-date";
 import { buildReport, parseReportQuery, type ReportRow } from "@/lib/report";
 import { createSessionClient } from "@/lib/supabase/server";
+import { UpgradeNotice } from "@/components/app/UpgradeNotice";
 import { loadAccount, resolveFiscalYear, summarize } from "@/server/account";
+import { FEATURE_NAME, featureAccess } from "@/server/billing/features";
 
 export const metadata: Metadata = { title: "Informes", robots: { index: false, follow: false } };
 
@@ -21,6 +23,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
 
   const supabase = (await createSessionClient())!;
   const { data } = await supabase.auth.getUser();
+  const access = await featureAccess(supabase, data.user!.id, "informes");
+  if (!access.allowed) return (<div><h1 className="text-3xl font-[750]">Informes</h1><div className="mt-6 max-w-2xl"><UpgradeNotice name={FEATURE_NAME.informes} plan={access.requiredPlan} /></div></div>);
   const { profile, invoices, warnings: loadWarnings } = await loadAccount(supabase, data.user!.id);
   const s = summarize(profile!, invoices, year as FiscalYear);
   const report = buildReport(s);

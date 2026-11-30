@@ -6,7 +6,7 @@ import { z } from "zod";
 import { getTool } from "@/content/tools";
 import { formatDate } from "@/lib/format";
 import { madridIso } from "@/lib/madrid-date";
-import { createSessionClient } from "@/lib/supabase/server";
+import { createServiceClient, createSessionClient } from "@/lib/supabase/server";
 import { limiters } from "@/server/http";
 
 export type SimulationState = { ok: boolean; message: string; needsLogin?: boolean };
@@ -53,7 +53,10 @@ export async function saveSimulation(slug: string, values: unknown, title?: stri
   }
   if (JSON.stringify(result).length > MAX_RESULT_JSON) return { ok: false, message: "El resultado es demasiado grande para guardarlo." };
 
-  const { error } = await supabase.from("simulations").insert({
+  // El alta va con service_role: el cliente de sesión no tiene INSERT sobre simulations, así que nadie escribe un resultado a mano.
+  const admin = createServiceClient();
+  if (!admin) return { ok: false, message: "Guardar simulaciones no está disponible ahora mismo." };
+  const { error } = await admin.from("simulations").insert({
     owner_id: data.user.id,
     tool_id: tool.slug,
     input: JSON.parse(inputJson),
