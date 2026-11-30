@@ -146,6 +146,10 @@ const M347 = P.modelo347;
 const RENTAL_RATE = P.retenciones.rentalRate;
 const RENTAL_MIN = P.retenciones.rentalMinAnnual;
 const CM_REDUCTION = P.retenciones.ceutaMelillaReduction;
+/** La Palma (DA 57.ª LIRPF): entradas en vigor del RDL 13/2025 (2025) y del RDL 23/2026 (2026), de los parámetros del motor. */
+const LP_DATE_2025 = formatDate(getParams(2025).laPalma.entryInForce);
+const LP_DATE_2026 = formatDate(P.laPalma.entryInForce);
+const LP_WINDOW = `4T de 2025; 3T y 4T de 2026`;
 const VAT_ADD = calculateVat({ amount: 1000, rate: 21, mode: "add" }).result;
 const VAT_WRONG = eur(d(VAT_ADD.total).times(100 - IVA.general).div(100));
 const VAT_REFORMA = calculateVat({ amount: 2420, rate: 21, mode: "remove" }).result;
@@ -675,12 +679,15 @@ export const TOOLS: ToolDef[] = [
       { name: "cumulativeWithholdings", label: "Retenciones acumuladas del año", type: "money", default: 0 },
       { name: "previousNegativeResults", label: "Resultados negativos pendientes (casilla 15)", type: "money", default: 0 },
       { name: "previousYearNetIncome", label: "Rendimiento neto del año pasado", type: "money", default: 20000, help: "Si fue de 12.000 € o menos, puedes restar hasta 100 € por trimestre." },
+      { name: "ceutaMelilla", label: "Mi actividad está en Ceuta o Melilla con derecho a la deducción del art. 68.4", type: "boolean", default: false, help: `El 20 % se reduce un ${P.modelo130.ceutaMelillaReduction} % (art. 110.2 del Reglamento del IRPF): se aplica el 8 %.` },
+      { name: "laPalma", label: `Mi actividad está en La Palma con derecho a la deducción (${LP_WINDOW})`, type: "boolean", default: false, help: `Disposición adicional 57.ª de la Ley del IRPF: el 20 % se reduce un ${P.modelo130.ceutaMelillaReduction} % (8 %) en el 4T de 2025 y en el 3T y el 4T de 2026. No se acumula con Ceuta y Melilla.` },
       YEAR_FIELD,
     ],
     highlights: [
       { path: "amountToPay", label: "A ingresar este trimestre", tone: "hacienda", primary: true },
       { path: "boxes.03", label: "Rendimiento neto acumulado (casilla 03)", tone: "neutral" },
-      { path: "boxes.04", label: "20 % del rendimiento (casilla 04)", tone: "neutral" },
+      { path: "boxes.04", label: "Pago sobre el rendimiento (casilla 04)", tone: "neutral" },
+      { path: "rate", label: "Porcentaje aplicado", tone: "neutral", format: "pct" },
       { path: "dueDate", label: "Último día para presentar", tone: "neutral", format: "date" },
     ],
     explanation: [
@@ -690,6 +697,14 @@ export const TOOLS: ToolDef[] = [
           "El 130 no mira solo el trimestre: calcula el 20 % de todo lo ganado desde enero y resta lo que ya adelantaste. Así, si un trimestre va peor, el siguiente pagarás menos o nada.",
           "Si más del 70 % de tus ingresos del año anterior tuvieron retención (típico de profesionales que facturan a empresas), no estás obligado a presentar el 130.",
           "Los gastos del trimestre reducen el beneficio sobre el que se aplica el 20 %: repasa cuáles son los [gastos deducibles de un autónomo](/gastos-deducibles-autonomos/). Si tributas por módulos (estimación objetiva) no presentas el 130 sino el [modelo 131](/modelos/modelo-131/), que se calcula con el rendimiento de los módulos y no con tus facturas; la diferencia entre ambos métodos está en el glosario: [estimación directa simplificada](/glosario/estimacion-directa-simplificada/) y [régimen de módulos](/glosario/regimen-de-modulos/).",
+        ],
+      },
+      {
+        heading: "Ceuta, Melilla y La Palma: el 8 % en lugar del 20 %",
+        body: [
+          `Si tu actividad tiene derecho a la deducción del art. 68.4 de la Ley del IRPF (Ceuta y Melilla), el porcentaje del 130 se reduce un ${P.modelo130.ceutaMelillaReduction} %: el 8 % del rendimiento neto acumulado (art. 110.2 del Reglamento del IRPF). Es la casilla 04 del impreso.`,
+          `La Palma recibe el mismo trato por la disposición adicional 57.ª de la Ley del IRPF, pero solo en los pagos fraccionados cuyo plazo de presentación no había empezado al entrar en vigor el real decreto-ley del año: el Real Decreto-ley 13/2025 (en vigor el ${LP_DATE_2025}) alcanza al 4T de 2025 y el Real Decreto-ley 23/2026 (en vigor el ${LP_DATE_2026}) alcanza al 3T y al 4T de 2026. Los pagos de los trimestres anteriores no se rehacen: en la casilla 05 restas lo que de verdad ingresaste, y si con el 8 % sale un resultado negativo, no hay nada que ingresar.`,
+          "La reducción no se acumula con la de Ceuta y Melilla. Si solo una parte de tus actividades tiene derecho a la deducción, calcula el resto aparte: la calculadora aplica un único porcentaje.",
         ],
       },
     ],
@@ -702,9 +717,11 @@ export const TOOLS: ToolDef[] = [
     methodology: [
       "Art. 99.6 LIRPF y arts. 109-112 RIRPF. Minoración del art. 110.3.c): 100, 75, 50 o 25 € por trimestre según el rendimiento del año anterior (hasta 9.000, 10.000, 11.000 o 12.000 €).",
       "Por prudencia no se incluye la provisión de gastos de difícil justificación en los pagos fraccionados; se aplica en la renta anual.",
+      `Art. 110.1.a) y 110.2 del Reglamento del IRPF (Real Decreto 439/2007): el 20 % del rendimiento neto acumulado, reducido un ${P.modelo130.ceutaMelillaReduction} % en las actividades con derecho a la deducción del art. 68.4 de la Ley del IRPF. Disposición adicional 57.ª de la Ley del IRPF (Real Decreto-ley 13/2025 y Real Decreto-ley 23/2026, texto del BOE consultado el 30/11/2026): las referencias a Ceuta y Melilla del art. 68.4 y del art. 101 de la Ley y de su desarrollo reglamentario se entienden hechas también a La Palma, y para los pagos fraccionados solo cuentan los que no habían empezado a presentarse al entrar en vigor el real decreto-ley (4T de 2025; 3T y 4T de 2026). Las instrucciones del modelo 130 de la AEAT coinciden.`,
     ],
     faq: [
       { q: "¿Qué pasa si el resultado es negativo?", a: "Se presenta con resultado cero y el importe negativo puede restarse en los trimestres siguientes del mismo año (casilla 15)." },
+      { q: "¿Pago menos en el 130 si vivo en La Palma, Ceuta o Melilla?", a: `Sí, si tu actividad tiene derecho a la deducción del art. 68.4 de la Ley del IRPF: el 130 se calcula con el 8 % del rendimiento neto acumulado en lugar del 20 %. En La Palma la reducción se aplica en el 4T de 2025 y en el 3T y el 4T de 2026 (disposición adicional 57.ª de la Ley del IRPF); en los trimestres anteriores se paga con el 20 %.` },
       { q: "¿Cambia el 130 en 2027?", a: "El RDL 43/2026 prevé reducir el porcentaje al 19 % para quienes facturaron menos de 250.000 € y crear un método opcional de tipo medio. Está pendiente de convalidación: lo aplicaremos cuando sea definitivo." },
     ],
     related: ["modelo-131", "modelo-303", "calculadora-autonomos", "cuanto-reservar-para-hacienda"],
@@ -888,6 +905,9 @@ export const TOOLS: ToolDef[] = [
       { name: "professionalsPaidGeneral", label: `Facturas de profesionales con retención del ${WH.general} % (base sin IVA)`, type: "money", default: 2000, help: "Suma de las bases imponibles de las facturas del trimestre." },
       { name: "professionalsPaidNewActivity", label: `Facturas con retención del ${WH.reduced} % (base sin IVA)`, type: "money", default: 800, help: "Profesionales en inicio de actividad que te lo han comunicado por escrito y otros supuestos del art. 95.1 del Reglamento: recaudadores municipales, mediadores de seguros con auxiliares externos, delegados comerciales de Loterías y algunos artistas y técnicos." },
       { name: "ceutaMelilla", label: "Las rentas tienen derecho a la deducción de Ceuta y Melilla", type: "boolean", default: false, help: `Deducción del art. 68.4 de la Ley del IRPF: los tipos se reducen un ${CM_REDUCTION} %.` },
+      { name: "laPalma", label: "Los profesionales residen en La Palma con derecho a la deducción", type: "boolean", default: false, help: `Disposición adicional 57.ª de la Ley del IRPF: los tipos de las facturas se reducen un ${CM_REDUCTION} % solo en lo pagado desde el ${LP_DATE_2025} (2025) o desde el ${LP_DATE_2026} (2026). No se acumula con Ceuta y Melilla.` },
+      { name: "generalPaidBeforeLaPalma", label: "La Palma: base del tipo general pagada antes de la entrada en vigor", type: "money", default: 0, help: `Solo en el trimestre que contiene esa fecha (4T de 2025, 3T de 2026): la parte de las facturas del tipo general pagada antes mantiene el tipo normal. En los demás trimestres no se usa.` },
+      { name: "newActivityPaidBeforeLaPalma", label: "La Palma: base del tipo reducido del 7 % pagada antes de la entrada en vigor", type: "money", default: 0, help: "Igual que el campo anterior, para las facturas con retención del 7 %." },
       { name: "previousResult", label: "Resultado de la autoliquidación anterior (solo complementaria)", type: "money", default: 0, help: "Déjalo en 0 salvo que corrijas un 111 ya presentado." },
       YEAR_FIELD,
     ],
@@ -936,6 +956,7 @@ export const TOOLS: ToolDef[] = [
             ["Recaudadores municipales, mediadores de seguros con auxiliares externos y delegados comerciales de Loterías y Apuestas del Estado", `${WH.reduced} % de la base`, "Art. 95.1 del Reglamento del IRPF"],
             ["Actividades de los grupos 851, 852, 853, 861, 862, 864 y 869 del IAE, agrupaciones 01, 02, 03 y 05, y artistas y técnicos de las artes escénicas, audiovisuales y musicales, si en el año anterior rindieron menos de 15.000 € y más del 75 % de sus rendimientos, con comunicación firmada", `${WH.reduced} % de la base`, "Art. 95.1 del Reglamento del IRPF"],
             ["Rentas con derecho a la deducción del art. 68.4 de la Ley del IRPF (Ceuta y Melilla)", `Los tipos anteriores, reducidos un ${CM_REDUCTION} %`, "Art. 95.1 del Reglamento del IRPF"],
+            [`Rentas de profesionales residentes en La Palma, satisfechas desde el ${LP_DATE_2025} (2025) o el ${LP_DATE_2026} (2026)`,`Los tipos anteriores, reducidos un ${CM_REDUCTION} %`, "Disposición adicional 57.ª de la Ley del IRPF"],
             ["Nómina de un trabajador", "Variable (según sueldo y circunstancias personales)", "Arts. 80 y siguientes del Reglamento del IRPF"],
           ],
         },
@@ -977,10 +998,12 @@ export const TOOLS: ToolDef[] = [
       "Arts. 75, 76, 95 y 108 del Reglamento del IRPF (Real Decreto 439/2007) y art. 101 de la Ley del IRPF. Casillas según las instrucciones del modelo 111 de la Agencia Tributaria.",
       "Plazo: los veinte primeros días naturales de abril, julio, octubre y enero, trasladado al siguiente día hábil si cae en sábado, domingo o festivo nacional (calendario fiscal del motor). El resumen anual 190 se presenta en enero.",
       "El motor no calcula la retención de las nóminas: suma el importe que le indicas. Sí aplica los tipos de las facturas de profesionales, que salen de los parámetros del ejercicio, sobre el total de las bases que indicas: la casilla 09 de tu 111 debe coincidir con la suma de lo retenido en cada factura.",
+      `La Palma: disposición adicional 57.ª de la Ley del IRPF, en la redacción del Real Decreto-ley 13/2025 (en vigor el ${LP_DATE_2025}) y del Real Decreto-ley 23/2026 (en vigor el ${LP_DATE_2026}), texto del BOE consultado el 30/11/2026. Las referencias a Ceuta y Melilla del art. 101 de la Ley y de su desarrollo reglamentario (art. 95.1 del Reglamento) se entienden hechas también a La Palma, pero en el ejercicio solo para el tipo de retención de los rendimientos satisfechos desde esa fecha. La calculadora reduce los tipos de las facturas de profesionales con residencia en la isla; en el trimestre que contiene la fecha, aplica el tipo normal a la base que indiques como pagada antes. La retención de las nóminas es la que calcula tu programa de nóminas (art. 82 del Reglamento del IRPF): en La Palma se regulariza en las primeras nóminas satisfechas desde la fecha, o a opción del pagador desde el mes siguiente.`,
     ],
     faq: [
       { q: "¿Cuándo se presenta el modelo 111?", a: "Cada trimestre, durante los veinte primeros días naturales de abril, julio, octubre y enero. Si el día 20 es sábado, domingo o festivo, el plazo pasa al siguiente día hábil. Las grandes empresas lo presentan cada mes." },
       { q: "¿Qué retención tengo que aplicar a un profesional?", a: `El ${WH.general} % sobre la base de la factura, sin IVA. El ${WH.reduced} % si el profesional inicia su actividad (en el año de inicio y en los dos siguientes, si no ejerció actividad profesional el año anterior) y te lo ha comunicado por escrito, y también en otros supuestos del art. 95.1 del Reglamento del IRPF (recaudadores municipales, mediadores de seguros con auxiliares, delegados comerciales de Loterías y ciertas actividades y artistas con rendimientos bajos). En Ceuta y Melilla los tipos se reducen un ${CM_REDUCTION} % cuando hay derecho a la deducción del art. 68.4 de la Ley del IRPF.` },
+      { q: "¿Y si el profesional vive en La Palma?", a: `Si tiene su residencia habitual y efectiva en La Palma y su actividad se realiza allí, tiene derecho a la deducción del art. 68.4 de la Ley del IRPF y la retención se reduce un ${CM_REDUCTION} % (el ${WH.general} % pasa a ${n((WH.general * (100 - CM_REDUCTION)) / 100)} % y el ${WH.reduced} % a ${n((WH.reduced * (100 - CM_REDUCTION)) / 100)} %), pero solo en lo que le pagas desde el ${LP_DATE_2025} en 2025 o desde el ${LP_DATE_2026} en 2026 (disposición adicional 57.ª de la Ley del IRPF). Lo pagado antes mantiene el tipo normal.` },
       { q: "¿Tengo que retener a un autónomo que no es profesional?", a: "No. La retención de las facturas se aplica a rendimientos de actividades profesionales. A un empresario (por ejemplo, un comercio o un transportista) no se le retiene salvo supuestos especiales." },
       { q: "¿Qué hago si me he equivocado en un 111 ya presentado?", a: "Si el resultado correcto es mayor, presentas una autoliquidación complementaria con todos los datos corregidos y el resultado anterior en la casilla 29. Si es menor, se pide la rectificación." },
       { q: "¿Qué pasa si no presento el 111 a tiempo?", a: "Presentarlo fuera de plazo sin requerimiento lleva un recargo del 1 % más un 1 % por cada mes completo de retraso, hasta el 15 %; con requerimiento de Hacienda hay sanción. Además, tu trabajador o profesional puede ver que no se ha ingresado su retención." },
@@ -1023,6 +1046,15 @@ export const TOOLS: ToolDef[] = [
         ],
       },
       { name: "ceutaMelilla", label: "El inmueble está en Ceuta o Melilla", type: "boolean", default: false, help: `Si da derecho a la deducción del art. 68.4 de la Ley del IRPF, el tipo se reduce un ${CM_REDUCTION} %.` },
+      { name: "laPalma", label: "El inmueble y el arrendador están en La Palma, con derecho a la deducción", type: "boolean", default: false, help: `Disposición adicional 57.ª de la Ley del IRPF: el tipo se reduce un ${CM_REDUCTION} % solo en lo pagado desde el ${LP_DATE_2025} (2025) o desde el ${LP_DATE_2026} (2026). No se acumula con Ceuta y Melilla.` },
+      {
+        name: "monthsPaidBeforeLaPalma",
+        label: "La Palma: mensualidades pagadas antes de la entrada en vigor",
+        type: "select",
+        default: 0,
+        options: [0, 1, 2, 3].map((m) => ({ value: m, label: m === 1 ? "1 mes" : `${m} meses` })),
+        help: "Solo en el trimestre que contiene esa fecha (4T de 2025, 3T de 2026): esas mensualidades mantienen el tipo normal. En los demás trimestres no se usa.",
+      },
       { name: "previousResult", label: "Resultado de la autoliquidación anterior (solo complementaria)", type: "money", default: 0, help: "Déjalo en 0 salvo que corrijas un 115 ya presentado." },
       YEAR_FIELD,
     ],
@@ -1097,6 +1129,7 @@ export const TOOLS: ToolDef[] = [
     },
     methodology: [
       `Art. 101.8 de la Ley del IRPF y arts. 75.2.a), 75.3.g), 76 y 100 del Reglamento del IRPF (Real Decreto 439/2007): ${RENTAL_RATE} % sobre todos los conceptos que se satisfagan al arrendador, excluido el IVA. El tipo se reduce un ${CM_REDUCTION} % en los inmuebles con derecho a la deducción del art. 68.4 de la Ley del IRPF (Ceuta y Melilla).`,
+      `La Palma: disposición adicional 57.ª de la Ley del IRPF, en la redacción del Real Decreto-ley 13/2025 (en vigor el ${LP_DATE_2025}) y del Real Decreto-ley 23/2026 (en vigor el ${LP_DATE_2026}), texto del BOE consultado el 30/11/2026. Las referencias a Ceuta y Melilla del art. 101.8 de la Ley y del art. 100 del Reglamento se entienden hechas también a La Palma, pero en el ejercicio solo para el tipo de retención de los alquileres satisfechos desde esa fecha, con arrendador residente en la isla e inmueble situado en ella. En el trimestre que contiene la fecha, las mensualidades que indiques como pagadas antes mantienen el ${RENTAL_RATE} %.`,
       "Plazo (Orden de 20 de noviembre de 2000, que aprueba los modelos 115 y 180): los veinte primeros días naturales de abril, julio, octubre y enero, trasladado al siguiente día hábil si cae en sábado, domingo o festivo nacional (calendario fiscal del motor).",
       "Las casillas 01 a 05 corresponden al impreso oficial del 115; la AEAT no publica en su sede una descripción casilla a casilla, por lo que las hemos contrastado con las guías de uso habitual.",
     ],
@@ -1105,6 +1138,7 @@ export const TOOLS: ToolDef[] = [
       { q: "¿Se retiene sobre la renta con IVA o sin IVA?", a: `Sin IVA. La retención del ${RENTAL_RATE} % se calcula sobre todo lo que pagas al arrendador por el alquiler, salvo el IVA.` },
       { q: "¿Y si el propietario es una empresa?", a: "También se retiene si es una sociedad residente en España, salvo en los supuestos sin retención del art. 75.3.g del Reglamento del IRPF. Pídele que acredite, si es el caso, que su actividad de alquiler está en el epígrafe 861 del IAE." },
       { q: `¿Se presenta el 115 si el alquiler es inferior a ${n(RENTAL_MIN)} € al año?`, a: `No hay obligación de retener cuando lo que pagas a un mismo arrendador no supera ${n(RENTAL_MIN)} € en el año, así que no se presenta.` },
+      { q: "¿Y si el local está en La Palma?", a: `Si el arrendador reside en La Palma, el inmueble está en la isla y tiene derecho a la deducción del art. 68.4 de la Ley del IRPF, la retención se reduce un ${CM_REDUCTION} % (del ${RENTAL_RATE} % al ${n((RENTAL_RATE * (100 - CM_REDUCTION)) / 100)} %), pero solo en los alquileres que pagas desde el ${LP_DATE_2025} en 2025 o desde el ${LP_DATE_2026} en 2026 (disposición adicional 57.ª de la Ley del IRPF). Lo pagado antes mantiene el ${RENTAL_RATE} %.` },
       { q: "¿Qué es el modelo 180?", a: "Es el resumen anual de las retenciones del modelo 115: se presenta en enero e incluye los datos de cada arrendador e inmueble." },
     ],
     related: ["modelo-111", "modelo-303", "modelo-347", "calculadora-factura"],

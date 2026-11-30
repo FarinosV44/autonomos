@@ -11,6 +11,7 @@ import { FiscalYearSchema, MoneySchema } from "../schemas";
 import { src } from "../sources";
 import type { CalculationResult } from "../types";
 import { quarterDueDate } from "./calendar";
+import { laPalmaPaymentApplies } from "./lapalma";
 
 export const Modelo131InputSchema = z.object({
   fiscalYear: FiscalYearSchema,
@@ -87,7 +88,7 @@ export function calculateModelo131(raw: Modelo131Input): CalculationResult<Model
   const m = p.modelo131;
   const t = new Trace();
   // Ceuta y Melilla (art. 110.2 RIRPF) y La Palma (DA 57.ª LIRPF, solo en los trimestres que fija el parámetro del ejercicio): mismo -60 %, sin acumularse.
-  const laPalmaApplies = i.laPalma && i.quarter >= m.laPalmaFromQuarter;
+  const laPalmaApplies = i.laPalma && laPalmaPaymentApplies(p, i.quarter);
   const reduced = i.ceutaMelilla || laPalmaApplies;
   const keep = reduced ? d(100).minus(m.ceutaMelillaReduction).div(100) : d(1);
   const units = d(i.employeeUnits).toDecimalPlaces(2);
@@ -150,7 +151,7 @@ export function calculateModelo131(raw: Modelo131Input): CalculationResult<Model
   const declarationType: Modelo131DeclarationType = c15.gt(0) ? "ingreso" : c15.lt(0) && i.quarter < 4 && !invalidComplementary ? "a_deducir" : "negativa";
   const warnings: string[] = [];
   if (i.laPalma && !laPalmaApplies) {
-    warnings.push(`La reducción para La Palma (DA 57.ª de la Ley del IRPF) solo se aplica a los pagos fraccionados del ${m.laPalmaFromQuarter}T y posteriores de ${i.fiscalYear}: en este trimestre no se ha aplicado.`);
+    warnings.push(`La reducción para La Palma (DA 57.ª de la Ley del IRPF) solo se aplica a los pagos fraccionados del ${p.laPalma.fromQuarter}T y posteriores de ${i.fiscalYear}: en este trimestre no se ha aplicado.`);
   }
   if (minoracion.gt(0)) {
     warnings.push(`La minoración de ${esAmount(minoracion)} € es única por pago: si también presentas el modelo 130 del trimestre, la casilla 13 del 130 y la 09 del 131 no pueden sumar más que ese importe${usedIn130.gt(0) ? ` (aquí se han descontado ${esAmount(usedIn130)} € ya aplicados en el 130)` : ""}.`);
@@ -189,7 +190,7 @@ export function calculateModelo131(raw: Modelo131Input): CalculationResult<Model
     sources: [
       ...src("AEAT_131", "ORDEN_130_131"),
       { ...src("RIRPF")[0], reference: "Arts. 109 (obligados), 110.1.b) y c), 110.2, 110.3 y 110.4 (importe y deducciones) y 111 (plazos)" },
-      ...(i.laPalma ? [{ ...src("LIRPF")[0], reference: "Disposición adicional 57.ª (La Palma), en la redacción del RDL 23/2026" }] : []),
+      ...(i.laPalma ? [{ ...src("LIRPF")[0], reference: "Disposición adicional 57.ª (La Palma), en la redacción del RDL 13/2025 (ejercicio 2025) y del RDL 23/2026 (ejercicio 2026)" }] : []),
       ...src("AEAT_CALENDARIO"),
     ],
     assumptions: [
@@ -204,7 +205,7 @@ export function calculateModelo131(raw: Modelo131Input): CalculationResult<Model
       "No calcula el rendimiento neto de módulos (signos, índices correctores, amortización, minoraciones por incentivos y reducciones): se introduce ya calculado.",
       "No incluye la casilla 12 (deducción por adquisición de vivienda habitual con financiación ajena, disposición transitoria decimoctava de la Ley del IRPF, solo para viviendas adquiridas antes de 2013): se deja a cero.",
       "En actividades de temporada el rendimiento y el trimestre se calculan según las instrucciones de la AEAT (unidades del año anterior y días de actividad en el trimestre): introduce el importe que corresponda a tu trimestre.",
-      "La reducción para La Palma solo cubre el 4T de 2025 y el 3T y 4T de 2026 (pagos cuyo plazo no había empezado al entrar en vigor el RDL 13/2025 y el RDL 23/2026). Su efecto en el modelo 130 y en las retenciones no está modelado.",
+      "La reducción para La Palma solo cubre el 4T de 2025 y el 3T y 4T de 2026 (pagos cuyo plazo no había empezado al entrar en vigor el RDL 13/2025 y el RDL 23/2026).",
       "No sustituye la presentación: es un borrador de cálculo para revisar antes de presentar.",
     ],
     warnings,

@@ -61,6 +61,19 @@ test.describe("Calculadoras y modelos nuevos", () => {
     await expect(result.locator("dt", { hasText: "Retenciones de profesionales (casilla 09)" }).locator("xpath=following-sibling::dd")).toHaveText("356,00 €");
     await page.getByLabel("Facturas de profesionales con retención del 15 % (base sin IVA)").fill("4000");
     await expect(result.locator("dt", { hasText: "Retenciones de profesionales (casilla 09)" }).locator("xpath=following-sibling::dd")).toHaveText("656,00 €");
+    // La Palma (DA 57.ª LIRPF): sin efecto antes del 10/09/2026 (1T); 4T con 6 % y 2,8 %; 3T solo lo pagado desde esa fecha.
+    await page.getByLabel("Facturas de profesionales con retención del 15 % (base sin IVA)").fill("2000");
+    const profWithheld = result.locator("dt", { hasText: "Retenciones de profesionales (casilla 09)" }).locator("xpath=following-sibling::dd");
+    await page.getByLabel("Los profesionales residen en La Palma con derecho a la deducción").check();
+    await expect(profWithheld).toHaveText("356,00 €");
+    await expect(result).toContainText("10/09/2026");
+    await page.getByRole("combobox", { name: "Trimestre", exact: true }).selectOption("4");
+    await expect(profWithheld).toHaveText("142,40 €");
+    await expect(result.locator("p.cifra").first()).toHaveText("502,40 €");
+    await page.getByRole("combobox", { name: "Trimestre", exact: true }).selectOption("3");
+    await page.getByLabel("La Palma: base del tipo general pagada antes de la entrada en vigor").fill("500");
+    await expect(profWithheld).toHaveText("187,40 €");
+    await page.getByLabel("Los profesionales residen en La Palma con derecho a la deducción").uncheck();
     await expect(page.getByTestId("model-deadlines")).toBeVisible();
     await expect(page.getByRole("table", { name: "Casillas principales del modelo 111" })).toBeVisible();
     await expect(page.getByRole("navigation", { name: "Migas de pan" }).getByRole("link", { name: "Modelos" })).toHaveAttribute("href", "/modelos/");
@@ -79,6 +92,40 @@ test.describe("Calculadoras y modelos nuevos", () => {
     await page.getByLabel("Renta mensual sin IVA").fill("1000");
     await page.getByLabel("El inmueble está en Ceuta o Melilla").check();
     await expect(result.locator("dt", { hasText: "Tipo de retención" }).locator("xpath=following-sibling::dd")).toHaveText("7,6 %");
+    await page.getByLabel("El inmueble está en Ceuta o Melilla").uncheck();
+    // La Palma (DA 57.ª LIRPF): 1T de 2026 sin efecto; 4T al 7,6 %; 3T con dos mensualidades pagadas antes del 10/09/2026.
+    await page.getByLabel("Renta mensual sin IVA").fill("800");
+    await page.getByLabel("El inmueble y el arrendador están en La Palma, con derecho a la deducción").check();
+    await expect(result.locator("p.cifra").first()).toHaveText("456,00 €");
+    await expect(result).toContainText("10/09/2026");
+    await page.getByRole("combobox", { name: "Trimestre", exact: true }).selectOption("4");
+    await expect(result.locator("p.cifra").first()).toHaveText("182,40 €");
+    await expect(result.locator("dt", { hasText: "Tipo de retención" }).locator("xpath=following-sibling::dd")).toHaveText("7,6 %");
+    await page.getByRole("combobox", { name: "Trimestre", exact: true }).selectOption("3");
+    await page.getByLabel("La Palma: mensualidades pagadas antes de la entrada en vigor").selectOption("2");
+    await expect(result.locator("p.cifra").first()).toHaveText("364,80 €");
+    await expect(page.getByTestId("model-deadlines")).toBeVisible();
+  });
+
+  test("modelo 130: 8 % en Ceuta, Melilla y La Palma (3T y 4T de 2026)", async ({ page }) => {
+    await page.goto("/modelos/modelo-130/");
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("modelo 130");
+    const result = page.locator("#resultado");
+    const rate = result.locator("dt", { hasText: "Porcentaje aplicado" }).locator("xpath=following-sibling::dd");
+    // 18.000 − 5.000 = 13.000 €; 2T: 20 % = 2.600 € − 1.200 € ya pagados = 1.400 €.
+    await expect(result.locator("p.cifra").first()).toHaveText("1400,00 €");
+    await expect(rate).toHaveText("20 %");
+    await page.getByLabel("Mi actividad está en La Palma con derecho a la deducción").check();
+    await expect(result.locator("p.cifra").first()).toHaveText("1400,00 €");
+    await expect(result).toContainText("La Palma");
+    await page.getByRole("combobox", { name: "Trimestre", exact: true }).selectOption("3");
+    await page.getByLabel("Pagado en 130 de trimestres anteriores").fill("400");
+    await expect(rate).toHaveText("8 %");
+    await expect(result.locator("p.cifra").first()).toHaveText("640,00 €");
+    await page.getByLabel("Mi actividad está en La Palma con derecho a la deducción").uncheck();
+    await expect(result.locator("p.cifra").first()).toHaveText("2200,00 €");
+    await page.getByLabel("Mi actividad está en Ceuta o Melilla con derecho a la deducción del art. 68.4").check();
+    await expect(rate).toHaveText("8 %");
     await expect(page.getByTestId("model-deadlines")).toBeVisible();
   });
 
@@ -274,7 +321,7 @@ test.describe("Descubrimiento por IA", () => {
     const m131 = await (await request.post("/api/v1/tools/modelo-131", { data: { quarter: 2, netIncome: 18000, employeeUnits: 0.5, previousYearNetIncome: 8000 } })).json();
     expect(m131.result.amountToPay).toBe(440);
     expect(m131.result.rate).toBe(3);
-    expect(m131.engineVersion).toBe("0.5.0");
+    expect(m131.engineVersion).toBe("0.5.1");
     expect(m131.sources.map((s: { id: string }) => s.id)).toEqual(expect.arrayContaining(["AEAT_131", "RIRPF"]));
     // Un resultado negativo en el 4T se presenta como negativa.
     const neg = await (await request.post("/api/v1/tools/modelo-131", { data: { quarter: 4, netIncome: 3000, employeeUnits: 0, previousYearNetIncome: 5000 } })).json();
@@ -291,6 +338,33 @@ test.describe("Descubrimiento por IA", () => {
     for (const p of ["/modelos/modelo-131/", "/modelos/modelo-036/"]) expect(llms).toContain(p);
     const card = await (await request.get("/.well-known/mcp/server-card.json")).json();
     expect(card.tools.map((t: { name: string }) => t.name)).toContain("calculate_model_131");
+  });
+
+  test("La Palma en 130, 111 y 115 por REST y MCP (DA 57.ª LIRPF)", async ({ request }) => {
+    const cases = [
+      { rest: "modelo-130", mcp: "calculate_model_130", args: { quarter: 3, cumulativeIncome: 18000, cumulativeExpenses: 5000, previousYearNetIncome: 15000, laPalma: true }, check: (r: { amountToPay: number; rate: number }) => [r.amountToPay, r.rate], expected: [1040, 8] },
+      { rest: "modelo-111", mcp: "calculate_model_111", args: { quarter: 4, professionalsCount: 1, professionalsPaidGeneral: 2000, laPalma: true }, check: (r: { boxes: Record<string, number> }) => [r.boxes["09"]], expected: [120] },
+      { rest: "modelo-115", mcp: "calculate_model_115", args: { quarter: 4, monthlyRent: 800, laPalma: true }, check: (r: { amountToPay: number }) => [r.amountToPay], expected: [182.4] },
+    ];
+    for (const c of cases) {
+      const rest = await (await request.post(`/api/v1/tools/${c.rest}`, { data: c.args })).json();
+      expect(rest.engineVersion).toBe("0.5.1");
+      expect(c.check(rest.result), c.rest).toEqual(c.expected);
+      expect(rest.sources.some((s: { id: string; reference?: string }) => s.id === "LIRPF" && (s.reference ?? "").includes("57")), c.rest).toBe(true);
+      const mcp = await (
+        await request.post("/api/mcp", {
+          headers: { "content-type": "application/json", accept: "application/json, text/event-stream", "mcp-protocol-version": "2025-11-25" },
+          data: { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: c.mcp, arguments: c.args } },
+        })
+      ).json();
+      expect(mcp.result.structuredContent.calculationId, c.rest).toBe(rest.calculationId);
+    }
+    // Fuera de la ventana no se aplica y avisa; con datos incoherentes responde 400.
+    const early = await (await request.post("/api/v1/tools/modelo-130", { data: { quarter: 1, cumulativeIncome: 18000, cumulativeExpenses: 5000, laPalma: true } })).json();
+    expect(early.result.rate).toBe(20);
+    expect(early.warnings.join(" ")).toContain("La Palma");
+    expect((await request.post("/api/v1/tools/modelo-111", { data: { quarter: 3, laPalma: true, professionalsPaidGeneral: 100, generalPaidBeforeLaPalma: 200 } })).status()).toBe(400);
+    expect((await request.post("/api/v1/tools/modelo-115", { data: { quarter: 3, monthlyRent: 800, laPalma: true, monthsInQuarter: 1, monthsPaidBeforeLaPalma: 2 } })).status()).toBe(400);
   });
 
   test("111 y tarifa plana rechazan datos no válidos con un 400", async ({ request }) => {
