@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { needsPlainAnchor } from "@/components/ui/Anchor";
 import { STATIC_PAGES } from "@/content/catalog";
 import { SITUATIONS, missingTools } from "@/content/situations";
 import { getTool, toolPath } from "@/content/tools";
+import { isStrictCspPath } from "@/lib/security/csp";
 import { composeContactMessage, validateContact, validateEmail, validateNewPassword } from "@/lib/form-validation";
 
 describe("situaciones de la home", () => {
@@ -37,12 +37,12 @@ describe("metadatos de la home", () => {
   });
 });
 
-describe("enlaces <a> simples para la CSP estricta", () => {
-  it("acceso, registro, precios y app van sin next/link", () => {
-    for (const p of ["/acceso/", "/registro/", "/precios/", "/app/", "/app/facturas/", "/registro"]) expect(needsPlainAnchor(p), p).toBe(true);
+describe("enlaces a rutas con CSP estricta", () => {
+  it("acceso, registro, precios y app son estrictas (SiteLink usa <a> simple)", () => {
+    for (const p of ["/acceso/", "/registro/", "/precios/", "/app/", "/app/facturas/"]) expect(isStrictCspPath(p), p).toBe(true);
   });
   it("el resto de rutas puede usar next/link", () => {
-    for (const p of ["/", "/herramientas/", "/modelos/modelo-303/", "/applications/"]) expect(needsPlainAnchor(p), p).toBe(false);
+    for (const p of ["/", "/herramientas/", "/modelos/modelo-303/", "/applications/"]) expect(isStrictCspPath(p), p).toBe(false);
   });
 });
 

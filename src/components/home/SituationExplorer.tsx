@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useState } from "react";
-import { Anchor } from "@/components/ui/Anchor";
+import { SiteLink } from "@/components/layout/SiteLink";
 import { Icon } from "@/components/ui/Icon";
 import { SITUATIONS } from "@/content/situations";
 import { getTool, toolPath } from "@/content/tools";
@@ -68,9 +68,9 @@ export function SituationExplorer() {
                         <span className="block font-semibold">
                           {t.model && <span className="sr-only">Modelo {t.model}: </span>}
                           {t.href ? (
-                            <Anchor href={t.href} className="underline-offset-4 hover:text-cuadra hover:underline">
+                            <SiteLink href={t.href} className="underline-offset-4 hover:text-cuadra hover:underline">
                               {t.title}
-                            </Anchor>
+                            </SiteLink>
                           ) : (
                             t.title
                           )}
@@ -89,18 +89,18 @@ export function SituationExplorer() {
                     if (!t) return null;
                     return (
                       <li key={slug}>
-                        <Anchor href={toolPath(slug)} className="group flex items-center justify-between gap-3 rounded-lg border border-linea bg-papel px-4 py-3 font-semibold transition-colors hover:border-cuadra hover:bg-cuadra-claro">
+                        <SiteLink href={toolPath(slug)} className="group flex items-center justify-between gap-3 rounded-lg border border-linea bg-papel px-4 py-3 font-semibold transition-colors hover:border-cuadra hover:bg-cuadra-claro">
                           {t.title}
                           <Icon name="arrowRight" className="size-4 shrink-0 text-cuadra transition-transform group-hover:translate-x-0.5" />
-                        </Anchor>
+                        </SiteLink>
                       </li>
                     );
                   })}
                 </ul>
                 <p className="mt-4 text-sm text-tinta-2">Orientación general: lo que presentas depende de tu actividad y de tu régimen. Gratis y sin registro.</p>
-                <a href="/registro/" className="btn btn-primario mt-4 self-start">
+                <SiteLink href="/registro/" className="btn btn-primario mt-4 self-start">
                   Crear mi cuenta gratis
-                </a>
+                </SiteLink>
               </div>
             </div>
           </section>

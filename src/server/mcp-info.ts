@@ -36,7 +36,7 @@ export function mcpServerCard() {
     title: MCP_SERVER_INFO.title,
     version: MCP_SERVER_INFO.version,
     description:
-      "Cálculos fiscales españoles deterministas para autónomos, profesionales y microempresas: IRPF, cuota de autónomos, IVA, factura con retención, modelos 130, 303, 390 y 347, calendario fiscal y normativa con fuentes oficiales. Solo lectura, sin cuenta y sin datos personales.",
+      "Cálculos fiscales españoles deterministas para autónomos, profesionales y microempresas: IRPF, cuota de autónomos, IVA, factura con retención, modelos 111, 115, 130, 303, 390 y 347, comprobador de la tarifa plana, calendario fiscal y normativa con fuentes oficiales. Solo lectura, sin cuenta y sin datos personales.",
     serverInfo: MCP_SERVER_INFO,
     protocolVersion: MCP_PROTOCOL_VERSION,
     endpoint,

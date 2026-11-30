@@ -12,7 +12,7 @@ export function upcomingDeadlines(model: string, today = madridIso(), count = 4)
   const year = Number(today.slice(0, 4));
   return [year, year + 1]
     .filter((y) => y >= CALENDAR_YEARS.min && y <= CALENDAR_YEARS.max)
-    .flatMap((y) => buildCalendar({ year: y, vat: true, operations3005: true, irpfRegime: "directa" }).deadlines)
+    .flatMap((y) => buildCalendar({ year: y, vat: true, operations3005: true, employees: true, rentsPremises: true, irpfRegime: model === "131" ? "modulos" : "directa" }).deadlines)
     .filter((d) => d.model === model && d.date >= today)
     .slice(0, count);
 }

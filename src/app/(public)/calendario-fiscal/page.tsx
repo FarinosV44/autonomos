@@ -1,10 +1,12 @@
 import { CALENDAR_VERSION, SOURCES } from "@cuadra/tax-engine";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Breadcrumbs } from "@/components/content/Sections";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { breadcrumbLd, datasetLd } from "@/components/seo/structured-data";
 import { TaxCalendar } from "@/components/tools/TaxCalendar";
 import { SITE } from "@/content/site";
+import { MODEL_TOOLS, toolPath } from "@/content/tools";
 
 export const metadata: Metadata = {
   title: "Calendario fiscal 2026 para autónomos: plazos de cada modelo",
@@ -48,6 +50,22 @@ export default function Page() {
       <div className="mt-10">
         <TaxCalendar />
       </div>
+      <section className="prosa mt-16" aria-labelledby="calendario-modelos">
+        <h2 id="calendario-modelos">Prepara cada modelo con su calculadora</h2>
+        <p>
+          Los modelos más habituales tienen su guía con las casillas, quién está obligado y una calculadora para preparar las cifras. Ve a la de tu modelo o consulta el <Link href="/modelos/">listado de modelos de Hacienda</Link>.
+        </p>
+        <ul>
+          {MODEL_TOOLS().map((t) => (
+            <li key={t.slug}>
+              <Link href={toolPath(t.slug)}>{t.title}</Link>
+            </li>
+          ))}
+          <li>
+            <Link href="/modelos/modelo-036/">Modelo 036: alta, modificación y baja censal</Link>
+          </li>
+        </ul>
+      </section>
     </div>
   );
 }

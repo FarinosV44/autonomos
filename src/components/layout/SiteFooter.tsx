@@ -1,6 +1,6 @@
 import { LogoMark } from "@/components/brand/Logo";
-import { Anchor } from "@/components/ui/Anchor";
 import { Icon } from "@/components/ui/Icon";
+import { SiteLink } from "./SiteLink";
 import { SITE } from "@/content/site";
 import { TOOLS, toolPath } from "@/content/tools";
 
@@ -40,6 +40,9 @@ export function SiteFooter() {
             { href: "/modelos/", label: "Modelos de Hacienda" },
             { href: "/alta-autonomo/", label: "Alta de autónomo" },
             { href: "/baja-autonomo/", label: "Baja de autónomo" },
+            { href: "/gastos-deducibles-autonomos/", label: "Gastos deducibles de autónomos" },
+            { href: "/autonomos/impuestos/", label: "Qué impuestos paga un autónomo" },
+            { href: "/glosario/", label: "Glosario fiscal" },
             { href: "/mcp/", label: "Servidor MCP" },
             { href: "/developers/", label: "API para desarrolladores" },
             { href: "/contacto/", label: "Contacto" },
@@ -73,9 +76,9 @@ function FooterCol({ title, links }: { title: string; links: Array<{ href: strin
       <ul className="mt-3 space-y-2 text-sm">
         {links.map((l) => (
           <li key={l.href}>
-            <Anchor className="text-white/75 underline-offset-4 hover:text-white hover:underline" href={l.href}>
+            <SiteLink className="text-white/75 underline-offset-4 hover:text-white hover:underline" href={l.href}>
               {l.label}
-            </Anchor>
+            </SiteLink>
           </li>
         ))}
       </ul>

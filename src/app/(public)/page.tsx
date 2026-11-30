@@ -6,7 +6,7 @@ import { HeroVisual } from "@/components/home/HeroVisual";
 import { InvoiceSplit } from "@/components/home/InvoiceSplit";
 import { SituationExplorer } from "@/components/home/SituationExplorer";
 import { JsonLd } from "@/components/seo/JsonLd";
-import { Anchor } from "@/components/ui/Anchor";
+import { SiteLink } from "@/components/layout/SiteLink";
 import { Icon, type IconName } from "@/components/ui/Icon";
 import { STATIC_PAGES } from "@/content/catalog";
 import { PLANS, PRICING_APPROVED } from "@/content/pricing";
@@ -46,7 +46,7 @@ const TRUST: Array<{ icon: IconName; title: string; text: string }> = [
 
 const UPCOMING = [
   { icon: "sparkle" as IconName, title: "Lectura automática de facturas", text: "Una foto o un reenvío y leemos importes, IVA y retenciones. Te pedimos confirmación cuando algo no cuadre." },
-  { icon: "book" as IconName, title: "Gastos deducibles y libros registro", text: "Clasificación de gastos y libros registro exportables, con tus facturas ya registradas." },
+  { icon: "calendar" as IconName, title: "Avisos de plazos", text: "Recordatorios automáticos de tus modelos antes de cada vencimiento, con fecha e importe estimado." },
   { icon: "sparkle" as IconName, title: "Asistente fiscal con fuentes", text: "Respuestas que citan la norma. Los importes los calcula siempre el motor fiscal, nunca la IA." },
 ];
 
@@ -100,13 +100,13 @@ export default function Home() {
               Calcula cuánto ganas de verdad, cuánto apartar para Hacienda y qué presentar cada trimestre. Una asesoría fiscal seria, con fuentes oficiales y a un precio al alcance de cualquier autónomo: <strong className="font-semibold text-tinta">calculadoras gratis y planes desde {PRICE_FROM} al mes</strong>.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
-              <a href="/registro/" className="btn btn-primario btn-lg">
+              <SiteLink href="/registro/" className="btn btn-primario btn-lg">
                 Empezar gratis
                 <Icon name="arrowRight" className="size-5" />
-              </a>
-              <Anchor href="/herramientas/" className="btn btn-secundario btn-lg">
+              </SiteLink>
+              <SiteLink href="/herramientas/" className="btn btn-secundario btn-lg">
                 Ver calculadoras
-              </Anchor>
+              </SiteLink>
             </div>
             <ul className="mt-6 flex flex-wrap gap-x-5 gap-y-1.5 text-sm text-tinta-2">
               {["Sin tarjeta", "Sin permanencia", "Las calculadoras no piden registro"].map((t) => (
@@ -193,12 +193,12 @@ export default function Home() {
                 </div>
               </dl>
               <div className="mt-6 flex flex-wrap gap-3">
-                <Anchor href={toolPath("calculadora-autonomos")} className="btn btn-primario">
+                <SiteLink href={toolPath("calculadora-autonomos")} className="btn btn-primario">
                   Calcular mi neto
-                </Anchor>
-                <Anchor href="/herramientas/" className="btn btn-secundario">
+                </SiteLink>
+                <SiteLink href="/herramientas/" className="btn btn-secundario">
                   Todas las calculadoras
-                </Anchor>
+                </SiteLink>
               </div>
             </div>
           </article>
@@ -211,7 +211,7 @@ export default function Home() {
               <dl className="mt-5 space-y-4">
                 <div>
                   <dt className="font-semibold">Qué hace</dt>
-                  <dd className="text-tinta-2">Simula las cifras del 303, 130 y 390, comprueba el 347 y te da las fechas de cada plazo, también el 111, 115, 131, 190 y 180, descargables en tu agenda. Las fechas las calcula el motor, nunca están escritas a mano.</dd>
+                  <dd className="text-tinta-2">Simula las cifras del 303, 130, 131, 111, 115 y 390, comprueba el 347, te explica el 036 y te da las fechas de cada plazo, también el 190 y el 180, descargables en tu agenda. Las fechas las calcula el motor, nunca están escritas a mano.</dd>
                 </div>
                 <div>
                   <dt className="font-semibold">Para quién</dt>
@@ -223,23 +223,27 @@ export default function Home() {
                 </div>
               </dl>
               <div className="mt-6 flex flex-wrap gap-3">
-                <Anchor href="/modelos/" className="btn btn-primario">
+                <SiteLink href="/modelos/" className="btn btn-primario">
                   Ver los modelos
-                </Anchor>
-                <Anchor href="/calendario-fiscal/" className="btn btn-secundario">
+                </SiteLink>
+                <SiteLink href="/calendario-fiscal/" className="btn btn-secundario">
                   Mi calendario fiscal
-                </Anchor>
+                </SiteLink>
               </div>
             </div>
-            <ul className="grid gap-3 sm:grid-cols-2 lg:order-1" aria-label="Modelos con simulador">
+            <ul className="grid gap-3 sm:grid-cols-2 lg:order-1" aria-label="Modelos">
               {[
                 { m: "303", t: "IVA", c: "Trimestral", d: "Lo que repercutes menos lo que soportas.", href: toolPath("modelo-303") },
                 { m: "130", t: "Pago fraccionado del IRPF", c: "Trimestral", d: "Un adelanto de tu renta en estimación directa.", href: toolPath("modelo-130") },
+                { m: "111", t: "Retenciones de trabajadores y profesionales", c: "Trimestral", d: "Lo que retienes en nóminas y a profesionales.", href: toolPath("modelo-111") },
+                { m: "115", t: "Retención del alquiler del local", c: "Trimestral", d: "La retención que aplicas al arrendador.", href: toolPath("modelo-115") },
+                { m: "131", t: "IRPF en módulos", c: "Trimestral", d: "El pago fraccionado si tributas por módulos.", href: toolPath("modelo-131") },
                 { m: "390", t: "Resumen anual del IVA", c: "Anual", d: "Los cuatro trimestres, cuadrados.", href: toolPath("modelo-390") },
                 { m: "347", t: "Operaciones con terceros", c: "Anual", d: "Si superas el umbral con algún cliente o proveedor.", href: toolPath("modelo-347") },
+                { m: "036", t: "Declaración censal", c: "Guía", d: "El alta, la modificación y la baja en Hacienda.", href: "/modelos/modelo-036/", cta: "Leer la guía" },
               ].map((x) => (
                 <li key={x.m}>
-                  <Anchor href={x.href} className="tarjeta group flex h-full flex-col p-5 transition-colors hover:border-cuadra">
+                  <SiteLink href={x.href} className="tarjeta group flex h-full flex-col p-5 transition-colors hover:border-cuadra">
                     <span className="flex items-center justify-between">
                       <span className="cifra text-4xl font-[780] tracking-[-0.04em] text-marino">{x.m}</span>
                       <span className="etiqueta-estado">{x.c}</span>
@@ -247,12 +251,43 @@ export default function Home() {
                     <span className="mt-2 font-semibold">{x.t}</span>
                     <span className="mt-1 text-sm text-tinta-2">{x.d}</span>
                     <span className="mt-3 inline-flex items-center gap-1 text-sm font-semibold text-cuadra">
-                      Simular <Icon name="arrowRight" className="size-4 transition-transform group-hover:translate-x-0.5" />
+                      {x.cta ?? "Simular"} <Icon name="arrowRight" className="size-4 transition-transform group-hover:translate-x-0.5" />
                     </span>
-                  </Anchor>
+                  </SiteLink>
                 </li>
               ))}
             </ul>
+          </article>
+
+          {/* 3. Libros registro y gastos deducibles */}
+          <article className="mt-20 grid items-start gap-8 rounded-2xl border border-linea bg-papel p-6 sm:p-10 lg:grid-cols-[1fr_1.1fr] lg:gap-14">
+            <div>
+              <span className="etiqueta-estado">Disponible hoy</span>
+              <h3 className="mt-3 text-2xl font-[740] sm:text-3xl">Libros registro y gastos deducibles</h3>
+              <p className="mt-4 text-tinta-2">Anota tus facturas en tu cuenta y descarga el libro registro de ingresos y el de gastos en CSV. Y si dudas de qué puedes deducirte, tienes la guía de gastos deducibles con la norma en cada caso.</p>
+              <div className="mt-6 flex flex-wrap gap-3">
+                <SiteLink href="/gastos-deducibles-autonomos/" className="btn btn-primario">
+                  Leer la guía de gastos deducibles
+                </SiteLink>
+                <SiteLink href="/registro/" className="btn btn-secundario">
+                  Crear mi cuenta
+                </SiteLink>
+              </div>
+            </div>
+            <dl className="space-y-4">
+              <div>
+                <dt className="font-semibold">Qué hace</dt>
+                <dd className="text-tinta-2">Reúne las facturas emitidas en el libro registro de ingresos y las recibidas en el de gastos, por periodo, listos para exportar.</dd>
+              </div>
+              <div>
+                <dt className="font-semibold">Para quién</dt>
+                <dd className="text-tinta-2">Autónomos en estimación directa que quieren llevar sus libros al día sin hojas de cálculo. La exportación está en el plan Digital ({PRICE_FROM} al mes).</dd>
+              </div>
+              <div>
+                <dt className="font-semibold">Ejemplo</dt>
+                <dd className="text-tinta-2">Al cerrar el trimestre eliges el periodo y descargas los dos libros para revisarlos antes de presentar el 303 y el 130.</dd>
+              </div>
+            </dl>
           </article>
 
           {/* Más calculadoras */}
@@ -261,10 +296,10 @@ export default function Home() {
             <ul className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               {featured.map((t) => (
                 <li key={t.slug}>
-                  <Anchor href={toolPath(t.slug)} className="group flex h-full flex-col rounded-xl border border-linea bg-papel p-5 transition-all hover:-translate-y-0.5 hover:border-cuadra hover:bg-white hover:shadow-[var(--shadow-card)]">
+                  <SiteLink href={toolPath(t.slug)} className="group flex h-full flex-col rounded-xl border border-linea bg-papel p-5 transition-all hover:-translate-y-0.5 hover:border-cuadra hover:bg-white hover:shadow-[var(--shadow-card)]">
                     <span className="font-semibold">{t.title}</span>
                     <span className="mt-2 line-clamp-3 text-sm text-tinta-2">{t.lead}</span>
-                  </Anchor>
+                  </SiteLink>
                 </li>
               ))}
             </ul>
@@ -309,10 +344,10 @@ export default function Home() {
           <ul className="mt-10 grid gap-px overflow-hidden rounded-xl border border-linea bg-linea sm:grid-cols-2 lg:grid-cols-5">
             {QUESTIONS.map((x) => (
               <li key={x.q} className="bg-blanco">
-                <Anchor href={x.href} className="block h-full p-5 transition-colors hover:bg-cuadra-claro">
+                <SiteLink href={x.href} className="block h-full p-5 transition-colors hover:bg-cuadra-claro">
                   <p className="text-lg font-semibold leading-snug">{x.q}</p>
                   <p className="mt-2 text-tinta-2">{x.a}</p>
-                </Anchor>
+                </SiteLink>
               </li>
             ))}
           </ul>
@@ -333,12 +368,12 @@ export default function Home() {
               ["Constitución de la sociedad con un abogado (en preparación)", "/servicios/"],
             ].map(([label, href]) => (
               <li key={href}>
-                <Anchor href={href} className="group inline-flex items-center gap-2.5 font-semibold underline-offset-4 hover:text-cuadra hover:underline">
+                <SiteLink href={href} className="group inline-flex items-center gap-2.5 font-semibold underline-offset-4 hover:text-cuadra hover:underline">
                   <span aria-hidden className="grid size-6 place-items-center rounded-full bg-cuadra-claro text-cuadra">
                     <Icon name="check" className="size-4" />
                   </span>
                   {label}
-                </Anchor>
+                </SiteLink>
               </li>
             ))}
           </ul>
@@ -385,12 +420,12 @@ export default function Home() {
             Conecta nuestro servidor MCP a Claude, ChatGPT o Cursor, o llama a la API REST desde tu propia aplicación. El asistente explica; nuestras calculadoras ponen los números, con las mismas reglas y el mismo resultado que en esta web.
           </p>
           <div className="mt-6 flex flex-wrap gap-3">
-            <Anchor href="/mcp/" className="btn btn-primario">
+            <SiteLink href="/mcp/" className="btn btn-primario">
               Cómo conectarlo
-            </Anchor>
-            <Anchor href="/developers/" className="btn btn-secundario">
+            </SiteLink>
+            <SiteLink href="/developers/" className="btn btn-secundario">
               API para desarrolladores
-            </Anchor>
+            </SiteLink>
           </div>
         </div>
         <figure className="tarjeta p-5 text-[0.95rem] sm:p-6">
@@ -431,10 +466,10 @@ export default function Home() {
               </li>
             ))}
           </ul>
-          <a href="/precios/" className="mt-8 inline-flex items-center gap-2 font-semibold text-cuadra underline-offset-4 hover:underline">
+          <SiteLink href="/precios/" className="mt-8 inline-flex items-center gap-2 font-semibold text-cuadra underline-offset-4 hover:underline">
             Comparar planes y servicios puntuales
             <Icon name="arrowRight" className="size-4" />
-          </a>
+          </SiteLink>
         </div>
       </section>
 
@@ -482,12 +517,12 @@ export default function Home() {
             <p className="mt-3 text-lg text-white/80">Crea tu cuenta gratis en un minuto o prueba primero las calculadoras, sin registro. Si prefieres hablar con alguien, te atendemos por teléfono, correo o WhatsApp.</p>
           </div>
           <div className="flex flex-wrap gap-3">
-            <a href="/registro/" className="btn btn-claro btn-lg">
+            <SiteLink href="/registro/" className="btn btn-claro btn-lg">
               Crear cuenta gratis
-            </a>
-            <Anchor href="/contacto/" className="btn btn-contorno-claro btn-lg">
+            </SiteLink>
+            <SiteLink href="/contacto/" className="btn btn-contorno-claro btn-lg">
               Hablar con nosotros
-            </Anchor>
+            </SiteLink>
           </div>
         </div>
       </section>

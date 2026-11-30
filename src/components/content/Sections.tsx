@@ -1,7 +1,35 @@
 import Link from "next/link";
+import { Fragment } from "react";
 import { SisterText } from "@/components/content/SisterReferral";
+import { SiteLink } from "@/components/layout/SiteLink";
 import type { ContentSection, ContentTable } from "@/content/tools";
 import type { Crumb } from "@/components/seo/structured-data";
+import { inlineLinkRegex } from "@/lib/inline-links";
+
+/** Convierte los enlaces internos [ancla](/ruta/) de un texto en enlaces (SiteLink: <a> si el destino es una ruta con CSP estricta; ver @/lib/inline-links). El resto del texto no se toca. */
+export function RichText({ text }: { text: string }) {
+  const parts: React.ReactNode[] = [];
+  let last = 0;
+  for (const m of text.matchAll(inlineLinkRegex())) {
+    const at = m.index ?? 0;
+    if (at > last) parts.push(text.slice(last, at));
+    parts.push(
+      <SiteLink key={`${at}-${m[2]}`} href={m[2]}>
+        {m[1]}
+      </SiteLink>,
+    );
+    last = at + m[0].length;
+  }
+  if (last === 0) return <>{text}</>;
+  if (last < text.length) parts.push(text.slice(last));
+  return (
+    <>
+      {parts.map((p, i) => (
+        <Fragment key={i}>{p}</Fragment>
+      ))}
+    </>
+  );
+}
 
 /** Migas de pan visibles (las de JSON-LD salen de la misma lista). */
 export function Breadcrumbs({ crumbs }: { crumbs: Crumb[] }) {
@@ -69,12 +97,12 @@ export function ContentSections({ sections, context = "contenido" }: { sections:
         <section key={s.heading}>
           <h2>{s.heading}</h2>
           {s.body.map((p) => (
-            <p key={p}>{p}</p>
+            <p key={p}><RichText text={p} /></p>
           ))}
           {s.steps && (
             <ol>
               {s.steps.map((x) => (
-                <li key={x}>{x}</li>
+                <li key={x}><RichText text={x} /></li>
               ))}
             </ol>
           )}
@@ -87,7 +115,7 @@ export function ContentSections({ sections, context = "contenido" }: { sections:
           {s.bullets && (
             <ul>
               {s.bullets.map((x) => (
-                <li key={x}>{x}</li>
+                <li key={x}><RichText text={x} /></li>
               ))}
             </ul>
           )}

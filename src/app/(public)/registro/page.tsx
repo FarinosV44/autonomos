@@ -7,6 +7,9 @@ import { isSupabaseConfigured } from "@/lib/supabase/config";
 
 export const metadata: Metadata = { title: "Crear cuenta", robots: { index: false }, alternates: { canonical: "/registro/" } };
 
+// Dinámica: lleva nonce de CSP por petición (src/proxy.ts); una página estática no puede llevarlo.
+export const dynamic = "force-dynamic";
+
 export default function Page() {
   return (
     <AuthShell

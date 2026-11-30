@@ -26,8 +26,6 @@ export interface Situation {
   tasks: SituationTask[];
   /** Herramientas a calcular (slug de TOOLS). */
   toolSlugs: string[];
-  /** Página principal para esta situación (menú «Para quién»). */
-  mainHref: string;
 }
 
 const model = (slug: string) => toolPath(slug);
@@ -40,12 +38,12 @@ export const SITUATIONS: Situation[] = [
     headline: "Lo primero: el alta, tu cuota y cuánto facturar para que te salgan las cuentas",
     tasks: [
       { model: "036", title: "Alta en Hacienda y en el RETA", detail: "Dos trámites antes de empezar: el alta censal (modelo 036) y el alta en la Seguridad Social.", href: guidePath("alta-autonomo") },
+      { title: "Guía del modelo 036", detail: "Qué es la declaración censal, cuándo se presenta y cómo rellenarla.", href: "/modelos/modelo-036/" },
       { title: "Cuota mensual de autónomos", detail: "Se calcula según tu rendimiento neto. Calcula la tuya y ajústala a tus ingresos reales.", href: toolPath("cuota-autonomos") },
       { model: "303", title: "IVA cada trimestre", detail: "Si tu actividad lo repercute, lo ingresas trimestralmente en el modelo 303.", href: model("modelo-303") },
       { model: "130", title: "Pago a cuenta del IRPF", detail: "En estimación directa, el modelo 130 se presenta cada trimestre.", href: model("modelo-130") },
     ],
-    toolSlugs: ["cuanto-facturar-autonomo", "calculadora-autonomos", "cuota-autonomos"],
-    mainHref: guidePath("alta-autonomo"),
+    toolSlugs: ["cuanto-facturar-autonomo", "cuota-autonomos", "tarifa-plana-autonomos"],
   },
   {
     id: "consolidado",
@@ -57,9 +55,9 @@ export const SITUATIONS: Situation[] = [
       { model: "130", title: "IRPF fraccionado", detail: "El 130 de cada trimestre es un adelanto de tu renta: reserva el dinero a tiempo.", href: model("modelo-130") },
       { model: "390", title: "Resumen anual del IVA", detail: "Cuadra los cuatro trimestres antes de presentarlo en enero.", href: model("modelo-390") },
       { model: "347", title: "Operaciones con terceros", detail: "Si con algún cliente o proveedor superas el umbral anual, hay que declararlo.", href: model("modelo-347") },
+      { title: "Gastos deducibles y libros registro", detail: "Qué gastos puedes deducirte y cómo justificarlos; los libros registro de ingresos y gastos se exportan a CSV desde tu cuenta.", href: "/gastos-deducibles-autonomos/" },
     ],
     toolSlugs: ["cuanto-reservar-para-hacienda", "simulador-irpf", "autonomo-o-sociedad-limitada"],
-    mainHref: toolPath("calculadora-autonomos"),
   },
   {
     id: "retencion",
@@ -73,7 +71,6 @@ export const SITUATIONS: Situation[] = [
       { title: "Renta anual", detail: "Las retenciones se descuentan en la renta: simula cuánto te saldrá.", href: toolPath("simulador-irpf") },
     ],
     toolSlugs: ["calculadora-factura", "simulador-irpf", "calculadora-autonomos"],
-    mainHref: toolPath("calculadora-factura"),
   },
   {
     id: "local",
@@ -81,12 +78,11 @@ export const SITUATIONS: Situation[] = [
     summary: "Pagas un alquiler y retienes IRPF al arrendador.",
     headline: "Con local alquilado: la retención del alquiler y su resumen anual",
     tasks: [
-      { model: "115", title: "Retención del alquiler", detail: "Ingresas trimestralmente la retención del 19 % que aplicas al arrendador.", href: "/calendario-fiscal/" },
+      { model: "115", title: "Retención del alquiler", detail: "Ingresas trimestralmente la retención del 19 % que aplicas al arrendador.", href: model("modelo-115") },
       { model: "180", title: "Resumen anual de alquileres", detail: "Resume en enero las retenciones del modelo 115.", href: "/calendario-fiscal/" },
       { model: "303", title: "IVA del alquiler", detail: "El IVA de la factura del alquiler se refleja en tu declaración trimestral.", href: model("modelo-303") },
     ],
-    toolSlugs: ["calculadora-iva", "calculadora-factura", "cuanto-reservar-para-hacienda"],
-    mainHref: "/calendario-fiscal/",
+    toolSlugs: ["modelo-115", "calculadora-iva", "calculadora-factura"],
   },
   {
     id: "empleados",
@@ -95,11 +91,10 @@ export const SITUATIONS: Situation[] = [
     headline: "Con trabajadores: su coste real y las retenciones que ingresas por ellos",
     tasks: [
       { title: "Coste real de contratar", detail: "Salario bruto más cotización de la empresa: cuánto cuesta de verdad.", href: toolPath("coste-trabajador") },
-      { model: "111", title: "Retenciones de trabajadores y profesionales", detail: "Las ingresas cada trimestre en el modelo 111.", href: "/calendario-fiscal/" },
+      { model: "111", title: "Retenciones de trabajadores y profesionales", detail: "Las ingresas cada trimestre en el modelo 111.", href: model("modelo-111") },
       { model: "190", title: "Resumen anual de retenciones", detail: "Resume en enero lo ingresado en los 111 del año.", href: "/calendario-fiscal/" },
     ],
-    toolSlugs: ["coste-trabajador", "calculadora-sueldo-neto", "modelo-303"],
-    mainHref: toolPath("coste-trabajador"),
+    toolSlugs: ["coste-trabajador", "modelo-111", "calculadora-sueldo-neto"],
   },
   {
     id: "pyme",
@@ -113,7 +108,6 @@ export const SITUATIONS: Situation[] = [
       { title: "Constituir la sociedad", detail: "Acompañamiento para crear tu SL con un abogado (servicio en preparación).", href: "/servicios/" },
     ],
     toolSlugs: ["autonomo-o-sociedad-limitada", "coste-trabajador", "calculadora-iva"],
-    mainHref: toolPath("autonomo-o-sociedad-limitada"),
   },
 ];
 

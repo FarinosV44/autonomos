@@ -64,6 +64,20 @@ test.describe("Landing", () => {
     await page.goto("/");
     const upcoming = page.getByRole("heading", { name: "Lo que llega después" }).locator("xpath=..");
     await expect(upcoming.getByText("Próximamente", { exact: true })).toHaveCount(3);
+    // Los libros registro y la guía de gastos deducibles ya existen: se presentan como disponibles y enlazan el pilar.
+    await expect(upcoming).not.toContainText("libros registro");
+    const libros = page.getByRole("heading", { name: "Libros registro y gastos deducibles" }).locator("xpath=..");
+    await expect(libros.getByText("Disponible hoy")).toBeVisible();
+    await expect(libros.getByRole("link", { name: /guía de gastos deducibles/ })).toHaveAttribute("href", "/gastos-deducibles-autonomos/");
+  });
+
+  test("los modelos 111, 115, 131 y 036 se enlazan a sus páginas", async ({ page, request }) => {
+    await page.goto("/");
+    const models = page.getByRole("list", { name: "Modelos" });
+    for (const href of ["/modelos/modelo-111/", "/modelos/modelo-115/", "/modelos/modelo-131/", "/modelos/modelo-036/"]) {
+      await expect(models.locator(`a[href="${href}"]`)).toHaveCount(1);
+      expect((await request.get(href)).status(), href).toBe(200);
+    }
   });
 
   test("la home no inventa testimonios, valoraciones ni logotipos de clientes", async ({ page }) => {

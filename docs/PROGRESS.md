@@ -15,6 +15,32 @@ Documento vivo para retomar el trabajo tras una interrupción. Encargo completo 
   - SEO técnico: robots, sitemap, manifest PWA, iconos, imagen Open Graph.
   - Pruebas: 57 unitarias (vitest) y 34 end-to-end (Playwright, escritorio + móvil, axe WCAG 2.2 AA) en verde.
 
+## Modelos 111 y 115 y tarifa plana (2026-11-30, rama worktree-agent-a76f802065744c2ea; motor 0.4.0 tras fusionar con los libros)
+
+- Nuevas: `/modelos/modelo-111/` (retenciones de nóminas y profesionales, 15 % / 7 % y demás supuestos del art. 95.1 RIRPF, Ceuta y Melilla), `/modelos/modelo-115/` (19 % sobre el alquiler sin IVA, supuestos sin retención del art. 75.3.g) y `/tarifa-plana-autonomos/` (comprobador del art. 38 ter Ley 20/2007). Parámetros 2025.1.3 / 2026.1.2 (bloque `retenciones` y campos de tarifa plana); calendario sin cambios.
+- Pendiente de confirmar en norma publicada: los 80 € (y 160 €) de la tarifa plana para altas de 2026 (la DT 5.ª del RDL 13/2022 fija 2023-2025 y remite a la Ley de Presupuestos desde 2026). La web lo avisa.
+- La tarifa plana se compara con la cuota ordinaria de `calculateReta` sin MEI en las dos cifras (el MEI no está bonificado; art. 127 bis.2 LGSS, verificado en el BOE por la revisión independiente). `calculateReta` aplica la tarifa plana de 80 € sin sumar el MEI: simplificación que no se ha tocado.
+- Aparcado: `calculateReta` excluye a los autónomos societarios de la tarifa plana (el art. 38 ter.9 los incluye); casillas 01-05 del 115 contrastadas solo con guías; el SMI del segundo periodo (años siguientes) aún no se conoce.
+
+## Modelos 036 y 131 y enlaces entrantes (2026-11-30, rama worktree-agent-a8d39d64b7603b00b; motor 0.5.0)
+
+- `/modelos/modelo-036/` (guía, sin calculadora): quién lo presenta, plazos de alta (antes de empezar), modificación y baja (un mes; seis meses por fallecimiento), tabla de casillas por trámite y qué decides en el alta. **El modelo 037 ya no existe**: lo suprimió la Orden HAC/1526/2024 (BOE 09/01/2025, en vigor desde el 03/02/2025); la simplificación se ofrece dentro del 036. Sin comprobador interactivo: las casillas por página solo están contrastadas con la guía práctica de la AEAT para modificación y baja, y no queremos un asistente que decida qué páginas rellenar con datos a medias.
+- `/modelos/modelo-131/` (calculadora, REST y MCP `calculate_model_131`): 2 %, 3 % o 4 % del rendimiento neto de módulos según las unidades de personal asalariado (0 / 0,01 a 1 / más de 1; art. 110.1.b RIRPF y art. 101.11.b LIRPF), 2 % de ventas sin datos-base y de ingresos agrícolas, reducción del 60 % en Ceuta y Melilla, minoración 100/75/50/25 €, retenciones, negativos previos (casilla 11) y tipo de declaración (ingreso / a deducir / negativa). Motor 0.5.0 (calculadora pública nueva), parámetros 2025.1.5 / 2026.1.4 (bloque `modelo131`), calendario sin cambios (el 131 ya estaba en `buildCalendar` con `irpfRegime: "modulos"`; `upcomingDeadlines("131")` lo usa).
+- Fuera del 131 (limitaciones declaradas): el rendimiento neto de módulos (casilla 01) se introduce ya calculado; una actividad con datos-base más ventas sin datos-base y agrícolas; casilla 12 (vivienda habitual, DT 18.ª) a cero; temporada solo como importe ya calculado.
+- Enlaces entrantes: hub `/modelos/` (tarjetas de 036 y 131, texto con pilares y glosario), `/calendario-fiscal/`, guías de alta y baja, `/calculadora-autonomos/`, modelos 111, 115, 130 y 303, calculadoras de factura y de reserva, pilares de impuestos y gastos (listas «relacionados»), glosario (`regimen-de-modulos`, `epigrafe-iae`). Las FAQ de las herramientas ya admiten enlaces `[ancla](/ruta/)`.
+- Pendiente de confirmar (no verificado en fuente oficial; se retiraron de la guía 036 el plazo de «diez días hábiles» para documentación y el cambio del periodo de liquidación, que solo afecta a grandes empresas y Administraciones, art. 10.2.l y 10.4.c RGAT): condiciones de uso del 036 simplificado (anexo 4 de la guía de la AEAT, solo se enlaza); página exacta de las casillas 110/111/151/152 del 036; que el rendimiento neto «a efectos del pago fraccionado» incluya siempre la reducción general de la orden de módulos (las instrucciones de la AEAT hablan de «reducciones establecidas por disposiciones de carácter general»); orden de módulos 2026 citada (HAC/1425/2025) tomada del glosario existente; el tratamiento exacto de las actividades de temporada.
+- La Palma (DA 57.ª LIRPF, RDL 13/2025 y RDL 23/2026): el 131 acepta `laPalma` (-60 %, solo 4T 2025 y 3T-4T 2026). ~~Seguimiento pendiente: 130, 111 y 115~~ **hecho** (sección «La Palma en el 130, el 111 y el 115», motor 0.5.1). La minoración del art. 110.3.c es única entre el 130 y el 131 (entrada `minorationUsedInModelo130`).
+- Observación para otra unidad: `modelo-130` cita «art. 99.6 LIRPF» y el texto consolidado del BOE numera el deber de pagos fraccionados en el art. 99.7.
+
+## La Palma en el 130, el 111 y el 115 (2026-11-30, motor 0.5.1, parámetros 2025.1.6 / 2026.1.5)
+
+- Qué cubre la DA 57.ª LIRPF (texto del BOE: RDL 23/2026, art. 1, y RDL 13/2025, art. 2): ap. 1, la deducción del art. 68.4.1.º (residentes) y «las referencias [...] a Ceuta y Melilla en dicho artículo, en el artículo 101 de esta ley y en su respectivo desarrollo reglamentario lo son también a la isla de La Palma»; ap. 2, en 2024, 2025 y 2026 solo «para determinar el tipo de retención e ingreso a cuenta [...] satisfechos [...] a partir de la entrada en vigor» del RDL del año y «el tipo del pago fraccionado [...] cuyo plazo de presentación no se hubiera iniciado» en esa fecha. Entradas en vigor: 27/11/2025 (RDL 13/2025, BOE 26/11) y 10/09/2026 (RDL 23/2026, BOE 09/09). La AEAT lo confirma para el 3T y 4T de 2026 (BOLINFORM RDL 23/2026) y en las instrucciones del 130 (casilla 04 al 8 %).
+- Modelado: **130** (art. 110.1.a y 110.2 RIRPF: 20 % pasa a 8 %; nuevos campos `ceutaMelilla` y `laPalma`; el 130 no tenía reducción de Ceuta y Melilla), **111** (art. 95.1 RIRPF: 15 %/7 % pasan a 6 %/2,8 % en facturas de profesionales) y **115** (art. 100 RIRPF y art. 101.8 LIRPF: 19 % pasa a 7,6 %). Sin acumulación con Ceuta y Melilla; avisos fuera de la ventana. Parámetro compartido `laPalma` (`fromQuarter` para el 130/131 y `entryInForce` para 111/115), que sustituye a `modelo131.laPalmaFromQuarter`.
+- Retenciones: la reducción depende de la **fecha de pago** (no del trimestre). En el trimestre que contiene la fecha (4T 2025, 3T 2026) se indica lo pagado antes (111: `generalPaidBeforeLaPalma`, `newActivityPaidBeforeLaPalma`; 115: `monthsPaidBeforeLaPalma`), que mantiene el tipo normal; por defecto 0 (todo después) con aviso.
+- Fuera de alcance, declarado en los avisos: la retención de las nóminas (casilla 03 del 111, art. 82 RIRPF y regularización de la DA) la sigue calculando el programa de nóminas; el 130 con actividades mixtas o agrícolas (limitación previa); el pago fraccionado del art. 110.5 (RDL 43/2026, 2027).
+- **Seguimiento para el área privada**: `src/server/account.ts` (`summarize`) calcula el 130 sin ninguna reducción y `ProfileRow` no tiene indicador de Ceuta, Melilla ni La Palma. Para usuarios con derecho a la deducción el 130 y la reserva saldrían sobrestimados. Haría falta un campo de perfil (p. ej. `irpf_deduction_zone`: ninguna / ceuta_melilla / la_palma) con migración; no se ha tocado el esquema.
+- No verificado: el tratamiento exacto de la casilla 05 del 130 (restar lo realmente ingresado al 20 %) se deduce de las instrucciones de la AEAT, que no lo detallan para La Palma; la mecánica para el profesional (residente en la isla con la actividad efectivamente realizada allí, art. 58 RIRPF) no se valida en la calculadora, depende de que lo marque el usuario.
+
 ## Delimitación del negocio (2026-11-30)
 
 - Dominio definitivo asesoriafiscaldigital.es; reparto con European Commerce Compliance en `docs/BUSINESS-SCOPE.md`; instrucciones permanentes en `CLAUDE.md`.
@@ -43,6 +69,26 @@ Documento vivo para retomar el trabajo tras una interrupción. Encargo completo 
 - Datos estructurados: WebApplication, FAQPage, BreadcrumbList, Dataset (tipos de IVA, calendario), Article (guías), CollectionPage (/modelos/).
 - Pendiente de decisión del titular: bloquear o no bots solo de entrenamiento (GPTBot, Google-Extended, CCBot, Applebot-Extended); hoy solo reciben la señal ai-train=no.
 
+## Fase 3 — libros fiscales y exportaciones (integrado en main; motor 0.3.0, hoy 0.4.0 tras integrar 111/115/tarifa plana)
+
+- **Qué hay:** `/app/libros/` (libro registro de ingresos y de gastos por ejercicio y trimestre, totales 1T-4T, tablas accesibles, estados vacíos, enlace «Libros fiscales») y descarga CSV en `GET /api/libros/{ingresos|gastos}?year=&quarter=` (UTF-8 con BOM, «;», coma decimal, fechas dd/mm/aaaa, anti-inyección de fórmulas, `Cache-Control: private, no-store`, 401 sin sesión, límite por usuario, 422 si el libro estaría incompleto).
+- **Una sola fuente de cifras:** `buildLedger` (`packages/tax-engine/src/modules/ledger.ts`, céntimos por factura) alimenta el libro, el modelo 130 y el 303 del panel (`summarize` en `src/server/account.ts`): coinciden al céntimo. El 303 del panel usa la cuota registrada en cada factura (entrada interna `calculateModelo303FromInvoices`, fuera de la API pública y del MCP; la pública no cambia).
+- **Formato:** nombres de columna del diseño de registro de la AEAT (`LSI.xlsx`, hojas EXPEDIDAS_INGRESOS y RECIBIDAS_GASTOS; «Formatos de los Libros Registro de IVA e IRPF», especificaciones 2025-2026, V.18.02.2026, Orden HAC/773/2019).
+- **Avisos en lugar de errores:** tipo de IVA no reconocido (p. ej. 5 %) o 0 % con cuota → fuera del 303 con aviso (siguen en libro y 130); filas con importes o fechas fuera de rango → omitidas con aviso (el libro y su CSV no se entregan incompletos); importes > 8 M€ → acotados con aviso; más de 20 000 facturas → aviso (panel) o error 422 (CSV).
+- **Límites conocidos:** no es el fichero de importación de la AEAT (exige XLSX con todas las columnas: actividad, clave de operación, calificación, bienes de inversión…); una línea por factura (sin `vat_breakdown`, criterio de caja ni conceptos I01/G01); «tipo de factura» F1/F2/R4 inferido (NIF de la contraparte y rectificativa); 390 sin cambios (el panel no lo alimenta).
+- **No verificado:** texto de la Orden HAC/773/2019 en el BOE (solo el documento de la AEAT que la cita); página y descarga con sesión real de Supabase (el e2e solo cubre el rechazo sin sesión; el resto, pruebas unitarias con consultas simuladas); axe sobre `/app/libros/`; build y e2e tras la última revisión (disco).
+
+## Fase 6 — pilares y glosario (2026-11-30, rama worktree-agent-adee38756854c2979, pendiente de integrar)
+
+- Páginas: `/gastos-deducibles-autonomos/`, `/autonomos/impuestos/`, `/glosario/` y 15 entradas `/glosario/[termino]/`.
+  Cifras generales tomadas del motor (`getParams`); la disposición adicional 67.ª solo se muestra mientras el motor use
+  un porcentaje distinto del base. Texto único sobre IVA de uso mixto en `src/content/vat-mixed-use.ts` (pilar y FAQ del 303).
+- Fuentes consultadas en el BOE y la AEAT el 30/11/2026; cada página muestra la fecha de consulta.
+- Sin verificar: convalidación del Real Decreto-ley 43/2026 (las páginas dicen "pendiente de convalidación") y deducción
+  proporcional de IVA en bienes o servicios de uso mixto (se remite a un asesor; no se afirma práctica administrativa).
+- Pendiente: enlaces entrantes desde `/modelos/`, `/alta-autonomo/` y las herramientas; páginas satélite (cómo emitir una
+  factura rectificativa, epígrafes por actividad) que hoy solo tienen definición en el glosario.
+
 ## En curso
 
 - Revisión independiente de la fase 1 hecha (código: 9 hallazgos; seguridad: 13). Corregidos en la app:
@@ -56,12 +102,30 @@ Documento vivo para retomar el trabajo tras una interrupción. Encargo completo 
 - Antes: endurecimiento RLS de la migración (personal revocado, facturas confirmadas inmutables, columnas de servidor,
   claves API, enlaces entre clientes, auditoría append-only, consentimiento).
 
+## CSP con nonce, fase 1 (2026-11-30)
+
+- Hecho: política ESTRICTA (`script-src 'self' 'nonce-…' 'strict-dynamic'`, sin `unsafe-inline` en scripts) en `/app/`, `/admin/`, `/acceso/`, `/registro/`, `/recuperar/` y `/precios/`. El resto del sitio (estático, cacheable) conserva la política laxa de `next.config.ts`.
+- Piezas: `src/lib/security/csp.ts` (política, nonce y tabla de rutas estrictas), `src/proxy.ts` (nonce por petición, borra CSP/nonce que envíe el cliente, la CSP del proxy sustituye a la de next.config: una sola cabecera), `SiteLink` (los enlaces desde páginas públicas a rutas estrictas son `<a>`, no `next/link`, para que el navegador pida el documento y reciba la política estricta). `style-src` queda con `'unsafe-inline'` SIN nonce (un nonce lo anularía y rompería los estilos en línea). JSON-LD sin cambios.
+- Además: `script-src-attr 'none'`, `form-action` a Stripe, `Cross-Origin-Opener-Policy: same-origin`, Permissions-Policy con camera, payment, usb y browsing-topics vacíos.
+- Pruebas: unitarias (`tests/unit/csp.test.ts`, incluye el extractor de nonce de Next) y e2e (`tests/e2e/csp.spec.ts`, incluye humo sobre todo el sitemap).
+- Fase 2 APARCADA (política estricta en todo el sitio): las 56 rutas estáticas pasarían a render dinámico por petición y se perdería la caché de página (más CPU en Hostinger, peor TTFB). Decidir si compensa antes de abordarla.
+- RIESGO: las cachés compartidas (CDN, proxy inverso de Hostinger) NO deben almacenar el HTML de las rutas estrictas: el nonce está en el HTML y se reutilizaría. Hoy esas páginas salen con `Cache-Control: private, no-store`; comprobarlo al poner un CDN delante.
+- ALCANCE: la fase 1 solo protege frente a inyección de script en las rutas estrictas; las páginas públicas (laxas, con 'unsafe-inline') siguen siendo el eslabón débil hasta la fase 2. La CSP laxa se fija al compilar (lee SITE_ENV y NEXT_PUBLIC_SUPABASE_URL en el build): cambiar SITE_ENV o la URL de Supabase exige recompilar. La estricta se calcula por petición.
+- Endurecimiento tras la revisión: las comprobaciones de ruta del proxy cuentan la ruta en bruto y la decodificada (/%61cceso/), sin mayúsculas y sin barras repetidas (falla cerrado); la 404 global (`src/app/not-found.tsx`) es ESTÁTICA (una API dinámica ahí volvería dinámico todo el sitio, porque Next incluye el not-found raíz en todas las páginas) y las 404 bajo rutas estrictas salen de páginas `[...rest]` dinámicas que llaman a `notFound()` (en `/app`, `/acceso`, `/registro`, `/recuperar`, `/precios` y `/admin`) para recibir el nonce; `RichText` usa `SiteLink`; un test recorre todo el contenido y comprueba que ningún enlace interno apunte a una ruta estricta; `SiteLink` resuelve hrefs absolutos del propio sitio; un test unitario (`tests/unit/strict-links.test.ts`) impide usar `<Link>` hacia rutas estrictas fuera de ellas; `base-uri 'none'` (nada usa `<base>`); eliminada la cabecera x-nonce. Nota: las rutas codificadas hacia páginas estáticas (/%61lta-autonomo/) dan 500 en Next (bucle del router, ocurre también sin nuestros cambios); no sirven HTML (Next lee la CSP de la petición).
+
 ## Aparcado (requiere decisión o entorno)
 
-- CSP con nonce en lugar de `unsafe-inline` (endurecimiento; sin XSS detectado).
+- CSP con nonce en TODO el sitio (fase 2 del endurecimiento; ver «CSP con nonce, fase 1» arriba). Coste: las 56 rutas estáticas pasarían a dinámicas y se perdería la caché; sin XSS detectado, por eso queda aparcada.
 - Ajustes del proyecto Supabase no versionados: longitud mínima de contraseña, protección de contraseñas filtradas,
   cambio de contraseña seguro, confirmación de email, URLs de redirección, MFA del personal.
 - Cabecera X-Forwarded-For del proxy de Hostinger: confirmar antes de producción.
+
+## En marcha (2026-11-30, tanda 3, ramas aisladas)
+
+- SEO prioridad 1: 111, 115 y tarifa plana — INTEGRADO en main (motor 0.4.0) tras dos revisiones.
+- Fase 3: /app/libros/ y exportación CSV — INTEGRADO en main (5fb7f9d) tras dos revisiones independientes.
+- Fase 6: pilares de gastos deducibles e impuestos del autónomo y glosario (15 términos) — INTEGRADO en main tras dos revisiones.
+- Marca: logotipo F geométrica en verde (f06aba4). Hostinger: falta poner Node 22 en la configuración de compilación.
 
 ## Siguiente
 

@@ -3,7 +3,23 @@
  * del motor fiscal (`calculatorId`) + contenido editorial propio. Ninguna herramienta existe
  * sin cálculo real detrás.
  */
-import { calculateInvoice, calculateModelo303, calculateModelo390, calculateVat, checkModelo347, d, eur, getParams } from "@cuadra/tax-engine";
+import {
+  calculateInvoice,
+  calculateModelo111,
+  calculateModelo115,
+  calculateModelo131,
+  calculateModelo303,
+  calculateModelo390,
+  calculateVat,
+  checkFlatRate,
+  checkModelo347,
+  d,
+  eur,
+  calculateReta,
+  getParams,
+} from "@cuadra/tax-engine";
+import { formatDate } from "@/lib/format";
+import { MIXED_USE_VAT } from "./vat-mixed-use";
 
 export type FieldDef =
   | { name: string; label: string; type: "money"; help?: string; default: number; suffix?: string }
@@ -19,7 +35,7 @@ export interface Highlight {
   path: string;
   label: string;
   tone: Tone;
-  format?: "eur" | "pct" | "text" | "date" | "yesno";
+  format?: "eur" | "pct" | "text" | "date" | "yesno" | "list";
   primary?: boolean;
 }
 
@@ -73,7 +89,7 @@ export interface ToolDef {
   cta: { title: string; body: string; href: string; label: string };
   updatedAt: string;
   /** Modelo de Hacienda: la página muestra sus próximos plazos desde el calendario del motor. */
-  model?: "130" | "303" | "390" | "347";
+  model?: "111" | "115" | "130" | "131" | "303" | "390" | "347";
 }
 
 const YEAR_FIELD: FieldDef = {
@@ -127,6 +143,13 @@ const P = getParams(2026);
 const IVA = P.iva;
 const WH = { general: P.irpf.professionalWithholdingRate, reduced: P.irpf.professionalWithholdingNewRate };
 const M347 = P.modelo347;
+const RENTAL_RATE = P.retenciones.rentalRate;
+const RENTAL_MIN = P.retenciones.rentalMinAnnual;
+const CM_REDUCTION = P.retenciones.ceutaMelillaReduction;
+/** La Palma (DA 57.ª LIRPF): entradas en vigor del RDL 13/2025 (2025) y del RDL 23/2026 (2026), de los parámetros del motor. */
+const LP_DATE_2025 = formatDate(getParams(2025).laPalma.entryInForce);
+const LP_DATE_2026 = formatDate(P.laPalma.entryInForce);
+const LP_WINDOW = `4T de 2025; 3T y 4T de 2026`;
 const VAT_ADD = calculateVat({ amount: 1000, rate: 21, mode: "add" }).result;
 const VAT_WRONG = eur(d(VAT_ADD.total).times(100 - IVA.general).div(100));
 const VAT_REFORMA = calculateVat({ amount: 2420, rate: 21, mode: "remove" }).result;
@@ -134,6 +157,30 @@ const INV_GENERAL = calculateInvoice({ amount: 1000, vatRate: 21, withholding: "
 const INV_NEW = calculateInvoice({ amount: 1500, vatRate: 21, withholding: "professional_new" }).result;
 const M303_EX = calculateModelo303({ fiscalYear: 2026, quarter: 1, sales: [{ base: 9000, rate: 21 }], purchases: [{ base: 1500, rate: 21 }] }).result;
 const M390_EX = calculateModelo390({ fiscalYear: 2026, sales: [{ base: 42000, rate: 21 }], purchases: [{ base: 7500, rate: 21 }], quarterlyResults: [1800, 1650, 1400, 2395] }).result;
+const M111_EX = calculateModelo111({
+  fiscalYear: 2026,
+  quarter: 1,
+  employeesCount: 1,
+  employeesPaid: 4500,
+  employeesWithheld: 360,
+  professionalsCount: 2,
+  professionalsPaidGeneral: 2000,
+  professionalsPaidNewActivity: 800,
+}).result;
+const M115_EX = calculateModelo115({ fiscalYear: 2026, quarter: 1, monthlyRent: 800 }).result;
+const M131 = P.modelo131;
+const M131_RATE_MIN = P.modelo130.minoracion;
+const M131_EX = calculateModelo131({ fiscalYear: 2026, quarter: 1, netIncome: 20000, employeeUnits: 1, previousYearNetIncome: 15000 }).result;
+const M131_EX_NONE = calculateModelo131({ fiscalYear: 2026, quarter: 1, netIncome: 20000, employeeUnits: 0, previousYearNetIncome: 15000 }).result;
+const M131_EX_MORE = calculateModelo131({ fiscalYear: 2026, quarter: 1, netIncome: 20000, employeeUnits: 2, previousYearNetIncome: 15000 }).result;
+const FLAT_EX = checkFlatRate({ fiscalYear: 2026, timeWithoutAlta: "never", expectedNetIncome: 14000 });
+const FLAT = FLAT_EX.result;
+const FLAT_FEE = P.reta.flatRateMonthly;
+const FLAT_SMI = FLAT.annualMinimumWage;
+const FLAT_ORDINARY = FLAT.ordinaryMonthlyFee ?? 0;
+const FLAT_SAVINGS_1 = FLAT.firstPeriodSavings ?? 0;
+const FLAT_SAVINGS_TOTAL = FLAT.totalSavings ?? 0;
+const FLAT_RETA_FEE = calculateReta({ fiscalYear: 2026, annualNetIncomeBeforeSocialSecurity: 14000 }).result.monthlyFee;
 const M347_EX = checkModelo347({ fiscalYear: 2026, operationType: "purchases", amountQ1: 600, amountQ2: 900, amountQ3: 750, amountQ4: 900 }).result;
 
 /** Número en formato español con separador de miles siempre (1.210, 3.005,06). */
@@ -176,6 +223,7 @@ export const TOOLS: ToolDef[] = [
         body: [
           "El neto es lo que te queda después de pagar tus gastos, la cuota de autónomos y el IRPF del año. El IVA no aparece porque no es tuyo: lo cobras a tus clientes y lo ingresas cada trimestre en el modelo 303.",
           "La cifra «Aparta cada mes» suma la cuota de autónomos y la parte del IRPF que todavía no te han retenido. Si guardas esa cantidad en una cuenta aparte, los trimestres y la renta no te pillarán sin liquidez.",
+          "Lo que restas como gasto cambia el IRPF y, con él, tu neto: antes de calcular, repasa los [gastos deducibles de un autónomo](/gastos-deducibles-autonomos/) y, para ver cómo encaja cada impuesto en el año, [qué impuestos paga un autónomo](/autonomos/impuestos/). Si aún no has empezado, la guía para [darte de alta como autónomo](/alta-autonomo/) explica el alta censal con el [modelo 036](/modelos/modelo-036/).",
         ],
       },
       {
@@ -493,6 +541,7 @@ export const TOOLS: ToolDef[] = [
         body: [
           `Cuando eres profesional (actividades de la sección segunda de las tarifas del IAE: diseño, consultoría, abogacía, informática…) y tu cliente es una empresa o un autónomo. El tipo general es del ${WH.general} %. Puedes aplicar el ${WH.reduced} % «en el período impositivo de inicio de actividades y en los dos siguientes, siempre y cuando no hubieran ejercido actividad profesional alguna en el año anterior» a la fecha de inicio, comunicándoselo por escrito a tu cliente (art. 95.1 del Reglamento del IRPF, que desarrolla el art. 101.5.a de la Ley).`,
           "Si facturas a particulares o tu actividad es empresarial (comercio, hostelería, oficios que no son profesionales), la factura no lleva retención.",
+          "La entrada del glosario sobre la [retención](/glosario/retencion/) resume cómo funciona y dónde la recuperas.",
         ],
       },
       {
@@ -560,6 +609,7 @@ export const TOOLS: ToolDef[] = [
         body: [
           "El modelo 303 es la autoliquidación del IVA. Cada trimestre declaras el IVA que has cobrado en tus facturas (IVA repercutido o devengado) y restas el IVA deducible que has pagado en los gastos de tu actividad (IVA soportado). La diferencia es lo que ingresas o, si sale negativa, lo que compensas más adelante.",
           `Cuando facturas 1.000 € + ${IVA.general} % de IVA, cobras ${n(VAT_ADD.total)} €, pero ${n(VAT_ADD.vatAmount)} € son de Hacienda. El IVA no es un coste ni un ingreso tuyo: solo pasa por tu cuenta.`,
+          "Para ver el IVA dentro del conjunto de tus impuestos, consulta [qué impuestos paga un autónomo](/autonomos/impuestos/). Y para saber qué IVA de tus compras puedes deducir en el trimestre, repasa los [gastos deducibles de un autónomo](/gastos-deducibles-autonomos/).",
         ],
       },
       {
@@ -605,7 +655,7 @@ export const TOOLS: ToolDef[] = [
     faq: [
       { q: "¿Qué pasa si no presento el 303 a tiempo?", a: "Si lo presentas tarde sin requerimiento, pagas un recargo del 1 % más un 1 % adicional por cada mes completo de retraso (hasta el 15 %, y después intereses). Con requerimiento de Hacienda, puede haber sanción." },
       { q: "¿Tengo que presentarlo aunque no haya facturado?", a: "Sí, si estás dado de alta en IVA. Se presenta sin actividad (resultado cero)." },
-      { q: "¿Puedo deducir el IVA de la gasolina o el móvil?", a: "Solo la parte afecta a la actividad. Para vehículos, Hacienda presume un 50 % de afectación salvo excepciones." },
+      { q: "¿Puedo deducir el IVA de la gasolina o el móvil?", a: `El combustible sigue el tratamiento del vehículo: para un turismo se presume afecto el 50 % salvo excepciones (arts. 95.Tres.2.ª y 95.Cuatro de la Ley del IVA). ${MIXED_USE_VAT}` },
       { q: "¿Qué pasa si vendo a clientes de otros países de la UE?", a: "Los servicios a empresas de otros países de la UE van sin IVA español y se informan en el modelo 349. Si vendes productos a consumidores de otros países por encima del umbral europeo, el IVA se liquida en el país de destino (régimen OSS): ese caso lo lleva European Commerce Compliance, el despacho de nuestro grupo.", sister: true },
     ],
     related: ["calculadora-iva", "modelo-390", "modelo-130", "calculadora-factura"],
@@ -629,12 +679,15 @@ export const TOOLS: ToolDef[] = [
       { name: "cumulativeWithholdings", label: "Retenciones acumuladas del año", type: "money", default: 0 },
       { name: "previousNegativeResults", label: "Resultados negativos pendientes (casilla 15)", type: "money", default: 0 },
       { name: "previousYearNetIncome", label: "Rendimiento neto del año pasado", type: "money", default: 20000, help: "Si fue de 12.000 € o menos, puedes restar hasta 100 € por trimestre." },
+      { name: "ceutaMelilla", label: "Mi actividad está en Ceuta o Melilla con derecho a la deducción del art. 68.4", type: "boolean", default: false, help: `El 20 % se reduce un ${P.modelo130.ceutaMelillaReduction} % (art. 110.2 del Reglamento del IRPF): se aplica el 8 %.` },
+      { name: "laPalma", label: `Resido en La Palma y mi actividad está allí, con derecho a la deducción (${LP_WINDOW})`, type: "boolean", default: false, help: `Disposición adicional 57.ª de la Ley del IRPF: el 20 % se reduce un ${P.modelo130.ceutaMelillaReduction} % (8 %) en el 4T de 2025 y en el 3T y el 4T de 2026. No se acumula con Ceuta y Melilla.` },
       YEAR_FIELD,
     ],
     highlights: [
       { path: "amountToPay", label: "A ingresar este trimestre", tone: "hacienda", primary: true },
       { path: "boxes.03", label: "Rendimiento neto acumulado (casilla 03)", tone: "neutral" },
-      { path: "boxes.04", label: "20 % del rendimiento (casilla 04)", tone: "neutral" },
+      { path: "boxes.04", label: "Pago sobre el rendimiento (casilla 04)", tone: "neutral" },
+      { path: "rate", label: "Porcentaje aplicado", tone: "neutral", format: "pct" },
       { path: "dueDate", label: "Último día para presentar", tone: "neutral", format: "date" },
     ],
     explanation: [
@@ -643,6 +696,15 @@ export const TOOLS: ToolDef[] = [
         body: [
           "El 130 no mira solo el trimestre: calcula el 20 % de todo lo ganado desde enero y resta lo que ya adelantaste. Así, si un trimestre va peor, el siguiente pagarás menos o nada.",
           "Si más del 70 % de tus ingresos del año anterior tuvieron retención (típico de profesionales que facturan a empresas), no estás obligado a presentar el 130.",
+          "Los gastos del trimestre reducen el beneficio sobre el que se aplica el 20 %: repasa cuáles son los [gastos deducibles de un autónomo](/gastos-deducibles-autonomos/). Si tributas por módulos (estimación objetiva) no presentas el 130 sino el [modelo 131](/modelos/modelo-131/), que se calcula con el rendimiento de los módulos y no con tus facturas; la diferencia entre ambos métodos está en el glosario: [estimación directa simplificada](/glosario/estimacion-directa-simplificada/) y [régimen de módulos](/glosario/regimen-de-modulos/).",
+        ],
+      },
+      {
+        heading: "Ceuta, Melilla y La Palma: el 8 % en lugar del 20 %",
+        body: [
+          `Si tu actividad tiene derecho a la deducción del art. 68.4 de la Ley del IRPF (Ceuta y Melilla), el porcentaje del 130 se reduce un ${P.modelo130.ceutaMelillaReduction} %: el 8 % del rendimiento neto acumulado (art. 110.2 del Reglamento del IRPF). Es la casilla 04 del impreso.`,
+          `La Palma recibe el mismo trato por la disposición adicional 57.ª de la Ley del IRPF, pero solo en los pagos fraccionados cuyo plazo de presentación no había empezado al entrar en vigor el real decreto-ley del año: el Real Decreto-ley 13/2025 (en vigor el ${LP_DATE_2025}) alcanza al 4T de 2025 y el Real Decreto-ley 23/2026 (en vigor el ${LP_DATE_2026}) alcanza al 3T y al 4T de 2026. Los pagos de los trimestres anteriores no se rehacen: en la casilla 05 va la suma de las casillas 07 positivas de los trimestres anteriores (calculadas al 20 %), y si con el 8 % sale un resultado negativo, no hay nada que ingresar.`,
+          "La reducción no se acumula con la de Ceuta y Melilla. Si solo una parte de tus actividades tiene derecho a la deducción, calcula el resto aparte: la calculadora aplica un único porcentaje.",
         ],
       },
     ],
@@ -655,12 +717,14 @@ export const TOOLS: ToolDef[] = [
     methodology: [
       "Art. 99.6 LIRPF y arts. 109-112 RIRPF. Minoración del art. 110.3.c): 100, 75, 50 o 25 € por trimestre según el rendimiento del año anterior (hasta 9.000, 10.000, 11.000 o 12.000 €).",
       "Por prudencia no se incluye la provisión de gastos de difícil justificación en los pagos fraccionados; se aplica en la renta anual.",
+      `Art. 110.1.a) y 110.2 del Reglamento del IRPF (Real Decreto 439/2007): el 20 % del rendimiento neto acumulado, reducido un ${P.modelo130.ceutaMelillaReduction} % en las actividades con derecho a la deducción del art. 68.4 de la Ley del IRPF. Disposición adicional 57.ª de la Ley del IRPF (Real Decreto-ley 13/2025 y Real Decreto-ley 23/2026, texto del BOE consultado el 30/11/2026): las referencias a Ceuta y Melilla del art. 68.4 y del art. 101 de la Ley y de su desarrollo reglamentario se entienden hechas también a La Palma, y para los pagos fraccionados solo cuentan los que no habían empezado a presentarse al entrar en vigor el real decreto-ley (4T de 2025; 3T y 4T de 2026). Las instrucciones del modelo 130 de la AEAT coinciden.`,
     ],
     faq: [
       { q: "¿Qué pasa si el resultado es negativo?", a: "Se presenta con resultado cero y el importe negativo puede restarse en los trimestres siguientes del mismo año (casilla 15)." },
+      { q: "¿Pago menos en el 130 si vivo en La Palma, Ceuta o Melilla?", a: `Sí, si tu actividad tiene derecho a la deducción del art. 68.4 de la Ley del IRPF: el 130 se calcula con el 8 % del rendimiento neto acumulado en lugar del 20 %. En La Palma la reducción se aplica en el 4T de 2025 y en el 3T y el 4T de 2026 (disposición adicional 57.ª de la Ley del IRPF); en los trimestres anteriores se paga con el 20 %.` },
       { q: "¿Cambia el 130 en 2027?", a: "El RDL 43/2026 prevé reducir el porcentaje al 19 % para quienes facturaron menos de 250.000 € y crear un método opcional de tipo medio. Está pendiente de convalidación: lo aplicaremos cuando sea definitivo." },
     ],
-    related: ["modelo-303", "calculadora-autonomos", "cuanto-reservar-para-hacienda"],
+    related: ["modelo-131", "modelo-303", "calculadora-autonomos", "cuanto-reservar-para-hacienda"],
     cta: CTA_DIGITAL,
     updatedAt: UPDATED,
     model: "130",
@@ -820,6 +884,541 @@ export const TOOLS: ToolDef[] = [
     ],
     related: ["modelo-390", "modelo-303", "calculadora-factura"],
     cta: CTA_DIGITAL,
+    updatedAt: UPDATED,
+  },
+  {
+    slug: "modelo-111",
+    calculatorId: "modelo-111",
+    category: "autonomos",
+    title: "Calculadora del modelo 111",
+    h1: "Modelo 111: retenciones de trabajadores y profesionales",
+    metaTitle: "Modelo 111: qué es, plazos y calculadora de retenciones",
+    metaDescription: `Calcula el modelo 111 casilla a casilla: retenciones de nóminas y de profesionales al ${WH.general} % o ${WH.reduced} %. Quién lo presenta, plazos y un caso resuelto.`,
+    lead: "Indica lo que has pagado en el trimestre a tus trabajadores y a los profesionales que te facturan con retención. Te damos las casillas del 111, lo que tienes que ingresar y el plazo.",
+    model: "111",
+    fields: [
+      { name: "quarter", label: "Trimestre", type: "select", default: 1, options: [1, 2, 3, 4].map((q) => ({ value: q, label: `${q}T` })) },
+      { name: "employeesCount", label: "Trabajadores a los que has pagado (casilla 01)", type: "number", default: 1, min: 0, step: 1 },
+      { name: "employeesPaid", label: "Importe íntegro pagado a trabajadores (casilla 02)", type: "money", default: 4500, help: "El bruto de las nóminas del trimestre, antes de restar la retención." },
+      { name: "employeesWithheld", label: "Retenciones de IRPF de las nóminas (casilla 03)", type: "money", default: 360, help: "Es la suma de lo retenido en cada nómina: lo calcula tu programa de nóminas, no esta calculadora." },
+      { name: "professionalsCount", label: "Profesionales a los que has pagado con retención (casilla 07)", type: "number", default: 2, min: 0, step: 1 },
+      { name: "professionalsPaidGeneral", label: `Facturas de profesionales con retención del ${WH.general} % (base sin IVA)`, type: "money", default: 2000, help: "Suma de las bases imponibles de las facturas del trimestre." },
+      { name: "professionalsPaidNewActivity", label: `Facturas con retención del ${WH.reduced} % (base sin IVA)`, type: "money", default: 800, help: "Profesionales en inicio de actividad que te lo han comunicado por escrito y otros supuestos del art. 95.1 del Reglamento: recaudadores municipales, mediadores de seguros con auxiliares externos, delegados comerciales de Loterías y algunos artistas y técnicos." },
+      { name: "ceutaMelilla", label: "Las rentas tienen derecho a la deducción de Ceuta y Melilla", type: "boolean", default: false, help: `Deducción del art. 68.4 de la Ley del IRPF: los tipos se reducen un ${CM_REDUCTION} %.` },
+      { name: "laPalma", label: "Los profesionales residen en La Palma con derecho a la deducción", type: "boolean", default: false, help: `Disposición adicional 57.ª de la Ley del IRPF: los tipos de las facturas se reducen un ${CM_REDUCTION} % solo en lo pagado desde el ${LP_DATE_2025} (2025) o desde el ${LP_DATE_2026} (2026). No se acumula con Ceuta y Melilla.` },
+      { name: "generalPaidBeforeLaPalma", label: "La Palma: base del tipo general pagada antes de la entrada en vigor", type: "money", default: 0, help: `Solo en el trimestre que contiene esa fecha (4T de 2025, 3T de 2026): la parte de las facturas del tipo general pagada antes mantiene el tipo normal. En los demás trimestres no se usa.` },
+      { name: "newActivityPaidBeforeLaPalma", label: "La Palma: base del tipo reducido del 7 % pagada antes de la entrada en vigor", type: "money", default: 0, help: "Igual que el campo anterior, para las facturas con retención del 7 %." },
+      { name: "previousResult", label: "Resultado de la autoliquidación anterior (solo complementaria)", type: "money", default: 0, help: "Déjalo en 0 salvo que corrijas un 111 ya presentado." },
+      YEAR_FIELD,
+    ],
+    highlights: [
+      { path: "amountToPay", label: "A ingresar en el 111", tone: "hacienda", primary: true },
+      { path: "boxes.03", label: "Retenciones de nóminas (casilla 03)", tone: "neutral" },
+      { path: "boxes.09", label: "Retenciones de profesionales (casilla 09)", tone: "neutral" },
+      { path: "dueDate", label: "Último día para presentar", tone: "neutral", format: "date" },
+    ],
+    explanation: [
+      {
+        heading: "Qué es el modelo 111",
+        body: [
+          "El modelo 111 es la autoliquidación en la que ingresas en Hacienda las retenciones de IRPF que has practicado al pagar nóminas y facturas de profesionales. Ese dinero no es tuyo: lo retienes al pagar y lo ingresas por cuenta de quien lo cobra, que lo descontará de su declaración de la renta.",
+          "No lo confundas con las retenciones que te practican a ti tus clientes: esas las recuperas en tu renta y cuentan en tu modelo 130, no en el 111. Para el concepto, consulta [retención](/glosario/retencion/) en el glosario.",
+        ],
+      },
+      {
+        heading: "Quién está obligado a presentarlo",
+        body: [
+          "Están obligados a retener, y por tanto a presentar el 111, las personas jurídicas y los contribuyentes que ejercen actividades económicas cuando pagan rentas sujetas a retención en el ejercicio de su actividad (art. 76.1 del Reglamento del IRPF). En la práctica, un autónomo lo presenta en dos casos:",
+        ],
+        bullets: [
+          "Tienes trabajadores contratados: retienes IRPF en cada nómina.",
+          "Pagas a profesionales (abogado, gestor, traductor, diseñador, fisioterapeuta...) que te facturan con retención: retienes el 15 % de la base de la factura, o el 7 % en los casos que prevé el art. 95.1 del Reglamento (el profesional que acaba de empezar y te lo comunica por escrito, entre otros, como verás más abajo).",
+        ],
+      },
+      {
+        heading: "Quién no lo presenta",
+        body: ["No tienes que presentar el 111 si en el periodo no has pagado rentas sujetas a retención. Tampoco retienes a empresarios, a sociedades ni a quien no está obligado a facturar con retención."],
+        bullets: [
+          "Si has pagado rentas sujetas pero, por su cuantía, no has retenido nada, presentas el 111 con resultado negativo (a ingresar cero): art. 108.1 del Reglamento del IRPF.",
+          "Si en el trimestre no has pagado ninguna renta sujeta a retención, no se presenta ninguna declaración negativa.",
+          "Si dejas de tener trabajadores y de pagar a profesionales, comunica la baja de la obligación con el modelo 036 en lugar de seguir presentando 111 vacíos.",
+        ],
+      },
+      {
+        heading: "Tipos de retención más habituales",
+        body: ["Los tipos de las facturas de profesionales son fijos. El de las nóminas depende de cada trabajador."],
+        table: {
+          caption: "Tipos de retención del IRPF en las rentas que se declaran en el 111",
+          head: ["Renta", "Tipo", "Norma"],
+          rows: [
+            ["Factura de un profesional (tipo general)", `${WH.general} % de la base`, "Art. 95.1 del Reglamento del IRPF"],
+            ["Factura de un profesional que inicia su actividad (año de inicio y los dos siguientes, sin actividad profesional el año anterior, con comunicación firmada al pagador)", `${WH.reduced} % de la base`, "Art. 95.1 del Reglamento del IRPF"],
+            ["Recaudadores municipales, mediadores de seguros con auxiliares externos y delegados comerciales de Loterías y Apuestas del Estado", `${WH.reduced} % de la base`, "Art. 95.1 del Reglamento del IRPF"],
+            ["Actividades de los grupos 851, 852, 853, 861, 862, 864 y 869 del IAE, agrupaciones 01, 02, 03 y 05, y artistas y técnicos de las artes escénicas, audiovisuales y musicales, si en el año anterior rindieron menos de 15.000 € y más del 75 % de sus rendimientos, con comunicación firmada", `${WH.reduced} % de la base`, "Art. 95.1 del Reglamento del IRPF"],
+            ["Rentas con derecho a la deducción del art. 68.4 de la Ley del IRPF (Ceuta y Melilla)", `Los tipos anteriores, reducidos un ${CM_REDUCTION} %`, "Art. 95.1 del Reglamento del IRPF"],
+            [`Rentas de profesionales residentes en La Palma, satisfechas desde el ${LP_DATE_2025} (2025) o el ${LP_DATE_2026} (2026)`,`Los tipos anteriores, reducidos un ${CM_REDUCTION} %`, "Disposición adicional 57.ª de la Ley del IRPF"],
+            ["Nómina de un trabajador", "Variable (según sueldo y circunstancias personales)", "Arts. 80 y siguientes del Reglamento del IRPF"],
+          ],
+        },
+      },
+      {
+        heading: "Las casillas del modelo 111",
+        body: ["La calculadora rellena las casillas de dinero y de trabajadores y profesionales que usa un autónomo con empleados o colaboradores:"],
+        table: {
+          caption: "Casillas principales del modelo 111",
+          head: ["Casilla", "Qué lleva"],
+          rows: [
+            ["01", "Número de perceptores de rendimientos del trabajo (dinerarios)"],
+            ["02", "Importe íntegro de las percepciones dinerarias del trabajo"],
+            ["03", "Importe de las retenciones sobre esos rendimientos"],
+            ["07", "Número de perceptores de actividades económicas (profesionales)"],
+            ["08", "Importe íntegro de las contraprestaciones dinerarias"],
+            ["09", "Importe de las retenciones sobre esas contraprestaciones"],
+            ["28", "Suma de retenciones e ingresos a cuenta de todos los apartados"],
+            ["29", "Solo en una complementaria: resultado de las autoliquidaciones anteriores del mismo periodo"],
+            ["30", "Resultado de la autoliquidación: lo que ingresas"],
+          ],
+        },
+      },
+      {
+        heading: "El resumen anual: modelo 190",
+        body: [
+          "Además del 111 de cada trimestre, presentas en enero el modelo 190, el resumen anual de las retenciones del año, con la relación de cada trabajador y profesional y lo que le has retenido. También tienes que darles un certificado de las retenciones practicadas antes de que empiece la campaña de la renta (art. 108 del Reglamento del IRPF).",
+        ],
+      },
+    ],
+    example: {
+      title: "Ejemplo: estudio de diseño con un empleado y dos colaboradores",
+      body: [
+        `En el primer trimestre, Carla paga ${n(4500)} € brutos a su empleado, con ${n(M111_EX.boxes["03"])} € de retención en las nóminas. Además paga ${n(2000)} € de base a una traductora con retención del ${WH.general} % y ${n(800)} € a un fotógrafo que acaba de darse de alta, con retención del ${WH.reduced} %.`,
+        `Casilla 03: ${n(M111_EX.boxes["03"])} €. Casilla 09: ${n(M111_EX.boxes["09"])} €. Casilla 28 y casilla 30: ${n(M111_EX.amountToPay)} €, que ingresa hasta el ${formatDate(M111_EX.dueDate)}.`,
+      ],
+    },
+    methodology: [
+      "Arts. 75, 76, 95 y 108 del Reglamento del IRPF (Real Decreto 439/2007) y art. 101 de la Ley del IRPF. Casillas según las instrucciones del modelo 111 de la Agencia Tributaria.",
+      "Plazo: los veinte primeros días naturales de abril, julio, octubre y enero, trasladado al siguiente día hábil si cae en sábado, domingo o festivo nacional (calendario fiscal del motor). El resumen anual 190 se presenta en enero.",
+      "El motor no calcula la retención de las nóminas: suma el importe que le indicas. Sí aplica los tipos de las facturas de profesionales, que salen de los parámetros del ejercicio, sobre el total de las bases que indicas: la casilla 09 de tu 111 debe coincidir con la suma de lo retenido en cada factura.",
+      `La Palma: disposición adicional 57.ª de la Ley del IRPF, en la redacción del Real Decreto-ley 13/2025 (en vigor el ${LP_DATE_2025}) y del Real Decreto-ley 23/2026 (en vigor el ${LP_DATE_2026}), texto del BOE consultado el 30/11/2026. Las referencias a Ceuta y Melilla del art. 101 de la Ley y de su desarrollo reglamentario (art. 95.1 del Reglamento) se entienden hechas también a La Palma, pero en el ejercicio solo para el tipo de retención de los rendimientos satisfechos desde esa fecha. La calculadora reduce los tipos de las facturas de profesionales con residencia en la isla; en el trimestre que contiene la fecha, aplica el tipo normal a la base que indiques como pagada antes. La retención de las nóminas es la que calcula tu programa de nóminas (art. 82 del Reglamento del IRPF): en La Palma se regulariza en las primeras nóminas satisfechas desde la fecha, o a opción del pagador desde el mes siguiente.`,
+    ],
+    faq: [
+      { q: "¿Cuándo se presenta el modelo 111?", a: "Cada trimestre, durante los veinte primeros días naturales de abril, julio, octubre y enero. Si el día 20 es sábado, domingo o festivo, el plazo pasa al siguiente día hábil. Las grandes empresas lo presentan cada mes." },
+      { q: "¿Qué retención tengo que aplicar a un profesional?", a: `El ${WH.general} % sobre la base de la factura, sin IVA. El ${WH.reduced} % si el profesional inicia su actividad (en el año de inicio y en los dos siguientes, si no ejerció actividad profesional el año anterior) y te lo ha comunicado por escrito, y también en otros supuestos del art. 95.1 del Reglamento del IRPF (recaudadores municipales, mediadores de seguros con auxiliares, delegados comerciales de Loterías y ciertas actividades y artistas con rendimientos bajos). En Ceuta y Melilla los tipos se reducen un ${CM_REDUCTION} % cuando hay derecho a la deducción del art. 68.4 de la Ley del IRPF.` },
+      { q: "¿Y si el profesional vive en La Palma?", a: `Si tiene su residencia habitual y efectiva en La Palma y su actividad se realiza allí, tiene derecho a la deducción del art. 68.4 de la Ley del IRPF y la retención se reduce un ${CM_REDUCTION} % (el ${WH.general} % pasa a ${n((WH.general * (100 - CM_REDUCTION)) / 100)} % y el ${WH.reduced} % a ${n((WH.reduced * (100 - CM_REDUCTION)) / 100)} %), pero solo en lo que le pagas desde el ${LP_DATE_2025} en 2025 o desde el ${LP_DATE_2026} en 2026 (disposición adicional 57.ª de la Ley del IRPF). Lo pagado antes mantiene el tipo normal.` },
+      { q: "¿Tengo que retener a un autónomo que no es profesional?", a: "No. La retención de las facturas se aplica a rendimientos de actividades profesionales. A un empresario (por ejemplo, un comercio o un transportista) no se le retiene salvo supuestos especiales." },
+      { q: "¿Qué hago si me he equivocado en un 111 ya presentado?", a: "Si el resultado correcto es mayor, presentas una autoliquidación complementaria con todos los datos corregidos y el resultado anterior en la casilla 29. Si es menor, se pide la rectificación." },
+      { q: "¿Qué pasa si no presento el 111 a tiempo?", a: "Presentarlo fuera de plazo sin requerimiento lleva un recargo del 1 % más un 1 % por cada mes completo de retraso, hasta el 15 %; con requerimiento de Hacienda hay sanción. Además, tu trabajador o profesional puede ver que no se ha ingresado su retención." },
+    ],
+    related: ["modelo-130", "calculadora-factura", "modelo-115", "modelo-347"],
+    cta: CTA_DIGITAL,
+    updatedAt: UPDATED,
+  },
+  {
+    slug: "modelo-115",
+    calculatorId: "modelo-115",
+    category: "autonomos",
+    title: "Calculadora del modelo 115",
+    h1: "Modelo 115: retención del alquiler de tu local",
+    metaTitle: "Modelo 115: retención del alquiler, plazos y calculadora",
+    metaDescription: `Calcula el modelo 115: la retención del ${RENTAL_RATE} % sobre el alquiler de tu local sin IVA. Quién lo presenta, cuándo no se retiene, plazos y el resumen anual 180.`,
+    lead: "Indica la renta mensual de tu local sin IVA. Te decimos si tienes que retener, cuánto ingresar en el trimestre y cuándo vence el plazo.",
+    model: "115",
+    fields: [
+      { name: "quarter", label: "Trimestre", type: "select", default: 1, options: [1, 2, 3, 4].map((q) => ({ value: q, label: `${q}T` })) },
+      { name: "monthlyRent", label: "Renta mensual sin IVA", type: "money", default: 800, help: "Incluye los demás conceptos que te repercuta el arrendador (comunidad, IBI...), pero no el IVA." },
+      {
+        name: "monthsInQuarter",
+        label: "Meses de alquiler pagados en el trimestre",
+        type: "select",
+        default: 3,
+        options: [1, 2, 3].map((m) => ({ value: m, label: m === 1 ? "1 mes" : `${m} meses` })),
+      },
+      { name: "landlords", label: "Arrendadores a los que pagas (casilla 01)", type: "number", default: 1, min: 1, step: 1, help: "Si el local es de varios propietarios, indica cuántos." },
+      {
+        name: "exemption",
+        label: "¿Se da alguno de estos supuestos sin retención?",
+        type: "select",
+        default: "none",
+        help: `Aparte del límite de ${n(RENTAL_MIN)} € al año por arrendador, que la calculadora ya aplica.`,
+        options: [
+          { value: "none", label: "No, retengo" },
+          { value: "iae_861", label: "El arrendador acredita una actividad de alquiler (epígrafe 861) con cuota distinta de cero" },
+          { value: "housing_employees", label: "Es una vivienda que alquila mi empresa para sus empleados" },
+        ],
+      },
+      { name: "ceutaMelilla", label: "El inmueble está en Ceuta o Melilla", type: "boolean", default: false, help: `Si da derecho a la deducción del art. 68.4 de la Ley del IRPF, el tipo se reduce un ${CM_REDUCTION} %.` },
+      { name: "laPalma", label: "El inmueble y el arrendador están en La Palma, con derecho a la deducción", type: "boolean", default: false, help: `Disposición adicional 57.ª de la Ley del IRPF: el tipo se reduce un ${CM_REDUCTION} % solo en lo pagado desde el ${LP_DATE_2025} (2025) o desde el ${LP_DATE_2026} (2026). No se acumula con Ceuta y Melilla.` },
+      {
+        name: "monthsPaidBeforeLaPalma",
+        label: "La Palma: mensualidades pagadas antes de la entrada en vigor",
+        type: "select",
+        default: 0,
+        options: [0, 1, 2, 3].map((m) => ({ value: m, label: m === 1 ? "1 mes" : `${m} meses` })),
+        help: "Solo en el trimestre que contiene esa fecha (4T de 2025, 3T de 2026): esas mensualidades mantienen el tipo normal. En los demás trimestres no se usa.",
+      },
+      { name: "previousResult", label: "Resultado de la autoliquidación anterior (solo complementaria)", type: "money", default: 0, help: "Déjalo en 0 salvo que corrijas un 115 ya presentado." },
+      YEAR_FIELD,
+    ],
+    highlights: [
+      { path: "amountToPay", label: "A ingresar en el 115", tone: "hacienda", primary: true },
+      { path: "boxes.02", label: "Base de la retención (casilla 02)", tone: "neutral" },
+      { path: "withholdingRate", label: "Tipo de retención", tone: "neutral", format: "pct" },
+      { path: "dueDate", label: "Último día para presentar", tone: "neutral", format: "date" },
+    ],
+    explanation: [
+      {
+        heading: "Qué es el modelo 115",
+        body: [
+          `El modelo 115 es la autoliquidación con la que ingresas la retención de IRPF del ${RENTAL_RATE} % sobre el alquiler de un inmueble urbano que utilizas para tu actividad. Retienes el ${RENTAL_RATE} % de lo que pagas al propietario, ingresas ese importe en Hacienda y le pagas el resto: él lo descuenta después de su declaración de la renta.`,
+          "La base es todo lo que le pagas al arrendador por el alquiler, sin el IVA (art. 100 del Reglamento del IRPF). Si te repercute además la comunidad o el IBI, forman parte de la base.",
+        ],
+      },
+      {
+        heading: "Quién tiene que presentarlo",
+        body: [
+          "Tiene que retener y presentar el 115 el autónomo (y cualquier empresa) que paga el alquiler de un local, una oficina u otro inmueble urbano afecto a su actividad a un arrendador residente en España, persona física o entidad. Es el inquilino, no el propietario, quien lo presenta.",
+        ],
+        bullets: [
+          "Si el arrendador es una persona física que declara el alquiler en su renta, la retención es el adelanto de ese IRPF.",
+          "Si el arrendador no es residente en España, la retención no va en el 115.",
+          "Si alquilas una vivienda para vivir en ella y no para tu actividad, no eres retenedor.",
+        ],
+      },
+      {
+        heading: "Cuándo no se retiene",
+        body: ["El Reglamento del IRPF (art. 75.3.g) enumera los alquileres de inmuebles urbanos en los que no hay obligación de retener:"],
+        bullets: [
+          `Cuando la renta que pagas a un mismo arrendador no supera los ${n(RENTAL_MIN)} euros anuales.`,
+          "Cuando alquilas una vivienda a nombre de la empresa para sus empleados.",
+          "Cuando el arrendador ejerce una actividad de arrendamiento en el epígrafe 861 del IAE (o en otro epígrafe que le faculte para alquilar inmuebles urbanos) y, aplicando las reglas del IAE al valor catastral de sus inmuebles, su cuota no sale cero. Tiene que acreditártelo y te conviene guardar la acreditación.",
+        ],
+      },
+      {
+        heading: "Las casillas del modelo 115",
+        body: ["El impreso es de los más cortos de la Agencia Tributaria:"],
+        table: {
+          caption: "Casillas del modelo 115",
+          head: ["Casilla", "Qué lleva"],
+          rows: [
+            ["01", "Número de perceptores (arrendadores)"],
+            ["02", "Base de las retenciones: lo pagado al arrendador sin IVA"],
+            ["03", `Retenciones e ingresos a cuenta (${RENTAL_RATE} % de la casilla 02)`],
+            ["04", "Solo en una complementaria: resultado de la autoliquidación anterior del mismo periodo"],
+            ["05", "Resultado a ingresar"],
+          ],
+        },
+      },
+      {
+        heading: "El resumen anual: modelo 180",
+        body: [
+          "En enero presentas el modelo 180, el resumen anual de las retenciones por alquiler del año, con los datos de cada arrendador y de cada inmueble. Los importes tienen que coincidir con la suma de tus cuatro 115.",
+        ],
+      },
+      {
+        heading: "Qué ocurre en tu IVA y en tu IRPF",
+        body: [
+          "El alquiler del local es un gasto deducible de tu actividad, como otros [gastos deducibles de un autónomo](/gastos-deducibles-autonomos/). El IVA de la factura del arrendador (si lo lleva) es IVA soportado deducible en tu 303; la retención del 115 no afecta a ese IVA, porque se calcula sobre la base sin IVA. Si el arrendador te factura con retención, lo que le transfieres es la factura menos esa retención.",
+        ],
+      },
+    ],
+    example: {
+      title: "Ejemplo: autónoma con un local de 800 € al mes",
+      body: [
+        `Marta paga ${n(800)} € al mes por el local de su estudio, más IVA. En el primer trimestre la base de la retención es de ${n(M115_EX.boxes["02"])} € (sin IVA). La retención del ${RENTAL_RATE} % es de ${n(M115_EX.boxes["03"])} €, que ingresa en el 115 hasta el ${formatDate(M115_EX.dueDate)}.`,
+        `En la factura del propietario, Marta le paga la renta más el IVA, menos la retención de ${n(M115_EX.monthlyWithholding)} € cada mes, y esa retención se la ingresa ella a Hacienda con el 115.`,
+      ],
+    },
+    methodology: [
+      `Art. 101.8 de la Ley del IRPF y arts. 75.2.a), 75.3.g), 76 y 100 del Reglamento del IRPF (Real Decreto 439/2007): ${RENTAL_RATE} % sobre todos los conceptos que se satisfagan al arrendador, excluido el IVA. El tipo se reduce un ${CM_REDUCTION} % en los inmuebles con derecho a la deducción del art. 68.4 de la Ley del IRPF (Ceuta y Melilla).`,
+      `La Palma: disposición adicional 57.ª de la Ley del IRPF, en la redacción del Real Decreto-ley 13/2025 (en vigor el ${LP_DATE_2025}) y del Real Decreto-ley 23/2026 (en vigor el ${LP_DATE_2026}), texto del BOE consultado el 30/11/2026. Las referencias a Ceuta y Melilla del art. 101.8 de la Ley y del art. 100 del Reglamento se entienden hechas también a La Palma, pero en el ejercicio solo para el tipo de retención de los alquileres satisfechos desde esa fecha, con arrendador residente en la isla e inmueble situado en ella. En el trimestre que contiene la fecha, las mensualidades que indiques como pagadas antes mantienen el ${RENTAL_RATE} %.`,
+      "Plazo (Orden de 20 de noviembre de 2000, que aprueba los modelos 115 y 180): los veinte primeros días naturales de abril, julio, octubre y enero, trasladado al siguiente día hábil si cae en sábado, domingo o festivo nacional (calendario fiscal del motor).",
+      "Las casillas 01 a 05 corresponden al impreso oficial del 115; la AEAT no publica en su sede una descripción casilla a casilla, por lo que las hemos contrastado con las guías de uso habitual.",
+    ],
+    faq: [
+      { q: "¿Cuándo se presenta el modelo 115?", a: "Cada trimestre, durante los veinte primeros días naturales de abril, julio, octubre y enero. Si el día 20 es sábado, domingo o festivo, el plazo pasa al siguiente día hábil." },
+      { q: "¿Se retiene sobre la renta con IVA o sin IVA?", a: `Sin IVA. La retención del ${RENTAL_RATE} % se calcula sobre todo lo que pagas al arrendador por el alquiler, salvo el IVA.` },
+      { q: "¿Y si el propietario es una empresa?", a: "También se retiene si es una sociedad residente en España, salvo en los supuestos sin retención del art. 75.3.g del Reglamento del IRPF. Pídele que acredite, si es el caso, que su actividad de alquiler está en el epígrafe 861 del IAE." },
+      { q: `¿Se presenta el 115 si el alquiler es inferior a ${n(RENTAL_MIN)} € al año?`, a: `No hay obligación de retener cuando lo que pagas a un mismo arrendador no supera ${n(RENTAL_MIN)} € en el año, así que no se presenta.` },
+      { q: "¿Y si el local está en La Palma?", a: `Si el arrendador reside en La Palma, el inmueble está en la isla y tiene derecho a la deducción del art. 68.4 de la Ley del IRPF, la retención se reduce un ${CM_REDUCTION} % (del ${RENTAL_RATE} % al ${n((RENTAL_RATE * (100 - CM_REDUCTION)) / 100)} %), pero solo en los alquileres que pagas desde el ${LP_DATE_2025} en 2025 o desde el ${LP_DATE_2026} en 2026 (disposición adicional 57.ª de la Ley del IRPF). Lo pagado antes mantiene el ${RENTAL_RATE} %.` },
+      { q: "¿Qué es el modelo 180?", a: "Es el resumen anual de las retenciones del modelo 115: se presenta en enero e incluye los datos de cada arrendador e inmueble." },
+    ],
+    related: ["modelo-111", "modelo-303", "modelo-347", "calculadora-factura"],
+    cta: CTA_DIGITAL,
+    updatedAt: UPDATED,
+  },
+  {
+    slug: "modelo-131",
+    calculatorId: "modelo-131",
+    category: "autonomos",
+    title: "Calculadora del modelo 131",
+    h1: "Modelo 131: pago fraccionado del IRPF en módulos",
+    metaTitle: "Modelo 131: pago fraccionado en módulos y calculadora",
+    metaDescription: `Calcula el modelo 131 del trimestre: el ${M131.rateNoEmployees} %, ${M131.rateOneEmployee} % o ${M131.rateMoreThanOne} % del rendimiento de módulos según tu personal asalariado. Casillas, plazos y resultado negativo.`,
+    lead: "Indica el rendimiento neto de módulos y las unidades de personal asalariado. Te decimos el pago fraccionado del trimestre, lo que restan las retenciones y la minoración, y cuándo vence.",
+    model: "131",
+    fields: [
+      { name: "quarter", label: "Trimestre", type: "select", default: 1, options: [1, 2, 3, 4].map((q) => ({ value: q, label: `${q}T` })) },
+      {
+        name: "netIncome",
+        label: "Rendimiento neto de módulos (casilla 01)",
+        type: "money",
+        default: 20000,
+        help: "El rendimiento neto anual que resulta de aplicar los módulos con los datos-base del 1 de enero, con las reducciones generales de la orden de módulos. No lo dividas entre cuatro.",
+      },
+      {
+        name: "employeeUnits",
+        label: "Unidades de personal asalariado",
+        type: "number",
+        default: 1,
+        min: 0,
+        step: 0.01,
+        help: `0 si no tienes asalariados (${M131.rateNoEmployees} %); de 0,01 a 1 (${M131.rateOneEmployee} %); más de 1 (${M131.rateMoreThanOne} %). La AEAT lo cuenta por horas anuales respecto al convenio colectivo.`,
+      },
+      { name: "withholdings", label: "Retenciones e ingresos a cuenta del trimestre (casilla 08)", type: "money", default: 0, help: "Solo las que te hayan practicado tus clientes sobre las ventas de la actividad." },
+      {
+        name: "previousYearNetIncome",
+        label: "Rendimiento neto del año pasado",
+        type: "money",
+        default: 15000,
+        help: `Si fue de ${n(M131_RATE_MIN[M131_RATE_MIN.length - 1][0])} € o menos, o no tenías actividad (pon 0), restas de ${M131_RATE_MIN[M131_RATE_MIN.length - 1][1]} a ${M131_RATE_MIN[0][1]} € en cada pago (casilla 09).`,
+      },
+      { name: "previousNegativeResults", label: "Resultados negativos pendientes (casilla 11)", type: "money", default: 0, help: "Importe «a deducir» de trimestres anteriores del mismo año que todavía no has restado." },
+      { name: "ceutaMelilla", label: "Mi actividad está en Ceuta o Melilla con derecho a la deducción del art. 68.4", type: "boolean", default: false, help: `Los porcentajes se reducen un ${M131.ceutaMelillaReduction} %.` },
+      { name: "laPalma", label: "Resido en La Palma y mi actividad está allí, con derecho a la deducción (4T de 2025; 3T y 4T de 2026)", type: "boolean", default: false, help: `Disposición adicional 57.ª de la Ley del IRPF: los porcentajes se reducen un ${M131.ceutaMelillaReduction} % en el 4T de 2025 y en el 3T y el 4T de 2026.` },
+      { name: "minorationUsedInModelo130", label: "Minoración ya aplicada en el modelo 130 del trimestre", type: "money", default: 0, help: "Solo si presentas también el 130: la minoración es única entre los dos modelos." },
+      YEAR_FIELD,
+    ],
+    highlights: [
+      { path: "amountToPay", label: "A ingresar este trimestre", tone: "hacienda", primary: true },
+      { path: "rate", label: "Porcentaje aplicado", tone: "neutral", format: "pct" },
+      { path: "boxes.02", label: "Pago según módulos (casilla 02)", tone: "neutral" },
+      { path: "boxes.09", label: "Minoración (casilla 09)", tone: "neutral" },
+      { path: "dueDate", label: "Último día para presentar", tone: "neutral", format: "date" },
+    ],
+    explanation: [
+      {
+        heading: "Qué es el modelo 131",
+        body: [
+          "El modelo 131 es la autoliquidación con la que adelantas cada trimestre el IRPF de tu actividad si tributas por estimación objetiva, el [régimen de módulos](/glosario/regimen-de-modulos/). Es el equivalente del [modelo 130](/modelos/modelo-130/), que presentan quienes tributan en estimación directa, pero no depende de lo que facturas ni de lo que gastas: se calcula con el rendimiento que resulta de aplicar los módulos.",
+          "Lo que ingresas con el 131 es un pago a cuenta: en la declaración de la renta se calcula el impuesto del año y se resta lo adelantado. Para ver cómo encajan los pagos fraccionados con el resto de impuestos, consulta [qué impuestos paga un autónomo](/autonomos/impuestos/).",
+        ],
+      },
+      {
+        heading: "Quién tiene que presentarlo",
+        body: [
+          "Lo presentan los contribuyentes del IRPF que ejercen actividades económicas, incluidas las agrícolas, ganaderas y forestales, y determinan su rendimiento neto por estimación objetiva (art. 4 de la Orden EHA/672/2007 y art. 109 del Reglamento del IRPF).",
+          "Las actividades agrícolas, ganaderas y forestales no están obligadas a pagar el pago fraccionado si en el año natural anterior al menos el 70 % de sus ingresos, sin contar subvenciones ni indemnizaciones, tuvo retención o ingreso a cuenta (art. 109.3 y 109.4 del Reglamento).",
+          "Si dejas los módulos, por renuncia o por exclusión, pasas a estimación directa y a presentar el 130. Los cambios de régimen se comunican a Hacienda con la declaración censal, el [modelo 036](/modelos/modelo-036/).",
+        ],
+      },
+      {
+        heading: `Cuánto se paga: el ${M131.rateNoEmployees} %, el ${M131.rateOneEmployee} % o el ${M131.rateMoreThanOne} %`,
+        body: [
+          "El pago fraccionado de cada trimestre es un porcentaje del rendimiento neto que resulta de aplicar los módulos con los datos-base del primer día del año (o del inicio de la actividad). El porcentaje depende de las unidades del módulo de personal asalariado (art. 110.1.b del Reglamento del IRPF y casilla 02 del modelo):",
+        ],
+        table: {
+          caption: "Porcentaje del modelo 131 según el personal asalariado",
+          head: ["Unidades del módulo personal asalariado", "Porcentaje de la casilla 01"],
+          rows: [
+            ["0 (sin personal asalariado)", `${M131.rateNoEmployees} %`],
+            ["De 0,01 a 1 (una persona asalariada)", `${M131.rateOneEmployee} %`],
+            ["1,01 o más", `${M131.rateMoreThanOne} %`],
+          ],
+        },
+        bullets: [
+          "La misma cifra sirve para los cuatro trimestres: no se divide entre cuatro ni se acumula. El resultado de cada trimestre es el mismo salvo por las retenciones, la minoración y los negativos que restes.",
+          `Si no puede determinarse ningún dato-base, el pago es el ${M131.rateNoDataBase} % de las ventas o ingresos del trimestre.`,
+          `En actividades agrícolas, ganaderas, forestales o pesqueras es el ${M131.rateAgricultural} % de los ingresos del trimestre, sin subvenciones de capital ni indemnizaciones.`,
+          `Puedes aplicar un porcentaje superior al que te corresponde, nunca uno inferior (art. 110.4). Con derecho a la deducción del art. 68.4 de la Ley del IRPF (Ceuta y Melilla), los porcentajes se reducen un ${M131.ceutaMelillaReduction} %. La misma reducción se aplica a los residentes en La Palma (disposición adicional 57.ª de la Ley del IRPF), pero solo en los pagos fraccionados cuyo plazo no había empezado al entrar en vigor el Real Decreto-ley 23/2026: el 3T y el 4T de 2026.`,
+        ],
+      },
+      {
+        heading: "Qué se resta del pago",
+        body: ["Del importe de la casilla 02 (y de las 04 y 06, si las usas) se restan, por este orden en el impreso:"],
+        bullets: [
+          "Las retenciones e ingresos a cuenta que te hayan practicado en el trimestre sobre las ventas de la actividad (casilla 08, art. 110.3.b.1.º). Si superan el pago del trimestre, la diferencia se puede deducir en los siguientes pagos del mismo año.",
+          `La minoración por rendimientos bajos (casilla 09, art. 110.3.c): ${M131_RATE_MIN.map(([limit, amount]) => `${amount} € si el rendimiento neto de actividades del año anterior fue de hasta ${n(limit)} €`).join("; ")}. Si no tuviste actividad el año anterior, se considera cero. Es una minoración única por pago: si también presentas el [modelo 130](/modelos/modelo-130/) del trimestre, la casilla 13 del 130 y la 09 del 131 no pueden sumar más que su importe.`,
+          "Los resultados negativos de trimestres anteriores del mismo ejercicio que todavía no hayas aplicado (casilla 11), sin que la casilla 11 supere la 10.",
+        ],
+      },
+      {
+        heading: "Las casillas del modelo 131",
+        body: ["La Agencia Tributaria divide el impreso en cuatro apartados:"],
+        table: {
+          caption: "Casillas del modelo 131",
+          head: ["Casilla", "Qué lleva"],
+          rows: [
+            ["01", "Apartado I: suma de los rendimientos netos a efectos del pago fraccionado de las actividades en módulos"],
+            ["02", "Pago fraccionado del trimestre: el porcentaje que corresponde aplicado a cada actividad"],
+            ["03 y 04", `Apartado II: ventas o ingresos del trimestre sin datos-base y su ${M131.rateNoDataBase} %`],
+            ["05 y 06", `Apartado III: ingresos del trimestre de actividades agrícolas, ganaderas o forestales y su ${M131.rateAgricultural} % (con reducción del ${M131.youngFarmerReduction} % para jóvenes agricultores y asalariados agrarios)`],
+            ["07", "Suma de las casillas 02, 04 y 06"],
+            ["08", "Retenciones e ingresos a cuenta del trimestre"],
+            ["09", "Minoración por rendimientos netos del año anterior"],
+            ["10", "Casilla 07 menos casilla 08 menos casilla 09"],
+            ["11", "Resultados negativos anteriores del mismo ejercicio"],
+            ["12", "Deducción por adquisición de vivienda habitual con financiación ajena (régimen transitorio)"],
+            ["13", "Casilla 10 menos casilla 11 menos casilla 12"],
+            ["14", "Solo en una complementaria: resultado a ingresar de las autoliquidaciones anteriores del mismo periodo"],
+            ["15", "Resultado: casilla 13 menos casilla 14"],
+          ],
+        },
+      },
+      {
+        heading: "Qué pasa si el resultado es negativo",
+        body: [
+          "Si la casilla 15 sale negativa en el primer, segundo o tercer trimestre, marcas «A deducir» y esa cantidad se resta en los siguientes pagos fraccionados del mismo año a través de la casilla 11. Si sale negativa en el cuarto trimestre, o cero, se presenta como negativa: no hay que ingresar nada y el exceso se regulariza en la renta.",
+          "La casilla 15 positiva se ingresa. Una complementaria solo sirve para corregir un resultado a ingresar que quedó por debajo de lo debido.",
+        ],
+      },
+      {
+        heading: "Módulos no es «no llevar cuentas»",
+        body: [
+          "En módulos no restas tus gastos reales para calcular el rendimiento: el rendimiento sale de los módulos del ejercicio, que fija cada año una orden del Ministerio de Hacienda. Por eso los [gastos deducibles de un autónomo](/gastos-deducibles-autonomos/) pesan en estimación directa y mucho menos aquí. Si tus gastos son altos y tus módulos también, compara los dos métodos antes de que acabe el año, porque la renuncia a módulos tiene plazos y efecto durante varios años.",
+        ],
+      },
+    ],
+    example: {
+      title: "Ejemplo: peluquería con una persona contratada",
+      body: [
+        `Elena tributa por módulos y, con los datos-base del 1 de enero, el rendimiento neto de su actividad a efectos del pago fraccionado es de ${n(M131_EX.boxes["01"])} €. Tiene una persona asalariada a jornada completa (1 unidad), así que le corresponde el ${M131_EX.rate} %. Su rendimiento del año anterior fue de ${n(15000)} €, por encima del tope de la minoración.`,
+        `En el primer trimestre ingresa ${n(M131_EX.boxes["02"])} € (el ${M131_EX.rate} % de ${n(M131_EX.boxes["01"])} €) en el 131, hasta el ${formatDate(M131_EX.dueDate)}. Los cuatro trimestres paga lo mismo si no cambian los datos-base. Con más de una persona asalariada habría pagado ${n(M131_EX_MORE.boxes["02"])} € y sin asalariados, ${n(M131_EX_NONE.boxes["02"])} €.`,
+      ],
+    },
+    methodology: [
+      "Arts. 99.7 y 101.11.b) de la Ley del IRPF (4 %, 3 % con una sola persona asalariada y 2 % sin personal) y arts. 109 a 111 del Reglamento del IRPF (Real Decreto 439/2007), texto consolidado del BOE consultado el 30/11/2026. El art. 110.1.b) fija el 4 % del rendimiento neto de módulos, el 3 % con una sola persona asalariada y el 2 % sin personal; el 110.1.c) el 2 % de los ingresos en actividades agrícolas, ganaderas, forestales o pesqueras; el 110.2, la reducción del 60 % de los porcentajes para Ceuta y Melilla; el 110.3, las deducciones; y el 110.4, la posibilidad de aplicar porcentajes superiores.",
+      "Casillas, intervalos de unidades de personal asalariado y trato de los resultados negativos: instrucciones del modelo 131 de la Agencia Tributaria (Orden EHA/672/2007, de 19 de marzo, que aprueba los modelos 130 y 131).",
+      "Plazo (art. 111 del Reglamento): del 1 al 20 de abril, julio y octubre, y del 1 al 30 de enero del año siguiente para el cuarto trimestre, trasladado al siguiente día hábil si cae en sábado, domingo o festivo nacional (calendario fiscal del motor).",
+      "La Palma: disposición adicional 57.ª de la Ley del IRPF, en la redacción del Real Decreto-ley 23/2026, de 8 de septiembre. Las referencias a Ceuta y Melilla del art. 101 de la Ley y de su desarrollo se entienden hechas también a La Palma, y para los pagos fraccionados de 2026 solo cuentan los que no habían empezado a presentarse al entrar en vigor el real decreto-ley (3T y 4T). Las instrucciones del modelo 131 de la AEAT coinciden.",
+      "El rendimiento neto de módulos (casilla 01) no lo calcula el motor: depende de la orden anual de módulos (para 2026, la Orden HAC/1425/2025) y de tus signos, índices y datos-base. Se introduce ya calculado.",
+    ],
+    faq: [
+      { q: "¿Cuándo se presenta el modelo 131?", a: "Del 1 al 20 de abril, julio y octubre para los tres primeros trimestres, y del 1 al 30 de enero del año siguiente para el cuarto. Si el último día cae en sábado, domingo o festivo, pasa al siguiente día hábil." },
+      { q: "¿Qué porcentaje se aplica en el modelo 131?", a: `El ${M131.rateMoreThanOne} % del rendimiento neto de módulos con más de una unidad de personal asalariado, el ${M131.rateOneEmployee} % con una sola persona y el ${M131.rateNoEmployees} % si no tienes personal asalariado (art. 110.1.b del Reglamento del IRPF).` },
+      { q: "¿Se divide el rendimiento entre cuatro?", a: `No. El porcentaje se aplica a la cifra anual de rendimiento neto de módulos con los datos-base del 1 de enero, y esa misma cifra sirve cada trimestre. Un ${M131.rateOneEmployee} % sobre ${n(M131_EX.boxes["01"])} € son ${n(M131_EX.boxes["02"])} € en cada uno de los cuatro pagos.` },
+      { q: "¿Tengo que presentarlo si no he facturado nada en el trimestre?", a: "El 131 no se calcula con lo que facturas, sino con los módulos, así que el pago sale igual. Si el resultado es cero o negativo, se presenta como declaración negativa; no es una obligación que desaparezca mientras sigas en módulos." },
+      { q: "¿Qué diferencia hay con el modelo 130?", a: "El [modelo 130](/modelos/modelo-130/) es el pago fraccionado de quienes tributan en estimación directa y se calcula con el beneficio real acumulado del año (el 20 %); el 131, el de quienes tributan en módulos, con el rendimiento que resulta de los módulos." },
+      { q: "¿Cambian los porcentajes en 2027?", a: "No hemos visto ningún cambio en los porcentajes de módulos (art. 101.11.b de la Ley del IRPF y art. 110.1.b del Reglamento) en el texto consolidado del BOE actualizado el 25/11/2026, que sí modifica a partir de 2027 el porcentaje de la estimación directa. Si cambian, el motor los actualizará con una nueva versión." },
+    ],
+    related: ["modelo-130", "modelo-303", "calculadora-autonomos", "cuanto-reservar-para-hacienda"],
+    cta: { title: "¿Módulos o estimación directa?", body: "Revisamos con tus cifras reales qué método te conviene y qué plazos tienes para cambiar.", href: "/servicios/", label: "Ver servicios" },
+    updatedAt: UPDATED,
+  },
+  {
+    slug: "tarifa-plana-autonomos",
+    calculatorId: "flat-rate",
+    category: "autonomos",
+    title: "Comprobador de la tarifa plana",
+    h1: "Tarifa plana de autónomos: comprueba si puedes pedirla",
+    metaTitle: "Tarifa plana de autónomos 2026: requisitos y comprobador",
+    metaDescription: `Comprueba si puedes pedir la tarifa plana de autónomos: años sin alta, segundo año según el SMI, plazos y cuánto ahorras frente a la cuota ordinaria.`,
+    lead: `La tarifa plana es una cuota reducida de ${FLAT_FEE} € al mes durante los primeros 12 meses (la cifra de 2026, pendiente de confirmar, se explica más abajo). Responde unas preguntas y te decimos si cumples los requisitos, si puedes prorrogarla y cuánto ahorras.`,
+    fields: [
+      {
+        name: "timeWithoutAlta",
+        label: "¿Cuánto tiempo llevas sin estar de alta como autónomo?",
+        type: "select",
+        default: "never",
+        help: "Se cuenta desde la fecha de efectos de tu última baja en el RETA hasta la fecha en que vas a darte de alta de nuevo.",
+        options: [
+          { value: "never", label: "Nunca he sido autónomo" },
+          { value: "under_2y", label: "Menos de 2 años desde mi última baja" },
+          { value: "2_to_3y", label: "Entre 2 y 3 años desde mi última baja" },
+          { value: "3y_or_more", label: "3 años o más desde mi última baja" },
+        ],
+      },
+      { name: "previouslyEnjoyed", label: "En mi alta anterior disfruté de la tarifa plana", type: "boolean", default: false, help: "Si ya la disfrutaste, tienen que pasar 3 años desde la baja, no 2." },
+      { name: "familyMember", label: "Me incorporo como familiar de un autónomo (hasta segundo grado)", type: "boolean", default: false, help: "Parientes por consanguinidad o afinidad hasta el segundo grado, o por adopción, que se incorporan al RETA." },
+      { name: "specialGroup", label: "Tengo discapacidad del 33 % o más, o soy víctima de violencia de género o de terrorismo", type: "boolean", default: false },
+      { name: "expectedNetIncome", label: "Rendimientos netos previstos al año como autónomo", type: "money", default: 14000, help: "Es lo que prevés ganar después de gastos. Se compara con el SMI anual para el segundo periodo y sirve para calcular tu cuota ordinaria." },
+      {
+        name: "fiscalYear",
+        label: "Año del alta",
+        type: "select",
+        default: 2026,
+        options: [
+          { value: 2026, label: "2026" },
+          { value: 2025, label: "2025" },
+        ],
+      },
+    ],
+    highlights: [
+      { path: "eligible", label: "¿Puedes pedir la tarifa plana?", tone: "tuyo", format: "yesno", primary: true },
+      { path: "reasons", label: "Por qué", tone: "neutral", format: "list" },
+      { path: "firstPeriodMonthlyFee", label: "Cuota reducida al mes (sin MEI)", tone: "neutral" },
+      { path: "ordinaryMonthlyFee", label: "Cuota ordinaria con tus rendimientos (sin MEI)", tone: "neutral" },
+      { path: "totalSavings", label: "Ahorro total estimado", tone: "tuyo" },
+      { path: "totalMonths", label: "Meses con cuota reducida", tone: "neutral", format: "text" },
+    ],
+    explanation: [
+      {
+        heading: "Qué es la tarifa plana",
+        body: [
+          "La tarifa plana es la cuota reducida por inicio de actividad que regula el art. 38 ter de la Ley 20/2007 del Estatuto del trabajo autónomo. Sustituye a la cuota normal durante los primeros 12 meses naturales completos desde el alta en el RETA y exime de cotizar por cese de actividad y por formación profesional.",
+          "Durante esos meses la cuota no se regulariza con tus rendimientos reales y las prestaciones se calculan con la base mínima del tramo inferior de la tabla general (art. 38 ter, apartados 5 y 6).",
+        ],
+      },
+      {
+        heading: "Requisitos",
+        body: ["La ley pide estar en alguno de estos dos casos y no estar excluido:"],
+        bullets: [
+          "Causar alta inicial en el RETA, o no haber estado de alta en los dos años inmediatamente anteriores, contados desde la fecha de efectos del alta. Dicho de otro modo: entre la fecha de efectos de tu última baja y la de tu nueva alta tienen que haber pasado al menos dos años.",
+          "Si ya disfrutaste de las reducciones en tu alta anterior, el periodo de baja exigido pasa a ser de tres años (apartado 4).",
+          "No ser familiar de un autónomo hasta el segundo grado de consanguinidad o afinidad, o por adopción, que se incorpora al RETA, ni miembro de un instituto de vida consagrada de la Iglesia Católica incluido en el RETA (apartado 11).",
+          "Pedirla al darte de alta: la solicitud se hace en el momento del alta en el RETA (apartado 3).",
+        ],
+      },
+      {
+        heading: "¿Cuánto cuesta la tarifa plana?",
+        body: [
+          `La cuota reducida es de ${FLAT_FEE} € al mes. Esa cifra se fijó en la disposición transitoria quinta del Real Decreto-ley 13/2022 para las altas de 2023 a 2025. Para 2026 en adelante esa norma remite a la Ley de Presupuestos Generales del Estado, y no hay presupuestos nuevos aprobados: muchas guías siguen hablando de ${FLAT_FEE} € y la web de la Seguridad Social describe esa cuota para las altas de 2023 a 2025 sin indicar la de 2026, así que no hemos podido confirmar en una norma publicada la cifra de las altas de 2026. Compruébala en la Seguridad Social cuando te des de alta.`,
+          `A esa cuota se suma el Mecanismo de Equidad Intergeneracional (MEI), que no está bonificado (art. 127 bis de la Ley General de la Seguridad Social). Por eso las cifras de esta página, tanto la cuota reducida como la ordinaria con la que se comparan, no incluyen el MEI: tu pago mensual real es la cuota reducida más el MEI.`,
+        ],
+      },
+      {
+        heading: "El segundo año: la prórroga de 12 meses",
+        body: [
+          `Pasados los 12 primeros meses, puedes pedir otros 12 meses con cuota reducida si tus rendimientos económicos netos anuales son inferiores al salario mínimo interprofesional anual que corresponda a ese periodo. Ese SMI es el de los años que abarca el segundo periodo, que para un alta de 2026 empieza en 2027 y todavía no se conoce: como referencia, el SMI de 2026 (${n(P.generalRegime.smiMonthly14)} € al mes en 14 pagas) son ${n(FLAT_SMI)} € al año.`,
+          `Los rendimientos se miden como en el cálculo de tu cuota (art. 308.1.c de la Ley General de la Seguridad Social): el importe previsto menos la deducción del ${P.reta.genericExpensesRate} % por gastos genéricos. Por eso la calculadora compara con el SMI el ${100 - P.reta.genericExpensesRate} % de lo que indicas.`,
+          "Hay que pedirla antes de que empiece ese segundo periodo, con una declaración de que tus rendimientos previstos serán inferiores al SMI. Si el segundo periodo abarca dos años naturales, el requisito se mira en cada uno. Si después superas el SMI, la Seguridad Social regulariza la cuota reducida de ese año.",
+        ],
+      },
+      {
+        heading: "Discapacidad, violencia de género y terrorismo",
+        body: [
+          "Si tienes un grado de discapacidad igual o superior al 33 %, o eres víctima de violencia de género o de terrorismo, el primer periodo es de 24 meses y el segundo de 36 (apartado 10). Según la disposición transitoria quinta del RDL 13/2022, la cuota es de 80 € hasta cumplir los primeros 24 meses y de 160 € a partir del mes 25.",
+        ],
+      },
+      {
+        heading: "Qué pasa cuando termina",
+        body: [
+          "Terminado el máximo de meses con cuota reducida, cotizas por la base y el tipo que te correspondan por tus rendimientos reales, con todas las contingencias, desde el primer día del mes siguiente (apartado 8). Si te das de baja antes de terminar, pierdes el derecho al resto de la reducción (apartado 4).",
+          "Tener trabajadores no te quita la tarifa plana (apartado 7).",
+        ],
+      },
+    ],
+    example: {
+      title: "Ejemplo: diseñadora que se da de alta por primera vez",
+      body: [
+        `Lucía nunca ha sido autónoma y prevé ganar ${n(14000)} € al año como diseñadora freelance. Cumple los requisitos: cotiza ${n(FLAT.firstPeriodMonthlyFee ?? 0)} € al mes (más el MEI) durante ${FLAT.firstPeriodMonths} meses en vez de los ${n(FLAT_ORDINARY)} € de la cuota ordinaria sin MEI (${n(FLAT_RETA_FEE)} € con MEI), un ahorro de ${n(FLAT_SAVINGS_1)} €.`,
+        `Como sus rendimientos previstos (${n(14000)} €) son inferiores al SMI anual de referencia (${n(FLAT_SMI)} €), puede pedir otros ${FLAT.extensionMonths} meses si lo siguen siendo respecto al SMI de esos años. En total ahorra unos ${n(FLAT_SAVINGS_TOTAL)} € en ${FLAT.totalMonths} meses.`,
+      ],
+    },
+    methodology: [
+      "Art. 38 ter de la Ley 20/2007, del Estatuto del trabajo autónomo (texto consolidado, en vigor desde el 1 de enero de 2023 según el RDL 13/2022 y el RDL 14/2022) y disposición transitoria quinta del Real Decreto-ley 13/2022 (cuantía para 2023-2025).",
+      `Cuota ordinaria de comparación: la que resulta en el sistema de cotización por ingresos reales con tus rendimientos previstos (tramo y base mínima del tramo, tipo total ${n(P.reta.totalRate)} %), sin el MEI. SMI de referencia: el de 2026, ${n(P.generalRegime.smiMonthly14)} € por 14 pagas.`,
+      "No comprobamos si estás al corriente de pago con la Seguridad Social: ese requisito no figura en el art. 38 ter y no lo hemos verificado en otra norma. Tampoco modelamos las bonificaciones autonómicas ni locales.",
+    ],
+    faq: [
+      { q: "¿Cuánto es la tarifa plana de autónomos en 2026?", a: `${FLAT_FEE} € al mes durante los primeros 12 meses, según las guías especializadas. La norma que la fija (RDL 13/2022) cubre las altas hasta 2025 y desde 2026 remite a la Ley de Presupuestos: no hemos podido confirmar la cifra de las altas de 2026 en una norma publicada.` },
+      { q: "¿Cuántos años tengo que estar sin alta para volver a pedirla?", a: "Dos años sin estar de alta, contados desde la fecha de efectos de tu última baja hasta la fecha de efectos de la nueva alta (art. 38 ter). Si ya disfrutaste de la tarifa plana en tu alta anterior, tres años de baja." },
+      { q: "¿Puedo tener la tarifa plana dos años?", a: `Sí, si tus rendimientos económicos netos anuales son inferiores al SMI anual de los años del segundo periodo (como referencia, ${n(FLAT_SMI)} € el de 2026). Hay que pedir el segundo periodo antes de que empiece.` },
+      { q: "¿La cuota de la tarifa plana incluye el MEI?", a: "No. El Mecanismo de Equidad Intergeneracional no está bonificado y se paga además de la cuota reducida; esta página compara las cuotas sin MEI para no mezclar conceptos." },
+      { q: "¿Se pierde la tarifa plana si contrato a un trabajador?", a: "No. El art. 38 ter.7 dice que se aplica aunque el autónomo emplee a trabajadores por cuenta ajena." },
+      { q: "¿Y si me doy de baja antes de terminar los 12 meses?", a: "El derecho a la reducción se extingue con la baja. Para volver a acogerte tendrás que dejar pasar de nuevo los años de baja exigidos: tres si ya la disfrutaste." },
+      { q: "¿La tarifa plana afecta a mis prestaciones?", a: "Mientras la disfrutas, las prestaciones se calculan como si cotizaras por la base mínima del tramo inferior de la tabla general (art. 38 ter.5)." },
+    ],
+    related: ["cuota-autonomos", "calculadora-autonomos", "modelo-130", "calculadora-factura"],
+    cta: { title: "¿Te vas a dar de alta?", body: "Te explicamos el alta paso a paso: el 036 en Hacienda y el RETA en la Seguridad Social.", href: "/alta-autonomo/", label: "Guía del alta de autónomo" },
     updatedAt: UPDATED,
   },
   {
@@ -997,6 +1596,7 @@ export const TOOLS: ToolDef[] = [
         heading: "El dinero de tu cuenta no es todo tuyo",
         body: [
           "Una parte es IVA que debes ingresar el próximo trimestre y otra es IRPF que todavía no has adelantado. Separarlo en una cuenta aparte es el hábito que más problemas evita a un autónomo.",
+          "Para ver qué impuestos entran en esa reserva y cuándo se pagan, consulta [qué impuestos paga un autónomo](/autonomos/impuestos/).",
         ],
       },
     ],

@@ -1,5 +1,5 @@
 import { Logo } from "@/components/brand/Logo";
-import { Anchor } from "@/components/ui/Anchor";
+import { SiteLink } from "@/components/layout/SiteLink";
 import { Icon } from "@/components/ui/Icon";
 import { SITE } from "@/content/site";
 import { MoreMenu } from "./MoreMenu";
@@ -71,16 +71,16 @@ export function SiteHeader() {
           Saltar al contenido
         </a>
         <div className="mx-auto flex h-16 max-w-6xl items-center gap-6 px-4 sm:px-6 lg:gap-3 xl:gap-6">
-          <Anchor href="/" aria-label="Asesoría Fiscal Digital, inicio">
+          <SiteLink href="/" aria-label="Asesoría Fiscal Digital, inicio">
             <Logo />
-          </Anchor>
+          </SiteLink>
           <nav aria-label="Principal" className="hidden lg:block">
             <ul className="flex items-center gap-1">
               {NAV.map((n) => (
                 <li key={n.href}>
-                  <Anchor href={n.href} className="inline-flex min-h-[44px] items-center whitespace-nowrap rounded-md px-2.5 text-tinta-2 transition-colors hover:bg-cuadra-claro xl:px-3 hover:text-cuadra-oscuro">
+                  <SiteLink href={n.href} className="inline-flex min-h-[44px] items-center whitespace-nowrap rounded-md px-2.5 text-tinta-2 transition-colors hover:bg-cuadra-claro xl:px-3 hover:text-cuadra-oscuro">
                     {n.label}
-                  </Anchor>
+                  </SiteLink>
                 </li>
               ))}
               {/* Solo escritorio (lg+): una única entrada extra, que no está en el menú móvil. */}
@@ -90,21 +90,21 @@ export function SiteHeader() {
             </ul>
           </nav>
           <div className="ml-auto flex items-center gap-2">
-            <Anchor href="/acceso/" className="hidden rounded-md px-3 py-2 text-tinta-2 hover:text-tinta sm:inline-block">
+            <SiteLink href="/acceso/" className="hidden rounded-md px-3 py-2 text-tinta-2 hover:text-tinta sm:inline-block">
               Entrar
-            </Anchor>
-            <Anchor href="/registro/" className="btn btn-primario min-h-[40px] whitespace-nowrap px-3 py-2 text-sm sm:px-4 sm:text-base">
+            </SiteLink>
+            <SiteLink href="/registro/" className="btn btn-primario min-h-[40px] whitespace-nowrap px-3 py-2 text-sm sm:px-4 sm:text-base">
               Empezar gratis
-            </Anchor>
+            </SiteLink>
           </div>
         </div>
         <nav aria-label="Principal móvil" className="border-t border-linea-suave lg:hidden">
           <ul className="mx-auto flex max-w-6xl gap-1 overflow-x-auto px-2">
             {NAV.map((n) => (
               <li key={n.href} className="shrink-0">
-                <Anchor href={n.href} className="inline-block px-3 py-2.5 text-sm text-tinta-2">
+                <SiteLink href={n.href} className="inline-block px-3 py-2.5 text-sm text-tinta-2">
                   {n.label}
-                </Anchor>
+                </SiteLink>
               </li>
             ))}
           </ul>

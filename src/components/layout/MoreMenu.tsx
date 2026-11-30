@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import { Anchor } from "@/components/ui/Anchor";
+import { SiteLink } from "@/components/layout/SiteLink";
 import { Icon } from "@/components/ui/Icon";
 
 export interface MoreItem {
@@ -62,10 +62,10 @@ export function MoreMenu({ label, items }: { label: string; items: MoreItem[] })
         <ul>
           {items.map((it) => (
             <li key={it.href}>
-              <Anchor href={it.href} onClick={() => setOpen(false)} className="group block rounded-lg px-3 py-2.5 hover:bg-cuadra-claro">
+              <SiteLink href={it.href} onClick={() => setOpen(false)} className="group block rounded-lg px-3 py-2.5 hover:bg-cuadra-claro">
                 <span className="block font-semibold text-tinta">{it.label}</span>
                 <span className="block text-sm text-tinta-2">{it.hint}</span>
-              </Anchor>
+              </SiteLink>
             </li>
           ))}
         </ul>

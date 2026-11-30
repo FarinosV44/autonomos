@@ -1,6 +1,7 @@
 import { ResultDetails } from "@/components/tools/ResultDetails";
 import { createSessionClient } from "@/lib/supabase/server";
 import { loadAccount, resolveFiscalYear, summarize } from "@/server/account";
+import { AccountWarnings } from "@/components/app/AccountWarnings";
 import { YearNotice } from "@/components/app/YearNotice";
 import { formatDate, formatEur } from "@/lib/format";
 
@@ -9,7 +10,7 @@ const STEPS = ["Simulación", "Borrador", "Revisada", "Autorizada", "Presentada"
 export default async function Page() {
   const supabase = (await createSessionClient())!;
   const { data } = await supabase.auth.getUser();
-  const { profile, invoices } = await loadAccount(supabase, data.user!.id);
+  const { profile, invoices, warnings: loadWarnings } = await loadAccount(supabase, data.user!.id);
   const fy = resolveFiscalYear();
   const year = fy.year;
   const s = summarize(profile!, invoices, year);
@@ -21,6 +22,7 @@ export default async function Page() {
     <div>
       <h1 className="text-3xl font-[750]">Impuestos del {s.quarter}.º trimestre de {year}</h1>
       <YearNotice fy={fy} ignored={s.outOfYearInvoices} />
+      <AccountWarnings warnings={[...loadWarnings, ...s.warnings]} />
       <p className="mt-1 max-w-2xl text-tinta-2">
         Son simulaciones calculadas con tus facturas confirmadas. Nada se presenta sin tu autorización expresa y nada aparecerá como presentado sin el justificante de la Agencia Tributaria.
       </p>

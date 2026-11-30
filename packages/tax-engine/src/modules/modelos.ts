@@ -1,11 +1,12 @@
 import { z } from "zod";
 import { Trace, envelope } from "../core";
-import { type Dec, ZERO, cents, clampZero, d, esAmount, eur, min, pct, sum } from "../money";
+import { type Dec, ZERO, cents, clampZero, d, esAmount, esRate, eur, min, pct, sum } from "../money";
 import { getParams } from "../params";
 import { FiscalYearSchema, MoneySchema } from "../schemas";
 import { src } from "../sources";
-import type { CalculationResult } from "../types";
+import type { CalculationResult, FiscalYear } from "../types";
 import { buildCalendar, quarterDueDate } from "./calendar";
+import { laPalmaPaymentApplies } from "./lapalma";
 
 /* ------------------------------------------------------------------ */
 /* Modelo 130 — pago fraccionado IRPF, estimación directa              */
@@ -28,11 +29,20 @@ export const Modelo130InputSchema = z.object({
   previousYearNetIncome: z.number().min(-10_000_000).max(100_000_000).optional(),
   /** Incluir la provisión del 5 % de gastos de difícil justificación en estimación directa simplificada. */
   includeHardToJustify: z.boolean().default(false),
+  /** Actividades con derecho a la deducción del art. 68.4 LIRPF (Ceuta y Melilla): el porcentaje del art. 110.1.a) se reduce un 60 % (art. 110.2 RIRPF). */
+  ceutaMelilla: z.boolean().default(false).describe("Las actividades tienen derecho a la deducción del art. 68.4 LIRPF (Ceuta y Melilla): el 20 % se reduce un 60 % (8 %, art. 110.2 RIRPF)"),
+  /**
+   * Residente con actividad en La Palma (DA 57.ª LIRPF, RDL 13/2025 y RDL 23/2026): mismo porcentaje reducido que Ceuta y Melilla,
+   * solo en los pagos fraccionados cuyo plazo no había empezado al entrar en vigor el real decreto-ley (4T de 2025; 3T y 4T de 2026).
+   */
+  laPalma: z.boolean().default(false).describe("Actividades con derecho a la deducción del art. 68.4 LIRPF por residir en La Palma (DA 57.ª LIRPF): el 20 % se reduce un 60 % (8 %) solo en el 4T de 2025 y en el 3T y 4T de 2026; en otros trimestres no se aplica"),
 });
 export type Modelo130Input = z.input<typeof Modelo130InputSchema>;
 
 export interface Modelo130Result {
   boxes: Record<string, number>;
+  /** Porcentaje aplicado al rendimiento neto (casilla 04): 20 %, o 8 % con la reducción de Ceuta y Melilla o de La Palma. */
+  rate: number;
   amountToPay: number;
   isNegative: boolean;
   dueDate: string;
@@ -42,6 +52,10 @@ export function calculateModelo130(raw: Modelo130Input): CalculationResult<Model
   const i = Modelo130InputSchema.parse(raw);
   const p = getParams(i.fiscalYear);
   const t = new Trace();
+  // Ceuta y Melilla (art. 110.2 RIRPF) y La Palma (DA 57.ª LIRPF, solo en los trimestres que fija el parámetro del ejercicio): mismo -60 %, sin acumularse.
+  const laPalmaApplies = i.laPalma && laPalmaPaymentApplies(p, i.quarter);
+  const reduced = i.ceutaMelilla || laPalmaApplies;
+  const rate = reduced ? d(p.modelo130.rate).times(d(100).minus(p.modelo130.ceutaMelillaReduction)).div(100) : d(p.modelo130.rate);
   const c01 = d(i.cumulativeIncome);
   let c02 = d(i.cumulativeExpenses);
   if (i.includeHardToJustify) {
@@ -49,11 +63,11 @@ export function calculateModelo130(raw: Modelo130Input): CalculationResult<Model
     if (pre.gt(0)) c02 = c02.plus(min(pre.times(pct(p.irpf.edsHardToJustifyRate)), p.irpf.edsHardToJustifyCap));
   }
   const c03 = c01.minus(c02);
-  const c04 = c03.gt(0) ? c03.times(pct(p.modelo130.rate)) : ZERO;
+  const c04 = c03.gt(0) ? c03.times(pct(rate)) : ZERO;
   t.add("M130.C01", "Casilla 01 · Ingresos computables acumulados", c01);
   t.add("M130.C02", "Casilla 02 · Gastos fiscalmente deducibles acumulados", c02);
   t.add("M130.C03", "Casilla 03 · Rendimiento neto acumulado", c03);
-  t.add("M130.C04", `Casilla 04 · ${p.modelo130.rate} % del rendimiento neto`, c04);
+  t.add("M130.C04", `Casilla 04 · ${esRate(rate)} % del rendimiento neto`, c04, "EUR", `${esAmount(c03)} × ${esRate(rate)} / 100`);
   const c05 = d(i.previousPayments);
   const c06 = d(i.cumulativeWithholdings);
   t.add("M130.C05", "Casilla 05 · Pagos fraccionados de trimestres anteriores", c05.neg());
@@ -85,12 +99,22 @@ export function calculateModelo130(raw: Modelo130Input): CalculationResult<Model
       boxes: Object.fromEntries(
         Object.entries({ "01": c01, "02": c02, "03": c03, "04": c04, "05": c05, "06": c06, "07": c07, "12": c12, "13": c13, "14": c14, "15": c15, "17": c17, "19": c19 }).map(([k, v]) => [k, eur(v)]),
       ),
+      rate: rate.toDecimalPlaces(2).toNumber(),
       amountToPay: eur(clampZero(c19)),
       isNegative: c19.lt(0),
       dueDate: quarterDueDate(i.fiscalYear, i.quarter),
     },
-    sources: src("LIRPF", "RIRPF", "AEAT_130"),
+    sources: [
+      ...src("LIRPF", "RIRPF", "AEAT_130").map((s) => {
+        if (s.id === "RIRPF" && reduced) return { ...s, reference: "Art. 110.1.a) y 110.2 (porcentaje del 20 % y reducción del 60 % con la deducción del art. 68.4 LIRPF)" };
+        if (s.id === "LIRPF" && i.laPalma) return { ...s, reference: "Disposición adicional 57.ª (La Palma), en la redacción del RDL 13/2025 (ejercicio 2025) y del RDL 23/2026 (ejercicio 2026)" };
+        return s;
+      }),
+    ],
     assumptions: [
+      ...(reduced
+        ? [`El porcentaje de la casilla 04 es el ${esRate(rate)} % (el ${p.modelo130.rate} % del art. 110.1.a del Reglamento del IRPF reducido un ${p.modelo130.ceutaMelillaReduction} %, art. 110.2${laPalmaApplies && !i.ceutaMelilla ? "; La Palma, DA 57.ª de la Ley del IRPF" : ""}). Si solo parte de tus actividades tiene derecho a la deducción, calcula el resto aparte.`]
+        : []),
       "Todos los importes son acumulados del 1 de enero al último día del trimestre.",
       i.includeHardToJustify
         ? "Se incluye la provisión de gastos de difícil justificación en el rendimiento."
@@ -101,9 +125,15 @@ export function calculateModelo130(raw: Modelo130Input): CalculationResult<Model
       "No sustituye la presentación: es un borrador de cálculo para revisar antes de presentar.",
       "Están exonerados del modelo 130 quienes en el año anterior tuvieron retención en al menos el 70 % de sus ingresos.",
     ],
-    warnings: c19.lt(0)
-      ? ["Resultado negativo: no hay que ingresar nada este trimestre y el importe podrá restarse en los siguientes del mismo año."]
-      : [],
+    warnings: [
+      ...(i.laPalma && !laPalmaApplies
+        ? [`La reducción para La Palma (DA 57.ª de la Ley del IRPF) solo se aplica a los pagos fraccionados del ${p.laPalma.fromQuarter}T y posteriores de ${i.fiscalYear}: en este trimestre no se ha aplicado.`]
+        : []),
+      ...(laPalmaApplies && !i.ceutaMelilla && c05.gt(0)
+        ? ["Los pagos de trimestres anteriores (casilla 05) se ingresaron al 20 %, sin la reducción de La Palma: al aplicar ahora el 8 % sobre el rendimiento acumulado el resultado puede salir negativo. Si la casilla 07 sale negativa, la casilla 12 se pone a cero: no va a la casilla 15. El exceso se absorbe solo en los trimestres siguientes, porque la casilla 05 sigue sumando lo ingresado; lo que quede al cierre del año se regulariza en la renta."]
+        : []),
+      ...(c19.lt(0) ? ["Resultado negativo: no hay que ingresar nada este trimestre y el importe podrá restarse en los siguientes del mismo año."] : []),
+    ],
   });
 }
 
@@ -144,17 +174,65 @@ export interface Modelo303Result {
   dueDate: string;
 }
 
-function groupByRate(lines: Array<{ base: number; rate: number }>) {
-  const map = new Map<number, Dec>();
-  for (const l of lines) map.set(l.rate, (map.get(l.rate) ?? ZERO).plus(l.base));
+/**
+ * ENTRADA INTERNA (no forma parte de la API pública, REST ni MCP): el 303 que calcula el panel del
+ * cliente a partir de su libro registro. Cada línea es la suma, por tipo, de las facturas del
+ * periodo: la base y la CUOTA REGISTRADA en ellas (suma de las cuotas de cada factura). Esa cuota
+ * se usa tal cual en lugar de recalcular tipo × base, así el 303 coincide al céntimo con el libro.
+ * Los topes son los de una suma de hasta 100 000 asientos de 100 M€ (ver ledger.ts).
+ */
+const MAX_LINE_EUR = 1e13;
+const Vat303InvoiceLineSchema = z
+  .object({
+    base: z.number().min(-MAX_LINE_EUR).max(MAX_LINE_EUR),
+    rate: z.union([z.literal(21), z.literal(10), z.literal(4), z.literal(0)]),
+    quota: z.number().min(-MAX_LINE_EUR).max(MAX_LINE_EUR),
+  })
+  // Una operación al 0 % no tiene cuota: si la tiene, el tipo no es 0 y hay que corregir el dato, no esconderlo.
+  .refine((l) => l.rate !== 0 || l.quota === 0, { message: "Una línea al 0 % no puede llevar cuota", path: ["quota"] });
+
+export const Modelo303FromInvoicesInputSchema = Modelo303InputSchema.extend({
+  sales: z.array(Vat303InvoiceLineSchema).max(500).default([]),
+  purchases: z.array(Vat303InvoiceLineSchema).max(500).default([]),
+});
+export type Modelo303FromInvoicesInput = z.input<typeof Modelo303FromInvoicesInputSchema>;
+
+function groupByRate(lines: Array<{ base: number; rate: number; quota?: number }>) {
+  const map = new Map<number, { base: Dec; unquotedBase: Dec; quota: Dec }>();
+  for (const l of lines) {
+    const g = map.get(l.rate) ?? { base: ZERO, unquotedBase: ZERO, quota: ZERO };
+    g.base = g.base.plus(l.base);
+    // Con cuota registrada se suma tal cual; sin ella, se calcula sobre la suma de bases del tipo.
+    if (l.quota === undefined) g.unquotedBase = g.unquotedBase.plus(l.base);
+    else g.quota = g.quota.plus(l.quota);
+    map.set(l.rate, g);
+  }
   return [...map.entries()]
     .sort(([a], [b]) => b - a)
     // Cuota de cada tipo redondeada a céntimos; el total es la suma de esas cuotas, como en el formulario.
-    .map(([rate, base]) => ({ rate, base, quota: cents(base.times(pct(rate))) }));
+    .map(([rate, g]) => ({ rate, base: g.base, quota: cents(g.quota.plus(cents(g.unquotedBase.times(pct(rate))))) }));
 }
 
 export function calculateModelo303(raw: Modelo303Input): CalculationResult<Modelo303Result> {
-  const i = Modelo303InputSchema.parse(raw);
+  return run303(Modelo303InputSchema.parse(raw));
+}
+
+/** 303 del panel a partir del libro registro (cuotas registradas por línea). Uso interno: ver Vat303InvoiceLineSchema. */
+export function calculateModelo303FromInvoices(raw: Modelo303FromInvoicesInput): CalculationResult<Modelo303Result> {
+  return run303(Modelo303FromInvoicesInputSchema.parse(raw));
+}
+
+interface Parsed303 {
+  fiscalYear: FiscalYear;
+  quarter: 1 | 2 | 3 | 4;
+  sales: Array<{ base: number; rate: number; quota?: number }>;
+  purchases: Array<{ base: number; rate: number; quota?: number }>;
+  investmentVat: number;
+  previousCompensation: number;
+  requestRefund: boolean;
+}
+
+function run303(i: Parsed303): CalculationResult<Modelo303Result> {
   const p = getParams(i.fiscalYear);
   const t = new Trace();
   const out = groupByRate(i.sales);
@@ -199,7 +277,10 @@ export function calculateModelo303(raw: Modelo303Input): CalculationResult<Model
       dueDate: quarterDueDate(i.fiscalYear, i.quarter),
     },
     sources: src("LIVA", "AEAT_303"),
-    assumptions: ["Todo el IVA soportado indicado es deducible al 100 % (sin prorrata, afectación plena)."],
+    assumptions: [
+      "Todo el IVA soportado indicado es deducible al 100 % (sin prorrata, afectación plena).",
+      ...([...i.sales, ...i.purchases].some((l) => l.quota !== undefined) ? ["Las cuotas indicadas en las líneas son las registradas en las facturas y se usan tal cual (no se recalculan como base × tipo)."] : []),
+    ],
     limitations: [
       "No incluye operaciones intracomunitarias, inversión del sujeto pasivo, recargo de equivalencia, criterio de caja ni prorrata.",
       "Las ventas exentas o no sujetas deben introducirse con tipo 0 % solo a efectos informativos.",
@@ -247,8 +328,8 @@ export interface Modelo390Result {
 }
 
 /** Fecha límite de una declaración anual según el calendario fiscal del motor. */
-export function annualDueDate(model: "390" | "347", fiscalYear: number): string {
-  const due = buildCalendar({ year: fiscalYear + 1, vat: true, operations3005: true }).deadlines.find((x) => x.model === model && x.period === String(fiscalYear));
+export function annualDueDate(model: "390" | "347" | "190" | "180", fiscalYear: number): string {
+  const due = buildCalendar({ year: fiscalYear + 1, vat: true, operations3005: true, employees: true, rentsPremises: true }).deadlines.find((x) => x.model === model && x.period === String(fiscalYear));
   if (!due) throw new Error(`Sin plazo del modelo ${model} para ${fiscalYear}`);
   return due.date;
 }

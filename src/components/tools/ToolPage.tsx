@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Breadcrumbs, ContentSections } from "@/components/content/Sections";
+import { Breadcrumbs, ContentSections, RichText } from "@/components/content/Sections";
 import { SisterText } from "@/components/content/SisterReferral";
+import { SiteLink } from "@/components/layout/SiteLink";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { breadcrumbLd, faqLd, tableDatasetLd, webApplicationLd } from "@/components/seo/structured-data";
 import { TOOLS, type ToolDef, toolPath } from "@/content/tools";
@@ -84,7 +85,7 @@ export function ToolPage({ tool }: { tool: ToolDef }) {
               {tool.faq.map((f) => (
                 <div key={f.q}>
                   <h3>{f.q}</h3>
-                  <p>{f.sister ? <SisterText text={f.a} context={tool.slug} /> : f.a}</p>
+                  <p>{f.sister ? <SisterText text={f.a} context={tool.slug} /> : <RichText text={f.a} />}</p>
                 </div>
               ))}
             </section>
@@ -94,9 +95,9 @@ export function ToolPage({ tool }: { tool: ToolDef }) {
           <div className="rounded-lg border border-cuadra/30 bg-cuadra-claro p-5">
             <p className="text-lg font-semibold">{tool.cta.title}</p>
             <p className="mt-2 text-tinta-2">{tool.cta.body}</p>
-            <Link href={tool.cta.href} className="btn btn-primario mt-4 w-full">
+            <SiteLink href={tool.cta.href} className="btn btn-primario mt-4 w-full">
               {tool.cta.label}
-            </Link>
+            </SiteLink>
           </div>
           {related.length > 0 && (
             <nav aria-label="Calculadoras relacionadas" className="rounded-lg border border-linea bg-blanco p-5">
