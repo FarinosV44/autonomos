@@ -26,6 +26,12 @@ Documento vivo para retomar el trabajo tras una interrupción. Encargo completo 
 - Commit local bd59102 con toda la fase 1 + delimitación + endurecimiento. NO subido: el push a GitHub está bloqueado mientras el repo FarinosV44/autonomos sea público (Hostinger falla porque main solo tiene el motor).
 - Siguiente: quick wins SEO restantes (calculadora IVA simple + /modelos/modelo-303/, 390 y 347 antes de enero, factura con IVA e IRPF, alta/baja autónomo, llms.txt) y fase 2 (Stripe en modo prueba).
 
+## Cobros (2026-11-30)
+
+- Código de Stripe hecho (commit 0dc3cdc): Checkout, portal, webhook idempotente, condiciones de contratación, precios con «próximamente». Cobro cerrado hasta BILLING_ENABLED=true.
+- Factura PRAETORIA TECNOLÓGICA SL (datos legales a tomar de la cuenta de Stripe).
+- Pendiente del usuario: autorizar el conector de Stripe (o ejecutar scripts/stripe-setup.mjs con una clave live), crear el proyecto Supabase (bloqueado por permisos), hacer privado el repo para poder subir a main.
+
 ## En curso
 
 - Revisión independiente de la fase 1 hecha (código: 9 hallazgos; seguridad: 13). Corregidos en la app:
