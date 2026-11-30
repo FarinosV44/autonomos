@@ -2,16 +2,18 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Code, PageShell } from "@/components/content/PageShell";
 import { SITE } from "@/content/site";
+import { MCP_SERVER_INFO } from "@/server/mcp-info";
 import { PUBLIC_TOOLS } from "@/server/public-tools";
 
 export const metadata: Metadata = {
   title: "Servidor MCP de fiscalidad española para Claude, ChatGPT y Cursor",
-  description: "Conecta Asesoría Fiscal Digital a tu asistente de IA: cuota de autónomos, IRPF, IVA, modelos 130 y 303, autónomo o SL y calendario fiscal con cálculos deterministas y fuentes oficiales.",
-  alternates: { canonical: "/mcp/" },
+  description: "Conecta Asesoría Fiscal Digital a Claude, ChatGPT o Cursor: cuota de autónomos, IRPF, IVA, factura y modelos 130, 303, 390 y 347 con fuentes oficiales.",
+  alternates: { canonical: "/mcp/", types: { "text/markdown": "/mcp.md" } },
 };
 
 export default function Page() {
   const url = SITE.mcpUrl;
+  const name = MCP_SERVER_INFO.name;
   return (
     <PageShell
       title="Fiscalidad española para tu asistente de IA"
@@ -25,27 +27,37 @@ export default function Page() {
 
       <h2>Dirección del servidor</h2>
       <Code>{url}</Code>
-      <p>Transporte Streamable HTTP. Las herramientas públicas no necesitan cuenta ni envían datos personales.</p>
+      <p>
+        Transporte Streamable HTTP, sin autenticación. Nombre del servidor: <code>{name}</code>. Las herramientas públicas no necesitan cuenta ni envían datos personales.
+      </p>
+      <p>
+        Ficha del servidor para clientes y directorios (MCP server card): <a href="/.well-known/mcp/server-card.json">/.well-known/mcp/server-card.json</a>. Índice del sitio para asistentes: <a href="/llms.txt">/llms.txt</a>.
+      </p>
 
       <h2>Cómo conectarlo</h2>
       <h3>Claude (web y escritorio)</h3>
       <ol>
         <li>Abre Ajustes → Conectores → Añadir conector personalizado.</li>
-        <li>Pega la dirección del servidor y guarda.</li>
+        <li>Llámalo «Asesoría Fiscal Digital», pega la dirección del servidor y guarda. No necesita autenticación.</li>
         <li>En una conversación, activa el conector desde el menú de herramientas.</li>
       </ol>
       <h3>Claude Code</h3>
-      <Code>{`claude mcp add --transport http cuadra ${url}`}</Code>
+      <Code>{`claude mcp add --transport http ${name} ${url}`}</Code>
       <h3>ChatGPT</h3>
       <p>
-        En los planes que permiten conectores personalizados, activa el modo desarrollador en Ajustes → Conectores, crea un conector nuevo con la dirección del servidor y sin autenticación. La disponibilidad depende de tu plan de ChatGPT.
+        En los planes que permiten conectores personalizados, activa el modo desarrollador en Ajustes → Conectores y crea un conector llamado «Asesoría Fiscal Digital» con la dirección del servidor y sin autenticación. La disponibilidad depende de tu plan de ChatGPT.
       </p>
-      <h3>Cursor y VS Code</h3>
+      <h3>Cursor</h3>
+      <p>
+        En Ajustes → MCP → Añadir servidor, o en el archivo <code>mcp.json</code> de Cursor (global o de tu proyecto):
+      </p>
       <Code label="mcp.json">{`{
   "mcpServers": {
-    "asesoria-fiscal-digital": { "url": "${url}" }
+    "${name}": { "url": "${url}" }
   }
 }`}</Code>
+      <h3>VS Code</h3>
+      <Code label="Terminal">{`code --add-mcp '{"name":"${name}","type":"http","url":"${url}"}'`}</Code>
 
       <h2>Herramientas disponibles</h2>
       <ul>
