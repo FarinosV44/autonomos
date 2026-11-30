@@ -137,3 +137,10 @@ Documento vivo para retomar el trabajo tras una interrupción. Encargo completo 
 
 - El puerto 3100 lo usa otra aplicación del usuario: no tocarlo. Esta app usa el 3217 (`E2E_PORT`).
 - Sin servicios de pago ni despliegues sin autorización expresa.
+
+## Acabado visual de la landing, cabecera y formularios (2026-11-30, rama worktree-agent-a85cf3f94619dc7e3)
+
+- Landing: hero con fotografía (Unsplash) y fichas con datos del motor y del calendario, franja de confianza, «¿Cuál es tu situación?» (`src/content/situations.ts`), funciones explicadas (qué hace, para quién, ejemplo), pymes, precio asequible desde `PLANS`, «Próximamente» honesto, FAQ y llamada final. Título «Asesoría fiscal online para autónomos y pymes».
+- Cabecera: barra de contacto solo en escritorio y desplegable «Más» (lg+). El menú móvil no cambia (cuatro entradas). Enlaces a /acceso/, /registro/, /precios/ y /app/ con `<a>` simple (`src/components/ui/Anchor.tsx`).
+- Formularios: `src/components/ui/Form.tsx` (etiqueta, ayuda, error en línea con aria-describedby/aria-invalid, carga y éxito); acceso, registro y recuperar con `AuthShell`; contacto con redactor de mensaje (correo o WhatsApp, sin envío por servidor); calculadoras con campos y tarjeta de formulario nuevos (lógica intacta).
+- Imágenes y licencias en `docs/ASSETS.md` (3 fotos, 126 KB en total).

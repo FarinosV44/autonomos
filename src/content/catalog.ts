@@ -23,7 +23,7 @@ const SITE_UPDATED = "2026-11-30";
 
 /** Páginas fijas. El título y la descripción son los de su metadata (o un resumen fiel). */
 export const STATIC_PAGES = {
-  inicio: { path: "/", title: "Asesoría Fiscal Digital · Impuestos de autónomos, bajo control", description: "Asesoría fiscal online para autónomos y microempresas en España: calculadoras gratuitas con fuentes oficiales, plazos y gestión de impuestos.", kind: "inicio" },
+  inicio: { path: "/", title: "Asesoría fiscal online para autónomos y pymes", description: "Calculadoras gratis, plazos fiscales y gestión de impuestos para autónomos y pymes en España. Fuentes oficiales y planes desde 0 €, sin permanencia.", kind: "inicio" },
   herramientas: { path: "/herramientas/", title: "Calculadoras fiscales gratis para autónomos y particulares", description: "Calculadoras gratuitas y sin registro: neto de autónomo, cuota, IVA, factura, modelos 111, 115, 130, 131, 303, tarifa plana, IRPF, sueldo neto y más.", kind: "seccion" },
   modelos: { path: "/modelos/", title: "Modelos de Hacienda para autónomos: 303, 130, 111 y más", description: "Qué modelos de Hacienda presenta un autónomo y cuándo vence cada uno: guía del 036, calculadoras del 111, 115, 130, 131, 303 y 390, y comprobador del 347.", kind: "seccion" },
   calendario: { path: "/calendario-fiscal/", title: "Calendario fiscal 2026 para autónomos: plazos de cada modelo", description: "Calendario fiscal del contribuyente personalizado: fechas del 303, 130, 111, 115, 390, 190, 347 y la renta, descargable para tu agenda.", kind: "herramienta" },

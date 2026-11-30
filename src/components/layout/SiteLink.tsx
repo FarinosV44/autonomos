@@ -1,5 +1,5 @@
 import Link from "next/link";
-import type { ReactNode } from "react";
+import type { ComponentProps } from "react";
 import { SITE } from "@/content/site";
 import { isStrictCspPath } from "@/lib/security/csp";
 
@@ -21,16 +21,16 @@ function hrefPath(href: string): string {
  * Con <a> el navegador pide el documento y recibe la política estricta (y no se precarga una ruta
  * dinámica desde páginas estáticas).
  */
-export function SiteLink({ href, className, children }: { href: string; className?: string; children: ReactNode }) {
+export function SiteLink({ href, children, ...rest }: Omit<ComponentProps<"a">, "href"> & { href: string }) {
   if (isStrictCspPath(hrefPath(href))) {
     return (
-      <a href={href} className={className}>
+      <a href={href} {...rest}>
         {children}
       </a>
     );
   }
   return (
-    <Link href={href} className={className}>
+    <Link href={href} {...rest}>
       {children}
     </Link>
   );
