@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CALCULATORS, calculateInvoice, calculateModelo390, calculateVat, checkModelo347, getCalculator, getParams } from "./engine-under-test";
+import { CALCULATORS, calculateInvoice, calculateModelo303, calculateModelo390, calculateVat, checkModelo347, getCalculator, getParams } from "./engine-under-test";
 
 describe("Calculadora de IVA (sumar o quitar)", () => {
   it("suma el 21 % a una base", () => {
@@ -10,11 +10,15 @@ describe("Calculadora de IVA (sumar o quitar)", () => {
     const r = calculateVat({ amount: 1210, rate: 21, mode: "remove" }).result;
     expect(r).toMatchObject({ base: 1000, vatAmount: 210, total: 1210 });
   });
-  it("al quitar el IVA, base + cuota = total aunque haya redondeo", () => {
-    const r = calculateVat({ amount: 100, rate: 21, mode: "remove" }).result;
-    expect(r.base).toBe(82.64);
-    expect(r.vatAmount).toBe(17.36);
-    expect(r.base + r.vatAmount).toBeCloseTo(100, 2);
+  it("al quitar el IVA, la cuota es base × tipo redondeada y avisa si no suma el total", () => {
+    const out = calculateVat({ amount: 100, rate: 21, mode: "remove" });
+    expect(out.result.base).toBe(82.64);
+    expect(out.result.vatAmount).toBe(17.35);
+    expect(out.result.total).toBe(100);
+    expect(out.warnings.some((w) => w.includes("99,99"))).toBe(true);
+  });
+  it("sin aviso de redondeo cuando base + cuota = total", () => {
+    expect(calculateVat({ amount: 1210, rate: 21, mode: "remove" }).warnings.some((w) => w.includes("redondeo"))).toBe(false);
   });
   it("tipos reducido y superreducido", () => {
     expect(calculateVat({ amount: 50, rate: 10, mode: "add" }).result.total).toBe(55);
@@ -46,6 +50,11 @@ describe("Factura con IVA y retención de IRPF", () => {
     expect(r.withholdingRate).toBe(p.irpf.professionalWithholdingNewRate);
     expect(r.amountToReceive).toBe(1000 + 210 - (1000 * p.irpf.professionalWithholdingNewRate) / 100);
   });
+  it("el tipo de inicio cita el art. 95.1 RIRPF con su condición literal (actividad profesional en el año anterior)", () => {
+    const out = calculateInvoice({ amount: 1000, withholding: "professional_new" });
+    expect(out.sources.some((s) => s.reference?.includes("95.1"))).toBe(true);
+    expect(out.limitations.join(" ")).toContain("actividad profesional alguna en el año anterior");
+  });
   it("sin retención: el líquido es el total", () => {
     const r = calculateInvoice({ amount: 500, vatRate: 10 }).result;
     expect(r.withholdingAmount).toBe(0);
@@ -56,6 +65,12 @@ describe("Factura con IVA y retención de IRPF", () => {
     const r = calculateInvoice({ amount: 1060, amountType: "net", withholding: "professional" }).result;
     expect(r.base).toBe(1000);
     expect(r.amountToReceive).toBe(1060);
+  });
+  it("al revés: prueba la base ±0,01 € antes de avisar (1.000,02 € → base 943,41)", () => {
+    const out = calculateInvoice({ amount: 1000.02, amountType: "net", withholding: "professional" });
+    expect(out.result.base).toBe(943.41);
+    expect(out.result.amountToReceive).toBe(1000.02);
+    expect(out.warnings.some((w) => w.includes("redondeo"))).toBe(false);
   });
   it("avisa si el redondeo impide cuadrar el líquido exacto", () => {
     const out = calculateInvoice({ amount: 1000, amountType: "net", withholding: "professional" });
@@ -91,6 +106,25 @@ describe("Modelo 390", () => {
     expect(ko.result.reconciliationDifference).toBe(140);
     expect(ko.warnings.some((w) => w.includes("no cuadra"))).toBe(true);
   });
+  it("la cuota total es la suma de las cuotas redondeadas por tipo (390 y 303)", () => {
+    const lines = [
+      { base: 100.02, rate: 21 as const },
+      { base: 100.04, rate: 10 as const },
+    ];
+    expect(calculateModelo390({ sales: lines }).result.totalOutputVat).toBe(31);
+    expect(calculateModelo303({ quarter: 1, sales: lines }).result.totalOutputVat).toBe(31);
+  });
+  it("no da falsa alarma por el redondeo trimestral (±0,01 € por trimestre y tipo)", () => {
+    // 4 trimestres de 1.002,50 € al 21 %: 210,53 × 4 = 842,12 frente a 4.010 × 21 % = 842,10.
+    const out = calculateModelo390({ sales: [{ base: 4010, rate: 21 }], quarterlyResults: [210.53, 210.53, 210.53, 210.53] });
+    expect(out.result.reconciliationDifference).toBe(-0.02);
+    expect(out.warnings.some((w) => w.includes("no cuadra"))).toBe(false);
+  });
+  it("exoneración del 390 con la redacción de la orden (y/o, solo territorio común)", () => {
+    const lim = calculateModelo390(base).limitations.join(" ");
+    expect(lim).toContain("y/o");
+    expect(lim).toContain("territorio común");
+  });
   it("aplica compensaciones de ejercicios anteriores", () => {
     const r = calculateModelo390({ ...base, previousCompensation: 500 }).result;
     expect(r.compensationApplied).toBe(500);
@@ -124,6 +158,17 @@ describe("Modelo 347", () => {
     expect(out.result.cashToReport).toBe(7000);
     expect(out.warnings.length).toBeGreaterThan(0);
     expect(checkModelo347({ amountQ1: 8000, cashReceived: 6000 }).result.cashToReport).toBe(0);
+  });
+  it("operación excluida por retención: tampoco se declara el efectivo", () => {
+    const out = checkModelo347({ amountQ1: 8000, cashReceived: 7000, withholdingApplied: true });
+    expect(out.result.mustDeclare).toBe(false);
+    expect(out.result.cashToReport).toBe(0);
+    expect(out.warnings.some((w) => w.includes("efectivo"))).toBe(false);
+  });
+  it("módulos y simplificado: deben declarar las compras del libro de facturas recibidas", () => {
+    const lim = checkModelo347({ amountQ1: 1 }).limitations.join(" ");
+    expect(lim).toContain("libro registro de facturas recibidas");
+    expect(lim).not.toContain("por las que emitan factura");
   });
   it("plazo del calendario: 347 de 2026 hasta el 1 de marzo de 2027 (28 de febrero es domingo)", () => {
     expect(checkModelo347({ fiscalYear: 2026, amountQ1: 1 }).result.dueDate).toBe("2027-03-01");

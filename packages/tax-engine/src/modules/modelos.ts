@@ -149,7 +149,8 @@ function groupByRate(lines: Array<{ base: number; rate: number }>) {
   for (const l of lines) map.set(l.rate, (map.get(l.rate) ?? ZERO).plus(l.base));
   return [...map.entries()]
     .sort(([a], [b]) => b - a)
-    .map(([rate, base]) => ({ rate, base, quota: base.times(pct(rate)) }));
+    // Cuota de cada tipo redondeada a céntimos; el total es la suma de esas cuotas, como en el formulario.
+    .map(([rate, base]) => ({ rate, base, quota: cents(base.times(pct(rate))) }));
 }
 
 export function calculateModelo303(raw: Modelo303Input): CalculationResult<Modelo303Result> {
@@ -275,15 +276,21 @@ export function calculateModelo390(raw: Modelo390Input): CalculationResult<Model
   t.add("M390.RESULTADO", "Resultado de las liquidaciones del año", final);
 
   const warnings: string[] = [];
+  const assumptions: string[] = [];
   let diff: Dec | null = null;
   if (i.quarterlyResults && i.quarterlyResults.length > 0) {
     const declared = sum(i.quarterlyResults);
     diff = cents(general).minus(cents(declared));
     t.add("M390.SUMA_303", "Suma de los resultados de tus 303 del año", declared);
-    if (!diff.isZero()) {
+    // Cada 303 redondea sus cuotas por tipo: se admite ±0,01 € por trimestre y por tipo de IVA.
+    const rates = new Set([...out, ...inp].map((g) => g.rate).filter((r) => r > 0)).size;
+    const tolerance = d("0.01").times(i.quarterlyResults.length).times(Math.max(rates, 1));
+    if (diff.abs().gt(tolerance)) {
       warnings.push(
         `El resumen anual no cuadra con tus 303: hay ${esAmount(diff.abs())} € de diferencia. Revisa si falta alguna factura o si necesitas una autoliquidación complementaria o rectificativa.`,
       );
+    } else if (!diff.isZero()) {
+      assumptions.push(`La diferencia de ${esAmount(diff.abs())} € con tus 303 se debe al redondeo de las cuotas de cada trimestre: está dentro de la tolerancia de ${esAmount(tolerance)} €.`);
     }
   }
 
@@ -309,11 +316,12 @@ export function calculateModelo390(raw: Modelo390Input): CalculationResult<Model
     assumptions: [
       "Las bases son la suma del año (los cuatro trimestres) y todo el IVA soportado indicado es deducible al 100 %.",
       "El 390 es informativo: con él no se ingresa nada. Lo que haya que pagar se paga en el 303 del cuarto trimestre.",
+      ...assumptions,
     ],
     limitations: [
       "No incluye operaciones intracomunitarias, inversión del sujeto pasivo, recargo de equivalencia, criterio de caja, prorrata ni regímenes especiales.",
       "No genera el fichero de presentación ni sustituye al formulario de la Agencia Tributaria: es un borrador para revisar las cifras.",
-      "No presentan el 390 quienes llevan los libros por el SII ni, con periodo trimestral, quienes solo tributan en régimen simplificado o por arrendamiento de inmuebles urbanos: estos completan el resumen anual en el 303 del cuarto trimestre.",
+      "No presentan el 390 quienes llevan los libros por el SII ni los sujetos pasivos con periodo de liquidación trimestral que tributan solo en territorio común y realizan actividades en régimen simplificado del IVA y/o de arrendamiento de bienes inmuebles urbanos (Orden EHA/3111/2009): estos completan el resumen anual en el 303 del cuarto trimestre.",
     ],
     warnings,
   });
@@ -362,7 +370,8 @@ export function checkModelo347(raw: Modelo347Input): CalculationResult<Modelo347
   const over = annual.gt(p.modelo347.threshold);
   const mustDeclare = over && !i.withholdingApplied;
   const key = i.operationType === "sales" ? "B" : "A";
-  const cash = i.operationType === "sales" && d(i.cashReceived).gt(p.modelo347.cashThreshold) ? cents(i.cashReceived) : ZERO;
+  // El efectivo se declara dentro del registro del cliente: si la operación está excluida, tampoco se declara.
+  const cash = mustDeclare && i.operationType === "sales" && d(i.cashReceived).gt(p.modelo347.cashThreshold) ? cents(i.cashReceived) : ZERO;
   if (cash.gt(0)) t.add("M347.METALICO", "Cobros en efectivo que se declaran aparte", cash);
 
   const threshold = esAmount(p.modelo347.threshold);
@@ -402,7 +411,7 @@ export function checkModelo347(raw: Modelo347Input): CalculationResult<Modelo347
       "Se declaran desglosados por trimestres naturales, aunque el umbral se mide con el total del año.",
     ],
     limitations: [
-      "No presentan el 347 quienes llevan los libros por el SII ni quienes solo tributan en estimación objetiva (módulos) y en el régimen simplificado del IVA, salvo por las operaciones por las que emitan factura.",
+      "No presentan el 347 quienes llevan los libros por el SII. Quienes tributan en estimación objetiva (módulos) y a la vez en el régimen simplificado o de recargo de equivalencia del IVA solo están excluidos por esas actividades; los acogidos al régimen simplificado sí deben declarar las adquisiciones de bienes y servicios que anoten en el libro registro de facturas recibidas (art. 32.b del RD 1065/2007 y art. 40.1 del Reglamento del IVA).",
       "No cubre arrendamientos de locales de negocio, subvenciones, seguros ni agencias de viajes, que tienen reglas propias.",
       "Tampoco se incluyen importaciones, exportaciones ni operaciones declaradas en el modelo 349.",
     ],

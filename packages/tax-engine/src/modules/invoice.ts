@@ -48,6 +48,7 @@ export function calculateVat(raw: VatInput): CalculationResult<VatResult> {
   assertVatRate(p, i.rate);
   const t = new Trace();
   const r = pct(i.rate);
+  const warnings: string[] = [];
   let base: Dec;
   let vat: Dec;
   let total: Dec;
@@ -61,10 +62,16 @@ export function calculateVat(raw: VatInput): CalculationResult<VatResult> {
   } else {
     total = cents(i.amount);
     base = cents(total.div(r.plus(1)));
-    vat = total.minus(base);
+    // La cuota es siempre base × tipo redondeada (como la calcularía la factura), no la diferencia.
+    vat = cents(base.times(r));
     t.add("IVA.TOTAL", "Total con IVA incluido", total);
     t.add("IVA.BASE", "Base imponible (importe sin IVA)", base, "EUR", `Total ÷ ${d(1).plus(r).toString().replace(".", ",")}`);
-    t.add("IVA.CUOTA", `IVA al ${i.rate} % incluido en el total`, vat, "EUR", "Total − base");
+    t.add("IVA.CUOTA", `IVA al ${i.rate} % de esa base`, vat, "EUR", `Base × ${i.rate} / 100`);
+    if (!base.plus(vat).eq(total)) {
+      warnings.push(
+        `Por el redondeo a céntimos, ningún precio sin IVA da exactamente ${esAmount(total)} €: una factura con ${esAmount(base)} € de base y ${esAmount(vat)} € de IVA suma ${esAmount(base.plus(vat))} €.`,
+      );
+    }
   }
   return envelope({
     calculation: "vat_amount",
@@ -82,6 +89,7 @@ export function calculateVat(raw: VatInput): CalculationResult<VatResult> {
       "Solo los tipos de IVA de la península y Baleares. Canarias (IGIC), Ceuta y Melilla (IPSI) tienen impuestos propios.",
       "No incluye el recargo de equivalencia ni operaciones exentas, intracomunitarias o con inversión del sujeto pasivo.",
     ],
+    warnings,
   });
 }
 
@@ -122,18 +130,25 @@ export function calculateInvoice(raw: InvoiceInput): CalculationResult<InvoiceRe
   const w = pct(whRate);
   const warnings: string[] = [];
 
+  const lines = (b: Dec) => {
+    const vat = cents(b.times(v));
+    const wh = cents(b.times(w));
+    const total = b.plus(vat);
+    return { vat, wh, total, toReceive: total.minus(wh) };
+  };
+
   let base: Dec;
   if (i.amountType === "base") {
     base = cents(i.amount);
   } else {
-    // Líquido = base × (1 + IVA − retención) → base = líquido / (1 + IVA − retención).
-    base = cents(d(i.amount).div(d(1).plus(v).minus(w)));
-    t.add("FACTURA.LIQUIDO_OBJETIVO", "Importe que quieres cobrar", cents(i.amount));
+    // Líquido = base × (1 + IVA − retención) → base = líquido / (1 + IVA − retención). Como cada
+    // cuota se redondea por separado, se prueba también la base ±0,01 € y se elige la que cuadra.
+    const target = cents(i.amount);
+    const approx = cents(target.div(d(1).plus(v).minus(w)));
+    base = [approx, approx.minus("0.01"), approx.plus("0.01")].find((b) => b.gte(0) && lines(b).toReceive.eq(target)) ?? approx;
+    t.add("FACTURA.LIQUIDO_OBJETIVO", "Importe que quieres cobrar", target);
   }
-  const vat = cents(base.times(v));
-  const wh = cents(base.times(w));
-  const total = base.plus(vat);
-  const toReceive = total.minus(wh);
+  const { vat, wh, total, toReceive } = lines(base);
 
   t.add("FACTURA.BASE", "Base imponible", base);
   t.add("FACTURA.IVA", `IVA al ${i.vatRate} %`, vat, "EUR", "Se suma a la base y lo ingresas en el modelo 303");
@@ -163,7 +178,8 @@ export function calculateInvoice(raw: InvoiceInput): CalculationResult<InvoiceRe
     },
     sources: [
       { ...src("LIVA")[0], reference: "Arts. 78, 90 y 91 (base imponible y tipos)" },
-      { ...src("RIRPF")[0], reference: "Art. 101.5 (retenciones sobre rendimientos de actividades profesionales)" },
+      { ...src("LIRPF")[0], reference: "Art. 101.5.a) (retención sobre rendimientos de actividades profesionales)" },
+      { ...src("RIRPF")[0], reference: "Art. 95.1 (tipo general y tipo reducido de inicio de actividades profesionales)" },
     ],
     assumptions: [
       whRate > 0
@@ -174,7 +190,7 @@ export function calculateInvoice(raw: InvoiceInput): CalculationResult<InvoiceRe
     limitations: [
       "Solo aplica retención a actividades profesionales con clientes empresarios o profesionales. No cubre el 1 % de módulos, el 19 % de alquileres ni rendimientos de cursos o conferencias.",
       "No incluye recargo de equivalencia, operaciones intracomunitarias ni inversión del sujeto pasivo.",
-      "El tipo reducido se aplica en el año de inicio de actividad y en los dos siguientes, si no ejerciste ninguna actividad en el año anterior al inicio (art. 101.5 RIRPF), y debes comunicárselo a tu cliente.",
+      "El tipo reducido se aplica «en el período impositivo de inicio de actividades y en los dos siguientes, siempre y cuando no hubieran ejercido actividad profesional alguna en el año anterior» a la fecha de inicio, y hay que comunicárselo al pagador, que conserva la comunicación firmada (art. 95.1 RIRPF).",
     ],
     warnings,
   });
