@@ -5,14 +5,10 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { parseEsNumber } from "@/lib/es-number";
 import { createSessionClient } from "@/lib/supabase/server";
+import { requireSessionUser } from "@/server/session";
 
-async function requireUser() {
-  const supabase = await createSessionClient();
-  if (!supabase) redirect("/acceso/");
-  const { data } = await supabase.auth.getUser();
-  if (!data.user) redirect("/acceso/");
-  return { supabase, user: data.user };
-}
+// Sesión + segundo factor comprobados en el servidor (una acción puede llamarse sin pasar por el proxy ni el layout).
+const requireUser = () => requireSessionUser("/app/");
 
 export async function signOut() {
   const supabase = await createSessionClient();

@@ -13,10 +13,14 @@ const MAX_ROWS = 5000;
 /**
  * GET /admin/usuarios/export/?q=&plan=
  * CSV (UTF-8 con BOM, «;») de los usuarios que cumplen el filtro. Solo admins (404 para el resto, como
- * el resto del backoffice) y cada descarga queda en el registro de auditoría con el nº de filas.
+ * el resto del backoffice), solo con Sec-Fetch-Site same-origin/none, y cada descarga queda en el registro de
+ * auditoría con el nº de filas. El filtro viaja en la URL (?q=): puede aparecer en los registros del servidor web.
  */
 export async function GET(req: Request) {
   const admin = await requireAdmin();
+  // Solo una navegación del propio sitio (clic en «Exportar CSV») o escrita a mano (none): otro sitio no puede
+  // provocar la descarga ni leerla. Sin la cabecera (cliente no navegador), 404.
+  if (!["same-origin", "none"].includes(req.headers.get("sec-fetch-site") ?? "")) return new Response(null, { status: 404 });
   const sp = new URL(req.url).searchParams;
   const q = parseSearch(sp.get("q") ?? undefined);
   const plan = parsePlan(sp.get("plan") ?? undefined);

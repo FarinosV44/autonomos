@@ -1,17 +1,24 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { cookies } from "next/headers";
+import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
+import { mfaChallengeUrl, totpFresh } from "@/lib/mfa-gate";
+import { sessionMfaState } from "@/lib/supabase/mfa-session";
 import { createServiceClient, createSessionClient } from "@/lib/supabase/server";
-import { decideAdminAccess, mfaRequired, parseAdminEmails, type AdminDenyReason } from "./access";
+import { ADMIN_STRONG_AUTH_MAX_AGE_S, decideAdminAccess, mfaRequired, parseAdminEmails, type AdminAccessFacts, type AdminDenyReason } from "./access";
+import { BACKUP_COOKIE, verifyBackupCookie } from "./backup";
 
 /**
  * Puerta del backoffice. Toda página, layout y handler de /admin la llama en el SERVIDOR
  * (el layout y la página se renderizan en paralelo: la comprobación va en ambos).
  *
- * Quien no es admin —anónimo, cliente, personal sin rol admin, sin MFA, sin Supabase— recibe
+ * Quien no es admin —anónimo, cliente, personal sin rol admin, sin Supabase— recibe
  * `notFound()`: la misma 404 que cualquier ruta inexistente, sin pista de que /admin existe.
+ * Solo a quien YA es admin verificado (rol, correo, lista, factor previo al rol) y le falta el segundo factor reciente
+ * se le redirige a /acceso/mfa/ (no revela nada a un no-admin).
+ * El aal y el amr salen de getClaims() (JWT verificado), nunca del cookie sin verificar.
  * El cliente de service_role solo se crea DESPUÉS de superar la comprobación y nunca sale del servidor.
  */
 export interface AdminContext {
@@ -20,46 +27,76 @@ export interface AdminContext {
   db: SupabaseClient;
 }
 
+interface Gathered {
+  facts: AdminAccessFacts;
+  /** Solo si hay sesión. */
+  user: { id: string; email: string | null } | null;
+}
+
+/** Reúne los hechos (sesión, staff, claims verificadas, factores, cookie de emergencia) una vez por petición. */
+const gather = cache(async function gather(): Promise<Gathered | null> {
+  const session = await createSessionClient();
+  if (!session) return null;
+  const state = await sessionMfaState(session);
+  const nowSec = Math.floor(Date.now() / 1000);
+  const allowEmails = parseAdminEmails(process.env.ADMIN_EMAILS);
+  const requireMfa = mfaRequired(process.env);
+  if (!state) return { user: null, facts: { user: null, staff: null, aal: null, totpFresh: false, verifiedFactorDates: [], backupCookieValid: false, allowEmails, requireMfa } };
+
+  // RLS (staff_self): un usuario solo ve su propia fila (y staff no lleva la política restrictiva de MFA).
+  const { data: staff } = await session.from("staff").select("role, active, created_at").eq("user_id", state.user.id).maybeSingle();
+  const store = await cookies();
+  const facts: AdminAccessFacts = {
+    user: { id: state.user.id, email: state.user.email ?? null, emailConfirmed: Boolean(state.user.email_confirmed_at) },
+    staff: staff ? { role: String(staff.role), active: staff.active === true, createdAt: typeof staff.created_at === "string" ? staff.created_at : null } : null,
+    aal: state.aal,
+    totpFresh: totpFresh(state.amr, nowSec, ADMIN_STRONG_AUTH_MAX_AGE_S),
+    verifiedFactorDates: (state.user.factors ?? []).filter((f) => f.factor_type === "totp" && f.status === "verified").map((f) => f.created_at),
+    backupCookieValid: verifyBackupCookie(store.get(BACKUP_COOKIE)?.value, state.user.id, process.env, nowSec),
+    allowEmails,
+    requireMfa,
+  };
+  return { user: { id: state.user.id, email: state.user.email ?? null }, facts };
+});
+
 /** Resultado de la comprobación, sin efectos: o el contexto de admin o el motivo de la denegación. */
 type Resolution = { ok: true; ctx: AdminContext } | { ok: false; reason: AdminDenyReason };
 
-/** Comprueba el acceso UNA vez por petición (cache). Nunca llama a notFound() ni crea service_role antes de tiempo. */
 const resolveAdmin = cache(async function resolveAdmin(): Promise<Resolution> {
   const refuse = (reason: AdminDenyReason): Resolution => {
     // Solo el motivo (sin datos personales) para poder diagnosticar un acceso legítimo denegado.
     if (reason !== "anonymous" && reason !== "no-config") console.warn(`[admin] acceso denegado: ${reason}`);
     return { ok: false, reason };
   };
-  const session = await createSessionClient();
-  if (!session) return refuse("no-config");
-
-  const { data } = await session.auth.getUser();
-  const authUser = data.user;
-  if (!authUser) return refuse("anonymous");
-
-  // RLS (staff_self): un usuario solo ve su propia fila.
-  const { data: staff } = await session.from("staff").select("role, active").eq("user_id", authUser.id).maybeSingle();
-  const { data: aalData } = await session.auth.mfa.getAuthenticatorAssuranceLevel();
-
-  const decision = decideAdminAccess({
-    user: { id: authUser.id, email: authUser.email ?? null, emailConfirmed: Boolean(authUser.email_confirmed_at) },
-    staff: staff ? { role: String(staff.role), active: staff.active === true } : null,
-    aal: aalData?.currentLevel ?? null,
-    allowEmails: parseAdminEmails(process.env.ADMIN_EMAILS),
-    requireMfa: mfaRequired(process.env),
-  });
+  const g = await gather();
+  if (!g) return refuse("no-config");
+  const decision = decideAdminAccess(g.facts);
   if (!decision.ok) return refuse(decision.reason);
-
   const db = createServiceClient();
-  if (!db) return refuse("no-service-client");
-  return { ok: true, ctx: { user: { id: authUser.id, email: authUser.email ?? null }, db } };
+  if (!db || !g.user) return refuse("no-service-client");
+  return { ok: true, ctx: { user: g.user, db } };
 });
 
-/** Contexto de admin o notFound(): la puerta de páginas, layout y handlers. */
+/**
+ * Contexto de admin, o: 404 (no admin), o redirección al desafío del segundo factor (admin verificado al que le
+ * falta un segundo factor reciente).
+ */
 export async function requireAdmin(): Promise<AdminContext> {
   const r = await resolveAdmin();
-  if (!r.ok) notFound();
-  return r.ctx;
+  if (r.ok) return r.ctx;
+  if (r.reason === "mfa-required") redirect(mfaChallengeUrl("/admin/"));
+  notFound();
+}
+
+/**
+ * ¿Es esta sesión un staff admin activo que solo necesita el segundo factor? (único caso en que se ofrece la contraseña
+ * de emergencia). Devuelve el usuario o null. No crea el cliente de servicio.
+ */
+export async function adminPendingStrongAuth(): Promise<{ id: string; email: string | null } | null> {
+  const g = await gather();
+  if (!g?.user) return null;
+  const d = decideAdminAccess({ ...g.facts, backupCookieValid: false });
+  return !d.ok && d.reason === "mfa-required" ? g.user : null;
 }
 
 /**

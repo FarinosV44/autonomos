@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 export const generateMetadata = adminMetadata("Auditoría");
 
 const PAGE_SIZE = 50;
-const ACTIONS = ["overview.view", "users.list", "users.export", "user.view", "subscriptions.list", "content.view", "system.view", "audit.view"] as const;
+const ACTIONS = ["overview.view", "users.list", "users.export", "user.view", "subscriptions.list", "content.view", "system.view", "audit.view", "admin.backup.ok", "admin.backup.fail", "admin.backup.locked"] as const;
 
 export default async function AdminAudit({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const admin = await requireAdmin();

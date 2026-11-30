@@ -24,6 +24,12 @@ test.describe("2FA sin sesión", () => {
     await expect(page).toHaveURL(/\/acceso\/\?next=/);
   });
 
+  test("la contraseña de emergencia no se ofrece sin sesión de admin (ni con ?backup=1)", async ({ page }) => {
+    await page.goto("/acceso/mfa/?next=/admin/&backup=1");
+    await expect(page).toHaveURL(/\/acceso\/(\?next=%2Fadmin%2F)?$/);
+    await expect(page.getByText(/contraseña de emergencia/i)).toHaveCount(0);
+  });
+
   test("/acceso/mfa/ lleva CSP estricta con nonce y noindex", async ({ request }) => {
     const res = await request.get("/acceso/mfa/", { maxRedirects: 0 });
     expect([307, 302, 200]).toContain(res.status());

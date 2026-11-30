@@ -152,3 +152,10 @@ Documento vivo para retomar el trabajo tras una interrupción. Encargo completo 
 - Migración nueva (NO aplicada, no hay proyecto Supabase): `20261201000000_admin_backoffice.sql` (`admin_audit_log` solo inserción y cuatro funciones de lectura solo para `service_role`).
 - Pruebas nuevas: `admin-access`, `admin-rls`, `admin-helpers` (vitest) y `admin.spec.ts` (e2e). El proxy ya no redirige a /acceso/ en /admin.
 - MFA TOTP hecho en la misma rama: `/acceso/mfa/` (desafío tras el login si hay factor y la sesión es aal1; destino validado con `safeNext`) y `/app/ajustes/seguridad/` (activar con QR SVG en data URL + clave manual, desactivar con código). Lógica en `src/lib/mfa.ts`. `img-src` ya permitía `data:`, CSP sin cambios. Sin verificar con Supabase real (flujo probado con GoTrue simulado en el navegador; MFA TOTP debe estar habilitado en el proyecto).
+
+## Correcciones de la auditoría de seguridad del backoffice y MFA (2026-11-30)
+
+- MFA de clientes aplicado en el SERVIDOR: proxy (/app), layout, acciones, API de libros y RLS restrictiva en la migración `20261201000300` (aal2 si hay factor verificado). El aal sale de `getClaims()`.
+- /admin: factor previo al rol (alta de admin: primero 2FA, luego rol), TOTP ≤ 12 h, 404 idéntica para el anónimo (reescritura del proxy), /admin fuera de robots, CSV solo con Sec-Fetch-Site same-origin/none, `ADMIN_REQUIRE_MFA=false` solo con Supabase local y NODE_ENV=development.
+- Contraseña de emergencia del backoffice (`ADMIN_BACKUP_PASSWORD`, ≥ 16 car.; `ADMIN_BACKUP_HMAC_KEY`): ver docs/ADMIN.md. Límite 5/15 min en BD, cookie firmada, auditada.
+- Residuo documentado: la 404 de un usuario con sesión no admin conserva nombres de segmento en el flujo RSC; `?q=` del listado puede quedar en logs del proxy.

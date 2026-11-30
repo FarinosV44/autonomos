@@ -49,24 +49,33 @@ test.describe("/admin sin sesión de administrador", () => {
     });
   }
 
-  test("no se distingue de una ruta que no existe (misma 404, mismos metadatos)", async ({ request }) => {
-    const a = await request.get("/admin/usuarios/", { maxRedirects: 0 });
-    const b = await request.get("/admin/lo-que-sea/", { maxRedirects: 0 });
-    expect(a.status()).toBe(404);
-    expect(b.status()).toBe(404);
-    const strip = (h: string) => h.replace(/nonce-[A-Za-z0-9+/=]+/g, "nonce-X").replace(/"[^"]*static[^"]*"/g, '""').replace(/<script[\s\S]*?<\/script>/g, "").replace(/<link[^>]*>/g, "");
-    expect(strip(await a.text())).toBe(strip(await b.text()));
+  /** HTML completo (incluido el flujo RSC) con el nonce de la petición normalizado. */
+  async function normalized(res: import("@playwright/test").APIResponse): Promise<string> {
+    const csp = res.headers()["content-security-policy"] ?? "";
+    const nonce = csp.match(/'nonce-([A-Za-z0-9+/]+={0,2})'/)?.[1];
+    const html = await res.text();
+    // Lo único que el flujo RSC repite de la petición es la propia ruta pedida (\"c\":[\"\",\"admin\",\"usuarios\",\"\"]): se normaliza.
+    return (nonce ? html.split(nonce).join("NONCE") : html).replace(/\\"c\\":\[[^\]]*\]/, '\\"c\\":[ROUTE]');
+  }
+
+  test("el anónimo recibe EXACTAMENTE la misma 404 (HTML y árbol RSC) en cualquier ruta, método y exportación", async ({ request }) => {
+    const paths = ["/admin/usuarios/", "/admin/sistema/", "/admin/usuarios/11111111-1111-4111-8111-111111111111/", "/admin/auditoria/?accion=x", "/admin/lo-que-sea/", "/admin/usuarios/export/?q=a"];
+    const bodies = await Promise.all(paths.map(async (p) => {
+      const res = await request.get(p, { maxRedirects: 0 });
+      expect(res.status(), p).toBe(404);
+      expect(res.headers()["content-type"] ?? "", p).not.toContain("text/csv");
+      return normalized(res);
+    }));
+    for (const [i, body] of bodies.entries()) expect(body === bodies[0], paths[i]).toBe(true);
+    expect(bodies[0]).not.toMatch(/Backoffice|usuarios|sistema|auditoria|protected/i);
+    // Cualquier método.
+    for (const method of ["POST", "PUT", "DELETE"] as const) {
+      const res = await request.fetch("/admin/usuarios/", { method, data: {}, maxRedirects: 0 });
+      expect(res.status(), method).toBe(404);
+    }
   });
 
-  test("la exportación CSV da 404 sin contenido CSV (el handler no puede pintar la página 404, pero tampoco filtra nada)", async ({ request }) => {
-    const res = await request.get("/admin/usuarios/export/?q=a", { maxRedirects: 0 });
-    expect(res.status()).toBe(404);
-    expect(res.headers()["content-type"] ?? "").not.toContain("text/csv");
-    expect(res.headers()["content-disposition"] ?? "").toBe("");
-    expect(await res.text()).not.toMatch(/@|usuario/i);
-  });
-
-  test("las variantes de la ruta tampoco filtran nada de la ruta tampoco filtran nada", async ({ request }) => {
+  test("las variantes de la ruta tampoco filtran nada", async ({ request }) => {
     for (const p of ["/ADMIN/usuarios/", "/%61dmin/usuarios/"]) {
       const res = await request.get(p, { maxRedirects: 0 });
       expect([404, 308, 500], p).toContain(res.status());
@@ -76,18 +85,12 @@ test.describe("/admin sin sesión de administrador", () => {
     }
   });
 
-  test("/admin no figura en el sitemap ni se enlaza desde el sitio público; robots lo prohíbe", async ({ request }) => {
+  test("/admin no figura en el sitemap, ni en robots.txt (listarlo delataría la ruta), ni se enlaza desde el sitio público", async ({ request }) => {
     const sitemap = await (await request.get("/sitemap.xml")).text();
     expect(sitemap).not.toContain("/admin");
     const home = await (await request.get("/")).text();
     expect(home).not.toMatch(/href="\/admin/);
     const robots = await (await request.get("/robots.txt")).text();
-    // Fuera de producción robots cierra todo ("Disallow: /"); en producción lista /admin/ explícitamente.
-    expect(robots).toMatch(/Disallow: \/(admin\/)?\s/);
-  });
-
-  test("las acciones del backoffice no aceptan POST de un anónimo", async ({ request }) => {
-    const res = await request.post("/admin/usuarios/", { data: {}, maxRedirects: 0 });
-    expect([404, 405, 308]).toContain(res.status());
+    expect(robots).not.toMatch(/admin/i);
   });
 });
