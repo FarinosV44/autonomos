@@ -2,6 +2,7 @@ import { calculateAutonomoNetIncome, ENGINE_VERSION } from "@cuadra/tax-engine";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { InvoiceSplit } from "@/components/home/InvoiceSplit";
+import { SiteLink } from "@/components/layout/SiteLink";
 import { Isotipo } from "@/components/brand/Logo";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { PLANS, PRICING_APPROVED } from "@/content/pricing";
@@ -53,9 +54,9 @@ export default function Home() {
             La asesoría fiscal online que te enseña, con cada factura, qué parte es tuya y qué parte es de Hacienda. Sin sustos en abril, julio, octubre ni enero.
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
-            <Link href="/registro/" className="btn btn-primario px-5">
+            <SiteLink href="/registro/" className="btn btn-primario px-5">
               Empezar gratis
-            </Link>
+            </SiteLink>
             <Link href="/herramientas/" className="btn btn-secundario px-5">
               Ver calculadoras
             </Link>
@@ -174,9 +175,9 @@ export default function Home() {
               </li>
             ))}
           </ul>
-          <Link href="/precios/" className="mt-8 inline-block font-semibold text-cuadra underline-offset-4 hover:underline">
+          <SiteLink href="/precios/" className="mt-8 inline-block font-semibold text-cuadra underline-offset-4 hover:underline">
             Comparar planes y servicios puntuales
-          </Link>
+          </SiteLink>
         </div>
       </section>
 

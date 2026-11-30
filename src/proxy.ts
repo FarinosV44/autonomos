@@ -1,6 +1,16 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { SITE } from "@/content/site";
+import { buildCsp, createNonce, isPrivateAreaPath, isStrictCspPath } from "@/lib/security/csp";
 import { privateAreaProxy } from "@/lib/supabase/proxy";
+
+/** Cabeceras de petición con las que un cliente podría colar su propia CSP o su propio nonce. */
+const SPOOFABLE_REQUEST_HEADERS = ["content-security-policy", "content-security-policy-report-only", "x-nonce"];
+
+/** La CSP del proxy SUSTITUYE a la de next.config: la respuesta lleva una sola cabecera. */
+function withCsp<T extends NextResponse>(response: T, csp: string | null): T {
+  if (csp) response.headers.set("content-security-policy", csp);
+  return response;
+}
 
 /**
  * Enrutado por host (una sola app Next en Hostinger, ver docs/adr/0001):
@@ -25,10 +35,23 @@ export async function proxy(req: NextRequest) {
     return NextResponse.rewrite(new URL(`/api/v1/openapi.json`, url));
   }
 
+  // CSP (ver src/lib/security/csp.ts). Nunca se confía en una CSP o un nonce que venga del cliente.
+  // Rutas estrictas: nonce nuevo por petición. Next lo lee de la CSP de la PETICIÓN para marcar sus
+  // scripts (no hace falta una cabecera x-nonce: nada la lee), y la misma CSP viaja en la respuesta.
+  // El resto del sitio conserva la CSP laxa de next.config. Las comprobaciones de ruta fallan cerrado:
+  // cuentan la ruta en bruto y la decodificada (/%61cceso/), porque Next decodifica antes de enrutar.
+  for (const h of SPOOFABLE_REQUEST_HEADERS) req.headers.delete(h);
+  let csp: string | null = null;
+  if (isStrictCspPath(path)) {
+    const nonce = createNonce();
+    csp = buildCsp({ nonce, dev: process.env.NODE_ENV === "development", production: SITE.isProduction });
+    req.headers.set("content-security-policy", csp);
+  }
+
   // Áreas privadas: sesión obligatoria (primera barrera; la real es RLS + comprobaciones en servidor).
-  if (path.startsWith("/app/") || path === "/app" || path.startsWith("/admin/") || path === "/admin") {
+  if (isPrivateAreaPath(path)) {
     if (!path.endsWith("/")) return NextResponse.redirect(new URL(`${path}/`, req.url).toString(), 308);
-    return privateAreaProxy(req);
+    return withCsp(await privateAreaProxy(req), csp);
   }
 
   const isApi = path.startsWith("/api/");
@@ -51,7 +74,7 @@ export async function proxy(req: NextRequest) {
     to.pathname = `${path}/`;
     return NextResponse.redirect(to.toString(), 308);
   }
-  return NextResponse.next();
+  return withCsp(NextResponse.next({ request: { headers: req.headers } }), csp);
 }
 
 export const config = {

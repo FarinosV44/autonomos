@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { SiteLink } from "@/components/layout/SiteLink";
 import { PLANS } from "@/content/pricing";
 import { billingEnabled } from "@/server/billing/stripe";
 import { SELF_SERVE_PLANS } from "@/server/billing/plans";
@@ -50,13 +51,13 @@ export default function Page() {
               ))}
             </ul>
             {p.monthly === 0 ? (
-              <Link href="/registro/" className="btn btn-secundario mt-6">Crear cuenta gratis</Link>
+              <SiteLink href="/registro/" className="btn btn-secundario mt-6">Crear cuenta gratis</SiteLink>
             ) : !SELF_SERVE_PLANS.includes(p.id) ? (
               <Link href="/contacto/" className="btn btn-secundario mt-6">Hablar con nosotros</Link>
             ) : open ? (
-              <Link href={`/app/suscripcion/?plan=${p.id}`} className={`btn mt-6 ${p.highlighted ? "btn-primario" : "btn-secundario"}`}>Contratar {p.name}</Link>
+              <SiteLink href={`/app/suscripcion/?plan=${p.id}`} className={`btn mt-6 ${p.highlighted ? "btn-primario" : "btn-secundario"}`}>Contratar {p.name}</SiteLink>
             ) : (
-              <Link href="/registro/" className="btn btn-secundario mt-6">Empieza gratis</Link>
+              <SiteLink href="/registro/" className="btn btn-secundario mt-6">Empieza gratis</SiteLink>
             )}
           </li>
         ))}

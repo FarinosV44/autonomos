@@ -1,20 +1,13 @@
 import type { NextConfig } from "next";
+import { buildCsp } from "./src/lib/security/csp";
 
 const isProduction = (process.env.SITE_ENV ?? "staging") === "production";
 
-/** CSP: sin terceros por defecto. Stripe se añade cuando se active el checkout. */
-const csp = [
-  "default-src 'self'",
-  "script-src 'self' 'unsafe-inline'" + (process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : ""),
-  "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob:",
-  "font-src 'self' data:",
-  `connect-src 'self' ${process.env.NEXT_PUBLIC_SUPABASE_URL ?? ""}`.trim(),
-  "frame-ancestors 'none'",
-  "base-uri 'self'",
-  "form-action 'self'",
-  "object-src 'none'",
-].join("; ");
+/**
+ * CSP base (laxa) para todo el sitio. Las rutas con sesión (isStrictCspPath) reciben desde
+ * src/proxy.ts una política estricta con nonce que SUSTITUYE a esta cabecera.
+ */
+const csp = buildCsp({ dev: process.env.NODE_ENV === "development", production: isProduction });
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
@@ -31,10 +24,11 @@ const nextConfig: NextConfig = {
     const base = [
       { key: "X-Content-Type-Options", value: "nosniff" },
       { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-      { key: "Permissions-Policy", value: "camera=(self), microphone=(), geolocation=()" },
+      { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=(), usb=(), browsing-topics=()" },
       { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
       { key: "Content-Security-Policy", value: csp },
       { key: "X-Frame-Options", value: "DENY" },
+      { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
     ];
     if (!isProduction) base.push({ key: "X-Robots-Tag", value: "noindex, nofollow" });
     return [{ source: "/:path*", headers: base }];

@@ -1,11 +1,12 @@
 import Link from "next/link";
 import { Fragment } from "react";
 import { SisterText } from "@/components/content/SisterReferral";
+import { SiteLink } from "@/components/layout/SiteLink";
 import type { ContentSection, ContentTable } from "@/content/tools";
 import type { Crumb } from "@/components/seo/structured-data";
 import { inlineLinkRegex } from "@/lib/inline-links";
 
-/** Convierte los enlaces internos [ancla](/ruta/) de un texto en Link de Next (ver @/lib/inline-links). El resto del texto no se toca. */
+/** Convierte los enlaces internos [ancla](/ruta/) de un texto en enlaces (SiteLink: <a> si el destino es una ruta con CSP estricta; ver @/lib/inline-links). El resto del texto no se toca. */
 export function RichText({ text }: { text: string }) {
   const parts: React.ReactNode[] = [];
   let last = 0;
@@ -13,9 +14,9 @@ export function RichText({ text }: { text: string }) {
     const at = m.index ?? 0;
     if (at > last) parts.push(text.slice(last, at));
     parts.push(
-      <Link key={`${at}-${m[2]}`} href={m[2]}>
+      <SiteLink key={`${at}-${m[2]}`} href={m[2]}>
         {m[1]}
-      </Link>,
+      </SiteLink>,
     );
     last = at + m[0].length;
   }

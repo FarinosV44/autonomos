@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Logo } from "@/components/brand/Logo";
+import { SiteLink } from "./SiteLink";
 
 const NAV = [
   { href: "/herramientas/", label: "Calculadoras" },
@@ -22,29 +23,29 @@ export function SiteHeader() {
           <ul className="flex items-center gap-1">
             {NAV.map((n) => (
               <li key={n.href}>
-                <Link href={n.href} className="inline-flex min-h-[44px] items-center whitespace-nowrap rounded-md px-3 text-tinta-2 hover:bg-linea-suave hover:text-tinta">
+                <SiteLink href={n.href} className="inline-flex min-h-[44px] items-center whitespace-nowrap rounded-md px-3 text-tinta-2 hover:bg-linea-suave hover:text-tinta">
                   {n.label}
-                </Link>
+                </SiteLink>
               </li>
             ))}
           </ul>
         </nav>
         <div className="ml-auto flex items-center gap-2">
-          <Link href="/acceso/" className="hidden rounded-md px-3 py-2 text-tinta-2 hover:text-tinta sm:inline-block">
+          <SiteLink href="/acceso/" className="hidden rounded-md px-3 py-2 text-tinta-2 hover:text-tinta sm:inline-block">
             Entrar
-          </Link>
-          <Link href="/registro/" className="btn btn-primario min-h-[40px] whitespace-nowrap px-3 py-2 text-sm sm:px-4 sm:text-base">
+          </SiteLink>
+          <SiteLink href="/registro/" className="btn btn-primario min-h-[40px] whitespace-nowrap px-3 py-2 text-sm sm:px-4 sm:text-base">
             Empezar gratis
-          </Link>
+          </SiteLink>
         </div>
       </div>
       <nav aria-label="Principal móvil" className="border-t border-linea-suave lg:hidden">
         <ul className="mx-auto flex max-w-6xl gap-1 overflow-x-auto px-2">
           {NAV.map((n) => (
             <li key={n.href} className="shrink-0">
-              <Link href={n.href} className="inline-block px-3 py-2.5 text-sm text-tinta-2">
+              <SiteLink href={n.href} className="inline-block px-3 py-2.5 text-sm text-tinta-2">
                 {n.label}
-              </Link>
+              </SiteLink>
             </li>
           ))}
         </ul>

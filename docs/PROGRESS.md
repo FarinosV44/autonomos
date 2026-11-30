@@ -102,9 +102,20 @@ Documento vivo para retomar el trabajo tras una interrupción. Encargo completo 
 - Antes: endurecimiento RLS de la migración (personal revocado, facturas confirmadas inmutables, columnas de servidor,
   claves API, enlaces entre clientes, auditoría append-only, consentimiento).
 
+## CSP con nonce, fase 1 (2026-11-30)
+
+- Hecho: política ESTRICTA (`script-src 'self' 'nonce-…' 'strict-dynamic'`, sin `unsafe-inline` en scripts) en `/app/`, `/admin/`, `/acceso/`, `/registro/`, `/recuperar/` y `/precios/`. El resto del sitio (estático, cacheable) conserva la política laxa de `next.config.ts`.
+- Piezas: `src/lib/security/csp.ts` (política, nonce y tabla de rutas estrictas), `src/proxy.ts` (nonce por petición, borra CSP/nonce que envíe el cliente, la CSP del proxy sustituye a la de next.config: una sola cabecera), `SiteLink` (los enlaces desde páginas públicas a rutas estrictas son `<a>`, no `next/link`, para que el navegador pida el documento y reciba la política estricta). `style-src` queda con `'unsafe-inline'` SIN nonce (un nonce lo anularía y rompería los estilos en línea). JSON-LD sin cambios.
+- Además: `script-src-attr 'none'`, `form-action` a Stripe, `Cross-Origin-Opener-Policy: same-origin`, Permissions-Policy con camera, payment, usb y browsing-topics vacíos.
+- Pruebas: unitarias (`tests/unit/csp.test.ts`, incluye el extractor de nonce de Next) y e2e (`tests/e2e/csp.spec.ts`, incluye humo sobre todo el sitemap).
+- Fase 2 APARCADA (política estricta en todo el sitio): las 56 rutas estáticas pasarían a render dinámico por petición y se perdería la caché de página (más CPU en Hostinger, peor TTFB). Decidir si compensa antes de abordarla.
+- RIESGO: las cachés compartidas (CDN, proxy inverso de Hostinger) NO deben almacenar el HTML de las rutas estrictas: el nonce está en el HTML y se reutilizaría. Hoy esas páginas salen con `Cache-Control: private, no-store`; comprobarlo al poner un CDN delante.
+- ALCANCE: la fase 1 solo protege frente a inyección de script en las rutas estrictas; las páginas públicas (laxas, con 'unsafe-inline') siguen siendo el eslabón débil hasta la fase 2. La CSP laxa se fija al compilar (lee SITE_ENV y NEXT_PUBLIC_SUPABASE_URL en el build): cambiar SITE_ENV o la URL de Supabase exige recompilar. La estricta se calcula por petición.
+- Endurecimiento tras la revisión: las comprobaciones de ruta del proxy cuentan la ruta en bruto y la decodificada (/%61cceso/), sin mayúsculas y sin barras repetidas (falla cerrado); la 404 global (`src/app/not-found.tsx`) es ESTÁTICA (una API dinámica ahí volvería dinámico todo el sitio, porque Next incluye el not-found raíz en todas las páginas) y las 404 bajo rutas estrictas salen de páginas `[...rest]` dinámicas que llaman a `notFound()` (en `/app`, `/acceso`, `/registro`, `/recuperar`, `/precios` y `/admin`) para recibir el nonce; `RichText` usa `SiteLink`; un test recorre todo el contenido y comprueba que ningún enlace interno apunte a una ruta estricta; `SiteLink` resuelve hrefs absolutos del propio sitio; un test unitario (`tests/unit/strict-links.test.ts`) impide usar `<Link>` hacia rutas estrictas fuera de ellas; `base-uri 'none'` (nada usa `<base>`); eliminada la cabecera x-nonce. Nota: las rutas codificadas hacia páginas estáticas (/%61lta-autonomo/) dan 500 en Next (bucle del router, ocurre también sin nuestros cambios); no sirven HTML (Next lee la CSP de la petición).
+
 ## Aparcado (requiere decisión o entorno)
 
-- CSP con nonce en lugar de `unsafe-inline` (endurecimiento; sin XSS detectado).
+- CSP con nonce en TODO el sitio (fase 2 del endurecimiento; ver «CSP con nonce, fase 1» arriba). Coste: las 56 rutas estáticas pasarían a dinámicas y se perdería la caché; sin XSS detectado, por eso queda aparcada.
 - Ajustes del proyecto Supabase no versionados: longitud mínima de contraseña, protección de contraseñas filtradas,
   cambio de contraseña seguro, confirmación de email, URLs de redirección, MFA del personal.
 - Cabecera X-Forwarded-For del proxy de Hostinger: confirmar antes de producción.

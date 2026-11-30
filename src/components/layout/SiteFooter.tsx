@@ -1,5 +1,5 @@
-import Link from "next/link";
 import { Logo } from "@/components/brand/Logo";
+import { SiteLink } from "./SiteLink";
 import { SITE } from "@/content/site";
 import { TOOLS, toolPath } from "@/content/tools";
 
@@ -63,9 +63,9 @@ function FooterCol({ title, links }: { title: string; links: Array<{ href: strin
       <ul className="mt-3 space-y-2 text-sm">
         {links.map((l) => (
           <li key={l.href}>
-            <Link className="text-tinta-2 hover:text-tinta" href={l.href}>
+            <SiteLink className="text-tinta-2 hover:text-tinta" href={l.href}>
               {l.label}
-            </Link>
+            </SiteLink>
           </li>
         ))}
       </ul>
