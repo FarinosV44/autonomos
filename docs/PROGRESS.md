@@ -50,7 +50,7 @@ Documento vivo para retomar el trabajo tras una interrupción. Encargo completo 
 - Datos estructurados: WebApplication, FAQPage, BreadcrumbList, Dataset (tipos de IVA, calendario), Article (guías), CollectionPage (/modelos/).
 - Pendiente de decisión del titular: bloquear o no bots solo de entrenamiento (GPTBot, Google-Extended, CCBot, Applebot-Extended); hoy solo reciben la señal ai-train=no.
 
-## Fase 3 — libros fiscales y exportaciones (rama worktree-agent-ac082d64ceffaf08d, motor 0.3.0; sin integrar en main)
+## Fase 3 — libros fiscales y exportaciones (integrado en main; motor 0.3.0, hoy 0.4.0 tras integrar 111/115/tarifa plana)
 
 - **Qué hay:** `/app/libros/` (libro registro de ingresos y de gastos por ejercicio y trimestre, totales 1T-4T, tablas accesibles, estados vacíos, enlace «Libros fiscales») y descarga CSV en `GET /api/libros/{ingresos|gastos}?year=&quarter=` (UTF-8 con BOM, «;», coma decimal, fechas dd/mm/aaaa, anti-inyección de fórmulas, `Cache-Control: private, no-store`, 401 sin sesión, límite por usuario, 422 si el libro estaría incompleto).
 - **Una sola fuente de cifras:** `buildLedger` (`packages/tax-engine/src/modules/ledger.ts`, céntimos por factura) alimenta el libro, el modelo 130 y el 303 del panel (`summarize` en `src/server/account.ts`): coinciden al céntimo. El 303 del panel usa la cuota registrada en cada factura (entrada interna `calculateModelo303FromInvoices`, fuera de la API pública y del MCP; la pública no cambia).
@@ -81,7 +81,7 @@ Documento vivo para retomar el trabajo tras una interrupción. Encargo completo 
 
 ## En marcha (2026-11-30, tanda 3, ramas aisladas)
 
-- SEO prioridad 1: /modelos/modelo-111/, /modelos/modelo-115/, /tarifa-plana-autonomos/ (motor + páginas).
+- SEO prioridad 1: 111, 115 y tarifa plana — INTEGRADO en main (motor 0.4.0) tras dos revisiones.
 - Fase 3: /app/libros/ y exportación CSV — INTEGRADO en main (5fb7f9d) tras dos revisiones independientes.
 - Fase 6: pilares /gastos-deducibles-autonomos/, /autonomos/impuestos/ y /glosario/.
 - Marca: logotipo F geométrica en verde (f06aba4). Hostinger: falta poner Node 22 en la configuración de compilación.
