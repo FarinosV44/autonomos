@@ -16,12 +16,14 @@ export default function OG() {
     (
       <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", justifyContent: "space-between", background: "#f6f7f5", padding: 72, color: "#14231f" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 18 }}>
-          <div style={{ display: "flex", flexWrap: "wrap", width: 56, height: 56, gap: 6 }}>
-            {[0, 1, 2, 3].map((i) => (
-              <div key={i} style={{ width: 25, height: 25, borderRadius: 7, background: i === 0 ? "#1f6f5c" : "transparent", border: i === 0 ? "none" : "4px solid #1f6f5c" }} />
-            ))}
+          <svg width={77} height={56} viewBox="0 0 247 180">
+            <polygon fill="#0c1c3d" points="95,0 244,0 212.2,56 119.2,56 59,162 3,162" />
+            <polygon fill="#1f6f5c" points="121.7,78 197.7,78 175,118 99,118" />
+            <polygon fill="#1f6f5c" points="88.8,136 143.8,136 119.9,178 64.9,178" />
+          </svg>
+          <div style={{ display: "flex", fontSize: 44, fontWeight: 800, letterSpacing: -1.2, color: "#0c1c3d" }}>
+            Asesoría Fiscal<span style={{ color: "#1f6f5c", marginLeft: 12 }}>Digital</span>
           </div>
-          <div style={{ fontSize: 40, fontWeight: 800, letterSpacing: -1.2 }}>asesoría fiscal digital</div>
         </div>
         <div style={{ display: "flex", flexDirection: "column", gap: 28 }}>
           <div style={{ fontSize: 84, fontWeight: 800, letterSpacing: -3, lineHeight: 1 }}>Tus impuestos, bajo control.</div>

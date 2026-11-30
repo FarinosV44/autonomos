@@ -1,5 +1,5 @@
 /**
- * Isotipo de Asesoría Fiscal Digital: cuatro cuadrantes = los cuatro trimestres fiscales. El cuadrante
+ * Ilustración de los cuatro trimestres (no es el logotipo): cuatro cuadrantes = los cuatro trimestres fiscales. El cuadrante
  * relleno marca el trimestre en curso; el resto queda en contorno. Legible a 16 px.
  */
 export function Isotipo({ size = 28, quarter = 1, className }: { size?: number; quarter?: 1 | 2 | 3 | 4; className?: string }) {
@@ -28,12 +28,25 @@ export function Isotipo({ size = 28, quarter = 1, className }: { size?: number; 
   );
 }
 
+/** Símbolo de Asesoría Fiscal Digital: una «F» geométrica inclinada (azul marino y verde de marca). */
+export const MARK = { viewBox: "0 0 247 180", navy: "#0c1c3d", green: "#1f6f5c", dark: "95,0 244,0 212.2,56 119.2,56 59,162 3,162", mid: "121.7,78 197.7,78 175,118 99,118", low: "88.8,136 143.8,136 119.9,178 64.9,178" } as const;
+
+export function LogoMark({ size = 30, className }: { size?: number; className?: string }) {
+  return (
+    <svg width={size * (247 / 180)} height={size} viewBox={MARK.viewBox} aria-hidden="true" className={className}>
+      <polygon fill={MARK.navy} points={MARK.dark} />
+      <polygon fill={MARK.green} points={MARK.mid} />
+      <polygon fill={MARK.green} points={MARK.low} />
+    </svg>
+  );
+}
+
 export function Logo({ className }: { className?: string }) {
   return (
     <span className={`inline-flex items-center gap-2 ${className ?? ""}`}>
-      <Isotipo size={26} quarter={currentQuarter()} />
-      <span className="whitespace-nowrap text-[1.05rem] font-[750] tracking-[-0.03em] text-tinta sm:text-[1.2rem]">
-        asesoría fiscal <span className="text-cuadra">digital</span>
+      <LogoMark size={24} />
+      <span className="whitespace-nowrap text-[1.05rem] font-[750] tracking-[-0.025em] text-[#0c1c3d] sm:text-[1.2rem]">
+        Asesoría Fiscal <span className="text-cuadra">Digital</span>
       </span>
     </span>
   );

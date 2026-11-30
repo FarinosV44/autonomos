@@ -11,34 +11,21 @@ export function generateStaticParams() {
   return Object.keys(SIZES).map((size) => ({ size }));
 }
 
-/** Iconos PNG de la PWA dibujados a partir del isotipo (cuatro trimestres, el primero relleno). */
+/** Iconos PNG de la PWA dibujados a partir del símbolo de la marca. */
 export async function GET(_req: Request, { params }: { params: Promise<{ size: string }> }) {
   const cfg = SIZES[(await params).size];
   if (!cfg) return new Response("Not found", { status: 404 });
   const s = cfg.size;
-  const pad = cfg.maskable ? s * 0.22 : s * 0.16;
-  const gap = s * 0.06;
-  const cell = (s - pad * 2 - gap) / 2;
-  const stroke = Math.max(2, s * 0.045);
-  const cells = [0, 1, 2, 3].map((i) => ({ x: pad + (i % 2) * (cell + gap), y: pad + Math.floor(i / 2) * (cell + gap), filled: i === 0 }));
+  const w = s * (cfg.maskable ? 0.56 : 0.72);
+  const h = w * (180 / 247);
   return new ImageResponse(
     (
-      <div style={{ width: s, height: s, display: "flex", position: "relative", background: "#f6f7f5" }}>
-        {cells.map((c, i) => (
-          <div
-            key={i}
-            style={{
-              position: "absolute",
-              left: c.x,
-              top: c.y,
-              width: cell,
-              height: cell,
-              borderRadius: cell * 0.26,
-              background: c.filled ? "#1f6f5c" : "transparent",
-              border: c.filled ? "none" : `${stroke}px solid #1f6f5c`,
-            }}
-          />
-        ))}
+      <div style={{ width: s, height: s, display: "flex", alignItems: "center", justifyContent: "center", background: "#f6f7f5" }}>
+        <svg width={w} height={h} viewBox="0 0 247 180">
+          <polygon fill="#0c1c3d" points="95,0 244,0 212.2,56 119.2,56 59,162 3,162" />
+          <polygon fill="#1f6f5c" points="121.7,78 197.7,78 175,118 99,118" />
+          <polygon fill="#1f6f5c" points="88.8,136 143.8,136 119.9,178 64.9,178" />
+        </svg>
       </div>
     ),
     { width: s, height: s },
