@@ -100,6 +100,33 @@ describe("Modelos 036 y 131", () => {
     for (const s of sources) for (const l of inlineLinkPaths(json(s))) expect(set.has(l), l).toBe(true);
   });
 
+  it("todos los href de los `links` de todas las guías existen en el catálogo", () => {
+    const set = new Set(paths);
+    for (const g of GUIDES) for (const l of g.links ?? []) expect(set.has(l.href), `${g.slug} → ${l.href}`).toBe(true);
+  });
+
+  it("las guías con modelo llevan su ficha del hub /modelos/ en el propio GuideDef", () => {
+    for (const g of GUIDES.filter((x) => x.model)) {
+      expect(g.hub, g.slug).toBeTruthy();
+      expect(g.hub!.summary.length).toBeGreaterThan(40);
+      expect(g.hub!.summary).toContain("037");
+    }
+  });
+
+  it("036: no cita plazos sin fuente oficial (diez días hábiles, cambio del periodo de liquidación)", () => {
+    const t = json(guide036);
+    expect(t).not.toContain("Diez días hábiles");
+    expect(t).not.toContain("periodo de liquidación");
+    expect(t).toContain("otros datos identificativos, datos de la actividad");
+  });
+
+  it("131: La Palma y minoración compartida con el 130 en los campos y el texto", () => {
+    expect(tool131.fields.map((f) => f.name)).toEqual(expect.arrayContaining(["laPalma", "minorationUsedInModelo130"]));
+    const t = json(tool131);
+    expect(t).toContain("disposición adicional 57.ª");
+    expect(t).toContain("minoración única por pago");
+  });
+
   it("enlaces entrantes: alta, baja, calculadora de autónomos, 130 y pilares apuntan a los modelos 036 y 131", () => {
     const g = (slug: string) => json(GUIDES.find((x) => x.slug === slug));
     expect(g("alta-autonomo")).toContain("/modelos/modelo-036/");

@@ -1149,6 +1149,8 @@ export const TOOLS: ToolDef[] = [
       },
       { name: "previousNegativeResults", label: "Resultados negativos pendientes (casilla 11)", type: "money", default: 0, help: "Importe «a deducir» de trimestres anteriores del mismo año que todavía no has restado." },
       { name: "ceutaMelilla", label: "Mi actividad está en Ceuta o Melilla con derecho a la deducción del art. 68.4", type: "boolean", default: false, help: `Los porcentajes se reducen un ${M131.ceutaMelillaReduction} %.` },
+      { name: "laPalma", label: "Mi actividad está en La Palma con derecho a la deducción (solo 3T y 4T de 2026)", type: "boolean", default: false, help: `Disposición adicional 57.ª de la Ley del IRPF: los porcentajes se reducen un ${M131.ceutaMelillaReduction} % en el 3T y el 4T de 2026.` },
+      { name: "minorationUsedInModelo130", label: "Minoración ya aplicada en el modelo 130 del trimestre", type: "money", default: 0, help: "Solo si presentas también el 130: la minoración es única entre los dos modelos." },
       YEAR_FIELD,
     ],
     highlights: [
@@ -1192,7 +1194,7 @@ export const TOOLS: ToolDef[] = [
           "La misma cifra sirve para los cuatro trimestres: no se divide entre cuatro ni se acumula. El resultado de cada trimestre es el mismo salvo por las retenciones, la minoración y los negativos que restes.",
           `Si no puede determinarse ningún dato-base, el pago es el ${M131.rateNoDataBase} % de las ventas o ingresos del trimestre.`,
           `En actividades agrícolas, ganaderas, forestales o pesqueras es el ${M131.rateAgricultural} % de los ingresos del trimestre, sin subvenciones de capital ni indemnizaciones.`,
-          `Puedes aplicar un porcentaje superior al que te corresponde, nunca uno inferior (art. 110.4). Con derecho a la deducción del art. 68.4 de la Ley del IRPF (Ceuta y Melilla), los porcentajes se reducen un ${M131.ceutaMelillaReduction} %.`,
+          `Puedes aplicar un porcentaje superior al que te corresponde, nunca uno inferior (art. 110.4). Con derecho a la deducción del art. 68.4 de la Ley del IRPF (Ceuta y Melilla), los porcentajes se reducen un ${M131.ceutaMelillaReduction} %. La misma reducción se aplica a los residentes en La Palma (disposición adicional 57.ª de la Ley del IRPF), pero solo en los pagos fraccionados cuyo plazo no había empezado al entrar en vigor el Real Decreto-ley 23/2026: el 3T y el 4T de 2026.`,
         ],
       },
       {
@@ -1200,7 +1202,7 @@ export const TOOLS: ToolDef[] = [
         body: ["Del importe de la casilla 02 (y de las 04 y 06, si las usas) se restan, por este orden en el impreso:"],
         bullets: [
           "Las retenciones e ingresos a cuenta que te hayan practicado en el trimestre sobre las ventas de la actividad (casilla 08, art. 110.3.b.1.º). Si superan el pago del trimestre, la diferencia se puede deducir en los siguientes pagos del mismo año.",
-          `La minoración por rendimientos bajos (casilla 09, art. 110.3.c): ${M131_RATE_MIN.map(([limit, amount]) => `${amount} € si el rendimiento neto de actividades del año anterior fue de hasta ${n(limit)} €`).join("; ")}. Si no tuviste actividad el año anterior, se considera cero.`,
+          `La minoración por rendimientos bajos (casilla 09, art. 110.3.c): ${M131_RATE_MIN.map(([limit, amount]) => `${amount} € si el rendimiento neto de actividades del año anterior fue de hasta ${n(limit)} €`).join("; ")}. Si no tuviste actividad el año anterior, se considera cero. Es una minoración única por pago: si también presentas el [modelo 130](/modelos/modelo-130/) del trimestre, la casilla 13 del 130 y la 09 del 131 no pueden sumar más que su importe.`,
           "Los resultados negativos de trimestres anteriores del mismo ejercicio que todavía no hayas aplicado (casilla 11), sin que la casilla 11 supere la 10.",
         ],
       },
@@ -1252,6 +1254,7 @@ export const TOOLS: ToolDef[] = [
       "Arts. 99.7 y 101.11.b) de la Ley del IRPF (4 %, 3 % con una sola persona asalariada y 2 % sin personal) y arts. 109 a 111 del Reglamento del IRPF (Real Decreto 439/2007), texto consolidado del BOE consultado el 30/11/2026. El art. 110.1.b) fija el 4 % del rendimiento neto de módulos, el 3 % con una sola persona asalariada y el 2 % sin personal; el 110.1.c) el 2 % de los ingresos en actividades agrícolas, ganaderas, forestales o pesqueras; el 110.2, la reducción del 60 % de los porcentajes para Ceuta y Melilla; el 110.3, las deducciones; y el 110.4, la posibilidad de aplicar porcentajes superiores.",
       "Casillas, intervalos de unidades de personal asalariado y trato de los resultados negativos: instrucciones del modelo 131 de la Agencia Tributaria (Orden EHA/672/2007, de 19 de marzo, que aprueba los modelos 130 y 131).",
       "Plazo (art. 111 del Reglamento): del 1 al 20 de abril, julio y octubre, y del 1 al 30 de enero del año siguiente para el cuarto trimestre, trasladado al siguiente día hábil si cae en sábado, domingo o festivo nacional (calendario fiscal del motor).",
+      "La Palma: disposición adicional 57.ª de la Ley del IRPF, en la redacción del Real Decreto-ley 23/2026, de 8 de septiembre. Las referencias a Ceuta y Melilla del art. 101 de la Ley y de su desarrollo se entienden hechas también a La Palma, y para los pagos fraccionados de 2026 solo cuentan los que no habían empezado a presentarse al entrar en vigor el real decreto-ley (3T y 4T). Las instrucciones del modelo 131 de la AEAT coinciden.",
       "El rendimiento neto de módulos (casilla 01) no lo calcula el motor: depende de la orden anual de módulos (para 2026, la Orden HAC/1425/2025) y de tus signos, índices y datos-base. Se introduce ya calculado.",
     ],
     faq: [

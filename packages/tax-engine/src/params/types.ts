@@ -93,6 +93,11 @@ export interface TaxParameters {
     youngFarmerReduction: number;
     /** Reducción (%) de los porcentajes en actividades con deducción del art. 68.4 LIRPF (art. 110.2 RIRPF). */
     ceutaMelillaReduction: number;
+    /**
+     * Primer trimestre del ejercicio al que se aplica la reducción para residentes en La Palma (DA 57.ª LIRPF): los pagos
+     * fraccionados cuyo plazo no había empezado al entrar en vigor el real decreto-ley del año (RDL 13/2025 y RDL 23/2026).
+     */
+    laPalmaFromQuarter: number;
   };
 
   iva: {

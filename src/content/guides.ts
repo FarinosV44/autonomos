@@ -31,6 +31,8 @@ export interface GuideDef {
   parent?: { href: string; label: string };
   /** Guías de un modelo de Hacienda sin calculadora (036): aparecen también en /modelos/. */
   model?: string;
+  /** Ficha del hub /modelos/ para las guías con `model`: título, resumen y nota de plazo. */
+  hub?: { title: string; summary: string; deadline: string };
 }
 
 const P = getParams(2026);
@@ -220,6 +222,11 @@ const BASE_GUIDES: GuideDef[] = [
     updatedAt: "2026-11-30",
     parent: { href: "/modelos/", label: "Modelos" },
     model: "036",
+    hub: {
+      title: "Declaración censal de alta, modificación y baja",
+      summary: "La declaración con la que das de alta, modificas o das de baja tu actividad en Hacienda. El modelo 037 ya no existe: todo se hace con el 036.",
+      deadline: "Plazo: antes de empezar la actividad; un mes para modificaciones y bajas.",
+    },
     consultedAt: "2026-11-30",
     sections: [
       {
@@ -233,7 +240,7 @@ const BASE_GUIDES: GuideDef[] = [
         heading: "¿Sigue existiendo el modelo 037?",
         body: [
           "No. La Orden HAC/1526/2024, de 11 de diciembre (BOE del 9 de enero de 2025), suprimió el modelo 037 de «declaración censal simplificada». Entró en vigor el 3 de febrero de 2025 y se aplica a los modelos 030 y 036 que se presenten desde esa fecha. La propia orden explica el motivo: las nuevas herramientas de asistencia censal de la Agencia Tributaria (el informador censal y el buscador de actividades) permiten ofrecer la simplificación del 037 dentro del propio modelo 036.",
-          "En la práctica, todas las altas, modificaciones y bajas censales se hacen hoy con el 036. La Agencia Tributaria mantiene una versión simplificada del 036, con menos casillas: en las modificaciones solo ofrece las de domicilio, datos de la actividad, IVA, IRPF, retenciones y avisos, y también la baja en el censo. Las condiciones exactas para usarla están en el anexo 4 de la guía práctica del 036 que enlazamos en las fuentes.",
+          "En la práctica, todas las altas, modificaciones y bajas censales se hacen hoy con el 036. La Agencia Tributaria mantiene una versión simplificada del 036, con menos casillas: en las modificaciones solo ofrece las de domicilio, otros datos identificativos, datos de la actividad, IVA, IRPF, retenciones y avisos, y también la baja en el censo. Las condiciones exactas para usarla están en el anexo 4 de la guía práctica del 036 que enlazamos en las fuentes.",
         ],
       },
       {
@@ -253,12 +260,10 @@ const BASE_GUIDES: GuideDef[] = [
             ["Alta", "Antes de iniciar las actividades, de realizar las operaciones o de que nazca la obligación de retener o ingresar a cuenta."],
             ["Modificación", "Un mes desde el día siguiente a aquel en que se producen los hechos (por ejemplo, un cambio de domicilio fiscal o de actividad)."],
             ["Modificación: nuevo sector de actividad diferenciado", "Antes de que empiece esa actividad."],
-            ["Modificación: cambio del periodo de liquidación del IVA o de las retenciones", "Si no se hace en el plazo general, hasta el vencimiento del plazo de la primera declaración periódica afectada."],
             ["Modificación: renuncia a determinados regímenes de IVA o de IRPF", "Generalmente en diciembre, con efecto mínimo de tres años. Comprueba el plazo del régimen concreto antes de renunciar."],
             ["Baja por cese de la actividad", "Un mes desde el cese (condiciones del art. 11.1 del Real Decreto 1065/2007)."],
             ["Baja de una sociedad", "Un mes desde la cancelación efectiva de los asientos en el Registro Mercantil."],
             ["Baja por fallecimiento", "Seis meses desde el fallecimiento; la presentan los herederos."],
-            ["Documentación adicional, cuando se requiere", "Diez días hábiles desde la presentación del modelo."],
           ],
         },
       },
@@ -314,7 +319,7 @@ const BASE_GUIDES: GuideDef[] = [
     faq: [
       { q: "¿Sigue existiendo el modelo 037?", a: "No. La Orden HAC/1526/2024 lo suprimió y dejó de existir desde el 3 de febrero de 2025. La declaración censal simplificada se hace ahora a través del propio modelo 036." },
       { q: "¿Cuándo hay que presentar el modelo 036 para darse de alta?", a: "Antes de iniciar la actividad o de que nazca la obligación de retener o ingresar a cuenta (art. 9 del Real Decreto 1065/2007)." },
-      { q: "¿En cuánto tiempo hay que comunicar un cambio?", a: "En el plazo de un mes desde el día siguiente a aquel en que se produce el cambio, con la declaración de modificación del 036. Hay plazos especiales para el nuevo sector de actividad, el periodo del IVA o las renuncias a regímenes." },
+      { q: "¿En cuánto tiempo hay que comunicar un cambio?", a: "En el plazo de un mes desde el día siguiente a aquel en que se produce el cambio, con la declaración de modificación del 036. Hay plazos especiales, por ejemplo para un nuevo sector diferenciado de actividad en el IVA (antes de que empiece) o para renunciar a un régimen." },
       { q: "¿Cuánto cuesta presentar el modelo 036?", a: "Nada: es un trámite gratuito ante la Agencia Tributaria. Si te lo presenta un gestor, el coste es el de sus honorarios." },
       { q: "¿El modelo 036 sirve para darme de alta en la Seguridad Social?", a: "No. El 036 es el alta en Hacienda; el alta en el RETA se hace en la Seguridad Social, con Import@ss. Los dos trámites se hacen antes de empezar la actividad." },
       { q: "¿Tengo que presentar una baja si solo dejo de tener empleados?", a: "No: sigues ejerciendo, así que presentas una modificación de tus datos de retenciones. La baja es para el cese en todas tus actividades." },

@@ -28,19 +28,29 @@ export const Modelo131InputSchema = z.object({
     .min(0)
     .max(10_000)
     .default(0)
-    .describe("Unidades del módulo personal asalariado en la fecha de cómputo de los datos-base (0: sin asalariados; 0,01 a 1: una persona; más de 1: varias). Se redondea a dos decimales"),
+    .describe("Unidades del módulo personal asalariado en la fecha de cómputo de los datos-base (0: sin asalariados; 0,01 a 1: una persona; más de 1: varias). Se redondea a dos decimales (mitad hacia arriba; la AEAT las expresa con dos decimales y no precisa otro redondeo)"),
   /** Casilla 03: ventas o ingresos del trimestre si no puede determinarse ningún dato-base. */
   salesWithoutDataBase: MoneySchema.default(0).describe("Casilla 03: ventas o ingresos del trimestre solo si no puede determinarse ningún dato-base (2 %)"),
-  /** Casilla 05: ingresos del trimestre de actividades agrícolas, ganaderas, forestales o pesqueras. */
-  agriculturalRevenue: MoneySchema.default(0).describe("Casilla 05: ingresos del trimestre de actividades agrícolas, ganaderas, forestales o pesqueras, sin subvenciones de capital ni indemnizaciones (2 %)"),
+  /** Casilla 05: ingresos del trimestre de actividades agrícolas, ganaderas o forestales (el art. 110.1.c) incluye también las pesqueras; la casilla del impreso, no). */
+  agriculturalRevenue: MoneySchema.default(0).describe("Casilla 05: ingresos del trimestre de actividades agrícolas, ganaderas o forestales, sin subvenciones de capital ni indemnizaciones (2 %)"),
   /** Joven agricultor o asalariado agrario con derecho a la reducción del 25 % de la casilla 06. */
   youngFarmer: z.boolean().default(false).describe("Joven agricultor o asalariado agrario con derecho a la reducción del 25 % de la casilla 06 (disposición adicional sexta de la Ley del IRPF)"),
   /** Actividades con derecho a la deducción del art. 68.4 LIRPF (Ceuta y Melilla): porcentajes reducidos un 60 %. */
   ceutaMelilla: z.boolean().default(false).describe("Las actividades declaradas tienen derecho a la deducción del art. 68.4 LIRPF (Ceuta y Melilla): porcentajes reducidos un 60 %"),
+  /**
+   * Residente con actividad en La Palma (DA 57.ª LIRPF, RDL 13/2025 y RDL 23/2026): mismos porcentajes reducidos que Ceuta y Melilla,
+   * solo en los pagos fraccionados cuyo plazo no había empezado al entrar en vigor el real decreto-ley (4T de 2025; 3T y 4T de 2026).
+   */
+  laPalma: z.boolean().default(false).describe("Actividad con derecho a la deducción del art. 68.4 LIRPF por residir en La Palma (DA 57.ª LIRPF): porcentajes reducidos un 60 % solo en el 4T de 2025 y en el 3T y 4T de 2026; en otros trimestres no se aplica"),
   /** Casilla 08: retenciones e ingresos a cuenta soportados en el trimestre. */
   withholdings: MoneySchema.default(0).describe("Casilla 08: retenciones e ingresos a cuenta soportados en el trimestre sobre las ventas de la actividad"),
   /** Casilla 09: rendimiento neto de actividades económicas del ejercicio anterior (0 si no había actividad). */
   previousYearNetIncome: z.number().min(-10_000_000).max(100_000_000).optional().describe("Rendimiento neto de actividades económicas del ejercicio anterior, para la minoración de la casilla 09 (0 si no tenías actividad)"),
+  /**
+   * La minoración (art. 110.3.c) es única por pago: se reparte entre el 130 (casilla 13) y el 131 (casilla 09) sin superar su importe.
+   * Importe de la minoración que ya has aplicado en el modelo 130 del mismo trimestre.
+   */
+  minorationUsedInModelo130: MoneySchema.default(0).describe("Importe de la minoración del art. 110.3.c que ya aplicas en el modelo 130 del mismo trimestre (casilla 13 del 130): entre el 130 y el 131 no puede superar el importe de la minoración"),
   /** Casilla 11: resultados negativos de trimestres anteriores del mismo ejercicio pendientes de deducir. */
   previousNegativeResults: MoneySchema.default(0).describe("Casilla 11: resultados negativos («a deducir») de trimestres anteriores del mismo ejercicio todavía no aplicados"),
   /** Casilla 14: solo en una complementaria. */
@@ -76,7 +86,10 @@ export function calculateModelo131(raw: Modelo131Input): CalculationResult<Model
   const p = getParams(i.fiscalYear);
   const m = p.modelo131;
   const t = new Trace();
-  const keep = i.ceutaMelilla ? d(100).minus(m.ceutaMelillaReduction).div(100) : d(1);
+  // Ceuta y Melilla (art. 110.2 RIRPF) y La Palma (DA 57.ª LIRPF, solo en los trimestres que fija el parámetro del ejercicio): mismo -60 %, sin acumularse.
+  const laPalmaApplies = i.laPalma && i.quarter >= m.laPalmaFromQuarter;
+  const reduced = i.ceutaMelilla || laPalmaApplies;
+  const keep = reduced ? d(100).minus(m.ceutaMelillaReduction).div(100) : d(1);
   const units = d(i.employeeUnits).toDecimalPlaces(2);
   const baseRate = d(modelo131Rate(i.employeeUnits, i.fiscalYear));
   const rate = baseRate.times(keep);
@@ -104,7 +117,7 @@ export function calculateModelo131(raw: Modelo131Input): CalculationResult<Model
   const c06 = cents(i.youngFarmer ? rawC06.times(d(100).minus(m.youngFarmerReduction).div(100)) : rawC06);
   if (c05.gt(0)) {
     t.add("M131.C05", "Casilla 05 · Ingresos del trimestre de actividades agrícolas, ganaderas o forestales", c05);
-    t.add("M131.C06", `Casilla 06 · ${esRate(rateAgri)} % de la casilla 05${i.youngFarmer ? ` con la reducción del ${m.youngFarmerReduction} %` : ""}`, c06, "EUR", `${esAmount(c05)} × ${esRate(rateAgri)} / 100`);
+    t.add("M131.C06", `Casilla 06 · ${esRate(rateAgri)} % de la casilla 05${i.youngFarmer ? ` con la reducción del ${m.youngFarmerReduction} %` : ""}`, c06, "EUR", `${esAmount(c05)} × ${esRate(rateAgri)} / 100${i.youngFarmer ? ` × ${esRate(d(100).minus(m.youngFarmerReduction))} / 100` : ""}`);
   }
 
   // Apartado IV: liquidación.
@@ -112,11 +125,14 @@ export function calculateModelo131(raw: Modelo131Input): CalculationResult<Model
   t.add("M131.C07", "Casilla 07 · Suma de las casillas 02, 04 y 06", c07);
   const c08 = cents(i.withholdings);
   if (c08.gt(0)) t.add("M131.C08", "Casilla 08 · Retenciones e ingresos a cuenta del trimestre", c08.neg());
-  let c09 = ZERO;
+  // Minoración del art. 110.3.c): única por pago, repartida entre el 130 (casilla 13) y el 131 (casilla 09).
+  let minoracion = ZERO;
   if (i.previousYearNetIncome !== undefined) {
     const row = p.modelo130.minoracion.find(([limit]) => i.previousYearNetIncome! <= limit);
-    if (row) c09 = d(row[1]);
+    if (row) minoracion = d(row[1]);
   }
+  const usedIn130 = cents(i.minorationUsedInModelo130);
+  const c09 = clampZero(minoracion.minus(usedIn130));
   if (c09.gt(0)) t.add("M131.C09", "Casilla 09 · Minoración por rendimientos netos del ejercicio anterior (art. 110.3.c RIRPF)", c09.neg());
   const c10 = c07.minus(c08).minus(c09);
   t.add("M131.C10", "Casilla 10 · Casilla 07 − casilla 08 − casilla 09", c10);
@@ -129,8 +145,16 @@ export function calculateModelo131(raw: Modelo131Input): CalculationResult<Model
   const c15 = c13.minus(c14);
   t.add("M131.C15", c15.gt(0) ? "Casilla 15 · Resultado a ingresar" : "Casilla 15 · Resultado negativo o cero (nada que ingresar)", c15);
 
-  const declarationType: Modelo131DeclarationType = c15.gt(0) ? "ingreso" : c15.lt(0) && i.quarter < 4 ? "a_deducir" : "negativa";
+  // Una complementaria con resultado no positivo no procede: no se clasifica como «a deducir» ni se arrastra nada.
+  const invalidComplementary = c14.gt(0) && c15.lte(0);
+  const declarationType: Modelo131DeclarationType = c15.gt(0) ? "ingreso" : c15.lt(0) && i.quarter < 4 && !invalidComplementary ? "a_deducir" : "negativa";
   const warnings: string[] = [];
+  if (i.laPalma && !laPalmaApplies) {
+    warnings.push(`La reducción para La Palma (DA 57.ª de la Ley del IRPF) solo se aplica a los pagos fraccionados del ${m.laPalmaFromQuarter}T y posteriores de ${i.fiscalYear}: en este trimestre no se ha aplicado.`);
+  }
+  if (minoracion.gt(0)) {
+    warnings.push(`La minoración de ${esAmount(minoracion)} € es única por pago: si también presentas el modelo 130 del trimestre, la casilla 13 del 130 y la 09 del 131 no pueden sumar más que ese importe${usedIn130.gt(0) ? ` (aquí se han descontado ${esAmount(usedIn130)} € ya aplicados en el 130)` : ""}.`);
+  }
   if (c01.isZero() && c03.isZero() && c05.isZero()) {
     warnings.push("No has indicado ninguna base (casilla 01, 03 ni 05): el pago fraccionado sale cero. Si tienes actividad en módulos, indica el rendimiento neto de la casilla 01.");
   }
@@ -141,9 +165,9 @@ export function calculateModelo131(raw: Modelo131Input): CalculationResult<Model
   if (c05.gt(0)) {
     warnings.push("Las actividades agrícolas, ganaderas y forestales no presentan el 131 si en el año anterior al menos el 70 % de sus ingresos tuvo retención o ingreso a cuenta (art. 109.3 y 109.4 del Reglamento del IRPF).");
   }
-  if (c14.gt(0) && c15.lte(0)) warnings.push("Una autoliquidación complementaria solo procede si el resultado es una cantidad a ingresar positiva: revisa el importe de la anterior.");
+  if (invalidComplementary) warnings.push("Una autoliquidación complementaria solo procede si el resultado es una cantidad a ingresar superior a la ya ingresada: con este resultado no hay nada que presentar. Revisa el importe de la anterior.");
   if (declarationType === "a_deducir") warnings.push("Resultado negativo en el 1T, 2T o 3T: se marca «A deducir» y el importe se resta en los siguientes pagos fraccionados del mismo ejercicio (casilla 11).");
-  if (declarationType === "negativa" && c15.lt(0)) warnings.push("Resultado negativo en el 4T: se presenta como negativa («resultado cero/sin actividad»); el exceso no se devuelve con el 131, se regulariza en la renta.");
+  if (declarationType === "negativa" && c15.lt(0) && !invalidComplementary) warnings.push("Resultado negativo en el 4T: se presenta como negativa («resultado cero/sin actividad»); el exceso no se devuelve con el 131, se regulariza en la renta.");
 
   return envelope({
     calculation: "modelo_131",
@@ -165,19 +189,22 @@ export function calculateModelo131(raw: Modelo131Input): CalculationResult<Model
     sources: [
       ...src("AEAT_131", "ORDEN_130_131"),
       { ...src("RIRPF")[0], reference: "Arts. 109 (obligados), 110.1.b) y c), 110.2, 110.3 y 110.4 (importe y deducciones) y 111 (plazos)" },
+      ...(i.laPalma ? [{ ...src("LIRPF")[0], reference: "Disposición adicional 57.ª (La Palma), en la redacción del RDL 23/2026" }] : []),
       ...src("AEAT_CALENDARIO"),
     ],
     assumptions: [
       `El porcentaje de la casilla 02 es el del art. 110.1.b) del Reglamento del IRPF según las unidades del módulo de personal asalariado: ${m.rateNoEmployees} % con 0, ${m.rateOneEmployee} % de 0,01 a 1 y ${m.rateMoreThanOne} % con más de 1 unidad. Puedes aplicar uno superior, nunca uno inferior (art. 110.4).`,
       "La casilla 01 es el rendimiento neto anual de módulos con los datos-base del 1 de enero, no dividido entre cuatro: cada trimestre se aplica el mismo porcentaje sobre la misma cifra. Debes calcularla tú (o tu gestor) con la orden de módulos del ejercicio; el motor no la deriva.",
-      "La minoración de la casilla 09 se aplica en cada trimestre (art. 110.3.c) y el exceso sobre el pago se arrastra a los siguientes pagos del mismo ejercicio mediante la casilla 11.",
-      ...(i.ceutaMelilla ? [`Los porcentajes se reducen un ${m.ceutaMelillaReduction} % (art. 110.2 del Reglamento del IRPF) en todas las casillas calculadas; si solo parte de tus actividades tiene derecho, calcula el resto aparte.`] : []),
+      "La minoración de la casilla 09 se aplica en cada trimestre (art. 110.3.c) y el exceso sobre el pago se arrastra a los siguientes pagos del mismo ejercicio mediante la casilla 11. Si presentas también el modelo 130, la minoración es única: la casilla 13 del 130 y la 09 del 131 no pueden sumar más que su importe; indica en `minorationUsedInModelo130` lo que ya aplicas en el 130.",
+      "Las unidades de personal asalariado se redondean a dos decimales (mitad hacia arriba): la AEAT las expresa con dos decimales y no precisa otro redondeo.",
+      ...(reduced ? [`Los porcentajes se reducen un ${m.ceutaMelillaReduction} % (art. 110.2 del Reglamento del IRPF${laPalmaApplies && !i.ceutaMelilla ? "; La Palma, DA 57.ª de la Ley del IRPF" : ""}) en todas las casillas calculadas; si solo parte de tus actividades tiene derecho, calcula el resto aparte.`] : []),
     ],
     limitations: [
       "Una actividad en módulos con datos-base (casilla 01) más, si procede, ventas sin datos-base (03) y actividades agrícolas, ganaderas o forestales (05). Con varias actividades con distinto personal asalariado, calcula la casilla 02 de cada una y suma los importes.",
       "No calcula el rendimiento neto de módulos (signos, índices correctores, amortización, minoraciones por incentivos y reducciones): se introduce ya calculado.",
       "No incluye la casilla 12 (deducción por adquisición de vivienda habitual con financiación ajena, disposición transitoria decimoctava de la Ley del IRPF, solo para viviendas adquiridas antes de 2013): se deja a cero.",
       "En actividades de temporada el rendimiento y el trimestre se calculan según las instrucciones de la AEAT (unidades del año anterior y días de actividad en el trimestre): introduce el importe que corresponda a tu trimestre.",
+      "La reducción para La Palma solo cubre el 4T de 2025 y el 3T y 4T de 2026 (pagos cuyo plazo no había empezado al entrar en vigor el RDL 13/2025 y el RDL 23/2026). Su efecto en el modelo 130 y en las retenciones no está modelado.",
       "No sustituye la presentación: es un borrador de cálculo para revisar antes de presentar.",
     ],
     warnings,

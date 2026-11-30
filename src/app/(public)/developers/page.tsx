@@ -24,7 +24,7 @@ export default function Page() {
       <Code label="Respuesta (resumida)">{`{
   "calculationId": "calc_…",
   "engineVersion": "0.5.0",
-  "rulesetVersion": "2026@2026.1.3",
+  "rulesetVersion": "2026@2026.1.4",
   "result": { "netIncomeMonthly": …, "socialSecurityMonthly": …, "irpfAnnual": … },
   "breakdown": [ { "ruleId": "RETA.TRAMO", "label": "…", "value": … } ],
   "sources": [ { "title": "Ley 35/2006 del IRPF", "url": "https://www.boe.es/…" } ],

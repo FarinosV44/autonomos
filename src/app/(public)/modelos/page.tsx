@@ -29,13 +29,13 @@ const crumbs = [
 /** Fichas del hub: las calculadoras de modelos y las guías de modelos sin cálculo (036), por número de modelo. */
 function modelCards() {
   const tools = MODEL_TOOLS().map((t) => ({ model: t.model!, path: toolPath(t.slug), title: t.title, summary: t.lead, next: upcomingDeadlines(t.model!, undefined, 1)[0], deadlineNote: undefined as string | undefined }));
-  const guides = GUIDES.filter((g) => g.model).map((g) => ({
+  const guides = GUIDES.filter((g) => g.model && g.hub).map((g) => ({
     model: g.model!,
     path: guidePath(g.slug),
-    title: "Declaración censal de alta, modificación y baja",
-    summary: "Declaración censal de alta, modificación y baja de tu actividad en Hacienda. El modelo 037 ya no existe: todo se hace con el 036.",
+    title: g.hub!.title,
+    summary: g.hub!.summary,
     next: undefined,
-    deadlineNote: "Plazo: antes de empezar la actividad; un mes para modificaciones y bajas.",
+    deadlineNote: g.hub!.deadline,
   }));
   return [...tools, ...guides].sort((a, b) => Number(a.model) - Number(b.model));
 }

@@ -100,6 +100,16 @@ test.describe("Calculadoras y modelos nuevos", () => {
     await expect(result.locator("p.cifra").first()).toHaveText("400,00 €");
     await page.getByLabel(/Ceuta o Melilla/).check();
     await expect(result.locator("dt", { hasText: "Porcentaje aplicado" }).locator("xpath=following-sibling::dd")).toHaveText("1,6 %");
+    await page.getByLabel(/Ceuta o Melilla/).uncheck();
+    // La minoración es única entre el 130 y el 131.
+    await page.getByLabel("Minoración ya aplicada en el modelo 130").fill("60");
+    await expect(result.locator("dt", { hasText: "Minoración (casilla 09)" }).locator("xpath=following-sibling::dd")).toHaveText("40,00 €");
+    await page.getByLabel("Minoración ya aplicada en el modelo 130").fill("0");
+    // La Palma: solo el 3T y 4T de 2026.
+    await page.getByLabel(/La Palma/).check();
+    await expect(result.locator("dt", { hasText: "Porcentaje aplicado" }).locator("xpath=following-sibling::dd")).toHaveText("4 %");
+    await page.getByRole("combobox", { name: "Trimestre" }).selectOption("4");
+    await expect(result.locator("dt", { hasText: "Porcentaje aplicado" }).locator("xpath=following-sibling::dd")).toHaveText("1,6 %");
     await expect(page.getByTestId("model-deadlines")).toBeVisible();
     await expect(page.getByRole("table", { name: "Casillas del modelo 131" })).toBeVisible();
     await expect(page.getByRole("table", { name: "Porcentaje del modelo 131 según el personal asalariado" })).toBeVisible();

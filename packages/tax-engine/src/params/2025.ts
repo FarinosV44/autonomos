@@ -8,7 +8,7 @@ import type { TaxParameters } from "./types";
  */
 export const PARAMS_2025: TaxParameters = {
   year: 2025,
-  version: "2025.1.4",
+  version: "2025.1.5",
   status: "verified",
   updatedAt: "2026-11-30",
   notes: [
@@ -133,6 +133,7 @@ export const PARAMS_2025: TaxParameters = {
     rateAgricultural: 2,
     youngFarmerReduction: 25,
     ceutaMelillaReduction: 60,
+    laPalmaFromQuarter: 4,
   },
 
   iva: { general: 21, reduced: 10, superReduced: 4 },

@@ -17,7 +17,10 @@ describe("Modelo 131: porcentaje según el personal asalariado", () => {
   it("sale de los parámetros del ejercicio", () => {
     const m = getParams(2026).modelo131;
     expect([m.rateNoEmployees, m.rateOneEmployee, m.rateMoreThanOne]).toEqual([2, 3, 4]);
-    expect(getParams(2025).modelo131).toEqual(m);
+    const { laPalmaFromQuarter: _a, ...rest25 } = getParams(2025).modelo131;
+    const { laPalmaFromQuarter: _b, ...rest26 } = m;
+    expect(rest25).toEqual(rest26);
+    expect([getParams(2025).modelo131.laPalmaFromQuarter, m.laPalmaFromQuarter]).toEqual([4, 3]);
   });
   it("aplica el porcentaje a la casilla 01 completa, sin dividirla entre cuatro", () => {
     const base = { fiscalYear: 2026 as const, quarter: 1 as const, netIncome: 20000, previousYearNetIncome: 15000 };
@@ -122,8 +125,62 @@ describe("Modelo 131: casillas, deducciones y resultado", () => {
     const out = calculateModelo131({ ...base, previousResult: 500 });
     expect(out.result.boxes).toMatchObject({ "13": 600, "14": 500, "15": 100 });
     expect(out.result.amountToPay).toBe(100);
+  });
+
+  it("complementaria con resultado no positivo: no es «a deducir», no arrastra nada y avisa una sola vez", () => {
     const bad = calculateModelo131({ ...base, previousResult: 700 });
-    expect(bad.warnings.join(" ")).toContain("complementaria");
+    expect(bad.result.boxes["15"]).toBe(-100);
+    expect(bad.result.declarationType).toBe("negativa");
+    expect(bad.result.amountToDeductLater).toBe(0);
+    expect(bad.result.amountToPay).toBe(0);
+    expect(bad.warnings.filter((w) => w.includes("complementaria"))).toHaveLength(1);
+    expect(bad.warnings.join(" ")).not.toContain("A deducir");
+    expect(bad.warnings.join(" ")).not.toContain("4T");
+    const zero = calculateModelo131({ ...base, previousResult: 600 });
+    expect(zero.result.declarationType).toBe("negativa");
+    expect(zero.warnings.filter((w) => w.includes("complementaria"))).toHaveLength(1);
+  });
+
+  it("La Palma (DA 57.ª LIRPF, RDL 23/2026): -60 % solo en el 3T y 4T de 2026; 20.000 €, una persona, 4T de 2026 = 240 €", () => {
+    const palma = { fiscalYear: 2026 as const, netIncome: 20000, employeeUnits: 1, previousYearNetIncome: 15000, laPalma: true };
+    const q4 = calculateModelo131({ ...palma, quarter: 4 });
+    expect(q4.result.boxes["02"]).toBe(240);
+    expect(q4.result.rate).toBe(1.2);
+    expect(q4.result.amountToPay).toBe(240);
+    expect(calculateModelo131({ ...palma, quarter: 3 }).result.boxes["02"]).toBe(240);
+    // En el 1T y 2T todavía no se aplicaba: se calcula al 3 % y se avisa.
+    for (const q of [1, 2] as const) {
+      const out = calculateModelo131({ ...palma, quarter: q });
+      expect(out.result.boxes["02"], `${q}T`).toBe(600);
+      expect(out.warnings.join(" ")).toContain("La Palma");
+    }
+    // Sin la casilla marcada no cambia nada.
+    expect(calculateModelo131({ ...palma, laPalma: false, quarter: 4 }).result.boxes["02"]).toBe(600);
+    // No se acumula con Ceuta y Melilla.
+    expect(calculateModelo131({ ...palma, quarter: 4, ceutaMelilla: true }).result.boxes["02"]).toBe(240);
+    // Ejercicio 2025: solo el 4T (RDL 13/2025).
+    expect(calculateModelo131({ ...palma, fiscalYear: 2025, quarter: 3 }).result.boxes["02"]).toBe(600);
+    expect(calculateModelo131({ ...palma, fiscalYear: 2025, quarter: 4 }).result.boxes["02"]).toBe(240);
+    expect(q4.assumptions.join(" ")).toContain("La Palma");
+    expect(q4.sources.some((s) => s.reference?.includes("57"))).toBe(true);
+  });
+
+  it("la minoración es única entre el 130 y el 131: se descuenta lo ya aplicado en el 130", () => {
+    const b = { ...base, previousYearNetIncome: 8000 };
+    expect(calculateModelo131({ ...b }).result.boxes["09"]).toBe(100);
+    const shared = calculateModelo131({ ...b, minorationUsedInModelo130: 60 });
+    expect(shared.result.boxes["09"]).toBe(40);
+    expect(shared.result.boxes["15"]).toBe(560);
+    expect(calculateModelo131({ ...b, minorationUsedInModelo130: 250 }).result.boxes["09"]).toBe(0);
+    expect(shared.warnings.join(" ")).toContain("única por pago");
+    expect(shared.assumptions.join(" ")).toContain("casilla 13 del 130");
+  });
+
+  it("la traza de la casilla 06 incluye la reducción del 25 % de los jóvenes agricultores", () => {
+    const out = calculateModelo131({ fiscalYear: 2026, quarter: 2, agriculturalRevenue: 10000, youngFarmer: true, previousYearNetIncome: 50000 });
+    const step = out.breakdown.find((s) => s.ruleId === "M131.C06")!;
+    expect(step.detail).toContain("× 75 / 100");
+    expect(step.value).toBe(150);
   });
 
   it("redondea a céntimos", () => {
@@ -153,7 +210,7 @@ describe("Modelo 131: casillas, deducciones y resultado", () => {
     expect(a.engineVersion).toBe(ENGINE_VERSION);
     const ids = a.sources.map((s) => s.id);
     expect(ids).toEqual(expect.arrayContaining(["AEAT_131", "ORDEN_130_131", "RIRPF", "AEAT_CALENDARIO"]));
-    expect(a.rulesetVersion).toBe("2026@2026.1.3");
+    expect(a.rulesetVersion).toBe("2026@2026.1.4");
   });
 });
 
