@@ -1,11 +1,8 @@
 import type { MetadataRoute } from "next";
+import { catalog } from "@/content/catalog";
 import { SITE } from "@/content/site";
-import { TOOLS, toolPath } from "@/content/tools";
 
+/** Sale del mismo catálogo que /llms.txt (SEO-STRATEGY §4.10: sin changeFrequency ni priority). */
 export default function sitemap(): MetadataRoute.Sitemap {
-  const pages = ["/", "/herramientas/", "/calendario-fiscal/", "/precios/", "/servicios/", "/mcp/", "/developers/", "/metodologia/", "/seguridad/", "/contacto/"];
-  return [
-    ...pages.map((p) => ({ url: `${SITE.url}${p}`, changeFrequency: "weekly" as const, priority: p === "/" ? 1 : 0.7 })),
-    ...TOOLS.map((t) => ({ url: `${SITE.url}${toolPath(t.slug)}`, lastModified: t.updatedAt, changeFrequency: "monthly" as const, priority: 0.9 })),
-  ];
+  return catalog().map((e) => ({ url: `${SITE.url}${e.path}`, lastModified: e.updatedAt }));
 }

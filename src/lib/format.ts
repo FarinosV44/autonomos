@@ -15,8 +15,9 @@ export function formatDate(iso: string): string {
   return new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(Date.UTC(y, m - 1, d)));
 }
 
-export function formatValue(v: unknown, format: "eur" | "pct" | "text" | "date" = "eur"): string {
+export function formatValue(v: unknown, format: "eur" | "pct" | "text" | "date" | "yesno" = "eur"): string {
   if (v === null || v === undefined) return "—";
+  if (format === "yesno") return v ? "Sí" : "No";
   if (format === "text") return String(v);
   if (format === "date") return formatDate(String(v));
   if (typeof v !== "number") return String(v);
