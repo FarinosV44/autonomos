@@ -57,6 +57,22 @@ export const SOURCES = {
     title: "Agencia Tributaria: Modelo 303, autoliquidación de IVA",
     url: "https://sede.agenciatributaria.gob.es/Sede/procedimientoini/G414.shtml",
   },
+  AEAT_390: {
+    id: "AEAT_390",
+    title: "Agencia Tributaria: Modelo 390, declaración resumen anual del IVA",
+    url: "https://sede.agenciatributaria.gob.es/Sede/procedimientoini/G412.shtml",
+  },
+  AEAT_347: {
+    id: "AEAT_347",
+    title: "Agencia Tributaria: Modelo 347, declaración anual de operaciones con terceras personas",
+    url: "https://sede.agenciatributaria.gob.es/Sede/procedimientoini/GI27.shtml",
+  },
+  RGAT: {
+    id: "RGAT",
+    title: "Real Decreto 1065/2007, Reglamento General de gestión e inspección tributaria",
+    url: "https://www.boe.es/eli/es/rd/2007/07/27/1065/con",
+    reference: "Arts. 31 a 35 (declaración anual de operaciones con terceras personas)",
+  },
   AEAT_CALENDARIO: {
     id: "AEAT_CALENDARIO",
     title: "Agencia Tributaria: calendario del contribuyente",

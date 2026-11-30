@@ -8,7 +8,7 @@ import type { TaxParameters } from "./types";
 export const PARAMS_2026: TaxParameters = {
   ...PARAMS_2025,
   year: 2026,
-  version: "2026.1.0",
+  version: "2026.1.1",
   status: "pending_verification",
   updatedAt: "2026-11-30",
   notes: [

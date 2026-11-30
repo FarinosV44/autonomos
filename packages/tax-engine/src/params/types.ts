@@ -73,6 +73,12 @@ export interface TaxParameters {
     superReduced: number;
   };
 
+  /** Modelo 347 (RD 1065/2007, arts. 31-35): umbral anual por tercero y umbral de cobros en efectivo. */
+  modelo347: {
+    threshold: number;
+    cashThreshold: number;
+  };
+
   reta: {
     brackets: RetaBracket[];
     /** Tipo total de cotización (%), incluido MEI. */

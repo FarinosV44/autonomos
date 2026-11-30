@@ -15,7 +15,17 @@ import {
 } from "./modules/company";
 import { EmployeeCostInputSchema, SalaryInputSchema, calculateEmployeeCost, calculateSalaryNet } from "./modules/employment";
 import { IrpfInputSchema, calculateIrpf } from "./modules/irpf";
-import { Modelo130InputSchema, Modelo303InputSchema, calculateModelo130, calculateModelo303 } from "./modules/modelos";
+import { InvoiceInputSchema, VatInputSchema, calculateInvoice, calculateVat } from "./modules/invoice";
+import {
+  Modelo130InputSchema,
+  Modelo303InputSchema,
+  Modelo347InputSchema,
+  Modelo390InputSchema,
+  calculateModelo130,
+  calculateModelo303,
+  calculateModelo390,
+  checkModelo347,
+} from "./modules/modelos";
 import {
   CapitalGainsInputSchema,
   RentalInputSchema,
@@ -38,6 +48,7 @@ export * from "./modules/company";
 export * from "./modules/employment";
 export * from "./modules/irpf";
 export * from "./modules/modelos";
+export * from "./modules/invoice";
 export * from "./modules/personal";
 export * from "./modules/reta";
 
@@ -111,6 +122,41 @@ export const CALCULATORS: CalculatorDefinition[] = [
     description: "Calcula la autoliquidación trimestral de IVA (modelo 303, régimen general): IVA repercutido por tipos, IVA soportado deducible, compensaciones y resultado.",
     inputSchema: Modelo303InputSchema,
     run: calculateModelo303,
+  }),
+  def({
+    id: "modelo-390",
+    mcpName: "calculate_model_390",
+    title: "Modelo 390 (resumen anual del IVA)",
+    description:
+      "Calcula el resumen anual del IVA (modelo 390, régimen general) a partir de las bases del año por tipo: IVA devengado, IVA deducible, compensaciones, resultado y plazo. Opcionalmente comprueba que cuadra con los 303 presentados.",
+    inputSchema: Modelo390InputSchema,
+    run: calculateModelo390,
+  }),
+  def({
+    id: "modelo-347",
+    mcpName: "check_model_347",
+    title: "Modelo 347 (operaciones con terceros)",
+    description:
+      "Comprueba si un cliente o proveedor debe incluirse en el modelo 347 (operaciones con terceras personas superiores a 3.005,06 € anuales, IVA incluido), con la clave, el desglose trimestral, los cobros en efectivo a declarar y el plazo.",
+    inputSchema: Modelo347InputSchema,
+    run: checkModelo347,
+  }),
+  def({
+    id: "vat",
+    mcpName: "calculate_vat",
+    title: "Calculadora de IVA (sumar o quitar)",
+    description: "Suma el IVA a una base imponible o lo quita de un importe con IVA incluido, con los tipos vigentes en España (21 %, 10 % y 4 %): base, cuota y total.",
+    inputSchema: VatInputSchema,
+    run: calculateVat,
+  }),
+  def({
+    id: "invoice",
+    mcpName: "calculate_invoice",
+    title: "Factura con IVA y retención de IRPF",
+    description:
+      "Calcula una factura de autónomo: base imponible, IVA, retención de IRPF de actividades profesionales (tipo general o reducido de inicio), total de la factura y líquido a cobrar. También al revés: desde el importe que se quiere cobrar.",
+    inputSchema: InvoiceInputSchema,
+    run: calculateInvoice,
   }),
   def({
     id: "dividend-tax",

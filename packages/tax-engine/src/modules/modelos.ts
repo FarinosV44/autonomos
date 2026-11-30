@@ -1,11 +1,11 @@
 import { z } from "zod";
 import { Trace, envelope } from "../core";
-import { type Dec, ZERO, clampZero, d, eur, min, pct, sum } from "../money";
+import { type Dec, ZERO, cents, clampZero, d, eur, min, pct, sum } from "../money";
 import { getParams } from "../params";
 import { FiscalYearSchema, MoneySchema } from "../schemas";
 import { src } from "../sources";
 import type { CalculationResult } from "../types";
-import { quarterDueDate } from "./calendar";
+import { buildCalendar, quarterDueDate } from "./calendar";
 
 /* ------------------------------------------------------------------ */
 /* Modelo 130 — pago fraccionado IRPF, estimación directa              */
@@ -207,5 +207,206 @@ export function calculateModelo303(raw: Modelo303Input): CalculationResult<Model
       outcome === "a_compensar" && i.quarter !== 4
         ? ["Resultado negativo: se compensa en los trimestres siguientes. Solo puedes pedir la devolución en el 4T (o en el REDEME)."]
         : [],
+  });
+}
+
+/* ------------------------------------------------------------------ */
+/* Modelo 390 — resumen anual del IVA (régimen general)                */
+/* ------------------------------------------------------------------ */
+
+export const Modelo390InputSchema = z.object({
+  fiscalYear: FiscalYearSchema,
+  /** Bases imponibles del año por tipo (ventas y servicios): suma de los cuatro 303. */
+  sales: z.array(VatLineSchema).max(500).default([]),
+  /** Bases del año de compras y gastos con IVA deducible. */
+  purchases: z.array(VatLineSchema).max(500).default([]),
+  /** IVA soportado del año en bienes de inversión (cuota). */
+  investmentVat: MoneySchema.default(0),
+  /** Cuotas a compensar de ejercicios anteriores aplicadas en el año. */
+  previousCompensation: MoneySchema.default(0),
+  /**
+   * Opcional: resultado del régimen general de cada 303 presentado (antes de compensaciones).
+   * Si se indica, se comprueba que el resumen anual cuadra con los trimestres.
+   */
+  quarterlyResults: z.array(z.number().min(-100_000_000).max(100_000_000)).max(4).optional(),
+});
+export type Modelo390Input = z.input<typeof Modelo390InputSchema>;
+
+export interface Modelo390Result {
+  outputVatByRate: Array<{ rate: number; base: number; quota: number }>;
+  inputVatByRate: Array<{ rate: number; base: number; quota: number }>;
+  totalOutputVat: number;
+  totalInputVat: number;
+  generalRegimeResult: number;
+  compensationApplied: number;
+  finalResult: number;
+  /** Diferencia entre el resumen anual y la suma de los 303 (si se indicaron). */
+  reconciliationDifference: number | null;
+  dueDate: string;
+}
+
+/** Fecha límite de una declaración anual según el calendario fiscal del motor. */
+export function annualDueDate(model: "390" | "347", fiscalYear: number): string {
+  const due = buildCalendar({ year: fiscalYear + 1, vat: true, operations3005: true }).deadlines.find((x) => x.model === model && x.period === String(fiscalYear));
+  if (!due) throw new Error(`Sin plazo del modelo ${model} para ${fiscalYear}`);
+  return due.date;
+}
+
+const esAmount = (v: Dec | number) => eur(v).toLocaleString("es-ES", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+export function calculateModelo390(raw: Modelo390Input): CalculationResult<Modelo390Result> {
+  const i = Modelo390InputSchema.parse(raw);
+  const p = getParams(i.fiscalYear);
+  const t = new Trace();
+  const out = groupByRate(i.sales);
+  const inp = groupByRate(i.purchases);
+  for (const g of out) t.add(`M390.DEVENGADO.${g.rate}`, `IVA devengado del año al ${g.rate} % sobre ${esAmount(g.base)} €`, g.quota);
+  const totalOut = sum(out.map((g) => g.quota));
+  t.add("M390.TOTAL_DEVENGADO", "Total de cuotas de IVA devengado en el año", totalOut);
+  for (const g of inp) t.add(`M390.DEDUCIBLE.${g.rate}`, `IVA deducible del año al ${g.rate} % sobre ${esAmount(g.base)} €`, g.quota.neg());
+  const inv = d(i.investmentVat);
+  if (inv.gt(0)) t.add("M390.BIENES_INVERSION", "IVA deducible en bienes de inversión", inv.neg());
+  const totalIn = sum(inp.map((g) => g.quota)).plus(inv);
+  t.add("M390.TOTAL_DEDUCIBLE", "Total de deducciones del año", totalIn.neg());
+  const general = totalOut.minus(totalIn);
+  t.add("M390.RESULTADO_RG", "Resultado del régimen general del año", general);
+  const comp = general.gt(0) ? min(general, i.previousCompensation) : ZERO;
+  if (comp.gt(0)) t.add("M390.COMPENSACION", "Cuotas a compensar de ejercicios anteriores aplicadas", comp.neg());
+  const final = general.minus(comp);
+  t.add("M390.RESULTADO", "Resultado de las liquidaciones del año", final);
+
+  const warnings: string[] = [];
+  let diff: Dec | null = null;
+  if (i.quarterlyResults && i.quarterlyResults.length > 0) {
+    const declared = sum(i.quarterlyResults);
+    diff = cents(general).minus(cents(declared));
+    t.add("M390.SUMA_303", "Suma de los resultados de tus 303 del año", declared);
+    if (!diff.isZero()) {
+      warnings.push(
+        `El resumen anual no cuadra con tus 303: hay ${esAmount(diff.abs())} € de diferencia. Revisa si falta alguna factura o si necesitas una autoliquidación complementaria o rectificativa.`,
+      );
+    }
+  }
+
+  const fmt = (gs: ReturnType<typeof groupByRate>) => gs.map((g) => ({ rate: g.rate, base: eur(g.base), quota: eur(g.quota) }));
+  return envelope({
+    calculation: "modelo_390",
+    input: i,
+    params: p,
+    regime: "IVA régimen general — resumen anual",
+    trace: t,
+    result: {
+      outputVatByRate: fmt(out),
+      inputVatByRate: fmt(inp),
+      totalOutputVat: eur(totalOut),
+      totalInputVat: eur(totalIn),
+      generalRegimeResult: eur(general),
+      compensationApplied: eur(comp),
+      finalResult: eur(final),
+      reconciliationDifference: diff === null ? null : eur(diff),
+      dueDate: annualDueDate("390", i.fiscalYear),
+    },
+    sources: src("LIVA", "AEAT_390", "AEAT_CALENDARIO"),
+    assumptions: [
+      "Las bases son la suma del año (los cuatro trimestres) y todo el IVA soportado indicado es deducible al 100 %.",
+      "El 390 es informativo: con él no se ingresa nada. Lo que haya que pagar se paga en el 303 del cuarto trimestre.",
+    ],
+    limitations: [
+      "No incluye operaciones intracomunitarias, inversión del sujeto pasivo, recargo de equivalencia, criterio de caja, prorrata ni regímenes especiales.",
+      "No genera el fichero de presentación ni sustituye al formulario de la Agencia Tributaria: es un borrador para revisar las cifras.",
+      "No presentan el 390 quienes llevan los libros por el SII ni, con periodo trimestral, quienes solo tributan en régimen simplificado o por arrendamiento de inmuebles urbanos: estos completan el resumen anual en el 303 del cuarto trimestre.",
+    ],
+    warnings,
+  });
+}
+
+/* ------------------------------------------------------------------ */
+/* Modelo 347 — operaciones con terceras personas (comprobador)         */
+/* ------------------------------------------------------------------ */
+
+export const Modelo347InputSchema = z.object({
+  fiscalYear: FiscalYearSchema,
+  /** Ventas a un cliente (clave B) o compras a un proveedor (clave A). */
+  operationType: z.enum(["sales", "purchases"]).default("sales").describe("sales: cliente (clave B); purchases: proveedor (clave A)"),
+  /** Importes de cada trimestre con este tercero, IVA incluido. */
+  amountQ1: MoneySchema.default(0).describe("Importe del primer trimestre con este tercero, IVA incluido"),
+  amountQ2: MoneySchema.default(0).describe("Importe del segundo trimestre, IVA incluido"),
+  amountQ3: MoneySchema.default(0).describe("Importe del tercer trimestre, IVA incluido"),
+  amountQ4: MoneySchema.default(0).describe("Importe del cuarto trimestre, IVA incluido"),
+  /** Operaciones con retención de IRPF (p. ej. facturas de profesionales): se excluyen del 347. */
+  withholdingApplied: z.boolean().default(false).describe("Las facturas con este tercero llevan retención de IRPF"),
+  /** Cobros en efectivo de este cliente en el año. */
+  cashReceived: MoneySchema.default(0).describe("Importe cobrado en efectivo a este cliente en el año"),
+});
+export type Modelo347Input = z.input<typeof Modelo347InputSchema>;
+
+export interface Modelo347Result {
+  annualAmount: number;
+  threshold: number;
+  mustDeclare: boolean;
+  decision: string;
+  key: "A" | "B";
+  quarterlyAmounts: number[];
+  cashToReport: number;
+  dueDate: string;
+}
+
+export function checkModelo347(raw: Modelo347Input): CalculationResult<Modelo347Result> {
+  const i = Modelo347InputSchema.parse(raw);
+  const p = getParams(i.fiscalYear);
+  const t = new Trace();
+  const quarters = [i.amountQ1, i.amountQ2, i.amountQ3, i.amountQ4].map((x) => cents(x));
+  quarters.forEach((q, n) => t.add(`M347.T${n + 1}`, `Importe del ${n + 1}T (IVA incluido)`, q));
+  const annual = sum(quarters);
+  t.add("M347.ANUAL", "Total anual con este tercero", annual);
+  t.add("M347.UMBRAL", "Umbral del modelo 347 (se declara si se supera)", d(p.modelo347.threshold));
+  const over = annual.gt(p.modelo347.threshold);
+  const mustDeclare = over && !i.withholdingApplied;
+  const key = i.operationType === "sales" ? "B" : "A";
+  const cash = i.operationType === "sales" && d(i.cashReceived).gt(p.modelo347.cashThreshold) ? cents(i.cashReceived) : ZERO;
+  if (cash.gt(0)) t.add("M347.METALICO", "Cobros en efectivo que se declaran aparte", cash);
+
+  const threshold = esAmount(p.modelo347.threshold);
+  let decision: string;
+  if (i.withholdingApplied) decision = "No se incluye: las operaciones con retención de IRPF ya se declaran en otros modelos.";
+  else if (mustDeclare) decision = `Sí: supera ${threshold} € en el año y se declara con la clave ${key}.`;
+  else decision = `No: no supera ${threshold} € en el año.`;
+  t.add("M347.DECISION", "¿Hay que incluirlo en el 347?", mustDeclare ? "Sí" : "No", "texto");
+
+  const warnings: string[] = [];
+  if (cash.gt(0)) {
+    warnings.push(`Has cobrado en efectivo más de ${esAmount(p.modelo347.cashThreshold)} € de este cliente: ese importe se declara también por separado en el 347.`);
+  }
+  if (i.operationType === "purchases" && i.cashReceived > 0) {
+    warnings.push("Los cobros en efectivo solo se declaran respecto de clientes; en compras no se tienen en cuenta.");
+  }
+
+  return envelope({
+    calculation: "modelo_347",
+    input: i,
+    params: p,
+    regime: "Declaración informativa de operaciones con terceras personas",
+    trace: t,
+    result: {
+      annualAmount: eur(annual),
+      threshold: p.modelo347.threshold,
+      mustDeclare,
+      decision,
+      key,
+      quarterlyAmounts: quarters.map((q) => eur(q)),
+      cashToReport: eur(cash),
+      dueDate: annualDueDate("347", i.fiscalYear),
+    },
+    sources: src("RGAT", "AEAT_347", "AEAT_CALENDARIO"),
+    assumptions: [
+      "Los importes incluyen el IVA y corresponden a un solo cliente o proveedor durante todo el año.",
+      "Se declaran desglosados por trimestres naturales, aunque el umbral se mide con el total del año.",
+    ],
+    limitations: [
+      "No presentan el 347 quienes llevan los libros por el SII ni quienes solo tributan en estimación objetiva (módulos) y en el régimen simplificado del IVA, salvo por las operaciones por las que emitan factura.",
+      "No cubre arrendamientos de locales de negocio, subvenciones, seguros ni agencias de viajes, que tienen reglas propias.",
+      "Tampoco se incluyen importaciones, exportaciones ni operaciones declaradas en el modelo 349.",
+    ],
+    warnings,
   });
 }
