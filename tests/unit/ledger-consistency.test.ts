@@ -82,11 +82,22 @@ describe("el panel (130 y 303) parte de los totales del libro registro", () => {
     expect(s.warnings[0]).toMatch(/2 facturas tienen importes o fechas fuera de rango/);
   });
 
-  it("sumas por encima de 8 M€ se acotan con aviso en lugar de romper el panel", () => {
+  it("9 M€ de ingresos: el 130 usa la cifra real (casilla 01 = 9.000.000) y solo la reserva se acota, con aviso", () => {
+    const list = [issued(900_000_000, 21, { vat_cents: 0, total_cents: 900_000_000 })]; // 9 M€
+    let s!: ReturnType<typeof summarize>;
+    expect(() => (s = summarize(profile, list, 2026, NOW))).not.toThrow();
+    expect(step(s.modelo130!, "M130.C01")).toBe(9_000_000);
+    expect(s.incomeYtd).toBe(9_000_000);
+    expect(s.warnings.join(" ")).toContain("8 millones");
+    expect(s.warnings.join(" ")).toContain("el 130 y el 303 usan tus cifras reales");
+  });
+
+  it("por encima de 100 M€ acumulados el 130 se acota con aviso en lugar de romper el panel", () => {
     const big = Array.from({ length: 3 }, () => issued(9_000_000_000, 21, { vat_cents: 0, total_cents: 9_000_000_000 })); // 3 × 90 M€
     let s!: ReturnType<typeof summarize>;
     expect(() => (s = summarize(profile, big, 2026, NOW))).not.toThrow();
-    expect(s.warnings.join(" ")).toContain("8 millones");
+    expect(step(s.modelo130!, "M130.C01")).toBe(100_000_000);
+    expect(s.warnings.join(" ")).toContain("100 millones");
   });
 
   it("gastos pendientes de revisar o no deducibles no entran ni en el 130 ni en el 303", () => {

@@ -3,6 +3,7 @@ import { SUPPORTED_YEARS, buildCalendar, buildLedger, LEDGER_QUARTERS, type Ledg
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { toLedgerEntry } from "@/lib/ledger-entry";
 import { madridIso } from "@/lib/madrid-date";
+import { unrecognisedVatWarning, vatRateRecognised } from "@/lib/vat-rates";
 import { keysetAfter } from "./keyset";
 
 export { madridIso };
@@ -82,18 +83,14 @@ function modelo303Of(ledger: { issued: LedgerBook; received: LedgerBook }, year:
   return calculateModelo303FromInvoices({ fiscalYear: year, quarter: q, sales: vatLines(ledger.issued, q, false), purchases: vatLines(ledger.received, q, true) });
 }
 
-/** Tipos de IVA que el 303 de 2025 y 2026 recoge (21, 10 y 4 %; el 0 % solo sin cuota). */
-function vatRateRecognised(i: InvoiceRow): boolean {
-  const r = Number(i.vat_rate);
-  return r === 21 || r === 10 || r === 4 || (r === 0 && Number(i.vat_cents) === 0);
-}
-const fmtRate = (i: InvoiceRow) => (Number(i.vat_rate) === 0 ? "0 % con cuota" : `${Number(i.vat_rate).toLocaleString("es-ES")} %`);
 
+/** Tope de importes que admite el motor (MoneySchema): 100 M€. */
+const MAX_ENGINE_EUR = 100_000_000;
 /**
- * Tope de importes del panel: 8 M€. La reserva anualiza lo acumulado (×12 como mucho) y el motor
- * admite hasta 100 M€ anuales; por encima se acota y se avisa en lugar de dar error.
+ * Tope para la reserva de impuestos: anualiza lo acumulado (×12 como mucho) y el motor admite hasta
+ * 100 M€ anuales, así que por encima de 8 M€ se acota y se avisa en lugar de dar error.
  */
-const MAX_PANEL_EUR = 8_000_000;
+const MAX_RESERVE_EUR = 8_000_000;
 
 /** Resumen calculado con el motor fiscal a partir de las facturas confirmadas. */
 export function summarize(profile: ProfileRow, invoices: InvoiceRow[], year: FiscalYear, now = new Date()) {
@@ -121,17 +118,24 @@ export function summarize(profile: ProfileRow, invoices: InvoiceRow[], year: Fis
   const ledger303 = unrecognised.length === 0 ? ledger : buildLedger({ year, entries: valid.filter((v) => vatRateRecognised(v.inv)).map((v) => v.entry) });
   const warnings: string[] = [];
   if (skipped > 0) warnings.push(`${skipped === 1 ? "1 factura tiene" : `${skipped} facturas tienen`} importes o fechas fuera de rango y no entra${skipped === 1 ? "" : "n"} en los cálculos: revísa${skipped === 1 ? "la" : "las"}.`);
-  if (unrecognised.length > 0) {
-    const rates = [...new Set(unrecognised.map((v) => fmtRate(v.inv)))].join(", ");
-    warnings.push(`${unrecognised.length === 1 ? "1 factura tiene" : `${unrecognised.length} facturas tienen`} un tipo de IVA no reconocido (${rates}) y no entra${unrecognised.length === 1 ? "" : "n"} en el modelo 303: revísa${unrecognised.length === 1 ? "la" : "las"}.`);
-  }
-  let capped = false;
-  /** Importe no negativo y acotado al máximo del panel. */
-  const nn = (n: number) => {
+  const vatWarning = unrecognisedVatWarning(unrecognised.map((v) => v.inv));
+  if (vatWarning) warnings.push(vatWarning);
+  // El 130 y el 303 usan los importes reales (con el tope del motor, 100 M€); solo la reserva, que anualiza, se acota más.
+  let cappedEngine = false;
+  let cappedReserve = false;
+  /** Importe no negativo para el 130: acotado al máximo que admite el motor. */
+  const money = (n: number) => {
     const v = nonNeg(n);
-    if (v <= MAX_PANEL_EUR) return v;
-    capped = true;
-    return MAX_PANEL_EUR;
+    if (v <= MAX_ENGINE_EUR) return v;
+    cappedEngine = true;
+    return MAX_ENGINE_EUR;
+  };
+  /** Importe no negativo para la reserva: acotado al máximo que admite una vez anualizado. */
+  const nn = (n: number) => {
+    const v = money(n);
+    if (v <= MAX_RESERVE_EUR) return v;
+    cappedReserve = true;
+    return MAX_RESERVE_EUR;
   };
   const months = Array.from({ length: 12 }, (_, m) => ({ month: m + 1, income: 0, expenses: 0 }));
   for (const r of ledger.issued.rows) months[Number(r.date.slice(5, 7)) - 1].income += eur(r.baseCents);
@@ -157,9 +161,9 @@ export function summarize(profile: ProfileRow, invoices: InvoiceRow[], year: Fis
       const r = calculateModelo130({
         fiscalYear: year,
         quarter: q,
-        cumulativeIncome: nn(eur(cum((k) => ledger.issued.quarters[k].baseCents))),
-        cumulativeExpenses: nn(eur(cum((k) => ledger.received.quarters[k].deductibleBaseCents))),
-        cumulativeWithholdings: nn(eur(cum((k) => ledger.issued.quarters[k].withholdingCents))),
+        cumulativeIncome: money(eur(cum((k) => ledger.issued.quarters[k].baseCents))),
+        cumulativeExpenses: money(eur(cum((k) => ledger.received.quarters[k].deductibleBaseCents))),
+        cumulativeWithholdings: money(eur(cum((k) => ledger.issued.quarters[k].withholdingCents))),
         previousPayments: round2(paid130BeforeCurrent),
       });
       if (q === currentQ) m130 = r;
@@ -213,7 +217,8 @@ export function summarize(profile: ProfileRow, invoices: InvoiceRow[], year: Fis
     .sort((a, b) => a.date.localeCompare(b.date))
     .slice(0, 4);
 
-  if (capped) warnings.push("Hay importes superiores a 8 millones de euros: los cálculos se han acotado a ese máximo y no son fiables; revisa tus facturas.");
+  if (cappedEngine) warnings.push("Hay importes superiores a 100 millones de euros: los cálculos se han acotado a ese máximo y no son fiables; revisa tus facturas.");
+  else if (cappedReserve) warnings.push("Tus importes superan los 8 millones de euros: la reserva de impuestos se ha calculado con ese máximo (el 130 y el 303 usan tus cifras reales).");
 
   return {
     year,

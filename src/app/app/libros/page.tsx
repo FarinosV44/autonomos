@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import { LedgerRows, QuarterTotals } from "@/components/app/LedgerTables";
 import { madridIso } from "@/lib/madrid-date";
+import { AccountWarnings } from "@/components/app/AccountWarnings";
 import { createSessionClient } from "@/lib/supabase/server";
+import { unrecognisedVatWarning } from "@/lib/vat-rates";
 import { LedgerTooLargeError, loadLedger, parseLedgerQuery, type LedgerView } from "@/server/ledger";
 
 export const metadata: Metadata = { title: "Libros fiscales", robots: { index: false, follow: false } };
@@ -52,6 +54,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
           El ejercicio {year} tiene demasiadas facturas para mostrarlo completo. No enseñamos un libro recortado: contacta con soporte para obtenerlo.
         </p>
       ) : null}
+
+      <AccountWarnings warnings={view ? [unrecognisedVatWarning(view.invoices)].filter((w): w is string => w !== null) : []} />
 
       {view && view.skipped > 0 ? (
         <p role="alert" className="mt-4 rounded-md border border-aviso bg-aviso-claro p-3 text-aviso">
@@ -132,7 +136,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
             Cada factura es una sola línea con el tipo de IVA registrado; las facturas con varios tipos de IVA, el criterio de caja y las rectificativas con detalle propio
             no se desglosan todavía. El «tipo de factura» (F1, F2, R4) se deduce de si hay NIF de la contraparte y de si es rectificativa: revísalo antes de presentarlo.
           </li>
-          {view ? <li>Cifras calculadas por el motor fiscal, versión {view.ledger.engineVersion}; son las mismas que alimentan tus modelos 130 y 303 en «Impuestos».</li> : null}
+          {view ? <li>Cifras calculadas por el motor fiscal, versión {view.ledger.engineVersion}; esas cifras alimentan tus modelos 130 y 303 en «Impuestos»; el 303 solo recoge los tipos de IVA reconocidos (21, 10 y 4 %) y las facturas con otro tipo, que aquí sí figuran, quedan fuera de él (se avisa arriba).</li> : null}
           <li>Los gastos pendientes de revisar o no deducibles figuran con gasto deducible 0,00 hasta que se clasifiquen.</li>
           <li>Es una ayuda para llevar tus libros, no sustituye el criterio de un asesor ni se presenta nada ante Hacienda desde aquí.</li>
         </ul>
