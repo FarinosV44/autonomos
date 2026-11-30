@@ -1,0 +1,67 @@
+import "server-only";
+import { RateLimiter, clientIp, rateLimitHeaders } from "@cuadra/shared";
+
+/** Límites anónimos (por IP). Los autenticados usan cuotas por plan (pendiente: fase 2). */
+export const limiters = {
+  api: new RateLimiter(Number(process.env.RATE_LIMIT_API_PER_MIN ?? 60), 60_000),
+  mcp: new RateLimiter(Number(process.env.RATE_LIMIT_MCP_PER_MIN ?? 120), 60_000),
+};
+
+export function checkRate(kind: keyof typeof limiters, req: Request) {
+  const r = limiters[kind].check(`${kind}:${clientIp(req.headers)}`);
+  return { ...r, headers: rateLimitHeaders(r) };
+}
+
+export const CORS_HEADERS: Record<string, string> = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+  "Access-Control-Allow-Headers": "Content-Type, Authorization, Idempotency-Key, Mcp-Session-Id, Mcp-Protocol-Version, Last-Event-ID",
+  "Access-Control-Expose-Headers": "Mcp-Session-Id, RateLimit-Limit, RateLimit-Remaining, RateLimit-Reset, Retry-After",
+  "Access-Control-Max-Age": "86400",
+};
+
+export function json(data: unknown, init: { status?: number; headers?: Record<string, string> } = {}) {
+  return new Response(JSON.stringify(data), {
+    status: init.status ?? 200,
+    headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...CORS_HEADERS, ...init.headers },
+  });
+}
+
+/** Lee el cuerpo en streaming y corta en cuanto supera maxBytes (no se fía de Content-Length). */
+export async function readCapped(req: Request, maxBytes: number): Promise<string | null> {
+  if (!req.body) return "";
+  const reader = req.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > maxBytes) {
+      await reader.cancel().catch(() => {});
+      return null;
+    }
+    chunks.push(value);
+  }
+  const buf = new Uint8Array(total);
+  let o = 0;
+  for (const c of chunks) {
+    buf.set(c, o);
+    o += c.byteLength;
+  }
+  return new TextDecoder().decode(buf);
+}
+
+/** Lee JSON con límite de tamaño (las calculadoras no necesitan más de 64 KB). */
+export async function readJson(req: Request, maxBytes = 64 * 1024): Promise<{ ok: true; value: unknown } | { ok: false; message: string }> {
+  const len = Number(req.headers.get("content-length") ?? 0);
+  if (len > maxBytes) return { ok: false, message: "Cuerpo demasiado grande" };
+  const text = await readCapped(req, maxBytes);
+  if (text === null) return { ok: false, message: "Cuerpo demasiado grande" };
+  if (!text) return { ok: true, value: {} };
+  try {
+    return { ok: true, value: JSON.parse(text) };
+  } catch {
+    return { ok: false, message: "JSON no válido" };
+  }
+}

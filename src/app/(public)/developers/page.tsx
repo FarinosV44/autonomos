@@ -1,0 +1,75 @@
+import type { Metadata } from "next";
+import { Code, PageShell } from "@/components/content/PageShell";
+import { SITE } from "@/content/site";
+import { PUBLIC_TOOLS } from "@/server/public-tools";
+
+export const metadata: Metadata = {
+  title: "API fiscal para desarrolladores: IRPF, IVA, autónomos y modelos",
+  description: "API REST con cálculos fiscales españoles deterministas y versionados. OpenAPI 3.1, resultados con desglose y fuentes oficiales.",
+  alternates: { canonical: "/developers/" },
+};
+
+export default function Page() {
+  const api = SITE.apiUrl;
+  return (
+    <PageShell
+      title="API fiscal española"
+      lead="Integra en tu software los mismos cálculos que usa Asesoría Fiscal Digital: IRPF, cuota de autónomos, IVA, modelos 130 y 303, Sociedades y más. Sin mantener tablas ni perseguir el BOE."
+      crumbs={[{ href: "/developers/", label: "Desarrolladores" }]}
+    >
+      <h2>Primer cálculo en 30 segundos</h2>
+      <Code label="Petición">{`curl -X POST ${api}/tools/autonomo-net-income \\
+  -H "Content-Type: application/json" \\
+  -d '{"annualRevenue": 36000, "annualExpenses": 4000, "region": "valencia", "fiscalYear": 2026}'`}</Code>
+      <Code label="Respuesta (resumida)">{`{
+  "calculationId": "calc_…",
+  "engineVersion": "0.1.0",
+  "rulesetVersion": "2026@2026.1.0",
+  "result": { "netIncomeMonthly": …, "socialSecurityMonthly": …, "irpfAnnual": … },
+  "breakdown": [ { "ruleId": "RETA.TRAMO", "label": "…", "value": … } ],
+  "sources": [ { "title": "Ley 35/2006 del IRPF", "url": "https://www.boe.es/…" } ],
+  "assumptions": [ … ], "limitations": [ … ], "warnings": [ … ]
+}`}</Code>
+
+      <h2>Referencia</h2>
+      <ul>
+        <li>
+          Especificación OpenAPI 3.1: <a href="/api/v1/openapi.json">/v1/openapi.json</a>
+        </li>
+        <li>
+          Catálogo con esquemas JSON: <a href="/api/v1/tools">/v1/tools</a>
+        </li>
+      </ul>
+      <table className="mt-4 w-full text-left text-[0.95rem]">
+        <thead>
+          <tr className="border-b border-linea">
+            <th className="py-2 pr-4">Endpoint</th>
+            <th className="py-2">Qué calcula</th>
+          </tr>
+        </thead>
+        <tbody>
+          {PUBLIC_TOOLS.map((t) => (
+            <tr key={t.restId} className="border-b border-linea-suave align-top">
+              <td className="py-2 pr-4"><code>POST /v1/tools/{t.restId}</code></td>
+              <td className="py-2">{t.title}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+
+      <h2>Garantías</h2>
+      <ul>
+        <li>Determinismo: misma entrada y misma versión de reglas producen el mismo resultado y el mismo <code>calculationId</code>.</li>
+        <li>Versionado: cada respuesta indica <code>rulesetVersion</code>. Los cambios normativos crean una versión nueva sin alterar las anteriores.</li>
+        <li>Aritmética decimal: sin errores de coma flotante en importes.</li>
+        <li>Cambios incompatibles solo en una nueva versión de la API (<code>/v2</code>), con aviso previo.</li>
+      </ul>
+
+      <h2>Límites y acceso</h2>
+      <p>
+        El acceso anónimo está limitado por IP y pensado para pruebas. Las claves de API con cuotas por plan, el entorno sandbox y los SDK de TypeScript y Python están en preparación. Si quieres integrarlo en tu producto, escríbenos desde la <a href="/contacto/">página de contacto</a>.
+      </p>
+      <p>Los resultados son estimaciones orientativas. Tu integración debe mostrarlos como tales y no presentarlos como asesoramiento.</p>
+    </PageShell>
+  );
+}

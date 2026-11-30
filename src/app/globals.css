@@ -1,0 +1,156 @@
+@import "tailwindcss";
+@import "@fontsource-variable/schibsted-grotesk";
+
+/*
+ * Sistema de diseño Cuadra (docs/DESIGN.md).
+ * Colores con significado fijo: verde = tu dinero; ámbar = dinero de Hacienda;
+ * azul = Seguridad Social. No se usan como decoración.
+ */
+@theme {
+  --font-sans: "Schibsted Grotesk Variable", ui-sans-serif, system-ui, sans-serif;
+
+  --color-papel: #f6f7f5;
+  --color-blanco: #ffffff;
+  --color-tinta: #14231f;
+  --color-tinta-2: #3d4b47;
+  --color-tinta-3: #66736f;
+  --color-linea: #d8ddd9;
+  --color-linea-suave: #e8ebe8;
+
+  --color-cuadra: #1f6f5c;
+  --color-cuadra-oscuro: #15513f;
+  --color-cuadra-claro: #e3f0eb;
+
+  --color-hacienda: #c98a0b;
+  --color-hacienda-fuerte: #8a5d00;
+  --color-hacienda-claro: #fbf0d6;
+
+  --color-ss: #3b5ba9;
+  --color-ss-claro: #e6ebf6;
+
+  --color-aviso: #b4441f;
+  --color-aviso-claro: #fbe9e2;
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-rendering: optimizeLegibility;
+  }
+  body {
+    background: var(--color-papel);
+    color: var(--color-tinta);
+    font-family: var(--font-sans);
+    font-feature-settings: "ss01";
+    line-height: 1.55;
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-cuadra);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+  ::selection {
+    background: var(--color-cuadra-claro);
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+    letter-spacing: -0.02em;
+    line-height: 1.1;
+  }
+  p {
+    text-wrap: pretty;
+  }
+}
+
+@layer components {
+  /* Cifras: proporcionales (la variante tabular de la fuente separa demasiado la coma).
+     En tablas se alinean a la derecha, que basta para comparar importes. */
+  .cifra {
+    font-variant-numeric: lining-nums proportional-nums;
+  }
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 44px;
+    padding: 0.625rem 1.125rem;
+    border-radius: var(--radius-md);
+    font-weight: 600;
+    transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
+  }
+  .btn-primario {
+    background: var(--color-cuadra);
+    color: white;
+  }
+  .btn-primario:hover {
+    background: var(--color-cuadra-oscuro);
+  }
+  .btn-secundario {
+    border: 1px solid var(--color-linea);
+    background: var(--color-blanco);
+    color: var(--color-tinta);
+  }
+  .btn-secundario:hover {
+    border-color: var(--color-tinta-3);
+  }
+  .campo {
+    width: 100%;
+    min-height: 44px;
+    border: 1px solid var(--color-linea);
+    border-radius: var(--radius-sm);
+    background: var(--color-blanco);
+    padding: 0.5rem 0.75rem;
+  }
+  .campo:focus-visible {
+    outline: 3px solid var(--color-cuadra);
+    outline-offset: 0;
+    border-color: var(--color-cuadra);
+  }
+  .prosa {
+    max-width: 68ch;
+  }
+  .prosa p,
+  .prosa ul,
+  .prosa ol {
+    margin-top: 0.9em;
+  }
+  .prosa h2 {
+    margin-top: 2em;
+    font-size: 1.5rem;
+    font-weight: 700;
+  }
+  .prosa h3 {
+    margin-top: 1.5em;
+    font-size: 1.15rem;
+    font-weight: 650;
+  }
+  .prosa ul {
+    list-style: disc;
+    padding-left: 1.25rem;
+  }
+  .prosa ol {
+    list-style: decimal;
+    padding-left: 1.25rem;
+  }
+  .prosa a {
+    color: var(--color-cuadra);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

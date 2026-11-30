@@ -1,0 +1,53 @@
+# Estado del proyecto — asesoriafiscaldigital.es
+
+Documento vivo para retomar el trabajo tras una interrupción. Encargo completo en `docs/MASTER-PROMPT.md` (roadmap en fases 0–7).
+
+## Hecho
+
+- **Fase 0 — Investigación**: `docs/COMPETITIVE-ANALYSIS.md`, `docs/REUSE-AND-LICENSE-AUDIT.md`, `docs/research/TAX-PARAMETERS-SOURCES.md`.
+- **Motor fiscal** (`packages/tax-engine`, commit 60a8de9): determinista, versionado, `decimal.js`, con fuentes oficiales. IRPF, cuota de autónomos, ingresos netos, modelos 130 y 303.
+- **Fase 1 — Plataforma pública** (pendiente de commit a 2026-11-30):
+  - Web Next.js: home, calculadoras, calendario fiscal (.ics), precios, servicios, MCP, desarrolladores, seguridad, metodología, textos legales.
+  - Registro único de calculadoras compartido por web, API REST v1 (`/api/v1/tools/*`, OpenAPI) y servidor MCP (`/api/mcp`).
+  - Autenticación Supabase y área privada inicial (`src/app/app`).
+  - Esquema inicial con RLS, almacenamiento privado, auditoría y registro idempotente de webhooks de Stripe (`supabase/migrations/20261130000000_core.sql`).
+  - Contacto (`/contacto/`, pie, aviso legal, JSON-LD, OpenAPI): comercial@praetoriatecnologica.es, tel. 960 382 362 (centralita Praetoria Abogados), WhatsApp 687 128 139. Datos en `src/content/site.ts`.
+  - SEO técnico: robots, sitemap, manifest PWA, iconos, imagen Open Graph.
+  - Pruebas: 57 unitarias (vitest) y 34 end-to-end (Playwright, escritorio + móvil, axe WCAG 2.2 AA) en verde.
+
+## Delimitación del negocio (2026-11-30)
+
+- Dominio definitivo asesoriafiscaldigital.es; reparto con European Commerce Compliance en `docs/BUSINESS-SCOPE.md`; instrucciones permanentes en `CLAUDE.md`.
+- Eliminado el servicio de comercio electrónico; derivación contextual con `SisterReferral` (servicios y panel si `intra_eu`).
+- Estrategia SEO con DinoRANK en preparación: `docs/SEO-STRATEGY.md`.
+
+## En curso
+
+- Revisión independiente de la fase 1 hecha (código: 9 hallazgos; seguridad: 13). Corregidos en la app:
+  búsqueda SL acotada (DoS), redirección abierta tras login (`src/lib/safe-next.ts`), 130 con pagos anteriores,
+  uso mixto con porcentaje, importes en formato español (`src/lib/es-number.ts`), plazos a final de año y hora de Madrid,
+  ejercicio sin parámetros con aviso, abonos/edad sin error 500, filtro owner_id, cuerpo con tope en streaming,
+  limitador IPv6 /64 y tamaño acotado, redirección MCP sin Host, consentimiento fijado en servidor, 131 4T al 30 ene,
+  textos de la home sin prometer funciones aún no disponibles.
+- Hecho: endurecimiento RLS de la migración (43 tests RLS). Segunda revisión de código hecha y sus hallazgos corregidos (reserva en ventana de pago, cuota redondeada una vez, abonos simétricos, versiones 0.1.1 / 2026.11-c3).
+- Pendiente: segunda auditoría de seguridad y commit. Repo GitHub PÚBLICO (la cuenta local no es admin): no subir más hasta que el titular lo haga privado.
+- Antes: endurecimiento RLS de la migración (personal revocado, facturas confirmadas inmutables, columnas de servidor,
+  claves API, enlaces entre clientes, auditoría append-only, consentimiento).
+
+## Aparcado (requiere decisión o entorno)
+
+- CSP con nonce en lugar de `unsafe-inline` (endurecimiento; sin XSS detectado).
+- Ajustes del proyecto Supabase no versionados: longitud mínima de contraseña, protección de contraseñas filtradas,
+  cambio de contraseña seguro, confirmación de email, URLs de redirección, MFA del personal.
+- Cabecera X-Forwarded-For del proxy de Hostinger: confirmar antes de producción.
+
+## Siguiente
+
+- Fase 2 — Plataforma SaaS (suscripciones Stripe en modo prueba, onboarding, área privada completa).
+- Fase 3 — Gestión documental (digitalización de facturas).
+- Fases 4–7 según el roadmap del encargo.
+
+## Notas de entorno
+
+- El puerto 3100 lo usa otra aplicación del usuario: no tocarlo. Esta app usa el 3217 (`E2E_PORT`).
+- Sin servicios de pago ni despliegues sin autorización expresa.

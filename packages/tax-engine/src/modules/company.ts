@@ -189,13 +189,27 @@ export function compareAutonomoVsSl(raw: AutonomoVsSlInput): CalculationResult<A
   if (i.adminSalary !== undefined) {
     best = slScenario(i, p, Math.min(i.adminSalary, i.annualProfit));
   } else {
-    // Búsqueda en rejilla de 500 €: determinista y suficiente para orientar.
+    // Búsqueda en rejilla determinista que termina en pasos de 500 €. Hasta 100.000 € de
+    // beneficio recorre todos los múltiplos de 500; por encima, hace una pasada gruesa
+    // (unas 200 posiciones) y afina alrededor del mejor punto, para que el coste no crezca
+    // con el importe (una sola petición no puede bloquear el servidor).
     // Si se retiene beneficio en la sociedad, maximizamos neto + retenido.
     const score = (s: ReturnType<typeof slScenario>) => s._raw.net.plus(s._raw.retained);
+    const max = i.annualProfit;
     best = slScenario(i, p, 0);
-    for (let s = 500; s <= i.annualProfit; s += 500) {
-      const sc = slScenario(i, p, s);
-      if (score(sc).gt(score(best))) best = sc;
+    let step = Math.max(500, Math.ceil(max / 200 / 500) * 500);
+    let lo = 0;
+    let hi = max;
+    for (;;) {
+      for (let s = lo; s <= hi; s += step) {
+        if (s === 0) continue;
+        const sc = slScenario(i, p, s);
+        if (score(sc).gt(score(best))) best = sc;
+      }
+      if (step === 500) break;
+      lo = Math.max(0, best.adminSalary - step);
+      hi = Math.min(max, best.adminSalary + step);
+      step = Math.max(500, Math.ceil(step / 10 / 500) * 500);
     }
   }
   t.add("CMP.SL.SUELDO", i.adminSalary !== undefined ? "SL · Sueldo de administrador indicado" : "SL · Sueldo de administrador óptimo (rejilla de 500 €)", d(best.adminSalary));

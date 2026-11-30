@@ -7,7 +7,7 @@
 import { z } from "zod";
 import { src } from "../sources";
 
-export const CALENDAR_VERSION = "2026.11-c2";
+export const CALENDAR_VERSION = "2026.11-c3";
 
 export const CalendarInputSchema = z.object({
   year: z.number().int().min(2025).max(2027),
@@ -99,7 +99,7 @@ function forYearOfPeriods(y: number, i: z.infer<typeof CalendarInputSchema>): De
     const period = `${q}T ${y}`;
     if (i.vat) out.push(dl(`303-${y}-${q}`, due, "303", "IVA trimestral", period));
     if (i.entity === "autonomo" && i.irpfRegime === "directa") out.push(dl(`130-${y}-${q}`, due, "130", "Pago fraccionado del IRPF", period));
-    if (i.entity === "autonomo" && i.irpfRegime === "modulos") out.push(dl(`131-${y}-${q}`, due20, "131", "Pago fraccionado del IRPF (módulos)", period));
+    if (i.entity === "autonomo" && i.irpfRegime === "modulos") out.push(dl(`131-${y}-${q}`, due, "131", "Pago fraccionado del IRPF (módulos)", period));
     if (i.employees) out.push(dl(`111-${y}-${q}`, due20, "111", "Retenciones de trabajadores y profesionales", period));
     if (i.rentsPremises) out.push(dl(`115-${y}-${q}`, due20, "115", "Retenciones por alquiler de local", period));
     if (i.intraEu) out.push(dl(`349-${y}-${q}`, due, "349", "Operaciones intracomunitarias", period));
@@ -145,9 +145,9 @@ function fold(line: string): string {
 }
 
 /** Calendario .ics (RFC 5545) con un evento de día completo por plazo. `stamp` fijo para reproducibilidad. */
-export function toIcs(list: Deadline[], stamp: string, host = "asesoriafiscalonline.es"): string {
+export function toIcs(list: Deadline[], stamp: string, host = "asesoriafiscaldigital.es"): string {
   const dtstamp = stamp.replace(/[-:]/g, "").replace(/\.\d+/, "");
-  const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Cuadra//Calendario fiscal//ES", "CALSCALE:GREGORIAN", "X-WR-CALNAME:Calendario fiscal"];
+  const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Asesoria Fiscal Digital//Calendario fiscal//ES", "CALSCALE:GREGORIAN", "X-WR-CALNAME:Calendario fiscal"];
   for (const d of list) {
     const next = new Date(`${d.date}T00:00:00Z`);
     next.setUTCDate(next.getUTCDate() + 1);

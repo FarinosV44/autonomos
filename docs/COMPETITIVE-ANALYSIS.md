@@ -1,6 +1,6 @@
 # Análisis competitivo: asesoría fiscal online para autónomos y pymes
 
-**Proyecto:** SaaS de asesoría fiscal online (nombre provisional; dominio provisional `asesoriafiscalonline.es`)
+**Proyecto:** SaaS de asesoría fiscal online (nombre provisional; dominio provisional `asesoriafiscaldigital.es`)
 **Fecha del análisis:** 30/11/2026
 **Ámbito:** España (territorio común). Se incluyen referentes de EE. UU. y Reino Unido por su producto, no porque compitan en España.
 

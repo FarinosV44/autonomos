@@ -57,7 +57,8 @@ export function computeReta(raw: RetaInput, trace = new Trace()) {
   if (i.corporate && base.lt(p.reta.corporateMinBase)) base = d(p.reta.corporateMinBase);
   trace.add("RETA.TRAMO", `Tramo ${index + 1} de la tabla de cotización`, `${bracket.from}–${bracket.to ?? "∞"} €/mes`, "texto");
   trace.add("RETA.BASE", "Base de cotización", base, "EUR/mes");
-  const fullFee = base.times(pct(p.reta.totalRate));
+  // Redondeo al céntimo una sola vez: todos los cálculos usan la cuota que realmente se carga.
+  const fullFee = base.times(pct(p.reta.totalRate)).toDecimalPlaces(2);
   let monthlyFee = fullFee;
   const flatRateApplied = i.flatRate && !i.corporate;
   if (flatRateApplied) {

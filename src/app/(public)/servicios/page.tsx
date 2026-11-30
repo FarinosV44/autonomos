@@ -1,0 +1,40 @@
+import type { Metadata } from "next";
+import { SERVICES } from "@/content/services";
+import { SisterReferral } from "@/components/content/SisterReferral";
+import { formatEur } from "@/lib/format";
+
+export const metadata: Metadata = {
+  title: "Servicios fiscales y jurídicos para autónomos con precio cerrado",
+  description: "Alta de autónomo, trimestrales, declaración de la renta, requerimientos de Hacienda, recursos, planificación fiscal y constitución de sociedades.",
+  alternates: { canonical: "/servicios/" },
+};
+
+export default function Page() {
+  return (
+    <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
+      <h1 className="text-4xl font-[750] sm:text-5xl">Servicios profesionales</h1>
+      <p className="mt-4 max-w-2xl text-lg text-tinta-2">
+        Cuando la calculadora no basta, una persona revisa tu caso. Sabes el alcance, los documentos necesarios y el precio antes de empezar.
+      </p>
+      <p className="mt-4 max-w-2xl rounded-md border border-linea bg-blanco p-3 text-tinta-2">
+        Estamos preparando la contratación en línea. Los servicios se abrirán uno a uno cuando estén verificados el profesional responsable, la hoja de encargo y las condiciones.
+      </p>
+      <ul className="mt-10 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+        {SERVICES.map((s) => (
+          <li key={s.id} className="flex flex-col rounded-lg border border-linea bg-blanco p-6">
+            <h2 className="text-lg font-semibold">{s.name}</h2>
+            <p className="mt-2 text-tinta-2">{s.summary}</p>
+            <p className="mt-4 text-sm font-medium">Incluye</p>
+            <ul className="mt-1 list-disc space-y-1 pl-5 text-sm text-tinta-2">
+              {s.scope.map((x) => <li key={x}>{x}</li>)}
+            </ul>
+            <p className="mt-4 text-sm font-medium">Necesitarás</p>
+            <p className="text-sm text-tinta-2">{s.documents.join(", ")}.</p>
+            <p className="mt-auto pt-5 font-semibold">{s.price ? `${formatEur(s.price)} + IVA` : "Presupuesto cerrado antes de empezar"}</p>
+          </li>
+        ))}
+      </ul>
+      <SisterReferral context="servicios" className="mt-10 max-w-3xl" />
+    </div>
+  );
+}

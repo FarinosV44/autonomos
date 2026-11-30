@@ -1,0 +1,58 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { TOOLS, toolPath } from "@/content/tools";
+
+export const metadata: Metadata = {
+  title: "Calculadoras fiscales gratuitas para autónomos y particulares",
+  description: "Calculadoras gratuitas y sin registro: neto de autónomo, cuota de autónomos, IVA trimestral, modelo 130, IRPF, sueldo neto, autónomo o SL y más. Normativa 2026 con fuentes oficiales.",
+  alternates: { canonical: "/herramientas/" },
+};
+
+const GROUPS = [
+  { id: "autonomos", title: "Para autónomos" },
+  { id: "personal", title: "Fiscalidad personal" },
+  { id: "empresa", title: "Empresa y sociedades" },
+] as const;
+
+export default function Page() {
+  return (
+    <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
+      <h1 className="text-4xl font-[750] sm:text-5xl">Calculadoras fiscales</h1>
+      <p className="mt-4 max-w-2xl text-lg text-tinta-2">
+        Gratis, sin registro y con la normativa vigente. Cada una enseña el desglose, las fuentes oficiales y lo que no tiene en cuenta.
+      </p>
+      {GROUPS.map((g) => {
+        const tools = TOOLS.filter((t) => t.category === g.id);
+        return (
+          <section key={g.id} className="mt-12">
+            <h2 className="text-2xl font-[700]">{g.title}</h2>
+            <ul className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {tools.map((t) => (
+                <li key={t.slug}>
+                  <Link href={toolPath(t.slug)} className="flex h-full flex-col rounded-lg border border-linea bg-blanco p-5 transition-colors hover:border-cuadra">
+                    <span className="font-semibold">{t.title}</span>
+                    <span className="mt-2 text-sm text-tinta-2">{t.lead}</span>
+                  </Link>
+                </li>
+              ))}
+              {g.id === "autonomos" && (
+                <li>
+                  <Link href="/calendario-fiscal/" className="flex h-full flex-col rounded-lg border border-linea bg-blanco p-5 transition-colors hover:border-cuadra">
+                    <span className="font-semibold">Calendario fiscal</span>
+                    <span className="mt-2 text-sm text-tinta-2">Tus plazos del año según lo que presentas, para añadir a tu agenda.</span>
+                  </Link>
+                </li>
+              )}
+            </ul>
+          </section>
+        );
+      })}
+      <section className="mt-16 rounded-lg border border-linea bg-blanco p-6">
+        <h2 className="text-xl font-semibold">Próximas calculadoras</h2>
+        <p className="mt-2 text-tinta-2">
+          Estamos preparando amortizaciones, pluriactividad, indemnización por despido, dividendos y franquicia de IVA. Solo las publicamos cuando el cálculo está verificado.
+        </p>
+      </section>
+    </div>
+  );
+}
