@@ -8,7 +8,7 @@ import type { TaxParameters } from "./types";
  */
 export const PARAMS_2025: TaxParameters = {
   year: 2025,
-  version: "2025.1.3",
+  version: "2025.1.5",
   status: "verified",
   updatedAt: "2026-11-30",
   notes: [
@@ -122,6 +122,18 @@ export const PARAMS_2025: TaxParameters = {
       [11000, 50],
       [12000, 25],
     ],
+  },
+
+  // Art. 110.1.b) y c) y 110.2 RIRPF; instrucciones del modelo 131 (AEAT)
+  modelo131: {
+    rateNoEmployees: 2,
+    rateOneEmployee: 3,
+    rateMoreThanOne: 4,
+    rateNoDataBase: 2,
+    rateAgricultural: 2,
+    youngFarmerReduction: 25,
+    ceutaMelillaReduction: 60,
+    laPalmaFromQuarter: 4,
   },
 
   iva: { general: 21, reduced: 10, superReduced: 4 },

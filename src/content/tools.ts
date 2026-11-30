@@ -7,6 +7,7 @@ import {
   calculateInvoice,
   calculateModelo111,
   calculateModelo115,
+  calculateModelo131,
   calculateModelo303,
   calculateModelo390,
   calculateVat,
@@ -88,7 +89,7 @@ export interface ToolDef {
   cta: { title: string; body: string; href: string; label: string };
   updatedAt: string;
   /** Modelo de Hacienda: la página muestra sus próximos plazos desde el calendario del motor. */
-  model?: "111" | "115" | "130" | "303" | "390" | "347";
+  model?: "111" | "115" | "130" | "131" | "303" | "390" | "347";
 }
 
 const YEAR_FIELD: FieldDef = {
@@ -163,6 +164,11 @@ const M111_EX = calculateModelo111({
   professionalsPaidNewActivity: 800,
 }).result;
 const M115_EX = calculateModelo115({ fiscalYear: 2026, quarter: 1, monthlyRent: 800 }).result;
+const M131 = P.modelo131;
+const M131_RATE_MIN = P.modelo130.minoracion;
+const M131_EX = calculateModelo131({ fiscalYear: 2026, quarter: 1, netIncome: 20000, employeeUnits: 1, previousYearNetIncome: 15000 }).result;
+const M131_EX_NONE = calculateModelo131({ fiscalYear: 2026, quarter: 1, netIncome: 20000, employeeUnits: 0, previousYearNetIncome: 15000 }).result;
+const M131_EX_MORE = calculateModelo131({ fiscalYear: 2026, quarter: 1, netIncome: 20000, employeeUnits: 2, previousYearNetIncome: 15000 }).result;
 const FLAT_EX = checkFlatRate({ fiscalYear: 2026, timeWithoutAlta: "never", expectedNetIncome: 14000 });
 const FLAT = FLAT_EX.result;
 const FLAT_FEE = P.reta.flatRateMonthly;
@@ -213,6 +219,7 @@ export const TOOLS: ToolDef[] = [
         body: [
           "El neto es lo que te queda después de pagar tus gastos, la cuota de autónomos y el IRPF del año. El IVA no aparece porque no es tuyo: lo cobras a tus clientes y lo ingresas cada trimestre en el modelo 303.",
           "La cifra «Aparta cada mes» suma la cuota de autónomos y la parte del IRPF que todavía no te han retenido. Si guardas esa cantidad en una cuenta aparte, los trimestres y la renta no te pillarán sin liquidez.",
+          "Lo que restas como gasto cambia el IRPF y, con él, tu neto: antes de calcular, repasa los [gastos deducibles de un autónomo](/gastos-deducibles-autonomos/) y, para ver cómo encaja cada impuesto en el año, [qué impuestos paga un autónomo](/autonomos/impuestos/). Si aún no has empezado, la guía para [darte de alta como autónomo](/alta-autonomo/) explica el alta censal con el [modelo 036](/modelos/modelo-036/).",
         ],
       },
       {
@@ -530,6 +537,7 @@ export const TOOLS: ToolDef[] = [
         body: [
           `Cuando eres profesional (actividades de la sección segunda de las tarifas del IAE: diseño, consultoría, abogacía, informática…) y tu cliente es una empresa o un autónomo. El tipo general es del ${WH.general} %. Puedes aplicar el ${WH.reduced} % «en el período impositivo de inicio de actividades y en los dos siguientes, siempre y cuando no hubieran ejercido actividad profesional alguna en el año anterior» a la fecha de inicio, comunicándoselo por escrito a tu cliente (art. 95.1 del Reglamento del IRPF, que desarrolla el art. 101.5.a de la Ley).`,
           "Si facturas a particulares o tu actividad es empresarial (comercio, hostelería, oficios que no son profesionales), la factura no lleva retención.",
+          "La entrada del glosario sobre la [retención](/glosario/retencion/) resume cómo funciona y dónde la recuperas.",
         ],
       },
       {
@@ -597,6 +605,7 @@ export const TOOLS: ToolDef[] = [
         body: [
           "El modelo 303 es la autoliquidación del IVA. Cada trimestre declaras el IVA que has cobrado en tus facturas (IVA repercutido o devengado) y restas el IVA deducible que has pagado en los gastos de tu actividad (IVA soportado). La diferencia es lo que ingresas o, si sale negativa, lo que compensas más adelante.",
           `Cuando facturas 1.000 € + ${IVA.general} % de IVA, cobras ${n(VAT_ADD.total)} €, pero ${n(VAT_ADD.vatAmount)} € son de Hacienda. El IVA no es un coste ni un ingreso tuyo: solo pasa por tu cuenta.`,
+          "Para ver el IVA dentro del conjunto de tus impuestos, consulta [qué impuestos paga un autónomo](/autonomos/impuestos/). Y para saber qué IVA de tus compras puedes deducir en el trimestre, repasa los [gastos deducibles de un autónomo](/gastos-deducibles-autonomos/).",
         ],
       },
       {
@@ -680,6 +689,7 @@ export const TOOLS: ToolDef[] = [
         body: [
           "El 130 no mira solo el trimestre: calcula el 20 % de todo lo ganado desde enero y resta lo que ya adelantaste. Así, si un trimestre va peor, el siguiente pagarás menos o nada.",
           "Si más del 70 % de tus ingresos del año anterior tuvieron retención (típico de profesionales que facturan a empresas), no estás obligado a presentar el 130.",
+          "Los gastos del trimestre reducen el beneficio sobre el que se aplica el 20 %: repasa cuáles son los [gastos deducibles de un autónomo](/gastos-deducibles-autonomos/). Si tributas por módulos (estimación objetiva) no presentas el 130 sino el [modelo 131](/modelos/modelo-131/), que se calcula con el rendimiento de los módulos y no con tus facturas; la diferencia entre ambos métodos está en el glosario: [estimación directa simplificada](/glosario/estimacion-directa-simplificada/) y [régimen de módulos](/glosario/regimen-de-modulos/).",
         ],
       },
     ],
@@ -697,7 +707,7 @@ export const TOOLS: ToolDef[] = [
       { q: "¿Qué pasa si el resultado es negativo?", a: "Se presenta con resultado cero y el importe negativo puede restarse en los trimestres siguientes del mismo año (casilla 15)." },
       { q: "¿Cambia el 130 en 2027?", a: "El RDL 43/2026 prevé reducir el porcentaje al 19 % para quienes facturaron menos de 250.000 € y crear un método opcional de tipo medio. Está pendiente de convalidación: lo aplicaremos cuando sea definitivo." },
     ],
-    related: ["modelo-303", "calculadora-autonomos", "cuanto-reservar-para-hacienda"],
+    related: ["modelo-131", "modelo-303", "calculadora-autonomos", "cuanto-reservar-para-hacienda"],
     cta: CTA_DIGITAL,
     updatedAt: UPDATED,
     model: "130",
@@ -892,7 +902,7 @@ export const TOOLS: ToolDef[] = [
         heading: "Qué es el modelo 111",
         body: [
           "El modelo 111 es la autoliquidación en la que ingresas en Hacienda las retenciones de IRPF que has practicado al pagar nóminas y facturas de profesionales. Ese dinero no es tuyo: lo retienes al pagar y lo ingresas por cuenta de quien lo cobra, que lo descontará de su declaración de la renta.",
-          "No lo confundas con las retenciones que te practican a ti tus clientes: esas las recuperas en tu renta y cuentan en tu modelo 130, no en el 111.",
+          "No lo confundas con las retenciones que te practican a ti tus clientes: esas las recuperas en tu renta y cuentan en tu modelo 130, no en el 111. Para el concepto, consulta [retención](/glosario/retencion/) en el glosario.",
         ],
       },
       {
@@ -1074,7 +1084,7 @@ export const TOOLS: ToolDef[] = [
       {
         heading: "Qué ocurre en tu IVA y en tu IRPF",
         body: [
-          "El alquiler del local es un gasto deducible de tu actividad. El IVA de la factura del arrendador (si lo lleva) es IVA soportado deducible en tu 303; la retención del 115 no afecta a ese IVA, porque se calcula sobre la base sin IVA. Si el arrendador te factura con retención, lo que le transfieres es la factura menos esa retención.",
+          "El alquiler del local es un gasto deducible de tu actividad, como otros [gastos deducibles de un autónomo](/gastos-deducibles-autonomos/). El IVA de la factura del arrendador (si lo lleva) es IVA soportado deducible en tu 303; la retención del 115 no afecta a ese IVA, porque se calcula sobre la base sin IVA. Si el arrendador te factura con retención, lo que le transfieres es la factura menos esa retención.",
         ],
       },
     ],
@@ -1099,6 +1109,164 @@ export const TOOLS: ToolDef[] = [
     ],
     related: ["modelo-111", "modelo-303", "modelo-347", "calculadora-factura"],
     cta: CTA_DIGITAL,
+    updatedAt: UPDATED,
+  },
+  {
+    slug: "modelo-131",
+    calculatorId: "modelo-131",
+    category: "autonomos",
+    title: "Calculadora del modelo 131",
+    h1: "Modelo 131: pago fraccionado del IRPF en módulos",
+    metaTitle: "Modelo 131: pago fraccionado en módulos y calculadora",
+    metaDescription: `Calcula el modelo 131 del trimestre: el ${M131.rateNoEmployees} %, ${M131.rateOneEmployee} % o ${M131.rateMoreThanOne} % del rendimiento de módulos según tu personal asalariado. Casillas, plazos y resultado negativo.`,
+    lead: "Indica el rendimiento neto de módulos y las unidades de personal asalariado. Te decimos el pago fraccionado del trimestre, lo que restan las retenciones y la minoración, y cuándo vence.",
+    model: "131",
+    fields: [
+      { name: "quarter", label: "Trimestre", type: "select", default: 1, options: [1, 2, 3, 4].map((q) => ({ value: q, label: `${q}T` })) },
+      {
+        name: "netIncome",
+        label: "Rendimiento neto de módulos (casilla 01)",
+        type: "money",
+        default: 20000,
+        help: "El rendimiento neto anual que resulta de aplicar los módulos con los datos-base del 1 de enero, con las reducciones generales de la orden de módulos. No lo dividas entre cuatro.",
+      },
+      {
+        name: "employeeUnits",
+        label: "Unidades de personal asalariado",
+        type: "number",
+        default: 1,
+        min: 0,
+        step: 0.01,
+        help: `0 si no tienes asalariados (${M131.rateNoEmployees} %); de 0,01 a 1 (${M131.rateOneEmployee} %); más de 1 (${M131.rateMoreThanOne} %). La AEAT lo cuenta por horas anuales respecto al convenio colectivo.`,
+      },
+      { name: "withholdings", label: "Retenciones e ingresos a cuenta del trimestre (casilla 08)", type: "money", default: 0, help: "Solo las que te hayan practicado tus clientes sobre las ventas de la actividad." },
+      {
+        name: "previousYearNetIncome",
+        label: "Rendimiento neto del año pasado",
+        type: "money",
+        default: 15000,
+        help: `Si fue de ${n(M131_RATE_MIN[M131_RATE_MIN.length - 1][0])} € o menos, o no tenías actividad (pon 0), restas de ${M131_RATE_MIN[M131_RATE_MIN.length - 1][1]} a ${M131_RATE_MIN[0][1]} € en cada pago (casilla 09).`,
+      },
+      { name: "previousNegativeResults", label: "Resultados negativos pendientes (casilla 11)", type: "money", default: 0, help: "Importe «a deducir» de trimestres anteriores del mismo año que todavía no has restado." },
+      { name: "ceutaMelilla", label: "Mi actividad está en Ceuta o Melilla con derecho a la deducción del art. 68.4", type: "boolean", default: false, help: `Los porcentajes se reducen un ${M131.ceutaMelillaReduction} %.` },
+      { name: "laPalma", label: "Mi actividad está en La Palma con derecho a la deducción (solo 3T y 4T de 2026)", type: "boolean", default: false, help: `Disposición adicional 57.ª de la Ley del IRPF: los porcentajes se reducen un ${M131.ceutaMelillaReduction} % en el 3T y el 4T de 2026.` },
+      { name: "minorationUsedInModelo130", label: "Minoración ya aplicada en el modelo 130 del trimestre", type: "money", default: 0, help: "Solo si presentas también el 130: la minoración es única entre los dos modelos." },
+      YEAR_FIELD,
+    ],
+    highlights: [
+      { path: "amountToPay", label: "A ingresar este trimestre", tone: "hacienda", primary: true },
+      { path: "rate", label: "Porcentaje aplicado", tone: "neutral", format: "pct" },
+      { path: "boxes.02", label: "Pago según módulos (casilla 02)", tone: "neutral" },
+      { path: "boxes.09", label: "Minoración (casilla 09)", tone: "neutral" },
+      { path: "dueDate", label: "Último día para presentar", tone: "neutral", format: "date" },
+    ],
+    explanation: [
+      {
+        heading: "Qué es el modelo 131",
+        body: [
+          "El modelo 131 es la autoliquidación con la que adelantas cada trimestre el IRPF de tu actividad si tributas por estimación objetiva, el [régimen de módulos](/glosario/regimen-de-modulos/). Es el equivalente del [modelo 130](/modelos/modelo-130/), que presentan quienes tributan en estimación directa, pero no depende de lo que facturas ni de lo que gastas: se calcula con el rendimiento que resulta de aplicar los módulos.",
+          "Lo que ingresas con el 131 es un pago a cuenta: en la declaración de la renta se calcula el impuesto del año y se resta lo adelantado. Para ver cómo encajan los pagos fraccionados con el resto de impuestos, consulta [qué impuestos paga un autónomo](/autonomos/impuestos/).",
+        ],
+      },
+      {
+        heading: "Quién tiene que presentarlo",
+        body: [
+          "Lo presentan los contribuyentes del IRPF que ejercen actividades económicas, incluidas las agrícolas, ganaderas y forestales, y determinan su rendimiento neto por estimación objetiva (art. 4 de la Orden EHA/672/2007 y art. 109 del Reglamento del IRPF).",
+          "Las actividades agrícolas, ganaderas y forestales no están obligadas a pagar el pago fraccionado si en el año natural anterior al menos el 70 % de sus ingresos, sin contar subvenciones ni indemnizaciones, tuvo retención o ingreso a cuenta (art. 109.3 y 109.4 del Reglamento).",
+          "Si dejas los módulos, por renuncia o por exclusión, pasas a estimación directa y a presentar el 130. Los cambios de régimen se comunican a Hacienda con la declaración censal, el [modelo 036](/modelos/modelo-036/).",
+        ],
+      },
+      {
+        heading: `Cuánto se paga: el ${M131.rateNoEmployees} %, el ${M131.rateOneEmployee} % o el ${M131.rateMoreThanOne} %`,
+        body: [
+          "El pago fraccionado de cada trimestre es un porcentaje del rendimiento neto que resulta de aplicar los módulos con los datos-base del primer día del año (o del inicio de la actividad). El porcentaje depende de las unidades del módulo de personal asalariado (art. 110.1.b del Reglamento del IRPF y casilla 02 del modelo):",
+        ],
+        table: {
+          caption: "Porcentaje del modelo 131 según el personal asalariado",
+          head: ["Unidades del módulo personal asalariado", "Porcentaje de la casilla 01"],
+          rows: [
+            ["0 (sin personal asalariado)", `${M131.rateNoEmployees} %`],
+            ["De 0,01 a 1 (una persona asalariada)", `${M131.rateOneEmployee} %`],
+            ["1,01 o más", `${M131.rateMoreThanOne} %`],
+          ],
+        },
+        bullets: [
+          "La misma cifra sirve para los cuatro trimestres: no se divide entre cuatro ni se acumula. El resultado de cada trimestre es el mismo salvo por las retenciones, la minoración y los negativos que restes.",
+          `Si no puede determinarse ningún dato-base, el pago es el ${M131.rateNoDataBase} % de las ventas o ingresos del trimestre.`,
+          `En actividades agrícolas, ganaderas, forestales o pesqueras es el ${M131.rateAgricultural} % de los ingresos del trimestre, sin subvenciones de capital ni indemnizaciones.`,
+          `Puedes aplicar un porcentaje superior al que te corresponde, nunca uno inferior (art. 110.4). Con derecho a la deducción del art. 68.4 de la Ley del IRPF (Ceuta y Melilla), los porcentajes se reducen un ${M131.ceutaMelillaReduction} %. La misma reducción se aplica a los residentes en La Palma (disposición adicional 57.ª de la Ley del IRPF), pero solo en los pagos fraccionados cuyo plazo no había empezado al entrar en vigor el Real Decreto-ley 23/2026: el 3T y el 4T de 2026.`,
+        ],
+      },
+      {
+        heading: "Qué se resta del pago",
+        body: ["Del importe de la casilla 02 (y de las 04 y 06, si las usas) se restan, por este orden en el impreso:"],
+        bullets: [
+          "Las retenciones e ingresos a cuenta que te hayan practicado en el trimestre sobre las ventas de la actividad (casilla 08, art. 110.3.b.1.º). Si superan el pago del trimestre, la diferencia se puede deducir en los siguientes pagos del mismo año.",
+          `La minoración por rendimientos bajos (casilla 09, art. 110.3.c): ${M131_RATE_MIN.map(([limit, amount]) => `${amount} € si el rendimiento neto de actividades del año anterior fue de hasta ${n(limit)} €`).join("; ")}. Si no tuviste actividad el año anterior, se considera cero. Es una minoración única por pago: si también presentas el [modelo 130](/modelos/modelo-130/) del trimestre, la casilla 13 del 130 y la 09 del 131 no pueden sumar más que su importe.`,
+          "Los resultados negativos de trimestres anteriores del mismo ejercicio que todavía no hayas aplicado (casilla 11), sin que la casilla 11 supere la 10.",
+        ],
+      },
+      {
+        heading: "Las casillas del modelo 131",
+        body: ["La Agencia Tributaria divide el impreso en cuatro apartados:"],
+        table: {
+          caption: "Casillas del modelo 131",
+          head: ["Casilla", "Qué lleva"],
+          rows: [
+            ["01", "Apartado I: suma de los rendimientos netos a efectos del pago fraccionado de las actividades en módulos"],
+            ["02", "Pago fraccionado del trimestre: el porcentaje que corresponde aplicado a cada actividad"],
+            ["03 y 04", `Apartado II: ventas o ingresos del trimestre sin datos-base y su ${M131.rateNoDataBase} %`],
+            ["05 y 06", `Apartado III: ingresos del trimestre de actividades agrícolas, ganaderas o forestales y su ${M131.rateAgricultural} % (con reducción del ${M131.youngFarmerReduction} % para jóvenes agricultores y asalariados agrarios)`],
+            ["07", "Suma de las casillas 02, 04 y 06"],
+            ["08", "Retenciones e ingresos a cuenta del trimestre"],
+            ["09", "Minoración por rendimientos netos del año anterior"],
+            ["10", "Casilla 07 menos casilla 08 menos casilla 09"],
+            ["11", "Resultados negativos anteriores del mismo ejercicio"],
+            ["12", "Deducción por adquisición de vivienda habitual con financiación ajena (régimen transitorio)"],
+            ["13", "Casilla 10 menos casilla 11 menos casilla 12"],
+            ["14", "Solo en una complementaria: resultado a ingresar de las autoliquidaciones anteriores del mismo periodo"],
+            ["15", "Resultado: casilla 13 menos casilla 14"],
+          ],
+        },
+      },
+      {
+        heading: "Qué pasa si el resultado es negativo",
+        body: [
+          "Si la casilla 15 sale negativa en el primer, segundo o tercer trimestre, marcas «A deducir» y esa cantidad se resta en los siguientes pagos fraccionados del mismo año a través de la casilla 11. Si sale negativa en el cuarto trimestre, o cero, se presenta como negativa: no hay que ingresar nada y el exceso se regulariza en la renta.",
+          "La casilla 15 positiva se ingresa. Una complementaria solo sirve para corregir un resultado a ingresar que quedó por debajo de lo debido.",
+        ],
+      },
+      {
+        heading: "Módulos no es «no llevar cuentas»",
+        body: [
+          "En módulos no restas tus gastos reales para calcular el rendimiento: el rendimiento sale de los módulos del ejercicio, que fija cada año una orden del Ministerio de Hacienda. Por eso los [gastos deducibles de un autónomo](/gastos-deducibles-autonomos/) pesan en estimación directa y mucho menos aquí. Si tus gastos son altos y tus módulos también, compara los dos métodos antes de que acabe el año, porque la renuncia a módulos tiene plazos y efecto durante varios años.",
+        ],
+      },
+    ],
+    example: {
+      title: "Ejemplo: peluquería con una persona contratada",
+      body: [
+        `Elena tributa por módulos y, con los datos-base del 1 de enero, el rendimiento neto de su actividad a efectos del pago fraccionado es de ${n(M131_EX.boxes["01"])} €. Tiene una persona asalariada a jornada completa (1 unidad), así que le corresponde el ${M131_EX.rate} %. Su rendimiento del año anterior fue de ${n(15000)} €, por encima del tope de la minoración.`,
+        `En el primer trimestre ingresa ${n(M131_EX.boxes["02"])} € (el ${M131_EX.rate} % de ${n(M131_EX.boxes["01"])} €) en el 131, hasta el ${formatDate(M131_EX.dueDate)}. Los cuatro trimestres paga lo mismo si no cambian los datos-base. Con más de una persona asalariada habría pagado ${n(M131_EX_MORE.boxes["02"])} € y sin asalariados, ${n(M131_EX_NONE.boxes["02"])} €.`,
+      ],
+    },
+    methodology: [
+      "Arts. 99.7 y 101.11.b) de la Ley del IRPF (4 %, 3 % con una sola persona asalariada y 2 % sin personal) y arts. 109 a 111 del Reglamento del IRPF (Real Decreto 439/2007), texto consolidado del BOE consultado el 30/11/2026. El art. 110.1.b) fija el 4 % del rendimiento neto de módulos, el 3 % con una sola persona asalariada y el 2 % sin personal; el 110.1.c) el 2 % de los ingresos en actividades agrícolas, ganaderas, forestales o pesqueras; el 110.2, la reducción del 60 % de los porcentajes para Ceuta y Melilla; el 110.3, las deducciones; y el 110.4, la posibilidad de aplicar porcentajes superiores.",
+      "Casillas, intervalos de unidades de personal asalariado y trato de los resultados negativos: instrucciones del modelo 131 de la Agencia Tributaria (Orden EHA/672/2007, de 19 de marzo, que aprueba los modelos 130 y 131).",
+      "Plazo (art. 111 del Reglamento): del 1 al 20 de abril, julio y octubre, y del 1 al 30 de enero del año siguiente para el cuarto trimestre, trasladado al siguiente día hábil si cae en sábado, domingo o festivo nacional (calendario fiscal del motor).",
+      "La Palma: disposición adicional 57.ª de la Ley del IRPF, en la redacción del Real Decreto-ley 23/2026, de 8 de septiembre. Las referencias a Ceuta y Melilla del art. 101 de la Ley y de su desarrollo se entienden hechas también a La Palma, y para los pagos fraccionados de 2026 solo cuentan los que no habían empezado a presentarse al entrar en vigor el real decreto-ley (3T y 4T). Las instrucciones del modelo 131 de la AEAT coinciden.",
+      "El rendimiento neto de módulos (casilla 01) no lo calcula el motor: depende de la orden anual de módulos (para 2026, la Orden HAC/1425/2025) y de tus signos, índices y datos-base. Se introduce ya calculado.",
+    ],
+    faq: [
+      { q: "¿Cuándo se presenta el modelo 131?", a: "Del 1 al 20 de abril, julio y octubre para los tres primeros trimestres, y del 1 al 30 de enero del año siguiente para el cuarto. Si el último día cae en sábado, domingo o festivo, pasa al siguiente día hábil." },
+      { q: "¿Qué porcentaje se aplica en el modelo 131?", a: `El ${M131.rateMoreThanOne} % del rendimiento neto de módulos con más de una unidad de personal asalariado, el ${M131.rateOneEmployee} % con una sola persona y el ${M131.rateNoEmployees} % si no tienes personal asalariado (art. 110.1.b del Reglamento del IRPF).` },
+      { q: "¿Se divide el rendimiento entre cuatro?", a: `No. El porcentaje se aplica a la cifra anual de rendimiento neto de módulos con los datos-base del 1 de enero, y esa misma cifra sirve cada trimestre. Un ${M131.rateOneEmployee} % sobre ${n(M131_EX.boxes["01"])} € son ${n(M131_EX.boxes["02"])} € en cada uno de los cuatro pagos.` },
+      { q: "¿Tengo que presentarlo si no he facturado nada en el trimestre?", a: "El 131 no se calcula con lo que facturas, sino con los módulos, así que el pago sale igual. Si el resultado es cero o negativo, se presenta como declaración negativa; no es una obligación que desaparezca mientras sigas en módulos." },
+      { q: "¿Qué diferencia hay con el modelo 130?", a: "El [modelo 130](/modelos/modelo-130/) es el pago fraccionado de quienes tributan en estimación directa y se calcula con el beneficio real acumulado del año (el 20 %); el 131, el de quienes tributan en módulos, con el rendimiento que resulta de los módulos." },
+      { q: "¿Cambian los porcentajes en 2027?", a: "No hemos visto ningún cambio en los porcentajes de módulos (art. 101.11.b de la Ley del IRPF y art. 110.1.b del Reglamento) en el texto consolidado del BOE actualizado el 25/11/2026, que sí modifica a partir de 2027 el porcentaje de la estimación directa. Si cambian, el motor los actualizará con una nueva versión." },
+    ],
+    related: ["modelo-130", "modelo-303", "calculadora-autonomos", "cuanto-reservar-para-hacienda"],
+    cta: { title: "¿Módulos o estimación directa?", body: "Revisamos con tus cifras reales qué método te conviene y qué plazos tienes para cambiar.", href: "/servicios/", label: "Ver servicios" },
     updatedAt: UPDATED,
   },
   {
@@ -1394,6 +1562,7 @@ export const TOOLS: ToolDef[] = [
         heading: "El dinero de tu cuenta no es todo tuyo",
         body: [
           "Una parte es IVA que debes ingresar el próximo trimestre y otra es IRPF que todavía no has adelantado. Separarlo en una cuenta aparte es el hábito que más problemas evita a un autónomo.",
+          "Para ver qué impuestos entran en esa reserva y cuándo se pagan, consulta [qué impuestos paga un autónomo](/autonomos/impuestos/).",
         ],
       },
     ],

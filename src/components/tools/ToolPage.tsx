@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Breadcrumbs, ContentSections } from "@/components/content/Sections";
+import { Breadcrumbs, ContentSections, RichText } from "@/components/content/Sections";
 import { SisterText } from "@/components/content/SisterReferral";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { breadcrumbLd, faqLd, tableDatasetLd, webApplicationLd } from "@/components/seo/structured-data";
@@ -84,7 +84,7 @@ export function ToolPage({ tool }: { tool: ToolDef }) {
               {tool.faq.map((f) => (
                 <div key={f.q}>
                   <h3>{f.q}</h3>
-                  <p>{f.sister ? <SisterText text={f.a} context={tool.slug} /> : f.a}</p>
+                  <p>{f.sister ? <SisterText text={f.a} context={tool.slug} /> : <RichText text={f.a} />}</p>
                 </div>
               ))}
             </section>

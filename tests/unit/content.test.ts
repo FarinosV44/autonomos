@@ -22,7 +22,7 @@ describe("Catálogo de herramientas", () => {
     expect(toolPath("calculadora-iva")).toBe("/calculadora-iva/");
     expect(getTool("modelo-303")!.calculatorId).toBe("modelo-303");
     expect(toolPath("modelo-303")).toBe("/modelos/modelo-303/");
-    expect(MODEL_TOOLS().map((t) => t.model)).toEqual(["111", "115", "130", "303", "347", "390"]);
+    expect(MODEL_TOOLS().map((t) => t.model)).toEqual(["111", "115", "130", "131", "303", "347", "390"]);
     expect(toolPath("calculadora-factura")).toBe("/calculadora-factura/");
   });
 });

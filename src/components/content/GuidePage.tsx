@@ -21,10 +21,7 @@ export function guideMetadata(g: GuideDef): Metadata {
 /** Guía pilar con su servicio profesional dentro (SEO-STRATEGY §3.3 y §5: el servicio vive en el pilar). */
 export function GuidePage({ guide }: { guide: GuideDef }) {
   const path = guidePath(guide.slug);
-  const crumbs = [
-    { href: "/", label: "Inicio" },
-    { href: path, label: guide.title },
-  ];
+  const crumbs = [{ href: "/", label: "Inicio" }, ...(guide.parent ? [guide.parent] : []), { href: path, label: guide.title }];
   const service = SERVICES.find((s) => s.id === guide.serviceId);
   const related = guide.related.map((s) => TOOLS.find((t) => t.slug === s)).filter((t): t is ToolDef => Boolean(t));
 

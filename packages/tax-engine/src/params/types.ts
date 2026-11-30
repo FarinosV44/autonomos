@@ -77,6 +77,29 @@ export interface TaxParameters {
     minoracion: Array<[number, number]>;
   };
 
+  /** Modelo 131 (pago fraccionado en estimación objetiva): arts. 110.1.b), 110.1.c) y 110.2 del RIRPF. */
+  modelo131: {
+    /** Porcentaje del rendimiento neto de módulos sin personal asalariado (0 unidades del módulo). */
+    rateNoEmployees: number;
+    /** Porcentaje con una sola persona asalariada (de 0,01 a 1 unidad). */
+    rateOneEmployee: number;
+    /** Porcentaje general: más de una unidad de personal asalariado. */
+    rateMoreThanOne: number;
+    /** Porcentaje del volumen de ventas o ingresos del trimestre si no puede determinarse ningún dato-base. */
+    rateNoDataBase: number;
+    /** Porcentaje del volumen de ingresos del trimestre en actividades agrícolas, ganaderas, forestales o pesqueras. */
+    rateAgricultural: number;
+    /** Reducción (%) de la cuota de las actividades agrícolas de jóvenes agricultores y asalariados agrarios (instrucciones del modelo 131). */
+    youngFarmerReduction: number;
+    /** Reducción (%) de los porcentajes en actividades con deducción del art. 68.4 LIRPF (art. 110.2 RIRPF). */
+    ceutaMelillaReduction: number;
+    /**
+     * Primer trimestre del ejercicio al que se aplica la reducción para residentes en La Palma (DA 57.ª LIRPF): los pagos
+     * fraccionados cuyo plazo no había empezado al entrar en vigor el real decreto-ley del año (RDL 13/2025 y RDL 23/2026).
+     */
+    laPalmaFromQuarter: number;
+  };
+
   iva: {
     general: number;
     reduced: number;

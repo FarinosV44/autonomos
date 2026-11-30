@@ -199,7 +199,9 @@ const GASTOS: GuideDef = {
   links: [
     { href: `/autonomos/impuestos/`, label: `Qué impuestos paga un autónomo` },
     { href: `/modelos/modelo-130/`, label: `Modelo 130: pago fraccionado del IRPF` },
+    { href: `/modelos/modelo-131/`, label: `Modelo 131: pago fraccionado en módulos` },
     { href: `/modelos/modelo-303/`, label: `Modelo 303: IVA trimestral` },
+    { href: `/modelos/modelo-036/`, label: `Modelo 036: alta, modificación y baja censal` },
     { href: `/glosario/rendimiento-neto/`, label: `Rendimiento neto` },
     { href: `/glosario/estimacion-directa-simplificada/`, label: `Estimación directa simplificada` },
     { href: `/glosario/libros-contables-obligatorios/`, label: `Libros contables obligatorios` },
@@ -250,7 +252,7 @@ const IMPUESTOS: GuideDef = {
       body: [
         `El IRPF se cobra en tres momentos: la retención que te descuentan tus clientes en la factura, el pago fraccionado trimestral y la declaración anual, donde se calcula el impuesto real del año y se resta lo ya pagado a cuenta (art. 79 de la Ley del IRPF).`,
         `Retención en factura. Si eres profesional (actividades de las secciones segunda y tercera del IAE), tus clientes te retienen el ${pct(WH)} % de la factura sin IVA, siempre que el cliente sea una empresa, una entidad u otro autónomo o profesional que te paga en el ejercicio de su actividad; un particular no retiene (art. 76.1 del Reglamento del IRPF). En el año de inicio de la actividad profesional y los dos siguientes el tipo es del ${pct(WH_NEW)} %, siempre que no ejercieras actividad profesional el año anterior y se lo comuniques por escrito al pagador (art. 95.1 del Reglamento del IRPF). Las actividades empresariales no llevan, en general, retención en factura. Mira el efecto en la [calculadora de factura con IVA e IRPF](/calculadora-factura/).`,
-        `Pago fraccionado. En estimación directa presentas el [modelo 130](/modelos/modelo-130/) cada trimestre: el ${pct(M130)} % del rendimiento neto acumulado desde el 1 de enero, menos las retenciones soportadas y los pagos de los trimestres anteriores (art. 110.1.a y 110.3.a del Reglamento). Si eres profesional y en el año natural anterior al menos el 70 % de tus ingresos tuvo retención, no tienes que presentarlo (art. 109.2). En módulos el porcentaje es del 4 %, del 3 % con una persona asalariada y del 2 % sin personal.`,
+        `Pago fraccionado. En estimación directa presentas el [modelo 130](/modelos/modelo-130/) cada trimestre: el ${pct(M130)} % del rendimiento neto acumulado desde el 1 de enero, menos las retenciones soportadas y los pagos de los trimestres anteriores (art. 110.1.a y 110.3.a del Reglamento). Si eres profesional y en el año natural anterior al menos el 70 % de tus ingresos tuvo retención, no tienes que presentarlo (art. 109.2). En módulos presentas el [modelo 131](/modelos/modelo-131/) y el porcentaje es del 4 %, del 3 % con una persona asalariada y del 2 % sin personal.`,
         `Novedad para 2027: el art. 101.11.a de la Ley del IRPF, en la redacción del Real Decreto-ley 43/2026, fija el 19 % en lugar del 20 % si el importe neto de la cifra de negocios de tus actividades en estimación directa, sin contar las agrícolas, ganaderas, forestales y pesqueras, es inferior a 250.000 € en el último periodo cuyo plazo de declaración haya terminado antes de empezar el plazo del primer pago fraccionado del año; para los pagos de 2027, el de 2025. Es un real decreto-ley pendiente de convalidación y no afecta a los pagos de 2026.`,
         `Renta anual. La declaración del IRPF, el modelo 100, suma todas tus rentas del año. Si en algún momento del periodo impositivo estuviste de alta en el RETA, estás obligado a presentarla sin que valgan los límites de ingresos que eximen a otros contribuyentes (art. 96.2 de la Ley del IRPF). El resultado sale a pagar o a devolver. Puedes estimarlo con el [simulador de IRPF](/simulador-irpf/) y anticipar cuánto apartar con [cuánto reservar para Hacienda](/cuanto-reservar-para-hacienda/).`,
       ],
@@ -323,6 +325,8 @@ const IMPUESTOS: GuideDef = {
     { href: `/modelos/modelo-347/`, label: `Modelo 347` },
     { href: `/modelos/modelo-111/`, label: `Modelo 111` },
     { href: `/modelos/modelo-115/`, label: `Modelo 115` },
+    { href: `/modelos/modelo-131/`, label: `Modelo 131` },
+    { href: `/modelos/modelo-036/`, label: `Modelo 036` },
     { href: `/tarifa-plana-autonomos/`, label: `Tarifa plana de autónomos` },
     { href: `/calendario-fiscal/`, label: `Calendario fiscal` },
     { href: `/glosario/`, label: `Glosario fiscal` },

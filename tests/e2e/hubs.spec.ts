@@ -80,7 +80,9 @@ test.describe(`Pilares`, () => {
     await expect(page.getByTestId(`sister-line`)).toHaveCount(1);
     const links = await hrefs(page);
     for (const l of [`/modelos/modelo-111/`, `/modelos/modelo-115/`, `/tarifa-plana-autonomos/`]) expect(links, l).toContain(l);
-    expect(links.filter((h) => /modelo-(131|100|036)/.test(h))).toEqual([]);
+    // El 131 y el 036 ya existen; sigue sin existir el modelo 100.
+    expect(links.filter((h) => /modelo-100/.test(h))).toEqual([]);
+    for (const l of [`/modelos/modelo-131/`, `/modelos/modelo-036/`]) expect(links, l).toContain(l);
     await expect(page.locator(`.prosa p a[href="/modelos/modelo-111/"]`).first()).toBeVisible();
     expect(links).toContain(`/calendario-fiscal/`);
   });
