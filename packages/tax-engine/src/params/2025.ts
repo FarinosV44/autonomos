@@ -111,6 +111,9 @@ export const PARAMS_2025: TaxParameters = {
     professionalWithholdingNewRate: 7,
   },
 
+  // Art. 101.8 LIRPF; arts. 75.3.g.2.º, 95.1 y 100 RIRPF
+  retenciones: { rentalRate: 19, rentalMinAnnual: 900, ceutaMelillaReduction: 60 },
+
   modelo130: {
     rate: 20,
     minoracion: [

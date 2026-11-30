@@ -61,6 +61,16 @@ export interface TaxParameters {
     professionalWithholdingNewRate: number;
   };
 
+  /** Retenciones que practica el autónomo como pagador (modelos 111 y 115). */
+  retenciones: {
+    /** Art. 101.8 LIRPF y art. 100 RIRPF: retención sobre alquileres de inmuebles urbanos (sin IVA). */
+    rentalRate: number;
+    /** Art. 75.3.g.2.º RIRPF: no se retiene si lo pagado a un mismo arrendador no supera esta cifra al año. */
+    rentalMinAnnual: number;
+    /** Arts. 95.1 y 100 RIRPF: reducción (%) de los tipos para rentas con deducción del art. 68.4 LIRPF (Ceuta y Melilla). */
+    ceutaMelillaReduction: number;
+  };
+
   modelo130: {
     rate: number;
     /** Minoración art. 110.3.c RIRPF: [hasta rendimiento año anterior, minoración por trimestre]. */

@@ -34,8 +34,12 @@ export const Modelo111InputSchema = z
     professionalsCount: CountSchema.default(0).describe("Número de profesionales a los que has pagado con retención"),
     /** Base de las facturas de profesionales con retención del tipo general (15 %). */
     professionalsPaidGeneral: MoneySchema.default(0).describe("Base de las facturas de profesionales con retención general (sin IVA)"),
-    /** Base de las facturas de profesionales con retención del tipo reducido de inicio de actividad (7 %). */
-    professionalsPaidNewActivity: MoneySchema.default(0).describe("Base de las facturas de profesionales con retención reducida de inicio de actividad (sin IVA)"),
+    /** Base de las facturas con retención del 7 %: inicio de actividad y demás supuestos del art. 95.1 RIRPF. */
+    professionalsPaidNewActivity: MoneySchema.default(0).describe(
+      "Base (sin IVA) de las facturas con retención del tipo reducido del 7 %: profesionales en inicio de actividad con comunicación firmada y demás supuestos del art. 95.1 del Reglamento del IRPF",
+    ),
+    /** Rentas con derecho a la deducción del art. 68.4 LIRPF (Ceuta y Melilla): los tipos se reducen un 60 %. */
+    ceutaMelilla: z.boolean().default(false).describe("Las rentas pagadas tienen derecho a la deducción del art. 68.4 LIRPF (Ceuta y Melilla): tipos reducidos un 60 %"),
     /** Casilla 29: resultado de la autoliquidación anterior (solo si presentas una complementaria). */
     previousResult: MoneySchema.default(0).describe("Solo en una complementaria: resultado de la autoliquidación anterior del mismo periodo"),
   })
@@ -57,8 +61,9 @@ export function calculateModelo111(raw: Modelo111Input): CalculationResult<Model
   const i = Modelo111InputSchema.parse(raw);
   const p = getParams(i.fiscalYear);
   const t = new Trace();
-  const rateGeneral = p.irpf.professionalWithholdingRate;
-  const rateNew = p.irpf.professionalWithholdingNewRate;
+  const keep = i.ceutaMelilla ? d(100).minus(p.retenciones.ceutaMelillaReduction).div(100) : d(1);
+  const rateGeneral = d(p.irpf.professionalWithholdingRate).times(keep).toNumber();
+  const rateNew = d(p.irpf.professionalWithholdingNewRate).times(keep).toNumber();
 
   const c02 = cents(i.employeesPaid);
   const c03 = cents(i.employeesWithheld);
@@ -75,7 +80,7 @@ export function calculateModelo111(raw: Modelo111Input): CalculationResult<Model
   t.add("M111.C07", "Casilla 07 · Perceptores de rendimientos de actividades profesionales", i.professionalsCount, "texto");
   t.add("M111.C08", "Casilla 08 · Importe de las contraprestaciones a profesionales", c08);
   if (gen.gt(0)) t.add("M111.RETENCION_GENERAL", `Retención del ${rateGeneral} % sobre ${esAmount(gen)} €`, whGen, "EUR", `${esAmount(gen)} × ${rateGeneral} / 100`);
-  if (nw.gt(0)) t.add("M111.RETENCION_INICIO", `Retención del ${rateNew} % (inicio de actividad) sobre ${esAmount(nw)} €`, whNew, "EUR", `${esAmount(nw)} × ${rateNew} / 100`);
+  if (nw.gt(0)) t.add("M111.RETENCION_INICIO", `Retención del ${rateNew} % (tipo reducido) sobre ${esAmount(nw)} €`, whNew, "EUR", `${esAmount(nw)} × ${rateNew} / 100`);
   t.add("M111.C09", "Casilla 09 · Retenciones sobre actividades profesionales", c09);
 
   const c28 = c03.plus(c09);
@@ -121,12 +126,14 @@ export function calculateModelo111(raw: Modelo111Input): CalculationResult<Model
     ],
     assumptions: [
       "La retención de los trabajadores es la que figura en cada nómina: el motor no la recalcula, la suma tal y como la indicas.",
-      `Las facturas de profesionales llevan retención del ${rateGeneral} % (tipo general) o del ${rateNew} % (inicio de actividad del profesional, si te lo ha comunicado por escrito).`,
-      "Cada tipo se aplica sobre la base de la factura, sin IVA, y se redondea a céntimos.",
+      `Las facturas de profesionales llevan retención del ${rateGeneral} % (tipo general) o del ${rateNew} % (tipo reducido: inicio de actividad con comunicación firmada del profesional y demás supuestos del art. 95.1 del Reglamento del IRPF).`,
+      "El tipo se aplica sobre el total de las bases que indicas (sin IVA) y el resultado se redondea a céntimos. Sin las facturas no se puede redondear una a una: la casilla 09 debe coincidir con la suma de las retenciones realmente practicadas en cada factura, que puede diferir en unos céntimos.",
+      ...(i.ceutaMelilla ? ["Los tipos se reducen un 60 % porque las rentas tienen derecho a la deducción del art. 68.4 de la Ley del IRPF (Ceuta y Melilla)."] : []),
     ],
     limitations: [
       "Solo recoge rentas dinerarias de trabajo y de actividades profesionales (casillas 01 a 03 y 07 a 09). No incluye retribuciones en especie, actividades agrícolas, ganaderas o forestales, estimación objetiva, premios, aprovechamientos forestales ni derechos de imagen.",
       "Solo se retiene a profesionales (epígrafes de las secciones segunda y tercera del IAE): no a empresarios, ni a sociedades, ni a quienes no tienen que recibir retención.",
+      "El tipo del 7 % se aplica también a recaudadores municipales, mediadores de seguros con auxiliares externos, delegados comerciales de Loterías y Apuestas del Estado y a ciertas actividades (grupos 851, 852, 853, 861, 862, 864 y 869 del IAE y artistas y técnicos) con límites de rendimientos y comunicación firmada: indícalas en el campo del 7 %.",
       "Las grandes empresas y las Administraciones públicas con presupuesto superior a 6 millones de euros presentan el 111 cada mes; aquí se calcula el trimestral.",
       "No sustituye la presentación: es un borrador de cálculo para revisar antes de presentar.",
     ],
@@ -159,11 +166,6 @@ export const Modelo115InputSchema = z.object({
 });
 export type Modelo115Input = z.input<typeof Modelo115InputSchema>;
 
-/** Tipo general de la retención sobre arrendamientos de inmuebles urbanos (art. 100 RIRPF). */
-export const RENTAL_WITHHOLDING_RATE = 19;
-/** Rentas anuales por arrendador que no llegan a retención (art. 75.3.g.2.º RIRPF). */
-export const RENTAL_WITHHOLDING_MIN_ANNUAL = 900;
-const CEUTA_MELILLA_REDUCTION = 60;
 
 export interface Modelo115Result {
   boxes: Record<string, number>;
@@ -181,18 +183,19 @@ export function calculateModelo115(raw: Modelo115Input): CalculationResult<Model
   const i = Modelo115InputSchema.parse(raw);
   const p = getParams(i.fiscalYear);
   const t = new Trace();
-  const rate = i.ceutaMelilla ? d(RENTAL_WITHHOLDING_RATE).times(d(100).minus(CEUTA_MELILLA_REDUCTION)).div(100) : d(RENTAL_WITHHOLDING_RATE);
+  const R = p.retenciones;
+  const rate = i.ceutaMelilla ? d(R.rentalRate).times(d(100).minus(R.ceutaMelillaReduction)).div(100) : d(R.rentalRate);
 
   const monthly = cents(i.monthlyRent);
   const base = monthly.times(i.monthsInQuarter);
   // El umbral de 900 € se mide por arrendador y año: se estima con 12 mensualidades repartidas entre los arrendadores.
   const annualPerLandlord = monthly.times(12).div(i.landlords);
-  const underMin = annualPerLandlord.lte(RENTAL_WITHHOLDING_MIN_ANNUAL);
+  const underMin = annualPerLandlord.lte(R.rentalMinAnnual);
 
   let exemptionReason: string | null = null;
   if (i.exemption === "housing_employees") exemptionReason = "Vivienda alquilada por la empresa para sus empleados: sin retención (art. 75.3.g.1.º del Reglamento del IRPF).";
   else if (i.exemption === "iae_861") exemptionReason = "El arrendador ejerce una actividad de arrendamiento (grupo 861 del IAE o epígrafe equivalente) y su cuota no sale cero: sin retención (art. 75.3.g.3.º del Reglamento del IRPF).";
-  else if (underMin) exemptionReason = `Las rentas anuales por arrendador no superan los ${esAmount(RENTAL_WITHHOLDING_MIN_ANNUAL)} €: sin retención (art. 75.3.g.2.º del Reglamento del IRPF).`;
+  else if (underMin) exemptionReason = `Las rentas anuales por arrendador no superan los ${esAmount(R.rentalMinAnnual)} €: sin retención (art. 75.3.g.2.º del Reglamento del IRPF).`;
   const applies = exemptionReason === null;
 
   const c02 = base;
@@ -209,7 +212,7 @@ export function calculateModelo115(raw: Modelo115Input): CalculationResult<Model
   const warnings: string[] = [];
   if (!applies) warnings.push("En este caso no hay que retener ni presentar el 115 por este alquiler. Conserva la acreditación del arrendador si tu caso es el del epígrafe del IAE.");
   if (c04.gt(0) && c05.lte(0)) warnings.push("Una autoliquidación complementaria solo procede si el resultado es una cantidad a ingresar positiva: revisa el importe de la anterior.");
-  if (i.ceutaMelilla) warnings.push("El tipo del 19 % se reduce un 60 % para inmuebles en Ceuta y Melilla (art. 100 del Reglamento del IRPF).");
+  if (i.ceutaMelilla) warnings.push(`El tipo del ${R.rentalRate} % se reduce un ${R.ceutaMelillaReduction} % para inmuebles con derecho a la deducción del art. 68.4 de la Ley del IRPF, en Ceuta y Melilla (art. 100 del Reglamento del IRPF).`);
 
   return envelope({
     calculation: "modelo_115",
@@ -233,7 +236,8 @@ export function calculateModelo115(raw: Modelo115Input): CalculationResult<Model
       ...src("AEAT_CALENDARIO"),
     ],
     assumptions: [
-      `La retención es el ${RENTAL_WITHHOLDING_RATE} % de todos los conceptos que pagas al arrendador, excluido el IVA (art. 100 del Reglamento del IRPF).`,
+      `La retención es el ${R.rentalRate} % de todos los conceptos que pagas al arrendador, excluido el IVA (art. 100 del Reglamento del IRPF).`,
+      ...(i.ceutaMelilla ? ["El tipo se reduce un 60 % porque el inmueble da derecho a la deducción del art. 68.4 de la Ley del IRPF (Ceuta y Melilla)."] : []),
       "La renta es la misma todos los meses del año para comprobar el umbral anual de 900 € por arrendador.",
       "El arrendador es residente en España. Si no lo es, la retención se ingresa con el modelo 216 y no con el 115.",
     ],

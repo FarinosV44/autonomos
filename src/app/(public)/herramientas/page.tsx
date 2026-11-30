@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { STATIC_PAGES } from "@/content/catalog";
 import { TOOLS, toolPath } from "@/content/tools";
 
 export const metadata: Metadata = {
-  title: { absolute: "Calculadoras fiscales gratis para autónomos y particulares" },
-  description: "Calculadoras gratuitas y sin registro: neto de autónomo, cuota, IVA, factura con IRPF, modelos 111, 115, 130, 303, 347 y 390, tarifa plana, IRPF, sueldo neto y más. Con fuentes oficiales.",
+  title: { absolute: STATIC_PAGES.herramientas.title },
+  description: STATIC_PAGES.herramientas.description,
   alternates: { canonical: "/herramientas/" },
 };
 

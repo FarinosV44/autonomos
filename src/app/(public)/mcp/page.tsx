@@ -7,7 +7,7 @@ import { PUBLIC_TOOLS } from "@/server/public-tools";
 
 export const metadata: Metadata = {
   title: "Servidor MCP de fiscalidad española para Claude, ChatGPT y Cursor",
-  description: "Conecta Asesoría Fiscal Digital a Claude, ChatGPT o Cursor: cuota de autónomos, IRPF, IVA, factura y modelos 130, 303, 390 y 347 con fuentes oficiales.",
+  description: "Conecta Asesoría Fiscal Digital a Claude, ChatGPT o Cursor: cuota de autónomos, IRPF, IVA, factura y modelos 111, 115, 130, 303, 390 y 347 y tarifa plana con fuentes oficiales.",
   alternates: { canonical: "/mcp/", types: { "text/markdown": "/mcp.md" } },
 };
 

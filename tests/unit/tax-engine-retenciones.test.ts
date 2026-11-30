@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CALCULATORS, ENGINE_VERSION, calculateModelo111, calculateModelo115, checkFlatRate, getCalculator, getParams } from "./engine-under-test";
+import { CALCULATORS, ENGINE_VERSION, calculateModelo111, calculateModelo115, calculateReta, checkFlatRate, getCalculator, getParams } from "./engine-under-test";
 
 describe("Modelo 111: retenciones de trabajadores y profesionales", () => {
   const base = { fiscalYear: 2026 as const, quarter: 1 as const };
@@ -47,6 +47,25 @@ describe("Modelo 111: retenciones de trabajadores y profesionales", () => {
     const negative = calculateModelo111({ ...base, employeesCount: 1, employeesPaid: 1000, employeesWithheld: 0 });
     expect(negative.result.isNegative).toBe(true);
     expect(negative.result.amountToPay).toBe(0);
+  });
+
+  it("Ceuta y Melilla: los tipos del 15 % y del 7 % se reducen un 60 % (6 % y 2,8 %)", () => {
+    const out = calculateModelo111({ ...base, professionalsCount: 2, professionalsPaidGeneral: 1000, professionalsPaidNewActivity: 1000, ceutaMelilla: true });
+    expect(out.result.professionalWithholdingRate).toBe(6);
+    expect(out.result.professionalWithholdingNewRate).toBe(2.8);
+    expect(out.result.boxes["09"]).toBe(88);
+    expect(out.assumptions.join(" ")).toContain("68.4");
+  });
+
+  it("el redondeo es sobre el total de las bases y se dice que la casilla 09 debe coincidir con las facturas reales", () => {
+    const out = calculateModelo111({ ...base, professionalsCount: 1, professionalsPaidGeneral: 100 });
+    expect(out.assumptions.join(" ")).toContain("suma de las retenciones realmente practicadas");
+    expect(out.limitations.join(" ")).toContain("recaudadores municipales");
+  });
+
+  it("los tipos de alquiler salen de los parámetros versionados", () => {
+    const p = getParams(2026);
+    expect(p.retenciones).toEqual({ rentalRate: 19, rentalMinAnnual: 900, ceutaMelillaReduction: 60 });
   });
 
   it("la retención de una nómina no puede superar lo pagado", () => {
@@ -117,43 +136,73 @@ describe("Modelo 115: retención del alquiler del local", () => {
 
 describe("Tarifa plana: comprobador del art. 38 ter de la Ley 20/2007", () => {
   const p = getParams(2026);
+  const smi = p.generalRegime.smiMonthly14 * 14;
 
-  it("alta inicial: 12 meses de cuota reducida y ahorro frente a la cuota ordinaria de la base mínima", () => {
-    const out = checkFlatRate({ fiscalYear: 2026, previousAlta: "never", expectedNetIncome: 30000 });
+  it("alta inicial: 12 meses de cuota reducida y ahorro frente a la cuota ordinaria de tus rendimientos, sin MEI", () => {
+    const out = checkFlatRate({ fiscalYear: 2026, timeWithoutAlta: "never", expectedNetIncome: 30000 });
     expect(out.result.eligible).toBe(true);
     expect(out.result.firstPeriodMonths).toBe(p.reta.flatRateMonths);
     expect(out.result.firstPeriodMonthlyFee).toBe(p.reta.flatRateMonthly);
-    // 653,59 × 31,5 % = 205,88 → (205,88 − 80) × 12
-    expect(out.result.ordinaryMonthlyFee).toBe(205.88);
-    expect(out.result.firstPeriodSavings).toBe(1510.56);
     expect(out.result.extensionEligible).toBe(false);
     expect(out.result.totalMonths).toBe(12);
   });
 
-  it("segundo periodo de 12 meses solo si los rendimientos netos son inferiores al SMI anual", () => {
-    const smi = p.generalRegime.smiMonthly14 * 14;
+  it("la cuota ordinaria sale de calculateReta con los rendimientos previstos (14.000 € → 267,65 €) y se compara sin MEI (260,00 €)", () => {
+    const reta = calculateReta({ fiscalYear: 2026, annualNetIncomeBeforeSocialSecurity: 14000 });
+    expect(reta.result.monthlyFee).toBe(267.65);
+    const out = checkFlatRate({ fiscalYear: 2026, expectedNetIncome: 14000 });
+    // 849,67 € de base × 0,9 % de MEI = 7,65 € que no se bonifican: 267,65 − 7,65 = 260,00
+    expect(out.result.ordinaryMonthlyFee).toBe(260);
+    expect(out.result.firstPeriodSavings).toBe(2160);
+    expect(out.result.totalSavings).toBe(4320);
+    expect(out.assumptions.join(" ")).toContain("no está bonificado");
+    expect(out.sources.some((s) => s.reference?.includes("127 bis"))).toBe(true);
+  });
+
+  it("segundo periodo de 12 meses solo si los rendimientos netos son inferiores al SMI anual de referencia", () => {
     const under = checkFlatRate({ fiscalYear: 2026, expectedNetIncome: smi - 0.01 });
     expect(under.result.annualMinimumWage).toBe(smi);
+    expect(under.result.minimumWageYear).toBe(2026);
+    expect(under.result.extensionEvaluated).toBe(true);
     expect(under.result.extensionEligible).toBe(true);
     expect(under.result.extensionMonths).toBe(12);
     expect(under.result.totalMonths).toBe(24);
-    expect(under.result.totalSavings).toBe(3021.12);
     expect(checkFlatRate({ fiscalYear: 2026, expectedNetIncome: smi }).result.extensionEligible).toBe(false);
   });
 
-  it("dos años sin alta; tres si ya disfrutaste de la tarifa plana", () => {
-    expect(checkFlatRate({ previousAlta: "under_2y" }).result.eligible).toBe(false);
-    expect(checkFlatRate({ previousAlta: "2_to_3y" }).result.eligible).toBe(true);
-    const repeat = checkFlatRate({ previousAlta: "2_to_3y", previouslyEnjoyed: true });
+  it("avisa de que el SMI que cuenta es el de los años del segundo periodo, aún desconocido", () => {
+    const w = checkFlatRate({ fiscalYear: 2026, expectedNetIncome: 10000 }).warnings.join(" ");
+    expect(w).toContain("SMI de los años que abarca ese periodo");
+    expect(w).toContain("2027");
+  });
+
+  it("sin rendimientos previstos no se evalúa el segundo periodo ni se calcula el ahorro", () => {
+    const out = checkFlatRate({ fiscalYear: 2026 });
+    expect(out.result.eligible).toBe(true);
+    expect(out.result.extensionEvaluated).toBe(false);
+    expect(out.result.extensionEligible).toBe(false);
+    expect(out.result.ordinaryMonthlyFee).toBeNull();
+    expect(out.result.totalSavings).toBeNull();
+    expect(out.result.reasons.join(" ")).toContain("no evaluado");
+    expect(() => checkFlatRate({ fiscalYear: 2026, expectedNetIncome: -1 })).toThrow();
+  });
+
+  it("los años sin alta se cuentan desde la baja hasta el nuevo alta: dos, o tres si ya disfrutaste de la tarifa plana", () => {
+    expect(checkFlatRate({ timeWithoutAlta: "under_2y" }).result.eligible).toBe(false);
+    expect(checkFlatRate({ timeWithoutAlta: "2_to_3y" }).result.eligible).toBe(true);
+    const repeat = checkFlatRate({ timeWithoutAlta: "2_to_3y", previouslyEnjoyed: true });
     expect(repeat.result.eligible).toBe(false);
     expect(repeat.result.yearsWithoutAltaRequired).toBe(3);
-    expect(checkFlatRate({ previousAlta: "over_3y", previouslyEnjoyed: true }).result.eligible).toBe(true);
+    expect(repeat.result.reasons.join(" ")).toContain("última baja");
+    expect(checkFlatRate({ timeWithoutAlta: "3y_or_more", previouslyEnjoyed: true }).result.eligible).toBe(true);
   });
 
   it("no se aplica a familiares de autónomos hasta el segundo grado que se incorporan al RETA", () => {
-    const out = checkFlatRate({ familyMember: true });
+    const out = checkFlatRate({ familyMember: true, expectedNetIncome: 14000 });
     expect(out.result.eligible).toBe(false);
     expect(out.result.firstPeriodMonths).toBe(0);
+    expect(out.result.firstPeriodMonthlyFee).toBeNull();
+    expect(out.result.extensionMonthlyFee).toBeNull();
     expect(out.result.totalSavings).toBe(0);
   });
 
@@ -162,13 +211,21 @@ describe("Tarifa plana: comprobador del art. 38 ter de la Ley 20/2007", () => {
     expect(out.result.firstPeriodMonths).toBe(24);
     expect(out.result.extensionMonths).toBe(36);
     expect(out.result.extensionMonthlyFee).toBe(160);
-    // (205,88 − 80) × 24 + (205,88 − 160) × 36
-    expect(out.result.totalSavings).toBe(3021.12 + 1651.68);
+    const ord = out.result.ordinaryMonthlyFee!;
+    expect(out.result.totalSavings).toBeCloseTo((ord - 80) * 24 + (ord - 160) * 36, 2);
   });
 
-  it("advierte de que la cuantía de 2026 no está confirmada en una norma publicada", () => {
-    expect(checkFlatRate({ fiscalYear: 2026 }).warnings.join(" ")).toContain("no hemos podido confirmarlo");
+  it("advierte de que la cuantía de 2026 (80 € y 160 €) no está confirmada en una norma publicada", () => {
+    const w = checkFlatRate({ fiscalYear: 2026 }).warnings.join(" ");
+    expect(w).toContain("no hemos podido confirmarlo");
+    expect(w).toContain("160");
     expect(checkFlatRate({ fiscalYear: 2025 }).warnings.join(" ")).not.toContain("no hemos podido confirmarlo");
+  });
+
+  it("no afirma que el plazo del segundo periodo falte en la ley (art. 38 ter.3: antes de que empiece)", () => {
+    const out = checkFlatRate({ expectedNetIncome: 10000 });
+    expect(out.limitations.join(" ")).not.toContain("no figura en la ley");
+    expect(out.warnings.join(" ")).toContain("antes de que empiece");
   });
 
   it("cita el art. 38 ter y la DT 5.ª del RDL 13/2022", () => {

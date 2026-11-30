@@ -90,6 +90,22 @@ describe("Modelos 111 y 115 y tarifa plana", () => {
     expect(text("modelo-111")).toContain("7 %");
     expect(text("modelo-111")).toContain("190");
   });
+  it("111: el 7 % no es solo de inicio de actividad (art. 95.1) y los tipos se reducen en Ceuta y Melilla", () => {
+    const t = text("modelo-111");
+    expect(t).toContain("recaudadores municipales");
+    expect(t).toContain("Loterías");
+    expect(t).toContain("68.4");
+    expect(getTool("modelo-111")!.fields.some((f) => f.name === "ceutaMelilla")).toBe(true);
+  });
+  it("tarifa plana: los años sin alta se cuentan desde la baja y el MEI no se incluye en el ahorro", () => {
+    const t = text("tarifa-plana-autonomos");
+    expect(t).toContain("última baja");
+    expect(t).toContain("no está bonificado");
+    expect(t).not.toContain("art. 38 ter.5) por el tipo");
+    expect(t).not.toContain("Cuota ordinaria con la base mínima");
+    expect(getTool("tarifa-plana-autonomos")!.fields.map((f) => f.name)).toContain("timeWithoutAlta");
+    expect(getTool("tarifa-plana-autonomos")!.fields.map((f) => f.name)).not.toContain("previousAlta");
+  });
   it("115: 19 % sin IVA y supuestos sin retención del art. 75.3.g", () => {
     expect(text("modelo-115")).toContain("19 %");
     expect(text("modelo-115")).toContain("75.3.g");

@@ -14,7 +14,7 @@ export default function Page() {
   return (
     <PageShell
       title="API fiscal española"
-      lead="Integra en tu software los mismos cálculos que usa Asesoría Fiscal Digital: IRPF, cuota de autónomos, IVA, facturas, modelos 130, 303, 390 y 347, Sociedades y más. Sin mantener tablas ni perseguir el BOE."
+      lead="Integra en tu software los mismos cálculos que usa Asesoría Fiscal Digital: IRPF, cuota de autónomos, IVA, facturas, modelos 111, 115, 130, 303, 390 y 347, tarifa plana, Sociedades y más. Sin mantener tablas ni perseguir el BOE."
       crumbs={[{ href: "/developers/", label: "Desarrolladores" }]}
     >
       <h2>Primer cálculo en 30 segundos</h2>

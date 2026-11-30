@@ -15,6 +15,13 @@ Documento vivo para retomar el trabajo tras una interrupción. Encargo completo 
   - SEO técnico: robots, sitemap, manifest PWA, iconos, imagen Open Graph.
   - Pruebas: 57 unitarias (vitest) y 34 end-to-end (Playwright, escritorio + móvil, axe WCAG 2.2 AA) en verde.
 
+## Modelos 111 y 115 y tarifa plana (2026-11-30, rama worktree-agent-a76f802065744c2ea; motor 0.3.0)
+
+- Nuevas: `/modelos/modelo-111/` (retenciones de nóminas y profesionales, 15 % / 7 % y demás supuestos del art. 95.1 RIRPF, Ceuta y Melilla), `/modelos/modelo-115/` (19 % sobre el alquiler sin IVA, supuestos sin retención del art. 75.3.g) y `/tarifa-plana-autonomos/` (comprobador del art. 38 ter Ley 20/2007). Parámetros 2025.1.3 / 2026.1.2 (bloque `retenciones` y campos de tarifa plana); calendario sin cambios.
+- Pendiente de confirmar en norma publicada: los 80 € (y 160 €) de la tarifa plana para altas de 2026 (la DT 5.ª del RDL 13/2022 fija 2023-2025 y remite a la Ley de Presupuestos desde 2026). La web lo avisa.
+- La tarifa plana se compara con la cuota ordinaria de `calculateReta` sin MEI en las dos cifras (el MEI no está bonificado; art. 127 bis LGSS según la revisión independiente, no contrastado con el BOE). `calculateReta` aplica la tarifa plana de 80 € sin sumar el MEI: simplificación que no se ha tocado.
+- Aparcado: `calculateReta` excluye a los autónomos societarios de la tarifa plana (el art. 38 ter.9 los incluye); casillas 01-05 del 115 contrastadas solo con guías; el SMI del segundo periodo (años siguientes) aún no se conoce.
+
 ## Delimitación del negocio (2026-11-30)
 
 - Dominio definitivo asesoriafiscaldigital.es; reparto con European Commerce Compliance en `docs/BUSINESS-SCOPE.md`; instrucciones permanentes en `CLAUDE.md`.

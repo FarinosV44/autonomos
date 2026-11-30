@@ -88,16 +88,17 @@ test.describe("Calculadoras y modelos nuevos", () => {
     const result = page.locator("#resultado");
     await expect(result.locator("p.cifra").first()).toHaveText("Sí");
     await expect(result).toContainText("no hemos podido confirmarlo");
-    await page.getByLabel("¿Cuándo fue tu última alta como autónomo?").selectOption("under_2y");
+    await page.getByLabel("¿Cuánto tiempo llevas sin estar de alta como autónomo?").selectOption("under_2y");
     await expect(result.locator("p.cifra").first()).toHaveText("No");
     await expect(result).toContainText("No cumples");
-    await page.getByLabel("¿Cuándo fue tu última alta como autónomo?").selectOption("2_to_3y");
+    await expect(result.locator("dt", { hasText: "Cuota reducida al mes" }).locator("xpath=following-sibling::dd")).toHaveText("—");
+    await page.getByLabel("¿Cuánto tiempo llevas sin estar de alta como autónomo?").selectOption("2_to_3y");
     await expect(result.locator("p.cifra").first()).toHaveText("Sí");
-    await page.getByLabel("En esa alta anterior disfruté de la tarifa plana").check();
+    await page.getByLabel("En mi alta anterior disfruté de la tarifa plana").check();
     await expect(result.locator("p.cifra").first()).toHaveText("No");
     await expect(result).toContainText("3 años");
-    await page.getByLabel("En esa alta anterior disfruté de la tarifa plana").uncheck();
-    await page.getByLabel("Rendimientos netos previstos al año en el segundo periodo").fill("20000");
+    await page.getByLabel("En mi alta anterior disfruté de la tarifa plana").uncheck();
+    await page.getByLabel("Rendimientos netos previstos al año como autónomo").fill("20000");
     await expect(result).toContainText("no puedes pedirlo");
     await expect(page.getByRole("heading", { name: "Requisitos" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Preguntas frecuentes" })).toBeVisible();
@@ -164,7 +165,7 @@ test.describe("Descubrimiento por IA", () => {
     expect(m111.result.amountToPay).toBe(660);
     const m115 = await (await request.post("/api/v1/tools/modelo-115", { data: { quarter: 1, monthlyRent: 800 } })).json();
     expect(m115.result.amountToPay).toBe(456);
-    const flat = await (await request.post("/api/v1/tools/flat-rate", { data: { previousAlta: "under_2y" } })).json();
+    const flat = await (await request.post("/api/v1/tools/flat-rate", { data: { timeWithoutAlta: "under_2y" } })).json();
     expect(flat.result.eligible).toBe(false);
     for (const p of ["/modelos/modelo-111.md", "/modelos/modelo-115.md", "/tarifa-plana-autonomos.md"]) {
       const md = await request.get(p);
@@ -186,6 +187,41 @@ test.describe("Descubrimiento por IA", () => {
       })
     ).json();
     expect(mcp.result.structuredContent.calculationId).toBe(rest.calculationId);
+  });
+
+  test("111 y tarifa plana: mismo resultado por REST y MCP", async ({ request }) => {
+    const cases = [
+      { rest: "modelo-111", mcp: "calculate_model_111", args: { quarter: 2, employeesCount: 1, employeesPaid: 3000, employeesWithheld: 300, professionalsCount: 1, professionalsPaidGeneral: 1500 } },
+      { rest: "modelo-115", mcp: "calculate_model_115", args: { quarter: 3, monthlyRent: 1200 } },
+      { rest: "flat-rate", mcp: "check_flat_rate", args: { timeWithoutAlta: "2_to_3y", expectedNetIncome: 12000 } },
+    ];
+    for (const c of cases) {
+      const rest = await (await request.post(`/api/v1/tools/${c.rest}`, { data: c.args })).json();
+      const mcp = await (
+        await request.post("/api/mcp", {
+          headers: { "content-type": "application/json", accept: "application/json, text/event-stream", "mcp-protocol-version": "2025-11-25" },
+          data: { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: c.mcp, arguments: c.args } },
+        })
+      ).json();
+      expect(mcp.result.structuredContent.calculationId, c.rest).toBe(rest.calculationId);
+      expect(mcp.result.structuredContent.result, c.rest).toEqual(rest.result);
+    }
+  });
+
+  test("111 y tarifa plana rechazan datos no válidos con un 400", async ({ request }) => {
+    const bad111 = await request.post("/api/v1/tools/modelo-111", { data: { quarter: 1, employeesCount: 1, employeesPaid: 100, employeesWithheld: 200 } });
+    expect(bad111.status()).toBe(400);
+    expect((await request.post("/api/v1/tools/modelo-111", { data: { quarter: 5 } })).status()).toBe(400);
+    expect((await request.post("/api/v1/tools/modelo-115", { data: { quarter: 1, monthlyRent: -10 } })).status()).toBe(400);
+    expect((await request.post("/api/v1/tools/flat-rate", { data: { timeWithoutAlta: "hace_poco" } })).status()).toBe(400);
+    expect((await request.post("/api/v1/tools/flat-rate", { data: { expectedNetIncome: -5 } })).status()).toBe(400);
+  });
+
+  test("la meta description de /herramientas/ sale del catálogo y no pasa de 155 caracteres", async ({ page }) => {
+    await page.goto("/herramientas/");
+    const meta = await page.locator('meta[name="description"]').getAttribute("content");
+    expect(meta!.length).toBeLessThanOrEqual(155);
+    expect(meta).toContain("tarifa plana");
   });
 
   test("robots.txt: fuera de producción sigue cerrado", async ({ request }) => {
