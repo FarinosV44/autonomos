@@ -46,6 +46,13 @@
 }
 
 @layer base {
+  /* Sin desplazamiento lateral en ningún dispositivo: `clip` (no `hidden`) no crea contenedor de scroll, así que
+     la cabecera fija (position: sticky) sigue funcionando. Las tablas anchas se desplazan dentro de su propio
+     contenedor (overflow-x: auto), nunca la página entera. */
+  html,
+  body {
+    overflow-x: clip;
+  }
   html {
     -webkit-text-size-adjust: 100%;
     text-rendering: optimizeLegibility;
@@ -241,6 +248,22 @@
   }
   .prosa {
     max-width: 68ch;
+    /* En una rejilla, un hijo ancho (tabla, código, URL larga) no debe ensanchar la columna ni la página. */
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .prosa table {
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+  }
+  .prosa pre {
+    max-width: 100%;
+    overflow-x: auto;
+  }
+  .tarjeta {
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
   .prosa p,
   .prosa ul,

@@ -51,9 +51,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         </MobileMenu>
       </header>
       <aside className="hidden border-r border-linea bg-blanco lg:sticky lg:top-0 lg:flex lg:h-dvh lg:flex-col lg:overflow-y-auto">
-        <div className="flex h-20 shrink-0 items-center px-6">
+        <div className="flex h-20 shrink-0 items-center justify-center px-5">
           <Link href="/app/" aria-label="Asesoría Fiscal Digital, resumen">
-            <Logo />
+            <Logo compact />
           </Link>
         </div>
         <div className="flex-1 px-3 pt-2">

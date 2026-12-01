@@ -41,11 +41,12 @@ export function LogoMark({ size = 30, className }: { size?: number; className?: 
   );
 }
 
-export function Logo({ className }: { className?: string }) {
+/** `compact`: tamaño fijo para espacios estrechos (barra lateral del área privada, 17rem), donde el tamaño grande no cabe. */
+export function Logo({ className, compact = false }: { className?: string; compact?: boolean }) {
   return (
     <span className={`inline-flex items-center gap-2 ${className ?? ""}`}>
-      <LogoMark size={24} />
-      <span className="whitespace-nowrap text-[1.05rem] font-[750] tracking-[-0.025em] text-[#0c1c3d] sm:text-[1.2rem]">
+      <LogoMark size={compact ? 22 : 24} />
+      <span className={`whitespace-nowrap font-[750] tracking-[-0.025em] text-[#0c1c3d] ${compact ? "text-[1.05rem]" : "text-[1.05rem] sm:text-[1.2rem]"}`}>
         Asesoría Fiscal <span className="text-cuadra">Digital</span>
       </span>
     </span>
