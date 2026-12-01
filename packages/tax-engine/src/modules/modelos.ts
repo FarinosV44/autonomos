@@ -155,6 +155,8 @@ export const Modelo303InputSchema = z.object({
   purchases: z.array(VatLineSchema).max(500).default([]),
   /** IVA soportado en bienes de inversión (cuota, no base). */
   investmentVat: MoneySchema.default(0),
+  /** Base de los bienes de inversión (valor de adquisición superior a 3.005,06 €, art. 108 LIVA): casilla 30; su cuota va en `investmentVat` (casilla 31). */
+  investmentBase: MoneySchema.default(0),
   /** Cuotas a compensar de periodos anteriores (casilla 110). */
   previousCompensation: MoneySchema.default(0),
   /** En el 4T: solicitar devolución si sale a devolver (si no, se compensa en el siguiente año). */
@@ -163,6 +165,13 @@ export const Modelo303InputSchema = z.object({
 export type Modelo303Input = z.input<typeof Modelo303InputSchema>;
 
 export interface Modelo303Result {
+  /**
+   * Casillas del formulario (importes en euros; los «tipo» y el 65 son porcentajes): 01-09 base, tipo y cuota devengada al 4, 10 y 21 %,
+   * 27 total cuota devengada, 28-29 base y cuota soportada en operaciones interiores corrientes, 31 cuota en bienes de inversión,
+   * 45 total a deducir, 46 resultado del régimen general, 64 suma de resultados, 65 % del volumen en territorio común (100),
+   * 66 atribuible a la Administración del Estado, 78 cuotas a compensar aplicadas, 69 resultado y 71 resultado de la liquidación.
+   */
+  boxes: Record<string, number>;
   outputVatByRate: Array<{ rate: number; base: number; quota: number }>;
   inputVatByRate: Array<{ rate: number; base: number; quota: number }>;
   totalOutputVat: number;
@@ -228,6 +237,7 @@ interface Parsed303 {
   sales: Array<{ base: number; rate: number; quota?: number }>;
   purchases: Array<{ base: number; rate: number; quota?: number }>;
   investmentVat: number;
+  investmentBase: number;
   previousCompensation: number;
   requestRefund: boolean;
 }
@@ -258,6 +268,33 @@ function run303(i: Parsed303): CalculationResult<Modelo303Result> {
   else if (final.isZero()) outcome = "sin_actividad";
   else outcome = i.quarter === 4 && i.requestRefund ? "a_devolver" : "a_compensar";
 
+  // Casillas del formulario 303 (instrucciones de la AEAT para 2026): 01-03, 04-06 y 07-09 son base, tipo y cuota al 4, 10 y 21 %;
+  // 28/29 base y cuota de las operaciones interiores corrientes; 31 cuota de bienes de inversión; 64 = 46 (sin régimen simplificado ni 76);
+  // 65 = 100 % (territorio común); 66 = 64 × 65 / 100; 69 = 66 - 78 (sin 77, 68 ni 108); 71 = 69 (sin 70 ni 109).
+  const outBox = (rate: 4 | 10 | 21, base: string, tipo: string, quota: string) => {
+    const g = out.find((x) => x.rate === rate);
+    return { [base]: g ? g.base : ZERO, [tipo]: d(rate), [quota]: g ? g.quota : ZERO };
+  };
+  const boxValues: Record<string, Dec> = {
+    ...outBox(4, "01", "02", "03"),
+    ...outBox(10, "04", "05", "06"),
+    ...outBox(21, "07", "08", "09"),
+    "27": totalOut,
+    "28": sum(inp.filter((g) => g.rate > 0).map((g) => g.base)),
+    "29": sum(inp.map((g) => g.quota)),
+    "30": d(i.investmentBase),
+    "31": inv,
+    "45": totalIn,
+    "46": c46,
+    "64": c46,
+    "65": d(100),
+    "66": c46,
+    "78": comp,
+    "69": final,
+    "71": final,
+    // 110: cuotas a compensar pendientes de periodos anteriores; 87: las que quedan para periodos posteriores (solo si se indicaron).
+    ...(d(i.previousCompensation).gt(0) ? { "110": d(i.previousCompensation), "87": d(i.previousCompensation).minus(comp) } : {}),
+  };
   const fmt = (gs: ReturnType<typeof groupByRate>) => gs.map((g) => ({ rate: g.rate, base: eur(g.base), quota: eur(g.quota) }));
   return envelope({
     calculation: "modelo_303",
@@ -266,6 +303,7 @@ function run303(i: Parsed303): CalculationResult<Modelo303Result> {
     regime: "IVA régimen general",
     trace: t,
     result: {
+      boxes: Object.fromEntries(Object.entries(boxValues).map(([k, v]) => [k, eur(v)])),
       outputVatByRate: fmt(out),
       inputVatByRate: fmt(inp),
       totalOutputVat: eur(totalOut),
@@ -285,10 +323,25 @@ function run303(i: Parsed303): CalculationResult<Modelo303Result> {
       "No incluye operaciones intracomunitarias, inversión del sujeto pasivo, recargo de equivalencia, criterio de caja ni prorrata.",
       "Las ventas exentas o no sujetas deben introducirse con tipo 0 % solo a efectos informativos.",
     ],
-    warnings:
-      outcome === "a_compensar" && i.quarter !== 4
+    warnings: [
+      ...(outcome === "a_compensar" && i.quarter !== 4
         ? ["Resultado negativo: se compensa en los trimestres siguientes. Solo puedes pedir la devolución en el 4T (o en el REDEME)."]
-        : [],
+        : []),
+      // Abonos y rectificativas: en el formulario no van restando de las casillas 01-09 sino en «Modificación de bases y cuotas».
+      ...([...i.sales, ...i.purchases].some((l) => l.base < 0 || (l.quota ?? 0) < 0)
+        ? ["Hay importes negativos (abonos o facturas rectificativas). Se restan de la base y la cuota de su tipo, pero en el formulario las rectificaciones se declaran en las casillas 14 y 15 (modificación de bases y cuotas): revisa cómo presentarlas."]
+        : []),
+      // Las operaciones al 0 % no llevan cuota: no van a las casillas de devengo.
+      ...(i.sales.some((l) => l.rate === 0 && l.base !== 0)
+        ? ["Hay facturas emitidas al 0 % (exentas o no sujetas): no entran en las casillas de IVA devengado. Decláralas en la casilla que corresponda: 59 o 60 (exentas con derecho a deducción, como entregas intracomunitarias y exportaciones), 120 (exentas sin derecho a deducción) o 122 (no sujetas por reglas de localización). El panel no las calcula."]
+        : []),
+      ...(i.previousCompensation > 0
+        ? ["Has indicado cuotas a compensar de periodos anteriores: la casilla 110 es el importe pendiente y la 78 lo aplicado en este periodo; lo que quede sin aplicar va a la casilla 87 para periodos posteriores."]
+        : []),
+      ...(d(i.investmentBase).gt(0)
+        ? ["La base de los bienes de inversión (casilla 30) y su cuota (31) llevan una regularización por años posteriores (art. 107 y siguientes de la Ley del IVA) que el panel no calcula."]
+        : []),
+    ],
   });
 }
 

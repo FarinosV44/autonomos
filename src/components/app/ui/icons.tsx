@@ -30,6 +30,7 @@ const PATHS = {
   inbox: "M4 13l2-8h12l2 8M4 13v6h16v-6M4 13h5a3 3 0 006 0h5",
   chart: "M5 20V10M12 20V4M19 20v-7",
   clock: "M12 21a9 9 0 100-18 9 9 0 000 18zM12 7v5l3 2",
+  copy: "M9 9h11v11H9zM5 15V4h11",
 } as const;
 
 export type AppIconName = keyof typeof PATHS;

@@ -2,92 +2,151 @@
 
 import { useActionState, useState } from "react";
 import { createInvoice, type ActionState } from "@/app/app/actions";
+import { updateInvoice } from "@/app/app/facturas/actions";
+import { EXPENSE_CATEGORIES } from "@/lib/expense-categories";
 import { parseEsNumber } from "@/lib/es-number";
 import { madridIso } from "@/lib/madrid-date";
+import type { SuggestionView } from "@/lib/suggestions";
+import type { InvoiceRow } from "@/server/account";
 import { Alert } from "./ui/Alert";
 import { formatMoney } from "./ui/money";
 import { PremiumSelect } from "./ui/PremiumSelect";
 
-const CATEGORIES = [
-  ["material", "Material y suministros de oficina"],
-  ["software", "Software y suscripciones"],
-  ["equipos", "Equipos informáticos"],
-  ["gestoria", "Gestoría y servicios profesionales"],
-  ["alquiler", "Alquiler de local"],
-  ["suministros", "Luz, agua, internet y teléfono"],
-  ["vehiculo", "Vehículo y desplazamientos"],
-  ["dietas", "Comidas y dietas"],
-  ["formacion", "Formación"],
-  ["publicidad", "Publicidad y marketing"],
-  ["cuota_autonomos", "Cuota de autónomos"],
-  ["otros", "Otros"],
-] as const;
-
 const VAT = ["21", "10", "4", "0"].map((r) => ({ value: r, label: `${r} %` }));
 const WITHHOLDING = ["0", "7", "15", "19"].map((r) => ({ value: r, label: r === "0" ? "Sin retención" : `${r} %` }));
+/** Retención que practica quien registra un GASTO: va al 111 (profesionales) o al 115 (alquiler de local). */
+const EXPENSE_WITHHOLDING = [
+  { value: "0", label: "Sin retención" },
+  { value: "profesional:15", label: "15 % a un profesional (modelo 111)" },
+  { value: "profesional:7", label: "7 % a un profesional que empieza (modelo 111)" },
+  { value: "alquiler:19", label: "19 % a un arrendador (modelo 115)" },
+];
 const DEDUCTIBLE = [
   { value: "pending_review", label: "No estoy seguro (revisar después)" },
   { value: "deductible", label: "Sí, es solo para la actividad" },
   { value: "partial", label: "En parte (uso mixto)" },
   { value: "not_deductible", label: "No" },
 ];
+const PAYMENT = [
+  { value: "paid", label: "Cobrada" },
+  { value: "pending", label: "Pendiente de cobro" },
+  { value: "unknown", label: "No lo sé" },
+];
 
-export function InvoiceForm() {
-  const [state, action, pending] = useActionState<ActionState, FormData>(createInvoice, { ok: false });
-  const [direction, setDirection] = useState<"issued" | "received">("issued");
-  const [base, setBase] = useState("");
-  const [vat, setVat] = useState("21");
-  const [wh, setWh] = useState("0");
-  const [deductibility, setDeductibility] = useState("pending_review");
+const toEsText = (cents: number) => (cents / 100).toFixed(2).replace(".", ",");
+
+/**
+ * Alta de un ingreso o gasto y, con `invoice`, edición de uno existente (misma pantalla, mismos campos). En una factura
+ * emitida pide serie, número, estado de cobro y vencimiento (campos pensados para un futuro emisor VeriFactu: ver
+ * docs/VERIFACTU-READY.md); en un gasto, la categoría, la deducibilidad con la sugerencia del motor y la retención
+ * que practicas (111 o 115).
+ */
+export function InvoiceForm({ invoice, suggestions = {} }: { invoice?: InvoiceRow; suggestions?: Record<string, SuggestionView> }) {
+  const editing = Boolean(invoice);
+  const [state, action, pending] = useActionState<ActionState, FormData>(editing ? updateInvoice : createInvoice, { ok: false });
+  const [direction, setDirection] = useState<"issued" | "received">(invoice?.direction ?? "issued");
+  const [base, setBase] = useState(invoice ? toEsText(invoice.base_cents) : "");
+  const [vat, setVat] = useState(invoice ? String(Number(invoice.vat_rate)) : "21");
+  const [wh, setWh] = useState(invoice && invoice.direction === "issued" ? String(Number(invoice.withholding_rate ?? 0)) : "0");
+  const [expenseWh, setExpenseWh] = useState(
+    invoice && invoice.direction === "received" && Number(invoice.withholding_cents) !== 0 && invoice.withholding_kind ? `${invoice.withholding_kind}:${Number(invoice.withholding_rate ?? 0)}` : "0",
+  );
+  const [deductibility, setDeductibility] = useState(invoice && invoice.direction === "received" ? invoice.deductibility : "pending_review");
+  const [share, setShare] = useState(invoice?.deductible_share != null ? String(Number(invoice.deductible_share)) : "");
+  const [shareIva, setShareIva] = useState(invoice?.deductible_share_iva != null ? String(Number(invoice.deductible_share_iva)) : "");
+  const [category, setCategory] = useState(invoice?.category ?? "otros");
+  const [payment, setPayment] = useState<string>(invoice?.payment_status && invoice.payment_status !== "unknown" ? invoice.payment_status : invoice ? "unknown" : "paid");
   const b = parseEsNumber(base) ?? 0;
   const vatAmount = (b * Number(vat)) / 100;
-  const whAmount = direction === "issued" ? (b * Number(wh)) / 100 : 0;
+  const [expenseKind, expenseRate] = expenseWh === "0" ? ["", 0] : [expenseWh.split(":")[0], Number(expenseWh.split(":")[1])];
+  const whRate = direction === "issued" ? Number(wh) : expenseRate;
+  const whAmount = (b * whRate) / 100;
   const total = b + vatAmount - whAmount;
-  const err = (k: string) => state.errors?.[k] && <p className="campo-error">{state.errors[k]}</p>;
+  const err = (k: string) => state.errors?.[k] && <p className="campo-error" id={`${k}-error`}>{state.errors[k]}</p>;
+  const suggestion = direction === "received" ? suggestions[category] : undefined;
+  const useSuggestion = () => {
+    if (!suggestion || suggestion.irpfPercentage === null) return;
+    const irpf = suggestion.irpfPercentage;
+    if (irpf >= 100) {
+      setDeductibility("deductible");
+      setShare("");
+    } else if (irpf <= 0) {
+      setDeductibility("not_deductible");
+      setShare("");
+    } else {
+      setDeductibility("partial");
+      setShare(String(irpf));
+    }
+    // El IVA puede deducirse en otro porcentaje (vehículo de uso mixto: 0 % de IRPF y 50 % de IVA).
+    setShareIva(suggestion.ivaPercentage !== null && suggestion.ivaPercentage !== irpf ? String(suggestion.ivaPercentage) : "");
+  };
 
   return (
-    <form action={action} className="space-y-6">
-      <fieldset>
-        <legend className="campo-etiqueta">¿Qué vas a registrar?</legend>
-        <div className="grid grid-cols-2 gap-1 rounded-xl bg-linea-suave p-1 sm:inline-grid sm:grid-cols-[auto_auto]">
-          {(["issued", "received"] as const).map((d) => (
-            <label key={d} className={`flex min-h-11 cursor-pointer items-center justify-center rounded-lg px-4 text-center text-[0.95rem] font-semibold transition-colors has-[:focus-visible]:outline has-[:focus-visible]:outline-[3px] has-[:focus-visible]:outline-cuadra ${direction === d ? "bg-blanco text-cuadra-oscuro shadow-[0_1px_3px_rgba(20,35,31,0.15)]" : "text-tinta-2 hover:text-tinta"}`}>
-              <input type="radio" name="direction" value={d} className="sr-only" checked={direction === d} onChange={() => setDirection(d)} />
-              {d === "issued" ? "Ingreso (factura emitida)" : "Gasto (factura recibida)"}
-            </label>
-          ))}
-        </div>
-      </fieldset>
+    <form action={action} className="space-y-6" noValidate={false}>
+      {editing && <input type="hidden" name="id" value={invoice!.id} />}
+      {editing ? (
+        <>
+          <input type="hidden" name="direction" value={direction} />
+          <p className="text-[0.95rem] text-tinta-2">{direction === "issued" ? "Ingreso (factura emitida)" : "Gasto (factura recibida)"}. No se puede cambiar el tipo de un movimiento: si te equivocaste, anúlalo y créalo de nuevo.</p>
+        </>
+      ) : (
+        <fieldset>
+          <legend className="campo-etiqueta">¿Qué vas a registrar?</legend>
+          <div className="grid grid-cols-2 gap-1 rounded-xl bg-linea-suave p-1 sm:inline-grid sm:grid-cols-[auto_auto]">
+            {(["issued", "received"] as const).map((d) => (
+              <label key={d} className={`flex min-h-11 cursor-pointer items-center justify-center rounded-lg px-4 text-center text-[0.95rem] font-semibold transition-colors has-[:focus-visible]:outline has-[:focus-visible]:outline-[3px] has-[:focus-visible]:outline-cuadra ${direction === d ? "bg-blanco text-cuadra-oscuro shadow-[0_1px_3px_rgba(20,35,31,0.15)]" : "text-tinta-2 hover:text-tinta"}`}>
+                <input type="radio" name="direction" value={d} className="sr-only" checked={direction === d} onChange={() => setDirection(d)} />
+                {d === "issued" ? "Ingreso (factura emitida)" : "Gasto (factura recibida)"}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      )}
 
       <div className="grid gap-x-5 gap-y-4 sm:grid-cols-2">
         <div>
           <label htmlFor="issue_date" className="campo-etiqueta">Fecha de la factura</label>
-          <input id="issue_date" name="issue_date" type="date" required className="campo" defaultValue={madridIso()} />
+          <input id="issue_date" name="issue_date" type="date" required className="campo" defaultValue={invoice?.issue_date ?? madridIso()} aria-invalid={Boolean(state.errors?.issue_date)} aria-describedby={state.errors?.issue_date ? "issue_date-error" : undefined} />
           {err("issue_date")}
         </div>
-        <div>
-          <label htmlFor="number" className="campo-etiqueta">Número de factura <span className="campo-opcional">(opcional)</span></label>
-          <input id="number" name="number" className="campo" maxLength={40} />
-        </div>
+        {direction === "issued" ? (
+          <>
+            <div>
+              <label htmlFor="series" className="campo-etiqueta">Serie <span className="campo-opcional">(opcional)</span></label>
+              <input id="series" name="series" className="campo" maxLength={20} autoComplete="off" defaultValue={invoice?.series ?? ""} aria-describedby="series-ayuda" />
+              <p id="series-ayuda" className="campo-ayuda">Por ejemplo «A» o «2026». Cada serie lleva su propia numeración correlativa.</p>
+            </div>
+            <div>
+              <label htmlFor="number" className="campo-etiqueta">Número de factura <span className="campo-opcional">(opcional)</span></label>
+              <input id="number" name="number" className="campo" maxLength={60} autoComplete="off" defaultValue={invoice?.number ?? ""} aria-describedby="number-ayuda" />
+              <p id="number-ayuda" className="campo-ayuda">Avisamos si hay saltos o números repetidos en la serie.</p>
+            </div>
+          </>
+        ) : (
+          <div>
+            <label htmlFor="number" className="campo-etiqueta">Número de factura <span className="campo-opcional">(opcional)</span></label>
+            <input id="number" name="number" className="campo" maxLength={60} autoComplete="off" defaultValue={invoice?.number ?? ""} />
+          </div>
+        )}
         <div>
           <label htmlFor="counterparty_name" className="campo-etiqueta">{direction === "issued" ? "Cliente" : "Proveedor"} <span className="campo-opcional">(opcional)</span></label>
-          <input id="counterparty_name" name="counterparty_name" className="campo" maxLength={160} autoComplete="off" />
+          <input id="counterparty_name" name="counterparty_name" className="campo" maxLength={160} autoComplete="off" defaultValue={invoice?.counterparty_name ?? ""} />
         </div>
         <div>
           <label htmlFor="counterparty_tax_id" className="campo-etiqueta">NIF o CIF <span className="campo-opcional">(opcional)</span></label>
-          <input id="counterparty_tax_id" name="counterparty_tax_id" className="campo" autoCapitalize="characters" maxLength={20} autoComplete="off" aria-describedby="nif-ayuda" />
-          <p id="nif-ayuda" className="campo-ayuda">Si lo indicas, aparece en tus libros registro.</p>
+          <input id="counterparty_tax_id" name="counterparty_tax_id" className="campo" autoCapitalize="characters" maxLength={20} autoComplete="off" aria-describedby="nif-ayuda" defaultValue={invoice?.counterparty_tax_id ?? ""} />
+          <p id="nif-ayuda" className="campo-ayuda">Si lo indicas, aparece en tus libros registro{direction === "received" ? " y cuenta al contar perceptores en los modelos 111 y 115" : ""}.</p>
         </div>
         <div className="sm:col-span-2">
           <label htmlFor="concept" className="campo-etiqueta">Concepto <span className="campo-opcional">(opcional)</span></label>
-          <input id="concept" name="concept" className="campo" maxLength={200} />
+          <input id="concept" name="concept" className="campo" maxLength={200} defaultValue={invoice?.concept ?? ""} />
         </div>
       </div>
 
       <div className="grid gap-x-5 gap-y-4 sm:grid-cols-3">
         <div>
           <label htmlFor="base" className="campo-etiqueta">Base imponible (sin IVA)</label>
-          <input id="base" name="base" inputMode="decimal" required className="campo cifra-tab" value={base} onChange={(e) => setBase(e.target.value)} placeholder="1.250,50" aria-describedby="base-ayuda" />
+          <input id="base" name="base" inputMode="decimal" required className="campo cifra-tab" value={base} onChange={(e) => setBase(e.target.value)} placeholder="1.250,50" aria-describedby={state.errors?.base ? "base-ayuda base-error" : "base-ayuda"} aria-invalid={Boolean(state.errors?.base)} />
           <p id="base-ayuda" className="campo-ayuda">Importe en euros, sin el IVA.</p>
           {err("base")}
         </div>
@@ -95,23 +154,80 @@ export function InvoiceForm() {
         {direction === "issued" ? (
           <PremiumSelect name="withholding_rate" label="Retención de IRPF" options={WITHHOLDING} value={wh} onChange={setWh} hint="Si tu cliente te retiene, indícalo aquí." />
         ) : (
-          <input type="hidden" name="withholding_rate" value="0" />
+          <>
+            <PremiumSelect label="Retención que practicas" options={EXPENSE_WITHHOLDING} value={expenseWh} onChange={setExpenseWh} hint="Solo si pagas a un profesional o alquilas un local con retención: la ingresarás en el 111 o el 115." error={state.errors?.withholding_kind ?? state.errors?.withholding_rate} />
+            <input type="hidden" name="withholding_rate" value={String(whRate)} />
+            {expenseKind && <input type="hidden" name="withholding_kind" value={expenseKind} />}
+          </>
         )}
       </div>
 
-      {direction === "received" && (
+      {direction === "issued" && (
         <div className="grid gap-x-5 gap-y-4 sm:grid-cols-2">
-          <PremiumSelect name="category" label="Categoría del gasto" options={CATEGORIES.map(([value, label]) => ({ value, label }))} defaultValue="otros" />
-          <PremiumSelect name="deductibility" label="¿Es deducible?" options={DEDUCTIBLE} value={deductibility} onChange={setDeductibility} hint="Si no estás seguro, no contará como deducible hasta que lo revises." />
-          {deductibility === "partial" && (
+          <PremiumSelect name="payment_status" label="Estado de cobro" options={PAYMENT} value={payment} onChange={setPayment} hint="Si aún no te han pagado, el IVA se ingresa igualmente en el trimestre de la factura." />
+          {payment === "pending" && (
             <div>
-              <label htmlFor="deductible_share" className="campo-etiqueta">Porcentaje para la actividad</label>
-              <div className="flex items-center gap-2">
-                <input id="deductible_share" name="deductible_share" type="number" inputMode="numeric" min={1} max={99} step={1} required className="campo w-28" aria-describedby="deductible_share-help" />
-                <span aria-hidden>%</span>
+              <label htmlFor="due_date" className="campo-etiqueta">Vencimiento <span className="campo-opcional">(opcional)</span></label>
+              <input id="due_date" name="due_date" type="date" className="campo" defaultValue={invoice?.due_date ?? ""} aria-describedby={state.errors?.due_date ? "due_date-ayuda due_date-error" : "due_date-ayuda"} aria-invalid={Boolean(state.errors?.due_date)} />
+              <p id="due_date-ayuda" className="campo-ayuda">Con fecha, te avisamos cuando venza sin cobrar.</p>
+              {err("due_date")}
+            </div>
+          )}
+        </div>
+      )}
+
+      {direction === "received" && (
+        <div className="space-y-4">
+          <div className="grid gap-x-5 gap-y-4 sm:grid-cols-2">
+            <PremiumSelect name="category" label="Categoría del gasto" options={EXPENSE_CATEGORIES.map(([value, label]) => ({ value, label }))} value={category} onChange={setCategory} />
+            <PremiumSelect name="deductibility" label="¿Es deducible?" options={DEDUCTIBLE} value={deductibility} onChange={setDeductibility} hint="Si no estás seguro, no contará como deducible hasta que lo revises." />
+            {deductibility === "partial" && (
+              <div>
+                <label htmlFor="deductible_share" className="campo-etiqueta">Porcentaje para la actividad</label>
+                <div className="flex items-center gap-2">
+                  <input id="deductible_share" name="deductible_share" type="number" inputMode="decimal" min={0.01} max={99.99} step={0.01} required className="campo w-28" value={share} onChange={(e) => setShare(e.target.value)} aria-describedby={state.errors?.deductible_share ? "deductible_share-help deductible_share-error" : "deductible_share-help"} aria-invalid={Boolean(state.errors?.deductible_share)} />
+                  <span aria-hidden>%</span>
+                </div>
+                <p id="deductible_share-help" className="campo-ayuda">Por ejemplo, 50 si usas el teléfono a medias para trabajo y para ti.</p>
+                {err("deductible_share")}
               </div>
-              <p id="deductible_share-help" className="campo-ayuda">Por ejemplo, 50 si usas el teléfono a medias para trabajo y para ti.</p>
-              {err("deductible_share")}
+            )}
+            {deductibility !== "pending_review" && (
+              <div>
+                <label htmlFor="deductible_share_iva" className="campo-etiqueta">IVA deducible (%) <span className="campo-opcional">(solo si es distinto)</span></label>
+                <div className="flex items-center gap-2">
+                  <input id="deductible_share_iva" name="deductible_share_iva" type="number" inputMode="decimal" min={0} max={100} step={0.01} className="campo w-28" value={shareIva} onChange={(e) => setShareIva(e.target.value)} aria-describedby={state.errors?.deductible_share_iva ? "deductible_share_iva-help deductible_share_iva-error" : "deductible_share_iva-help"} aria-invalid={Boolean(state.errors?.deductible_share_iva)} />
+                  <span aria-hidden>%</span>
+                </div>
+                <p id="deductible_share_iva-help" className="campo-ayuda">Déjalo vacío si el IVA se deduce en el mismo porcentaje. Un vehículo de uso mixto, por ejemplo, no deduce IRPF pero sí el 50 % del IVA.</p>
+                {err("deductible_share_iva")}
+              </div>
+            )}
+          </div>
+          {expenseKind && (
+            <div className="max-w-xs">
+              <label htmlFor="payment_date" className="campo-etiqueta">Fecha de pago <span className="campo-opcional">(recomendada)</span></label>
+              <input id="payment_date" name="payment_date" type="date" className="campo" defaultValue={invoice?.payment_date ?? ""} aria-describedby="payment_date-help" />
+              <p id="payment_date-help" className="campo-ayuda">La retención cuenta en el trimestre en que pagas la factura (art. 78.1 del Reglamento del IRPF). Sin fecha, se usa la de la factura y te lo avisamos.</p>
+              {err("payment_date")}
+            </div>
+          )}
+          {suggestion && suggestion.status !== "review" && suggestion.irpfPercentage !== null && (
+            <div className="rounded-xl border border-cuadra/25 bg-cuadra-claro/60 p-4 text-[0.95rem]" data-testid="deductibility-suggestion">
+              <p className="font-semibold">
+                Sugerencia: IRPF {suggestion.irpfPercentage.toLocaleString("es-ES")} %
+                {suggestion.ivaPercentage !== null && suggestion.ivaPercentage !== suggestion.irpfPercentage ? ` · IVA ${suggestion.ivaPercentage.toLocaleString("es-ES")} %` : ""}
+              </p>
+              <p className="mt-1 text-tinta-2">{suggestion.reason}</p>
+              {suggestion.caution && <p className="mt-2 rounded-lg border border-hacienda/40 bg-hacienda-claro p-3 text-sm text-tinta" data-testid="suggestion-caution"><strong>Antes de aplicarla:</strong> {suggestion.caution}</p>}
+              {suggestion.citations.length > 0 && <p className="mt-1 text-sm text-tinta-3">{suggestion.citations.map((c) => c.reference).filter(Boolean).join(" · ")}</p>}
+              <button type="button" onClick={useSuggestion} className="btn btn-secundario mt-3">Usar esta sugerencia</button>
+            </div>
+          )}
+          {suggestion && (suggestion.status === "review" || suggestion.irpfPercentage === null) && (
+            <div className="rounded-xl border border-linea bg-papel p-4 text-[0.95rem] text-tinta-2" data-testid="deductibility-suggestion">
+              <p>{suggestion.reason}</p>
+              {suggestion.caution && <p className="mt-2 rounded-lg border border-hacienda/40 bg-hacienda-claro p-3 text-sm text-tinta" data-testid="suggestion-caution"><strong>Atención:</strong> {suggestion.caution}</p>}
             </div>
           )}
         </div>
@@ -132,7 +248,9 @@ export function InvoiceForm() {
       </dl>
 
       {state.message && <Alert tone={state.ok ? "success" : "error"}>{state.message}</Alert>}
-      <button className="btn btn-primario w-full sm:w-auto" disabled={pending} aria-busy={pending}>{pending ? "Guardando…" : direction === "issued" ? "Guardar ingreso" : "Guardar gasto"}</button>
+      <button className="btn btn-primario w-full sm:w-auto" disabled={pending} aria-busy={pending}>
+        {pending ? "Guardando…" : editing ? "Guardar cambios" : direction === "issued" ? "Guardar ingreso" : "Guardar gasto"}
+      </button>
     </form>
   );
 }

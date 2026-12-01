@@ -87,6 +87,7 @@ export default async function Dashboard() {
           regularizationSkipped={s.retaRegularizationSkipped}
           retaBaseMissing={profile.entity_type === "autonomo" && profile.reta_base_monthly == null}
           socialSecurityMonthlyFee={s.socialSecurityMonthlyFee}
+          receivables={s.receivables}
           empty={empty}
         />
       )}

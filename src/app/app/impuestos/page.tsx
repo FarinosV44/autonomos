@@ -6,7 +6,8 @@ import { loadAccount, resolveFiscalYear, summarize } from "@/server/account";
 import { SiteLink } from "@/components/layout/SiteLink";
 import { AccountWarnings } from "@/components/app/AccountWarnings";
 import { YearNotice } from "@/components/app/YearNotice";
-import { Alert, PageHeader, Pill, formatMoney } from "@/components/app/ui";
+import { Alert, AppIcon, PageHeader, Pill, formatMoney } from "@/components/app/ui";
+import { AppLink } from "@/components/app/ui/AppLink";
 import { formatDate } from "@/lib/format";
 import { featureAccess } from "@/server/billing/features";
 
@@ -36,6 +37,11 @@ export default async function Page() {
       <Alert tone="info" title="Son simulaciones, no presentaciones">
         Nada se presenta ante la Agencia Tributaria desde aquí. Usa estas cifras para saber cuánto apartar y para preparar el modelo con tu gestor o en la sede electrónica.
       </Alert>
+      <Alert tone="info" title="Hoja de presentación casilla a casilla">
+        Cada modelo tiene su hoja con las casillas del formulario, el botón de copiar y las facturas de las que sale cada cifra. Las retenciones de los modelos{" "}
+        <AppLink href="/app/impuestos/111/" className="font-medium underline underline-offset-2">111 (profesionales)</AppLink> y{" "}
+        <AppLink href="/app/impuestos/115/" className="font-medium underline underline-offset-2">115 (alquiler de local)</AppLink> salen de los gastos que registras con retención.
+      </Alert>
       <nav aria-label="Más sobre tus impuestos" className="flex flex-wrap gap-2">
         <SiteLink href="/app/renta/" className="rounded-full border border-linea bg-blanco px-4 py-2 text-sm font-medium text-cuadra hover:border-cuadra">Tu renta de autónomo</SiteLink>
         <SiteLink href="/app/decisiones/" className="rounded-full border border-linea bg-blanco px-4 py-2 text-sm font-medium text-cuadra hover:border-cuadra">Decisiones fiscales de 2027</SiteLink>
@@ -54,6 +60,11 @@ export default async function Page() {
               <div className="sm:text-right">
                 <p className="text-sm font-medium text-tinta-2">{it.amount < 0 ? "A compensar" : "A ingresar"}</p>
                 <p className="cifra text-3xl font-[750] text-hacienda-fuerte">{formatMoney(Math.abs(it.amount))}</p>
+                <AppLink href={`/app/impuestos/${it.model}/`} className="btn btn-secundario mt-3" data-testid={`hoja-${it.model}`}>
+                  Hoja de presentación
+                  <AppIcon name="arrowRight" className="size-4" />
+                  <span className="sr-only"> del modelo {it.model}</span>
+                </AppLink>
               </div>
             </div>
             <div className="border-t border-linea-suave">

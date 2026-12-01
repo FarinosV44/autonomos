@@ -65,6 +65,9 @@ export * from "./modules/personal";
 export * from "./modules/renta";
 export * from "./modules/reta";
 export * from "./modules/retenciones";
+export * from "./modules/retenciones-facturas";
+export * from "./modules/gastos";
+export * from "./modules/cobros";
 export * from "./modules/tarifaplana";
 
 export interface CalculatorDefinition {
