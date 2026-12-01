@@ -18,8 +18,11 @@ export const ESCALATION_MAX_TOKENS = 16_000;
 
 /** Límites de subida. */
 export const MAX_FILE_BYTES = 15 * 1024 * 1024;
-export const MAX_FILES_PER_REQUEST = 10;
-export const MAX_REQUEST_BYTES = 40 * 1024 * 1024;
+/** Un archivo por petición (el navegador los sube de uno en uno): acota la memoria de cada petición. */
+export const MAX_FILES_PER_REQUEST = 1;
+export const MAX_REQUEST_BYTES = 16 * 1024 * 1024;
+/** Subidas procesándose a la vez en este proceso (todas las cuentas): por encima, 503 y reintentar. */
+export const MAX_UPLOADS_IN_FLIGHT = 6;
 export const MAX_PDF_PAGES = 10;
 
 /** Preprocesado: lado largo máximo de la imagen que se envía (controla el coste en tokens de imagen). */
@@ -33,7 +36,10 @@ export const BLUR_THRESHOLD = 100;
 
 /** Un documento «procesando» más de 5 minutos se da por atascado y se puede reintentar. */
 export const STALE_SECONDS = 300;
+/** Intentos de lectura por documento, DE POR VIDA (reintentar no los reinicia). */
 export const MAX_ATTEMPTS = 5;
+/** Tope de tiempo de todo el trabajo de un documento: menor que la ventana de «atascado» (STALE_SECONDS). */
+export const PROCESS_TIMEOUT_MS = 240_000;
 
 const num = (v: string | undefined, d: number) => (v !== undefined && Number.isFinite(Number(v)) ? Number(v) : d);
 /** Subidas por minuto y usuario (en memoria por proceso), además del cupo mensual en base de datos. */
@@ -52,3 +58,9 @@ export function documentAiConfigured(env: Record<string, string | undefined> = p
 }
 
 export const DOCUMENT_AI_UNAVAILABLE = "La lectura automática de tickets y facturas no está disponible ahora mismo. Puedes registrar el gasto a mano en «Ingresos y gastos».";
+
+/** Topes DIARIOS por usuario, en la base de datos: llamadas al modelo y coste estimado (protegen ante abusos y bucles). */
+export const DAILY_CALLS = num(process.env.DOCUMENT_AI_DAILY_CALLS, 60);
+export const DAILY_COST_MICRO_USD = Math.round(num(process.env.DOCUMENT_AI_DAILY_COST_USD, 2) * 1_000_000);
+/** Reintentos y reanudaciones por minuto y usuario. */
+export const RETRIES_PER_MINUTE = num(process.env.RATE_LIMIT_DOCUMENTS_RETRY_PER_MIN, 10);

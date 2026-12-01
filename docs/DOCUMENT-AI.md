@@ -12,13 +12,13 @@ nunca decide la deducibilidad.
    capture="environment">` (cámara trasera del móvil), galería o archivos con selección múltiple y arrastrar y soltar en
    escritorio. Sube los archivos de uno en uno.
 2. **Subida** (`POST /api/documentos/subir`, `src/server/documents/upload.ts`). Sesión y segundo factor (401) → mismo
-   origen (403, CSRF) → multipart (415) → función activa (503, falla cerrado) → tamaño (413; 15 MB por archivo, 40 MB por
-   petición, 10 archivos) → límite por minuto y usuario (429) → por archivo: tipo REAL por sus primeros bytes (JPEG, PNG,
+   origen (403, CSRF) → límite por minuto y usuario (429) → multipart (415) → función activa (503, falla cerrado) → privacidad y aviso de
+   la lectura con IA aceptados (403) → subidas en curso (503) → tamaño (413; un archivo de 15 MB por petición) → tipo REAL por sus primeros bytes (JPEG, PNG,
    WebP, HEIC, PDF; nada más), HEIC sin soporte con mensaje claro, PDF cifrado o con JavaScript/acciones rechazado, PDF de
    más de 10 páginas rechazado (las páginas se cuentan también dentro de los flujos comprimidos, con topes de
    descompresión) → duplicado exacto por sha256 (se enlaza el existente) → archivo al bucket privado `documents` en
-   `<usuario>/<uuid>.<ext>` (ruta construida en el servidor) y alta de la fila `documents`, ambas con el cliente de
-   SESIÓN (políticas del bucket y RLS) → lectura programada con `after()` tras responder. Esta ruta está fuera del
+   `<usuario>/<uuid>.<ext>` (ruta construida en el servidor) y alta de la fila `documents`, ambas con service_role
+   SOLO tras comprobarlo y con el titular de la sesión (el cliente ya no sube ni da de alta), documento verificado → lectura programada con `after()` tras responder. Esta ruta está fuera del
    `matcher` del proxy (`src/proxy.ts`): su tope de cuerpo (1 MB) cortaría las fotos.
 3. **Trabajo de lectura** (`src/server/documents/process.ts`, reanudable). La fila del documento es el trabajo:
    `document_claim` la pasa a «procesando» de forma atómica (un `UPDATE` con condición de estado: dos llamadas no leen
@@ -111,11 +111,11 @@ Recomendado: un límite de gasto en la consola de Anthropic.
 
 - `src/server/billing/document-limits.ts` es el ÚNICO punto que decide el cupo (otra unidad está centralizando los
   derechos por plan: basta con cambiar esta función). Gratis: 3 documentos de prueba EN TOTAL (periodo `trial`); planes
-  de pago: `limits.ocrDocsPerMonth` de `src/content/pricing.ts` por mes natural de Madrid; con los cobros cerrados, 20 al
+  de pago: `aiDocumentsPerMonth` de `loadEntitlements` (código, /admin/planes/ y excepciones) por mes natural de Madrid; con los cobros cerrados, 20 al
   mes.
 - Contador atómico en `usage_counters` (métrica `ocr_docs`): `document_consume_ocr` reserva antes de llamar al modelo y
-  `document_refund_ocr` devuelve si la lectura no termina bien. Solo cuentan las lecturas que terminan bien; un documento
-  que ya contó no vuelve a contar al reanudarse; sin cupo no se llama al modelo y el documento vuelve a «pendiente» sin
+  `document_refund_ocr` devuelve SOLO si el modelo no consumió tokens (errores puros del API o ninguna llamada): cuenta cualquier lectura con consumo, salga bien o mal; un documento
+  reintentado tras una lectura con consumo vuelve a contar; antes de reclamar se comprueba el cupo (lectura barata) y sin cupo no se llama al modelo y el documento vuelve a «pendiente» sin
   gastar intento (`document_requeue`).
 - Límite de seguridad por usuario: 20 subidas por minuto (en memoria, por proceso).
 
@@ -171,3 +171,38 @@ Recomendado: un límite de gasto en la consola de Anthropic.
   (columna nueva) para que sigan el mismo flujo y el mismo cupo. Sin respuestas automáticas (evita rebotes a terceros) y
   con registro en `audit_log`. Pendiente de decisión: proveedor, registros MX del dominio de recepción y si se limita a
   Pro.
+
+## Endurecimiento tras la revisión de seguridad (migración 20261201001400)
+
+- **Solo el servidor sube y da de alta.** Se retiran el INSERT del cliente en `documents` y la política INSERT del bucket.
+  La subida comprueba el archivo y después lo guarda con service_role, con `verified_at` y ruta `<titular>/<uuid>.<ext>`
+  (CHECK en la base de datos para los verificados). Los justificantes del modo trimestre también van por el servidor.
+  `document_claim` solo reclama documentos verificados. Tras descargar, el archivo se vuelve a comprobar (tamaño igual al
+  guardado, tipo por bytes igual al tipo guardado, PDF seguro); si no, error `invalid_file` sin gastar cupo.
+- **Testigo (lease).** `document_claim` devuelve un `lease_token`; guardar, fallar y devolver a pendiente exigen ese
+  testigo, así que un proceso que se quedó atrás no pisa al que reclamó después. Todo el trabajo tiene un tope de tiempo
+  (240 s, por debajo de la ventana de «atascado» de 300 s) que corta la llamada al modelo; el SDK reintenta una vez con 90 s.
+- **Cupo y costes.** Cuenta cualquier lectura con consumo de tokens; solo se devuelve en errores puros del API sin tokens.
+  Tope DIARIO por usuario en la base de datos (`document_reserve_call` y `document_add_cost`; métricas `ocr_calls` y
+  `ocr_cost_micro_usd` de `usage_counters`): 60 llamadas y 2 $ por defecto; cada llamada al modelo se reserva antes.
+  Intentos por documento DE POR VIDA (5): reintentar o sacar del archivo no los reinicia. Límite por minuto también en los
+  reintentos y en `POST /api/documentos/procesar`. El cupo se comprueba (barato) antes de reclamar o descargar.
+- **Subida.** Límite por minuto justo tras sesión y origen (antes de leer el cuerpo), un archivo por petición (16 MB de
+  cuerpo como mucho) y tope de 6 subidas en curso por proceso (503 con `Retry-After`).
+- **PDF.** Falla cerrado: un flujo con un filtro distinto de FlateDecode (salvo los de imagen: DCT, JPX, CCITT y JBIG2),
+  una cadena de filtros, una compresión rota o por encima de los topes deja el PDF «no inspeccionable» y se rechaza. Los
+  nombres se decodifican (`#xx`) antes de buscar. Se rechazan JavaScript, JS, AA, OpenAction, Launch, URI, SubmitForm,
+  ImportData, EmbeddedFile(s), XFA, RichMedia, GoToR y GoToE. Ojo: las facturas con enlaces (URI) también se rechazan; el
+  usuario puede imprimirlas de nuevo a PDF o hacer una captura. Antes de enviarlo, se borran los metadatos de autor,
+  programa, título, asunto y palabras clave del diccionario de información sin comprimir (mismo tamaño; los XMP
+  comprimidos no se tocan).
+- **Consentimientos.** La subida y la lectura exigen la política de privacidad aceptada y el aviso único de la lectura
+  con IA (`accept_document_ai_notice`, `profiles.document_ai_notice_accepted_at`), que se muestra en la bandeja y en la
+  pantalla de escaneo.
+- **Datos.** Importes ambiguos como «5.000» o «5,000» se tratan como ilegibles (baja confianza: el usuario los escribe);
+  años anteriores a 2000 o posteriores al año que viene, «año imposible». La incorporación en bloque solo admite gastos.
+- **Vista previa** `/vista-previa/escaner/`: además de `UI_PREVIEW=1`, nunca con `SITE_ENV=production`.
+- **Matriz de planes**: «Escaneos mediante IA» y «Autocompletado documental» salen como disponibles solo con
+  `DOCUMENT_AI_ENABLED=true` (igual que el asistente con `ASSISTANT_ENABLED`).
+- Variables nuevas (opcionales): `DOCUMENT_AI_DAILY_CALLS` (60), `DOCUMENT_AI_DAILY_COST_USD` (2),
+  `RATE_LIMIT_DOCUMENTS_RETRY_PER_MIN` (10).

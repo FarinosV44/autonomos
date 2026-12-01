@@ -7,7 +7,10 @@ import { AppLink } from "@/components/app/ui/AppLink";
 import { categoryLabel } from "@/lib/expense-categories";
 import { errorText, STATUS_FILTERS, STATUS_LABEL, STATUS_TONE, type StatusFilter } from "@/lib/documents/status";
 import { DOCUMENT_AI_UNAVAILABLE } from "@/server/documents/config";
-import { documentAiAvailable, loadInbox, loadQuota, resumableIds, type InboxRow } from "@/server/documents/inbox";
+import { documentAiAvailable, isWaiting, loadInbox, loadQuota, resumableIds, type InboxRow } from "@/server/documents/inbox";
+import { documentConsents } from "@/server/documents/store";
+import { ocrLimitMessage } from "@/server/billing/document-limits";
+import { DocumentAiNotice } from "@/components/app/DocumentAiNotice";
 import { requireSessionUser } from "@/server/session";
 import { archiveDocuments, createRuleFromDocument, incorporateValidated, retryDocuments } from "./actions";
 
@@ -19,7 +22,7 @@ const AVISOS: Record<string, { tone: "success" | "info" | "warn" | "error"; text
   incorporados: { tone: "success", text: (n, o) => n + " documento(s) incorporado(s)." + (o !== "0" ? " " + o + " no se han incorporado: ábrelos para revisarlos uno a uno." : "") },
   archivados: { tone: "info", text: (n) => n + " documento(s) archivado(s)." },
   recuperado: { tone: "info", text: () => "Documento recuperado del archivo." },
-  reintentando: { tone: "info", text: (n) => (n === "0" ? "No había documentos con error entre los elegidos." : "Volvemos a leer " + n + " documento(s). No se descuenta del cupo si falla.") },
+  reintentando: { tone: "info", text: (n) => (n === "0" ? "No había documentos pendientes o con error que se puedan volver a leer entre los elegidos." : "Volvemos a intentar la lectura de " + n + " documento(s).") },
   borrado: { tone: "info", text: () => "Documento borrado." },
   borrado_bloqueado: { tone: "error", text: () => "No se puede borrar: el documento respalda una factura confirmada. Anula antes la factura si es un error." },
   borrar_sin_confirmar: { tone: "warn", text: () => "Marca la casilla de confirmación para borrar el documento." },
@@ -28,6 +31,7 @@ const AVISOS: Record<string, { tone: "success" | "info" | "warn" | "error"; text
   no_encontrado: { tone: "error", text: () => "No encontramos ese documento." },
   procesando: { tone: "warn", text: () => "Ese documento se está leyendo ahora mismo: espera a que termine." },
   no_disponible: { tone: "error", text: () => "No disponible ahora mismo. Inténtalo más tarde." },
+  demasiados_reintentos: { tone: "warn", text: () => "Has pedido muchos reintentos seguidos: espera un minuto." },
   error: { tone: "error", text: () => "No se ha podido completar la acción. Inténtalo de nuevo." },
 };
 
@@ -51,7 +55,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const reglaId = z.uuid().safeParse(one(sp.regla));
 
   const enabled = documentAiAvailable();
-  const [rows, quota] = await Promise.all([loadInbox(supabase, user.id), loadQuota(supabase, user.id)]);
+  const [rows, quota, consents] = await Promise.all([loadInbox(supabase, user.id), loadQuota(supabase, user.id), documentConsents(supabase, user.id)]);
+  const needsNotice = enabled && !consents.notice;
   let offer: { id: string; issuer: string; category: string } | null = null;
   if (reglaId.success) {
     const { data } = await supabase.from("documents").select("id,issuer_name,issuer_tax_id,final_category").eq("id", reglaId.data).eq("owner_id", user.id).maybeSingle<{ id: string; issuer_name: string | null; issuer_tax_id: string | null; final_category: string | null }>();
@@ -69,13 +74,15 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
     const st = STATUS_FILTERS[f].statuses as readonly string[] | null;
     return rows.filter((r) => (st === null ? r.status !== "archived" : st.includes(r.status))).length;
   };
-  const processing = rows.some((r) => r.status === "processing" || (r.status === "uploaded" && r.last_error !== "quota_exceeded"));
+  const processing = rows.some((r) => r.status === "processing" || (r.status === "uploaded" && !isWaiting(r)));
   const href = (f: StatusFilter) => "/app/documentos/?" + new URLSearchParams({ ...(f !== "todos" ? { estado: f } : {}), ...(q ? { q } : {}) }).toString();
-  const quotaText = quota
-    ? quota.kind === "trial"
-      ? "Prueba gratuita: has usado " + quota.used + " de " + quota.limit + " documentos."
-      : "Este mes has usado " + quota.used + " de " + quota.limit + " lecturas."
-    : null;
+  const quotaText = !quota
+    ? null
+    : quota.used >= quota.limit
+      ? ocrLimitMessage(quota)
+      : quota.kind === "trial"
+        ? "Prueba gratuita: has usado " + quota.used + " de " + quota.limit + " documentos."
+        : "Este mes has usado " + quota.used + " de " + quota.limit + " lecturas.";
 
   return (
     <div className="space-y-6">
@@ -107,8 +114,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
           </form>
         </Card>
       )}
-      <DocumentUploader enabled={enabled} disabledReason={DOCUMENT_AI_UNAVAILABLE} compact />
-      {quotaText && <p className="text-sm text-tinta-2" data-testid="quota">{quotaText} Solo cuentan las lecturas que terminan bien.</p>}
+      {needsNotice && <DocumentAiNotice back="bandeja" />}
+      <DocumentUploader enabled={enabled && consents.notice && consents.privacy} disabledReason={!enabled ? DOCUMENT_AI_UNAVAILABLE : !consents.privacy ? "Acepta la política de privacidad para subir documentos." : "Acepta el aviso de arriba para empezar a escanear."} compact />
+      {quotaText && <p className="text-sm text-tinta-2" data-testid="quota">{quotaText} Cuenta cada lectura en la que la IA llega a leer el documento; si el servicio falla sin leerlo, no se descuenta.</p>}
       <DocumentsResume pendingIds={enabled ? resumableIds(rows) : []} active={enabled && processing} />
 
       <nav aria-label="Estado de los documentos">
@@ -167,7 +175,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
               <AppIcon name="check" className="size-5" />
               Incorporar los validados
             </button>
-            <button formAction={retryDocuments} className="btn btn-secundario">Volver a leer los que tienen error</button>
+            <button formAction={retryDocuments} className="btn btn-secundario">Volver a intentar la lectura</button>
             <button formAction={archiveDocuments} className="btn btn-secundario">Archivar</button>
           </div>
           <p className="text-sm text-tinta-2">«Incorporar los validados» solo registra los documentos con todas las comprobaciones en verde; los gastos quedan pendientes de revisar si son deducibles. El resto, ábrelos uno a uno.</p>

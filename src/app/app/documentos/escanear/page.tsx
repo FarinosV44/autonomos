@@ -3,6 +3,8 @@ import { DocumentUploader } from "@/components/app/DocumentUploader";
 import { PageHeader } from "@/components/app/ui";
 import { DOCUMENT_AI_UNAVAILABLE } from "@/server/documents/config";
 import { documentAiAvailable, loadQuota } from "@/server/documents/inbox";
+import { documentConsents } from "@/server/documents/store";
+import { DocumentAiNotice } from "@/components/app/DocumentAiNotice";
 import { requireSessionUser } from "@/server/session";
 
 export const metadata: Metadata = { title: "Escanear factura o ticket", robots: { index: false, follow: false } };
@@ -10,15 +12,17 @@ export const metadata: Metadata = { title: "Escanear factura o ticket", robots: 
 /** Pantalla de captura (acceso directo de la app instalada y botón «Escanear factura o ticket»). */
 export default async function Page() {
   const { supabase, user } = await requireSessionUser("/app/documentos/escanear/");
-  const quota = await loadQuota(supabase, user.id);
+  const [quota, consents] = await Promise.all([loadQuota(supabase, user.id), documentConsents(supabase, user.id)]);
+  const enabled = documentAiAvailable();
   const left = quota ? Math.max(0, quota.limit - quota.used) : null;
   return (
     <div className="mx-auto max-w-2xl space-y-6">
       <PageHeader title="Escanear factura o ticket" back={{ href: "/app/documentos/", label: "Documentos" }} />
-      <DocumentUploader enabled={documentAiAvailable()} disabledReason={DOCUMENT_AI_UNAVAILABLE} />
+      {enabled && !consents.notice && <DocumentAiNotice back="escanear" />}
+      <DocumentUploader enabled={enabled && consents.notice && consents.privacy} disabledReason={!enabled ? DOCUMENT_AI_UNAVAILABLE : !consents.privacy ? "Acepta la política de privacidad para subir documentos." : "Acepta el aviso de arriba para empezar a escanear."} />
       {left !== null && (
         <p className="text-sm text-tinta-2" data-testid="quota">
-          {quota?.kind === "trial" ? "Te quedan " + left + " documentos de la prueba gratuita." : "Te quedan " + left + " lecturas este mes."} Solo cuentan las que terminan bien.
+          {quota?.kind === "trial" ? "Te quedan " + left + " documentos de la prueba gratuita." : "Te quedan " + left + " lecturas este mes."} Cuenta cada lectura en la que la IA llega a leer el documento; si el servicio falla sin leerlo, no se descuenta.
         </p>
       )}
       <section aria-labelledby="consejos-h" className="rounded-2xl border border-linea bg-blanco p-5">

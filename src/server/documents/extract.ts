@@ -21,7 +21,7 @@ export interface AttemptLog {
 
 export type ExtractOutcome =
   | { ok: true; extraction: Extraction; validation: Validation; model: string; escalated: boolean; attempts: AttemptLog[] }
-  | { ok: false; reason: "model_unavailable" | "invalid_output" | "refusal"; attempts: AttemptLog[] };
+  | { ok: false; reason: "model_unavailable" | "invalid_output" | "refusal" | "daily_limit"; attempts: AttemptLog[] };
 
 const n = (v: number | null | undefined) => (typeof v === "number" && Number.isFinite(v) && v > 0 ? Math.floor(v) : 0);
 function usageOf(r: ExtractionResponse): TokenUsage {
@@ -70,13 +70,26 @@ async function attempt(client: DocumentModelClient, model: string, effort: "low"
  * API en la primera llamada NO escala (sería pagar el modelo caro por una caída): el documento queda para reintentar.
  * Se registran todas las llamadas.
  */
-export async function extractDocument(client: DocumentModelClient, media: PreparedMedia, ctx: ValidationContext, signal?: AbortSignal): Promise<ExtractOutcome> {
+export async function extractDocument(
+  client: DocumentModelClient,
+  media: PreparedMedia,
+  ctx: ValidationContext,
+  signal?: AbortSignal,
+  /** Reserva cada llamada en el tope diario del usuario; si no queda, no se llama. */
+  beforeCall: (model: string) => Promise<boolean> = async () => true,
+): Promise<ExtractOutcome> {
+  if (!(await beforeCall(EXTRACTION_MODEL))) return { ok: false, reason: "daily_limit", attempts: [] };
   const first = await attempt(client, EXTRACTION_MODEL, PRIMARY_EFFORT, PRIMARY_MAX_TOKENS, media, ctx, signal);
   if (first.kind === "error") return { ok: false, reason: "model_unavailable", attempts: [first.log] };
   const reason = first.kind === "failed" ? first.reason : escalationReason(first.extraction, first.validation);
   if (first.kind === "parsed" && reason === null) return { ok: true, extraction: first.extraction, validation: first.validation, model: first.log.model, escalated: false, attempts: [first.log] };
 
   const firstLog: AttemptLog = { ...first.log, escalationReason: reason };
+  if (!(await beforeCall(ESCALATION_MODEL))) {
+    // Sin margen diario para repetir: se queda la primera lectura si es utilizable (para revisar).
+    if (first.kind === "parsed") return { ok: true, extraction: first.extraction, validation: first.validation, model: first.log.model, escalated: false, attempts: [{ ...firstLog, escalationReason: "daily_limit" }] };
+    return { ok: false, reason: "daily_limit", attempts: [firstLog] };
+  }
   const second = await attempt(client, ESCALATION_MODEL, ESCALATION_EFFORT, ESCALATION_MAX_TOKENS, media, ctx, signal);
   const attempts = [firstLog, second.log];
   if (second.kind === "parsed") return { ok: true, extraction: second.extraction, validation: second.validation, model: second.log.model, escalated: true, attempts };

@@ -128,6 +128,11 @@ export function validateExtraction(e: Extraction, ctx: ValidationContext): Valid
   // Fechas.
   const checkDate = (field: "issue_date" | "operation_date", value: string | null, label: string) => {
     if (!value) return;
+    const year = Number(value.slice(0, 4));
+    if (year < 2000 || year > Number(ctx.today.slice(0, 4)) + 1) {
+      issue(field, "low", "extraction", "La " + label + " tiene un año imposible (" + year + "): está mal leída.");
+      return;
+    }
     if (value > addDays(ctx.today, 1)) issue(field, "low", "extraction", "La " + label + " es posterior a hoy: compruébala.");
     else if (value < addDays(ctx.today, -6 * 366)) issue(field, "medium", "extraction", "La " + label + " tiene más de seis años: compruébala.");
   };

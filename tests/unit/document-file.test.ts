@@ -5,7 +5,7 @@
 import { deflateSync } from "node:zlib";
 import sharp from "sharp";
 import { describe, expect, it } from "vitest";
-import { detectFileKind, inspectPdf } from "@/lib/documents/file-type";
+import { blankPdfInfo, decodePdfNames, detectFileKind, inspectPdf } from "@/lib/documents/file-type";
 import { heicSupported, HEIC_UNSUPPORTED, prepareForModel, PreprocessError } from "@/server/documents/preprocess";
 import { checkFile, safeFileName } from "@/server/documents/upload";
 
@@ -74,7 +74,7 @@ describe("tipo real del archivo", () => {
 
 describe("PDF", () => {
   it("cuenta páginas en texto plano y en flujos comprimidos", () => {
-    expect(inspectPdf(pdf(pagesTree(2)))).toEqual({ pages: 2, encrypted: false, active: false });
+    expect(inspectPdf(pdf(pagesTree(2)))).toEqual({ pages: 2, encrypted: false, active: false, uninspectable: false });
     expect(inspectPdf(compressedPdf(12)).pages).toBe(12);
     expect(inspectPdf(compressedPdf(3, false)).pages).toBe(3);
   });
@@ -90,5 +90,45 @@ describe("PDF", () => {
     expect(await checkFile(pdf(pagesTree(1) + "\ntrailer << /Root 1 0 R /Encrypt 9 0 R >>"), yes)).toEqual({ ok: false, error: expect.stringContaining("contraseña") });
     expect(await checkFile(pdf(pagesTree(1) + "\n9 0 obj << /S /JavaScript /JS (app.alert(1)) >> endobj"), yes)).toEqual({ ok: false, error: expect.stringContaining("elementos activos") });
     expect(await checkFile(pdf("basura sin objetos"), yes)).toEqual({ ok: false, error: expect.stringContaining("páginas del PDF") });
+  });
+});
+
+describe("PDF: falla cerrado y contenido activo o externo", () => {
+  const withStream = (dict: string, body: Buffer) =>
+    new Uint8Array(Buffer.concat([Buffer.from("%PDF-1.7\n" + pagesTree(1) + "\n9 0 obj << " + dict + " /Length " + body.length + " >>\nstream\n", "latin1"), body, Buffer.from("\nendstream\nendobj\n" + EOF_MARK + "\n", "latin1")]));
+
+  it("nombres con #xx se decodifican antes de buscar (/Java#53cript es /JavaScript)", async () => {
+    expect(decodePdfNames("/Java#53cript /O#70enAction")).toBe("/JavaScript /OpenAction");
+    const r = await checkFile(pdf(pagesTree(1) + "\n9 0 obj << /S /Java#53cript >> endobj"), yes);
+    expect(r).toEqual({ ok: false, error: expect.stringContaining("elementos activos") });
+  });
+
+  it("acciones automáticas, enlaces, formularios, adjuntos y XFA: rechazados", async () => {
+    for (const k of ["/AA 4 0 R", "/OpenAction 3 0 R", "/URI 5 0 R", "/S /SubmitForm", "/EmbeddedFiles 6 0 R", "/XFA 7 0 R"]) {
+      expect((await checkFile(pdf(pagesTree(1) + "\n9 0 obj << " + k + " >> endobj"), yes)).ok, k).toBe(false);
+    }
+  });
+
+  it("contenido activo escondido dentro de un flujo comprimido: se encuentra", () => {
+    const hidden = deflateSync(Buffer.from("<< /S /JavaScript >>", "latin1"));
+    expect(inspectPdf(withStream("/Filter /FlateDecode", hidden)).active).toBe(true);
+  });
+
+  it("filtros que no sabemos leer o compresión rota: no inspeccionable (rechazado); imágenes JPEG: bien", async () => {
+    expect(inspectPdf(withStream("/Filter /LZWDecode", Buffer.from("xxxx"))).uninspectable).toBe(true);
+    expect(inspectPdf(withStream("/Filter [/FlateDecode /ASCII85Decode]", Buffer.from("xxxx"))).uninspectable).toBe(true);
+    expect(inspectPdf(withStream("/Filter /FlateDecode", Buffer.from("esto no es zlib"))).uninspectable).toBe(true);
+    const r = await checkFile(withStream("/Filter /LZWDecode", Buffer.from("xxxx")), yes);
+    expect(r).toEqual({ ok: false, error: expect.stringContaining("por dentro") });
+    expect(inspectPdf(withStream("/Subtype /Image /Filter /DCTDecode", Buffer.from([0xff, 0xd8, 0xff, 1, 2]))).uninspectable).toBe(false);
+  });
+
+  it("metadatos de autor y programa borrados sin cambiar la longitud (xref intacta)", () => {
+    const src = Buffer.from("%PDF-1.4\n1 0 obj << /Author (Ana Perez) /Producer <FEFF0041> /Title (Factura) >> endobj\n", "latin1");
+    const out = blankPdfInfo(src);
+    expect(out.length).toBe(src.length);
+    const t = out.toString("latin1");
+    expect(t).not.toMatch(/Ana|Factura/);
+    expect(t).toContain("/Producer <00000000>");
   });
 });

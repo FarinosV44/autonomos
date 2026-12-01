@@ -1,5 +1,6 @@
 import "server-only";
 import type SharpType from "sharp";
+import { blankPdfInfo } from "@/lib/documents/file-type";
 import { BLUR_THRESHOLD, IMAGE_LONG_EDGE } from "./config";
 import type { PreparedMedia } from "./prompt";
 
@@ -82,7 +83,8 @@ export class PreprocessError extends Error {
 
 /** Prepara el original para el modelo. Lanza PreprocessError si no se puede abrir. */
 export async function prepareForModel(original: Buffer, mime: string): Promise<Prepared> {
-  if (mime === "application/pdf") return { media: { kind: "pdf", base64: original.toString("base64") }, quality: { width: null, height: null, blurScore: null, blurry: false } };
+  // PDF tal cual, sin los metadatos de autor y programa (datos mínimos). Las imágenes salen de sharp sin EXIF.
+  if (mime === "application/pdf") return { media: { kind: "pdf", base64: blankPdfInfo(original).toString("base64") }, quality: { width: null, height: null, blurScore: null, blurry: false } };
   const sharp = await loadSharp();
   if (!sharp) throw new PreprocessError("preprocess_failed");
   if (mime === "image/heic" && !(await heicSupported())) throw new PreprocessError("heic_unsupported");

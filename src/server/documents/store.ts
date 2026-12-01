@@ -2,12 +2,13 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { DuplicateCandidate } from "@/lib/documents/duplicates";
 import { normalizeTaxId } from "@/lib/tax-id";
-import { MAX_ATTEMPTS, STALE_SECONDS } from "./config";
+import { DAILY_CALLS, DAILY_COST_MICRO_USD, MAX_ATTEMPTS, STALE_SECONDS } from "./config";
 import type { ClaimedDoc, DocumentStore, ResultPatch, UsageRow } from "./process";
 
 /**
  * Acceso a datos de la lectura con service_role. SOLO se usa después de comprobar la sesión, y siempre con el titular
- * de la sesión (nunca con un id de usuario que llegue en la petición): todas las consultas filtran por owner_id.
+ * de la sesión (nunca con un id de usuario que llegue en la petición): todas las consultas filtran por owner_id, y las
+ * escrituras sobre un documento reclamado exigen además su testigo (lease_token).
  */
 
 function addDays(iso: string, days: number): string {
@@ -16,30 +17,53 @@ function addDays(iso: string, days: number): string {
   return d.toISOString().slice(0, 10);
 }
 
+/** Consentimientos que exige la lectura: política de privacidad y aviso de la lectura con IA, ambos en servidor. */
+export async function documentConsents(db: SupabaseClient, userId: string): Promise<{ privacy: boolean; notice: boolean }> {
+  const { data, error } = await db
+    .from("profiles")
+    .select("privacy_accepted_at,document_ai_notice_accepted_at")
+    .eq("id", userId)
+    .maybeSingle<{ privacy_accepted_at: string | null; document_ai_notice_accepted_at: string | null }>();
+  if (error || !data) return { privacy: false, notice: false };
+  return { privacy: Boolean(data.privacy_accepted_at), notice: Boolean(data.document_ai_notice_accepted_at) };
+}
+
 export function supabaseDocumentStore(service: SupabaseClient): DocumentStore {
+  const docs = () => service.from("documents");
   return {
+    async consentsOk(userId) {
+      const c = await documentConsents(service, userId);
+      return c.privacy && c.notice;
+    },
+    async quotaUsed(userId, period) {
+      const { data, error } = await service.from("usage_counters").select("value").eq("user_id", userId).eq("period", period).eq("metric", "ocr_docs").maybeSingle<{ value: number }>();
+      if (error) throw new Error("quota_read_failed");
+      return Number(data?.value ?? 0);
+    },
+    async note(docId, userId, code) {
+      await docs().update({ last_error: code }).eq("id", docId).eq("owner_id", userId).eq("status", "uploaded");
+    },
     async claim(docId, userId): Promise<ClaimedDoc | null> {
       const { data, error } = await service.rpc("document_claim", { p_doc: docId, p_owner: userId, p_stale_seconds: STALE_SECONDS, p_max_attempts: MAX_ATTEMPTS });
       if (error) throw new Error("claim_failed");
-      const row = (Array.isArray(data) ? data[0] : null) as { doc_id: string; doc_path: string; doc_mime: string; doc_attempts: number; doc_counted_at: string | null } | null;
+      const row = (Array.isArray(data) ? data[0] : null) as { doc_id: string; doc_path: string; doc_mime: string; doc_size: number; doc_attempts: number; doc_lease: string } | null;
       if (!row) {
-        // Sin reclamar: si está pendiente pero ha agotado los intentos, se marca como error para que no quede colgado.
-        await service
-          .from("documents")
-          .update({ status: "error", last_error: "too_many_attempts" })
-          .eq("id", docId)
-          .eq("owner_id", userId)
-          .eq("status", "uploaded")
-          .gte("attempts", MAX_ATTEMPTS);
+        // Sin reclamar: si está pendiente pero ha agotado sus intentos (de por vida), queda en error para no colgar.
+        await docs().update({ status: "error", last_error: "too_many_attempts" }).eq("id", docId).eq("owner_id", userId).eq("status", "uploaded").gte("attempts", MAX_ATTEMPTS);
         return null;
       }
-      return { id: row.doc_id, path: row.doc_path, mime: row.doc_mime, attempts: Number(row.doc_attempts), countedAt: row.doc_counted_at };
+      return { id: row.doc_id, path: row.doc_path, mime: row.doc_mime, size: Number(row.doc_size), attempts: Number(row.doc_attempts), lease: row.doc_lease };
     },
-    async requeue(docId, userId, reason) {
-      await service.rpc("document_requeue", { p_doc: docId, p_owner: userId, p_reason: reason });
+    async requeue(doc, userId, reason) {
+      await service.rpc("document_requeue", { p_doc: doc.id, p_owner: userId, p_lease: doc.lease, p_reason: reason });
     },
-    async fail(docId, userId, code) {
-      await service.from("documents").update({ status: "error", last_error: code, processing_started_at: null }).eq("id", docId).eq("owner_id", userId).eq("status", "processing");
+    async fail(doc, userId, code) {
+      await docs()
+        .update({ status: "error", last_error: code, processing_started_at: null, lease_token: null })
+        .eq("id", doc.id)
+        .eq("owner_id", userId)
+        .eq("status", "processing")
+        .eq("lease_token", doc.lease);
     },
     async download(path) {
       const { data, error } = await service.storage.from("documents").download(path);
@@ -53,6 +77,13 @@ export function supabaseDocumentStore(service: SupabaseClient): DocumentStore {
     },
     async refundQuota(userId, period) {
       await service.rpc("document_refund_ocr", { p_user: userId, p_period: period });
+    },
+    async reserveCall(userId) {
+      const { data, error } = await service.rpc("document_reserve_call", { p_user: userId, p_max_calls: DAILY_CALLS, p_max_cost_micro_usd: DAILY_COST_MICRO_USD });
+      return !error && data === true;
+    },
+    async addCost(userId, microUsd) {
+      if (microUsd > 0) await service.rpc("document_add_cost", { p_user: userId, p_micro_usd: Math.round(microUsd) });
     },
     async logUsage(rows: UsageRow[]) {
       if (rows.length === 0) return;
@@ -83,9 +114,8 @@ export function supabaseDocumentStore(service: SupabaseClient): DocumentStore {
     async duplicateCandidates(userId, docId, totalCents, date): Promise<DuplicateCandidate[]> {
       const from = addDays(date, -3);
       const to = addDays(date, 3);
-      const [docs, invoices] = await Promise.all([
-        service
-          .from("documents")
+      const [d, i] = await Promise.all([
+        docs()
           .select("id,issuer_tax_id,issuer_name,doc_number,doc_date,doc_total_cents")
           .eq("owner_id", userId)
           .eq("doc_total_cents", totalCents)
@@ -107,14 +137,13 @@ export function supabaseDocumentStore(service: SupabaseClient): DocumentStore {
       type DocRow = { id: string; issuer_tax_id: string | null; issuer_name: string | null; doc_number: string | null; doc_date: string | null; doc_total_cents: number | null };
       type InvRow = { id: string; counterparty_tax_id: string | null; counterparty_name: string | null; number: string | null; issue_date: string; total_cents: number };
       return [
-        ...((docs.data ?? []) as DocRow[]).map((d) => ({ id: d.id, kind: "document" as const, issuerTaxId: d.issuer_tax_id, issuerName: d.issuer_name, number: d.doc_number, date: d.doc_date, totalCents: d.doc_total_cents === null ? null : Number(d.doc_total_cents) })),
-        ...((invoices.data ?? []) as InvRow[]).map((i) => ({ id: i.id, kind: "invoice" as const, issuerTaxId: i.counterparty_tax_id, issuerName: i.counterparty_name, number: i.number, date: i.issue_date, totalCents: Number(i.total_cents) })),
+        ...((d.data ?? []) as DocRow[]).map((x) => ({ id: x.id, kind: "document" as const, issuerTaxId: x.issuer_tax_id, issuerName: x.issuer_name, number: x.doc_number, date: x.doc_date, totalCents: x.doc_total_cents === null ? null : Number(x.doc_total_cents) })),
+        ...((i.data ?? []) as InvRow[]).map((x) => ({ id: x.id, kind: "invoice" as const, issuerTaxId: x.counterparty_tax_id, issuerName: x.counterparty_name, number: x.number, date: x.issue_date, totalCents: Number(x.total_cents) })),
       ];
     },
-    async saveResult(docId, userId, p: ResultPatch) {
+    async saveResult(doc, userId, p: ResultPatch) {
       const e = p.extraction;
-      await service
-        .from("documents")
+      const { data, error } = await docs()
         .update({
           status: p.status,
           extraction: e,
@@ -136,11 +165,16 @@ export function supabaseDocumentStore(service: SupabaseClient): DocumentStore {
           processed_at: new Date().toISOString(),
           processing_started_at: null,
           last_error: null,
-          ...(p.counted ? { quota_counted_at: new Date().toISOString() } : {}),
+          lease_token: null,
+          quota_counted_at: new Date().toISOString(),
         })
-        .eq("id", docId)
+        .eq("id", doc.id)
         .eq("owner_id", userId)
-        .eq("status", "processing");
+        .eq("status", "processing")
+        .eq("lease_token", doc.lease)
+        .select("id");
+      if (error) return "error";
+      return data && data.length > 0 ? "saved" : "lost";
     },
   };
 }

@@ -133,6 +133,12 @@ describe("comprobaciones concretas", () => {
     expect(v.direction).toBe("issued");
   });
 
+  it("año imposible (antes de 2000 o más allá del año que viene): mal leída y escala", () => {
+    const r = run({ issue_date: field("1926-11-15") });
+    expect(r.v.issues).toEqual([expect.objectContaining({ field: "issue_date", level: "low" })]);
+    expect(r.reason).toBe("validation_failed");
+  });
+
   it("fecha posterior a hoy o vencimiento anterior a la emisión", () => {
     expect(fieldsOf(run({ issue_date: field("2027-03-01") }).v)).toContain("issue_date");
     expect(fieldsOf(run({ due_date: field("2026-10-01") }).v)).toContain("due_date");

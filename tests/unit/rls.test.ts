@@ -144,8 +144,9 @@ describe("RLS: tablas internas", () => {
 });
 
 describe("Storage: documentos privados", () => {
-  it("solo se sube a la carpeta propia y solo se leen documentos propios", async () => {
-    await as(A, "aal1", `insert into storage.objects (bucket_id, name) values ('documents', $1)`, [`${A}/factura.pdf`]);
+  it("el cliente no sube nada al bucket (lo hace el servidor tras comprobar el archivo) y solo lee lo propio", async () => {
+    await fails(A, "aal1", `insert into storage.objects (bucket_id, name) values ('documents', $1)`, [`${A}/propio.pdf`]);
+    await db.query(`insert into storage.objects (bucket_id, name) values ('documents', $1)`, [`${A}/factura.pdf`]);
     await fails(A, "aal1", `insert into storage.objects (bucket_id, name) values ('documents', $1)`, [`${B}/intruso.pdf`]);
     await db.query(`insert into storage.objects (bucket_id, name) values ('documents', $1)`, [`${B}/b.pdf`]);
     const r = await as<{ name: string }>(A, "aal1", `select name from storage.objects`);
@@ -311,7 +312,9 @@ describe("Endurecimiento", () => {
     it("no se registra un documento en la carpeta de otro ni con estado elegido", async () => {
       await fails(C, "aal1", `insert into public.documents (owner_id, storage_path, original_name, mime_type, size_bytes, sha256) values ($1, $2, 'x.pdf', 'application/pdf', 1, 'c1')`, [C, `${B}/robado.pdf`]);
       await fails(C, "aal1", `insert into public.documents (owner_id, storage_path, original_name, mime_type, size_bytes, sha256, status) values ($1, $2, 'x.pdf', 'application/pdf', 1, 'c2', 'confirmed')`, [C, `${C}/x.pdf`]);
-      await as(C, "aal1", `insert into public.documents (owner_id, storage_path, original_name, mime_type, size_bytes, sha256) values ($1, $2, 'x.pdf', 'application/pdf', 1, 'c3')`, [C, `${C}/x.pdf`]);
+      // El alta la hace el servidor (migración 20261201001400): el cliente ya no puede dar de alta documentos.
+      await fails(C, "aal1", `insert into public.documents (owner_id, storage_path, original_name, mime_type, size_bytes, sha256) values ($1, $2, 'x.pdf', 'application/pdf', 1, 'c3')`, [C, `${C}/x.pdf`]);
+      await asService(`insert into public.documents (owner_id, storage_path, original_name, mime_type, size_bytes, sha256) values ($1, $2, 'x.pdf', 'application/pdf', 1, 'c3')`, [C, `${C}/x.pdf`]);
       await fails(C, "aal1", `update public.documents set status = 'confirmed' where owner_id = $1`, [C]);
       await fails(C, "aal1", `update public.documents set extraction = '{}' where owner_id = $1`, [C]);
       await fails(C, "aal1", `update public.documents set storage_path = $2 where owner_id = $1`, [C, `${C}/otro.pdf`]);
@@ -412,10 +415,11 @@ describe("Endurecimiento (2ª auditoría)", () => {
   });
 
   describe("9. no se destruyen pruebas: documentos de facturas confirmadas y justificantes", () => {
+    // Documentos y archivos los da de alta el servidor (migración 20261201001400); el borrado sigue siendo del cliente.
     const docIns = `insert into public.documents (owner_id, storage_path, original_name, mime_type, size_bytes, sha256) values ($1, $2, 'f.pdf', 'application/pdf', 5, $3) returning id`;
 
     it("no se borra el documento de una factura no borrador (ni se desvincula)", async () => {
-      const doc = (await as<{ id: string }>(F, "aal1", docIns, [F, `${F}/factura.pdf`, "f1"]))[0].id;
+      const doc = (await asService<{ id: string }>(docIns, [F, `${F}/factura.pdf`, "f1"]))[0].id;
       await as(F, "aal1", `insert into public.invoices (owner_id, direction, number, issue_date, base_cents, total_cents, status, document_id) values ($1, 'received', 'F-1', '2026-04-01', 1, 1, 'confirmed', $2)`, [F, doc]);
       await as(F, "aal1", `delete from public.documents where id = $1`, [doc]);
       expect(await one(`select document_id from public.invoices where number = 'F-1'`)).toEqual({ document_id: doc });
@@ -423,15 +427,15 @@ describe("Endurecimiento (2ª auditoría)", () => {
     });
 
     it("el documento de un borrador sí se puede borrar", async () => {
-      const doc = (await as<{ id: string }>(F, "aal1", docIns, [F, `${F}/borrador.pdf`, "f2"]))[0].id;
+      const doc = (await asService<{ id: string }>(docIns, [F, `${F}/borrador.pdf`, "f2"]))[0].id;
       await as(F, "aal1", `insert into public.invoices (owner_id, direction, number, issue_date, base_cents, total_cents, status, document_id) values ($1, 'received', 'F-2', '2026-04-02', 1, 1, 'draft', $2)`, [F, doc]);
       expect((await as(F, "aal1", `delete from public.documents where id = $1 returning id`, [doc])).length).toBe(1);
     });
 
     it("no se borra el archivo de storage de un justificante ni el de una factura confirmada", async () => {
       const receiptPath = `${F}/justificante.pdf`;
-      await as(F, "aal1", `insert into storage.objects (bucket_id, name) values ('documents', $1), ('documents', $2), ('documents', $3)`, [receiptPath, `${F}/factura.pdf`, `${F}/libre.pdf`]);
-      const doc = (await as<{ id: string }>(F, "aal1", docIns, [F, receiptPath, "f3"]))[0].id;
+      await asService(`insert into storage.objects (bucket_id, name) values ('documents', $1), ('documents', $2), ('documents', $3)`, [receiptPath, `${F}/factura.pdf`, `${F}/libre.pdf`]);
+      const doc = (await asService<{ id: string }>(docIns, [F, receiptPath, "f3"]))[0].id;
       await asService(
         `insert into public.tax_filings (owner_id, model, fiscal_year, period, status, calculation, ruleset_version, authorized_at, filed_at, receipt_csv, receipt_document_id) values ($1, '303', 2026, '1T', 'filed', '{}', 'v', now(), now(), 'CSV-OK', $2)`,
         [F, doc],
@@ -459,7 +463,8 @@ describe("Endurecimiento (2ª auditoría)", () => {
     it("perfil, documentos, expedientes y mensajes acotados", async () => {
       await fails(F, "aal1", `update public.profiles set full_name = $2 where id = $1`, [F, long(121)]);
       await fails(F, "aal1", `update public.profiles set activity_description = $2 where id = $1`, [F, long(301)]);
-      await fails(F, "aal1", `insert into public.documents (owner_id, storage_path, original_name, mime_type, size_bytes, sha256) values ($1, $2, $3, 'application/pdf', 5, 'f9')`, [F, `${F}/largo.pdf`, long(256)]);
+      // El alta es del servidor; aun así la base de datos acota el nombre.
+      await expect(asService(`insert into public.documents (owner_id, storage_path, original_name, mime_type, size_bytes, sha256) values ($1, $2, $3, 'application/pdf', 5, 'f9')`, [F, `${F}/largo.pdf`, long(256)])).rejects.toThrow();
       await fails(F, "aal1", `insert into public.cases (client_id, service_id, title) values ($1, 'renta', $2)`, [F, long(201)]);
       const caseId = (await as<{ id: string }>(F, "aal1", `insert into public.cases (client_id, service_id, title) values ($1, 'renta', 'ok') returning id`, [F]))[0].id;
       await fails(F, "aal1", `insert into public.case_messages (case_id, author_id, body) values ($1, $2, $3)`, [caseId, F, long(10001)]);

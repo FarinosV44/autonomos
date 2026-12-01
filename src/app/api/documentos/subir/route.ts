@@ -6,6 +6,7 @@ import { sessionMfaState } from "@/lib/supabase/mfa-session";
 import { documentAiConfigured } from "@/server/documents/config";
 import { runDocumentJobs } from "@/server/documents/jobs";
 import { heicSupported } from "@/server/documents/preprocess";
+import { documentConsents } from "@/server/documents/store";
 import { handleDocumentUpload } from "@/server/documents/upload";
 import { limiters } from "@/server/http";
 
@@ -23,6 +24,7 @@ export async function POST(req: Request) {
       const r = limiters.documents.check("documents:" + userId);
       return { ok: r.ok, headers: rateLimitHeaders(r) };
     },
+    consents: documentConsents,
     heicSupported,
     // La lectura sigue después de responder: el usuario puede cerrar la página y volver luego.
     schedule: (userId, ids) => after(() => runDocumentJobs(userId, ids).then(() => undefined)),

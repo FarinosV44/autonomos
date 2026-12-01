@@ -45,12 +45,16 @@ export type StatusFilter = keyof typeof STATUS_FILTERS;
 export const ERROR_TEXT: Record<string, string> = {
   quota_exceeded: "Has llegado al límite de documentos de tu plan. Se leerá cuando tengas cupo (el mes que viene o al cambiar de plan).",
   model_unavailable: "El servicio de lectura no ha respondido. No se ha descontado de tu cupo: vuelve a intentarlo en unos minutos.",
-  invalid_output: "No hemos podido leer los datos de este documento. No se ha descontado de tu cupo. Prueba con una foto más nítida o regístralo a mano.",
-  refusal: "No hemos podido procesar este documento. No se ha descontado de tu cupo. Regístralo a mano.",
+  invalid_output: "No hemos podido leer los datos de este documento (la lectura cuenta en tu cupo). Prueba con una foto más nítida o regístralo a mano.",
+  refusal: "No hemos podido procesar este documento. Regístralo a mano.",
   preprocess_failed: "No hemos podido abrir la imagen. Prueba a hacer la foto de nuevo o súbela en JPEG o PDF.",
   file_missing: "No encontramos el archivo original. Vuelve a subirlo.",
   disabled: "La lectura automática no está disponible ahora mismo. El documento queda guardado y se leerá cuando vuelva.",
-  too_many_attempts: "Lo hemos intentado varias veces sin éxito. Regístralo a mano o vuelve a intentarlo más tarde.",
+  too_many_attempts: "Lo hemos intentado varias veces sin éxito y no se volverá a intentar. Regístralo a mano.",
+  invalid_file: "El archivo guardado no coincide con el que se comprobó al subirlo. Vuelve a subirlo.",
+  daily_limit: "Has llegado al tope diario de lecturas con IA. Se leerá mañana; no se ha descontado de tu cupo.",
+  consent_required: "Acepta el aviso de la lectura con IA para que podamos leer este documento.",
+  save_failed: "Lo hemos leído, pero no se ha podido guardar el resultado. Vuelve a intentarlo.",
 };
 
 export const errorText = (code: string | null | undefined) => (code ? (ERROR_TEXT[code] ?? "No se ha podido procesar el documento.") : null);

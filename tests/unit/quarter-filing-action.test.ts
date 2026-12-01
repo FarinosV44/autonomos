@@ -59,12 +59,14 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 vi.mock("@/server/session", () => ({ requireSessionUser: async () => ({ supabase: fakeSupabase(), user: { id: USER } }) }));
 vi.mock("@/lib/supabase/server", () => ({
   createServiceClient: () => ({
-    from: () => ({
+    // El justificante lo sube y lo registra el servidor (service_role); la declaración también va con service_role.
+    storage: fakeSupabase().storage,
+    from: (t: string) => (t === "tax_filings" ? ({
       upsert: async (row: Record<string, unknown>) => {
         state.upserts.push(row);
         return { error: state.upsertError ? { message: "x" } : null };
       },
-    }),
+    }) : fakeSupabase().from(t)),
   }),
 }));
 vi.mock("@/server/account", async (orig) => ({
@@ -114,13 +116,14 @@ describe("markFiled: «marcar como presentado»", () => {
     expect(state.uploads).toEqual([]);
   });
 
-  it("con justificante PDF: lo sube a la carpeta del titular, registra el documento y lo enlaza", async () => {
+  it("con justificante PDF: el servidor lo sube a la carpeta del titular, registra el documento verificado y lo enlaza", async () => {
     const r = await act(form({ receipt: pdf() }));
     expect(r.ok).toBe(true);
     expect(state.uploads).toHaveLength(1);
-    expect(state.uploads[0].path).toMatch(new RegExp(`^${USER}/_justificante-303-2026-1T-[0-9a-f]{16}\\.pdf$`));
+    // Ruta construida en el servidor: <titular>/<uuid>.pdf (la exige la base de datos para un documento verificado).
+    expect(state.uploads[0].path).toMatch(new RegExp("^" + USER + "/[0-9a-f-]{36}\\.pdf$"));
     expect(state.uploads[0].mime).toBe("application/pdf");
-    expect(state.docInserts[0]).toMatchObject({ owner_id: USER, mime_type: "application/pdf", original_name: "Justificante modelo 303 1T 2026.pdf" });
+    expect(state.docInserts[0]).toMatchObject({ owner_id: USER, mime_type: "application/pdf", original_name: "Justificante modelo 303 1T 2026.pdf", verified_at: expect.any(String) });
     expect(state.upserts[0]).toMatchObject({ receipt_document_id: "doc-1" });
   });
 

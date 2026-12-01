@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { DocumentUploader } from "@/components/app/DocumentUploader";
+import { SITE } from "@/content/site";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Vista previa del escáner", robots: { index: false, follow: false } };
@@ -11,7 +12,8 @@ export const metadata: Metadata = { title: "Vista previa del escáner", robots: 
  * servidor (lo fija playwright.config.ts); en cualquier otro entorno responde 404. En modo vista previa no sube nada.
  */
 export default function Page() {
-  if (process.env.UI_PREVIEW !== "1") notFound();
+  // Nunca en producción, aunque alguien fije la variable por error.
+  if (process.env.UI_PREVIEW !== "1" || SITE.isProduction) notFound();
   return (
     <main id="contenido" className="mx-auto max-w-2xl space-y-6 px-4 py-10">
       <h1 className="text-2xl font-[750]">Escanear factura o ticket (vista previa)</h1>

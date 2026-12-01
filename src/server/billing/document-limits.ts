@@ -1,38 +1,44 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { getPlan, PRICING_APPROVED, type PlanId } from "@/content/pricing";
+import { PRICING_APPROVED, type PlanId } from "@/content/pricing";
 import { madridIso } from "@/lib/madrid-date";
 import { DEFAULT_MONTHLY_DOCS } from "@/server/documents/config";
-import { loadPlan } from "./features";
+import { loadEntitlements } from "./entitlements";
 
 /**
- * ÚNICO punto que decide cuántos documentos puede leer con IA un usuario. Otra unidad centraliza los derechos de cada
- * plan: cuando exista, basta con cambiar esta función. Fuente actual: `limits.ocrDocsPerMonth` de src/content/pricing.ts.
+ * ÚNICO punto que decide cuántos documentos puede leer con IA un usuario. El límite sale de los derechos centralizados
+ * (`loadEntitlements`: código ← /admin/planes/ ← excepción del usuario), clave `aiDocumentsPerMonth`.
  *
- * - Plan Gratis: 3 documentos de prueba EN TOTAL (no por mes; `ocrDocsPerMonth` es 0 en el plan).
- * - Planes de pago: `ocrDocsPerMonth` cada mes natural (hora de Madrid).
+ * - Plan Gratis: ese número es una PRUEBA EN TOTAL (periodo «trial»), no por mes.
+ * - Planes de pago: `aiDocumentsPerMonth` cada mes natural (hora de Madrid).
  * - Con los cobros cerrados (BILLING_ENABLED distinto de true): cupo prudente por mes (DOCUMENT_AI_DEFAULT_MONTHLY_DOCS, 20).
- * Solo cuentan las lecturas que terminan bien (el cupo se reserva antes de llamar al modelo y se devuelve si falla).
  */
-export const FREE_TRIAL_DOCS = 3;
-
 export interface OcrAllowance {
   limit: number;
   /** "AAAA-MM" (mes natural) o "trial" (prueba gratuita, sin caducidad). */
   period: string;
   kind: "month" | "trial";
+  plan: PlanId;
 }
 
-export function ocrAllowance(plan: PlanId, now: Date = new Date(), enforced: boolean = PRICING_APPROVED): OcrAllowance {
+export function ocrAllowance(plan: PlanId, aiDocumentsPerMonth: number, now: Date = new Date(), enforced: boolean = PRICING_APPROVED): OcrAllowance {
   const month = madridIso(now).slice(0, 7);
-  if (!enforced) return { limit: clamp(DEFAULT_MONTHLY_DOCS), period: month, kind: "month" };
-  if (plan === "free") return { limit: FREE_TRIAL_DOCS, period: "trial", kind: "trial" };
-  return { limit: clamp(getPlan(plan).limits.ocrDocsPerMonth), period: month, kind: "month" };
+  if (!enforced) return { limit: clamp(DEFAULT_MONTHLY_DOCS), period: month, kind: "month", plan };
+  if (plan === "free") return { limit: clamp(aiDocumentsPerMonth), period: "trial", kind: "trial", plan };
+  return { limit: clamp(aiDocumentsPerMonth), period: month, kind: "month", plan };
 }
 
-/** Cupo del usuario según su plan efectivo (consulta la suscripción; ante un fallo, plan gratuito). */
+/** Cupo del usuario según sus derechos efectivos (ante un fallo de lectura, plan gratuito: falla cerrado). */
 export async function ocrAllowanceFor(supabase: SupabaseClient, userId: string, now: Date = new Date(), enforced: boolean = PRICING_APPROVED): Promise<OcrAllowance> {
-  return ocrAllowance(await loadPlan(supabase, userId, enforced), now, enforced);
+  const ent = await loadEntitlements(supabase, userId, enforced);
+  return ocrAllowance(ent.plan, ent.limits.aiDocumentsPerMonth, now, enforced);
+}
+
+/** Texto para el usuario cuando no le quedan lecturas. */
+export function ocrLimitMessage(a: Pick<OcrAllowance, "kind" | "limit">): string {
+  return a.kind === "trial"
+    ? "Has usado los " + a.limit + " documentos de prueba del plan Gratis. Pasa a un plan de pago para seguir leyendo tickets y facturas."
+    : "Has usado las " + a.limit + " lecturas de documentos de tu plan este mes. Se renuevan el mes que viene o al cambiar de plan.";
 }
 
 function clamp(n: number): number {

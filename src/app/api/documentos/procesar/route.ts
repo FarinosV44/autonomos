@@ -5,7 +5,7 @@ import { sessionMfaState } from "@/lib/supabase/mfa-session";
 import { sameOrigin } from "@/server/assistant/handler";
 import { documentAiConfigured, DOCUMENT_AI_UNAVAILABLE, STALE_SECONDS } from "@/server/documents/config";
 import { runDocumentJobs } from "@/server/documents/jobs";
-import { readJson } from "@/server/http";
+import { limiters, readJson } from "@/server/http";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -25,6 +25,7 @@ export async function POST(req: Request) {
   const state = await sessionMfaState(supabase);
   if (!state || state.blocked) return Response.json({ error: "Inicia sesión" }, { status: 401, headers: NO_STORE });
   if (!sameOrigin(req) || !(req.headers.get("content-type") ?? "").toLowerCase().startsWith("application/json")) return Response.json({ error: "Petición no permitida" }, { status: 403, headers: NO_STORE });
+  if (!limiters.documentsRetry.check("documents-retry:" + state.user.id).ok) return Response.json({ error: "Demasiadas peticiones seguidas; espera un minuto." }, { status: 429, headers: NO_STORE });
   if (!documentAiConfigured()) return Response.json({ error: DOCUMENT_AI_UNAVAILABLE }, { status: 503, headers: NO_STORE });
   const raw = await readJson(req, 4096);
   const body = raw.ok ? Body.safeParse(raw.value) : null;

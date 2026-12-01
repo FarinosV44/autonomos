@@ -40,7 +40,8 @@ const invoice = (user: string) => as(user, `insert into public.invoices (owner_i
 const simulation = (user: string) =>
   asService(`insert into public.simulations (owner_id, tool_id, input, result, calculation_id, ruleset_version) values ($1, 'calculadora-iva', '{}'::jsonb, '{}'::jsonb, $2, 'r1')`, [user, `c-${++seq}`]);
 const doc = (user: string, mb: number, name = `${++seq}`) =>
-  as(user, `insert into public.documents (owner_id, storage_path, original_name, mime_type, size_bytes, sha256) values ($1, $2, 'x.pdf', 'application/pdf', $3, $4)`, [user, `${user}/${name}.pdf`, Math.round(mb * 1024 * 1024), `sha-${name}`]);
+  // El alta de documentos la hace el servidor (migración 20261201001400): service_role, con el disparador de almacenamiento igual.
+  asService(`insert into public.documents (owner_id, storage_path, original_name, mime_type, size_bytes, sha256) values ($1, $2, 'x.pdf', 'application/pdf', $3, $4)`, [user, `${user}/${name}.pdf`, Math.round(mb * 1024 * 1024), `sha-${name}`]);
 
 beforeAll(async () => {
   db = new PGlite({ extensions: { pgcrypto } });

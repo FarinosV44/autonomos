@@ -44,7 +44,7 @@ async function load(): Promise<DocumentModelClient | null> {
   const mod: { default?: SdkConstructor; Anthropic?: SdkConstructor } = await import(/* webpackIgnore: true */ /* turbopackIgnore: true */ SDK_MODULE);
   const Anthropic = mod.default ?? mod.Anthropic;
   if (!Anthropic) return null;
-  const sdk = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY!.trim(), maxRetries: 2, timeout: 120_000 });
+  const sdk = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY!.trim(), maxRetries: 1, timeout: 90_000 });
   return { create: (request, options) => sdk.messages.create(request, { signal: options?.signal }) };
 }
 

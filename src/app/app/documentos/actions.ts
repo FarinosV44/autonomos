@@ -16,7 +16,9 @@ import { buildInvoiceRow, toCents } from "@/lib/invoice-row";
 import { madridIso } from "@/lib/madrid-date";
 import { createServiceClient } from "@/lib/supabase/server";
 import { normalizeTaxId } from "@/lib/tax-id";
+import { MAX_ATTEMPTS } from "@/server/documents/config";
 import { runDocumentJobs } from "@/server/documents/jobs";
+import { limiters } from "@/server/http";
 import { requireSessionUser } from "@/server/session";
 
 /**
@@ -179,7 +181,7 @@ export async function unarchiveDocument(form: FormData): Promise<void> {
   const [id] = ids(form);
   const service = serviceOrBack();
   const read = await service.from("documents").update({ status: "needs_review" }).eq("owner_id", user.id).eq("id", id).eq("status", "archived").not("extraction", "is", null).select("id");
-  if (!read.data?.length) await service.from("documents").update({ status: "uploaded", attempts: 0, last_error: null }).eq("owner_id", user.id).eq("id", id).eq("status", "archived");
+  if (!read.data?.length) await service.from("documents").update({ status: "uploaded", last_error: null }).eq("owner_id", user.id).eq("id", id).eq("status", "archived");
   revalidatePath("/app/documentos/");
   back("recuperado");
 }
@@ -190,9 +192,13 @@ export async function unarchiveDocument(form: FormData): Promise<void> {
  */
 export async function retryDocuments(form: FormData): Promise<void> {
   const { user } = await requireUser();
+  if (!limiters.documentsRetry.check("documents-retry:" + user.id).ok) back("demasiados_reintentos");
   const list = ids(form);
   const service = serviceOrBack();
-  await service.from("documents").update({ status: "uploaded", attempts: 0, last_error: null }).eq("owner_id", user.id).in("id", list).eq("status", "error");
+  // Los intentos son de por vida: un documento que ya los agotó no vuelve a leerse.
+  await service.from("documents").update({ status: "uploaded", last_error: null }).eq("owner_id", user.id).in("id", list).eq("status", "error").lt("attempts", MAX_ATTEMPTS);
+  // Los que esperaban (cupo, tope diario, aviso) se vuelven a intentar: si sigue faltando, se anota de nuevo sin gastar nada.
+  await service.from("documents").update({ last_error: null }).eq("owner_id", user.id).in("id", list).eq("status", "uploaded");
   const { data } = await service.from("documents").select("id").eq("owner_id", user.id).in("id", list).eq("status", "uploaded");
   const queued = (data ?? []).map((d: { id: string }) => d.id);
   if (queued.length > 0) after(() => runDocumentJobs(user.id, queued).then(() => undefined));
@@ -255,7 +261,8 @@ export async function incorporateValidated(form: FormData): Promise<void> {
     }
     const v = validateExtraction(ex.data, { today, userTaxId: profile?.tax_id ?? null });
     const { prefill } = buildPrefill(ex.data, v, { category: d.suggested_category ?? "otros", categoryFromRule: d.category_source === "regla" });
-    if (v.issues.length > 0 || v.foreign || v.breakdown.length !== 1 || !prefill.base || !prefill.issue_date) {
+    // Solo gastos (facturas recibidas): un ingreso se revisa uno a uno.
+    if (v.direction !== "received" || v.issues.length > 0 || v.foreign || v.breakdown.length !== 1 || !prefill.base || !prefill.issue_date) {
       skipped += 1;
       continue;
     }
@@ -349,4 +356,13 @@ export async function deleteRule(form: FormData): Promise<void> {
   if (error) rulesBack("error");
   revalidatePath("/app/ajustes/reglas/");
   rulesBack("borrada");
+}
+
+/** Reconoce el aviso de la lectura con IA (lo guarda la base de datos con su hora; con la sesión del usuario). */
+export async function acceptDocumentAiNotice(form: FormData): Promise<void> {
+  const { supabase } = await requireUser();
+  const { data, error } = await supabase.rpc("accept_document_ai_notice");
+  const to = form.get("volver") === "escanear" ? "/app/documentos/escanear/" : "/app/documentos/";
+  if (error || data !== true) redirect(to + "?aviso=error");
+  redirect(to);
 }

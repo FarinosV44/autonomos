@@ -28,11 +28,15 @@ export async function loadInbox(supabase: SupabaseClient, userId: string): Promi
   return (data ?? []).map((r) => ({ ...r, doc_total_cents: r.doc_total_cents === null ? null : Number(r.doc_total_cents) }));
 }
 
+/** Pendientes que esperan algo del usuario o del calendario (cupo, aviso, tope diario): no se relanzan solos. */
+const WAITING = new Set(["quota_exceeded", "consent_required", "daily_limit"]);
+export const isWaiting = (r: Pick<InboxRow, "status" | "last_error">) => r.status === "uploaded" && r.last_error !== null && WAITING.has(r.last_error);
+
 /** Documentos que conviene (re)lanzar al abrir la bandeja: pendientes y atascados. */
 export function resumableIds(rows: readonly InboxRow[], now: Date = new Date()): string[] {
   const staleBefore = now.getTime() - STALE_SECONDS * 1000;
   return rows
-    .filter((r) => (r.status === "uploaded" && r.last_error !== "quota_exceeded") || (r.status === "processing" && r.processing_started_at !== null && Date.parse(r.processing_started_at) < staleBefore))
+    .filter((r) => (r.status === "uploaded" && !isWaiting(r)) || (r.status === "processing" && r.processing_started_at !== null && Date.parse(r.processing_started_at) < staleBefore))
     .map((r) => r.id)
     .slice(0, 20);
 }

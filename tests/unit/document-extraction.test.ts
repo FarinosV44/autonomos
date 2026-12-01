@@ -70,7 +70,7 @@ describe("validación del formato del cable (zod)", () => {
     expect(parseModelJson(JSON.stringify(wire())).ok).toBe(true);
   });
 
-  it("un valor que no se puede interpretar queda como null y se anota (nunca se inventa)", () => {
+  it("un valor que no se puede interpretar (o ambiguo) queda como null y se anota (nunca se inventa)", () => {
     const e = extraction({ issue_date: field("2026-02-30"), total: field("ciento veintiuno") });
     expect(e.issueDate.value).toBeNull();
     expect(e.totalCents.value).toBeNull();
@@ -82,7 +82,12 @@ describe("conversiones sin coma flotante", () => {
   it("importes", () => {
     expect(parseAmountCents("0.1")).toBe(10);
     expect(parseAmountCents("1234.5")).toBe(123450);
-    expect(parseAmountCents("-12.345")).toBe(-1235);
+    expect(parseAmountCents("-12.3456")).toBe(-1235);
+    // «5.000» o «5,000» (¿cinco mil o cinco?): ambiguo, se trata como ilegible.
+    expect(parseAmountCents("5.000")).toBeNull();
+    expect(parseAmountCents("5,000")).toBeNull();
+    expect(parseAmountCents("-12.345")).toBeNull();
+    expect(parseAmountCents("0.125")).toBe(13);
     expect(parseAmountCents("12,30")).toBe(1230);
     expect(parseAmountCents("1.234,56")).toBeNull();
     expect(parseAmountCents("12 €")).toBe(1200);

@@ -157,12 +157,14 @@ export interface Extraction {
 const MAX_ABS_CENTS = 10_000_000_000;
 
 /**
- * Importe en texto → céntimos, sin coma flotante: "1234.5" → 123450, "-12.345" → -1235 (mitad hacia fuera, como el
+ * Importe en texto → céntimos, sin coma flotante: "1234.5" → 123450, "-12.3456" → -1235 (mitad hacia fuera, como el
  * motor). Admite coma decimal si no hay punto. Null si está vacío o no es un importe.
  */
 export function parseAmountCents(raw: string): number | null {
   let s = raw.trim().replace(/\s|€|EUR/gi, "");
   if (s === "") return null;
+  // «5.000» o «5,000»: ¿cinco mil o cinco? Ambiguo: se trata como ilegible (null) y el usuario lo escribe.
+  if (/^-?[1-9]\d{0,2}[.,]\d{3}$/.test(s)) return null;
   if (!s.includes(".") && /^-?\d+,\d+$/.test(s)) s = s.replace(",", ".");
   const m = /^(-)?(\d+)(?:\.(\d+))?$/.exec(s);
   if (!m) return null;
