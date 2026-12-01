@@ -1,12 +1,24 @@
+import type { Metadata } from "next";
 import { ProfileForm } from "@/components/app/ProfileForm";
+import { Alert, AppIcon, Card, PageHeader, Pill } from "@/components/app/ui";
+import { AppLink } from "@/components/app/ui/AppLink";
 import { createSessionClient } from "@/lib/supabase/server";
 import { loadAccount } from "@/server/account";
-import Link from "next/link";
 import { getPlan, type PlanId } from "@/content/pricing";
 import { formatDate } from "@/lib/format";
 import { billingEnabled } from "@/server/billing/stripe";
 import { effectivePlan } from "@/server/billing/plans";
 import { openPortal } from "../billing-actions";
+
+export const metadata: Metadata = { title: "Ajustes", robots: { index: false, follow: false } };
+
+const JUMPS = [
+  ["situacion", "Situación fiscal"],
+  ["plan", "Plan"],
+  ["seguridad", "Seguridad"],
+  ["conexiones", "Conexiones"],
+  ["datos", "Tus datos"],
+] as const;
 
 export default async function Page() {
   const supabase = (await createSessionClient())!;
@@ -19,41 +31,65 @@ export default async function Page() {
     .maybeSingle<{ plan: PlanId; status: string; current_period_end: string | null; cancel_at_period_end: boolean; stripe_customer_id: string | null }>();
   const plan = getPlan(effectivePlan(sub?.plan ?? "free", sub?.status ?? "active"));
   return (
-    <div>
-      <h1 className="text-3xl font-[750]">Ajustes</h1>
-      <section className="mt-8">
-        <h2 className="text-xl font-semibold">Tu situación fiscal</h2>
-        <div className="mt-4"><ProfileForm profile={profile ?? {}} submitLabel="Guardar cambios" /></div>
-      </section>
-      <section className="mt-12 max-w-xl" aria-labelledby="plan-h">
-        <h2 id="plan-h" className="text-xl font-semibold">Tu plan</h2>
-        <p className="mt-2">
-          <strong>{plan.name}</strong>
-          {sub?.current_period_end && plan.id !== "free" && (
-            <span className="text-tinta-2"> · {sub.cancel_at_period_end ? "se cancela el" : "se renueva el"} {formatDate(sub.current_period_end.slice(0, 10))}</span>
-          )}
+    <div className="space-y-6">
+      <PageHeader title="Ajustes" description="Tu situación fiscal, tu plan y la seguridad de tu cuenta. Cambiar tus datos recalcula tus impuestos al momento." />
+      <nav aria-label="En esta página">
+        <ul className="flex flex-wrap gap-2">
+          {JUMPS.map(([id, label]) => (
+            <li key={id}>
+              <a href={`#${id}`} className="inline-flex min-h-10 items-center rounded-full border border-linea bg-blanco px-4 text-sm font-semibold text-tinta-2 hover:border-tinta-3 hover:text-tinta">{label}</a>
+            </li>
+          ))}
+        </ul>
+      </nav>
+
+      <Card id="situacion" title="Tu situación fiscal" description="Con estos datos calculamos tu IVA, tu IRPF y tu calendario de plazos.">
+        <ProfileForm profile={profile ?? {}} submitLabel="Guardar cambios" />
+      </Card>
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        <section id="plan" aria-labelledby="plan-h" className="scroll-mt-24 rounded-2xl border border-linea bg-blanco p-5 shadow-[0_1px_2px_rgba(20,35,31,0.05)] sm:p-6">
+          <h2 id="plan-h" className="text-xl font-[700]">Tu plan</h2>
+          <p className="mt-3 flex flex-wrap items-center gap-2">
+            <strong className="text-lg">{plan.name}</strong>
+            {sub?.current_period_end && plan.id !== "free" && (
+              <Pill tone={sub.cancel_at_period_end ? "warn" : "ok"}>{sub.cancel_at_period_end ? "Se cancela" : "Se renueva"} el {formatDate(sub.current_period_end.slice(0, 10))}</Pill>
+            )}
+          </p>
+          {sub?.status === "past_due" && <Alert tone="error" className="mt-3">El último cobro no se ha podido hacer. Actualiza tu método de pago para no perder el plan.</Alert>}
+          <div className="mt-4 flex flex-wrap gap-3">
+            {sub?.stripe_customer_id && (
+              <form action={openPortal}>
+                <button className="btn btn-secundario">Gestionar suscripción y facturas</button>
+              </form>
+            )}
+            {billingEnabled() && plan.id === "free" && <AppLink href="/precios/" className="btn btn-primario">Ver planes</AppLink>}
+          </div>
+          {!sub?.stripe_customer_id && !(billingEnabled() && plan.id === "free") && <p className="mt-3 text-tinta-2">Tu cuenta incluye todo lo que hay disponible hoy, sin coste.</p>}
+        </section>
+
+        <section id="seguridad" aria-labelledby="seguridad-h" className="scroll-mt-24 rounded-2xl border border-linea bg-blanco p-5 shadow-[0_1px_2px_rgba(20,35,31,0.05)] sm:p-6">
+          <h2 id="seguridad-h" className="text-xl font-[700]">Seguridad</h2>
+          <p className="mt-3 text-tinta-2">Protege tu cuenta con un segundo paso al entrar: un código de tu aplicación de autenticación.</p>
+          <AppLink href="/app/ajustes/seguridad/" className="btn btn-secundario mt-4">
+            <AppIcon name="shield" className="size-4" />
+            Verificación en dos pasos
+          </AppLink>
+        </section>
+      </div>
+
+      <Card id="conexiones" title="Conexiones con asistentes de IA" description="Conecta Claude, ChatGPT o Cursor a nuestras calculadoras públicas y consulta las aplicaciones con acceso a tu cuenta.">
+        <AppLink href="/app/integraciones/" className="btn btn-secundario">
+          <AppIcon name="plug" className="size-4" />
+          Ver conexiones
+        </AppLink>
+      </Card>
+
+      <Card id="datos" title="Tus datos" description="Son tuyos: puedes pedirnos una copia o el borrado de tu cuenta cuando quieras.">
+        <p className="max-w-3xl text-tinta-2">
+          Muy pronto podrás descargar todos tus datos y borrar tu cuenta desde esta pantalla. Mientras tanto, escríbenos desde <AppLink href="/contacto/" className="font-medium underline underline-offset-2">Contacto</AppLink> y lo gestionamos en un máximo de 30 días.
         </p>
-        {sub?.status === "past_due" && <p role="alert" className="mt-2 text-aviso">El último cobro no se ha podido hacer. Actualiza tu método de pago para no perder el plan.</p>}
-        <div className="mt-4 flex flex-wrap gap-3">
-          {sub?.stripe_customer_id && (
-            <form action={openPortal}>
-              <button className="btn btn-secundario">Gestionar suscripción y facturas</button>
-            </form>
-          )}
-          {billingEnabled() && plan.id === "free" && <Link href="/precios/" className="btn btn-primario">Ver planes</Link>}
-        </div>
-      </section>
-      <section className="mt-12 max-w-xl" aria-labelledby="seguridad-h">
-        <h2 id="seguridad-h" className="text-xl font-semibold">Seguridad</h2>
-        <p className="mt-2 text-tinta-2">Protege tu cuenta con un segundo paso al entrar: un código de tu aplicación de autenticación.</p>
-        <Link href="/app/ajustes/seguridad/" className="btn btn-secundario mt-4">Verificación en dos pasos</Link>
-      </section>
-      <section className="mt-12 max-w-xl">
-        <h2 className="text-xl font-semibold">Tus datos</h2>
-        <p className="mt-2 text-tinta-2">
-          Pronto podrás descargar todos tus datos y documentos en un archivo o solicitar el borrado de tu cuenta desde aquí. Mientras tanto, escríbenos y lo gestionamos en un máximo de 30 días.
-        </p>
-      </section>
+      </Card>
     </div>
   );
 }

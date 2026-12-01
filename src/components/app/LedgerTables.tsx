@@ -1,23 +1,23 @@
 import type { LedgerBook, LedgerQuarter, LedgerTotals } from "@cuadra/tax-engine";
 import { deductibilityLabel, invoiceType, periodOf, type LedgerInvoice, type LedgerKind } from "@/lib/ledger-csv";
-import { formatEur } from "@/lib/format";
+import { formatMoney } from "./ui/money";
 
 /** Mostramos como mucho estas líneas en pantalla; el CSV lleva todas. */
 export const MAX_ROWS_ON_SCREEN = 500;
 
-const eur = (cents: number) => formatEur(cents / 100);
+const eur = (cents: number) => formatMoney(cents / 100);
 const dmy = (iso: string) => iso.split("-").reverse().join("/");
 const QUARTER_LABEL: Record<LedgerQuarter, string> = { 1: "1T (ene-mar)", 2: "2T (abr-jun)", 3: "3T (jul-sep)", 4: "4T (oct-dic)" };
 
-const th = "p-3 font-medium";
-const thR = "p-3 text-right font-medium";
-const td = "p-3";
-const tdR = "cifra p-3 text-right whitespace-nowrap";
+const th = "sticky top-0 z-10 bg-papel px-3 py-3 text-xs font-semibold uppercase tracking-wide text-tinta-2 shadow-[0_1px_0_var(--color-linea)]";
+const thR = `${th} text-right`;
+const td = "px-3 py-2.5 align-top";
+const tdR = "cifra-tab px-3 py-2.5 text-right whitespace-nowrap";
 
 /** Región desplazable y enfocable: en móvil la tabla ancha se recorre con el teclado y el dedo. */
 function Scroll({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div role="region" aria-label={label} tabIndex={0} className="mt-3 overflow-x-auto rounded-lg border border-linea bg-blanco focus-visible:outline-2 focus-visible:outline-offset-2">
+    <div role="region" aria-label={label} tabIndex={0} className="max-h-[min(70vh,44rem)] overflow-auto rounded-2xl border border-linea bg-blanco shadow-[0_1px_2px_rgba(20,35,31,0.05)]">
       {children}
     </div>
   );
@@ -33,8 +33,8 @@ export function QuarterTotals({ kind, book, year, selected }: { kind: LedgerKind
   return (
     <Scroll label={`Totales por trimestre del libro de ${kind}, desplazable`}>
       <table className="w-full min-w-[34rem] text-left text-[0.95rem]">
-        <caption className="p-3 text-left text-sm text-tinta-2">Totales por trimestre del libro registro de {kind} de {year}</caption>
-        <thead className="border-y border-linea text-sm text-tinta-2">
+        <caption className="px-4 py-3 text-left text-sm text-tinta-2">Totales por trimestre del libro registro de {kind} de {year}</caption>
+        <thead>
           <tr>
             <th scope="col" className={th}>Periodo</th>
             <th scope="col" className={thR}>Facturas</th>
@@ -47,7 +47,7 @@ export function QuarterTotals({ kind, book, year, selected }: { kind: LedgerKind
         </thead>
         <tbody>
           {rows.map((r) => (
-            <tr key={r.key} className={`border-b border-linea-suave last:border-0 ${r.bold ? "font-semibold" : ""} ${r.current ? "bg-cuadra-claro/40" : ""}`}>
+            <tr key={r.key} className={`border-b border-linea-suave last:border-0 ${r.bold ? "font-semibold" : ""} ${r.current ? "bg-cuadra-claro/50" : ""}`}>
               <th scope="row" className={`${td} text-left font-medium`}>{r.label}{r.current ? <span className="sr-only"> (seleccionado)</span> : null}</th>
               <td className={tdR}>{r.t.count}</td>
               <td className={tdR}>{eur(r.t.baseCents)}</td>
@@ -73,15 +73,15 @@ export function LedgerRows({ kind, book, invoices, caption }: { kind: LedgerKind
     <>
       <Scroll label={`Asientos del libro de ${kind}, desplazable`}>
         <table className={`w-full text-left text-[0.95rem] ${gastos ? "min-w-[64rem]" : "min-w-[56rem]"}`}>
-          <caption className="p-3 text-left text-sm text-tinta-2">{caption}</caption>
-          <thead className="border-y border-linea text-sm text-tinta-2">
+          <caption className="px-4 py-3 text-left text-sm text-tinta-2">{caption}</caption>
+          <thead>
             <tr>
               <th scope="col" className={th}>Periodo</th>
               <th scope="col" className={th}>Tipo</th>
               <th scope="col" className={th}>Fecha expedición</th>
               <th scope="col" className={th}>Nº factura</th>
               <th scope="col" className={th}>{gastos ? "NIF expedidor" : "NIF destinatario"}</th>
-              <th scope="col" className={th}>{gastos ? "Nombre expedidor" : "Nombre destinatario"}</th>
+              <th scope="col" className={`${th} min-w-[13rem]`}>{gastos ? "Nombre expedidor" : "Nombre destinatario"}</th>
               <th scope="col" className={thR}>Base imponible</th>
               <th scope="col" className={thR}>Tipo IVA</th>
               <th scope="col" className={thR}>{gastos ? "Cuota IVA soportado" : "Cuota IVA repercutida"}</th>
@@ -95,7 +95,7 @@ export function LedgerRows({ kind, book, invoices, caption }: { kind: LedgerKind
               const i = byId.get(r.id);
               if (!i) return null;
               return (
-                <tr key={r.id} className="border-b border-linea-suave">
+                <tr key={r.id} className="border-b border-linea-suave hover:bg-cuadra-claro/30">
                   <td className={`${td} whitespace-nowrap`}>{periodOf(r)}</td>
                   <td className={td}>{invoiceType(i)}</td>
                   <td className={`cifra ${td} whitespace-nowrap`}>{dmy(i.issue_date)}</td>
@@ -112,7 +112,7 @@ export function LedgerRows({ kind, book, invoices, caption }: { kind: LedgerKind
               );
             })}
           </tbody>
-          <tfoot className="border-t border-linea font-semibold">
+          <tfoot className="sticky bottom-0 bg-papel font-semibold shadow-[0_-1px_0_var(--color-linea)]">
             <tr>
               <th scope="row" colSpan={6} className={`${td} text-left`}>Total de la selección ({sel.count} {sel.count === 1 ? "factura" : "facturas"})</th>
               <td className={tdR}>{eur(sel.baseCents)}</td>
@@ -126,7 +126,7 @@ export function LedgerRows({ kind, book, invoices, caption }: { kind: LedgerKind
         </table>
       </Scroll>
       {book.rows.length > MAX_ROWS_ON_SCREEN ? (
-        <p className="mt-2 text-sm text-tinta-2">
+        <p className="text-sm text-tinta-2">
           Se muestran las {MAX_ROWS_ON_SCREEN} primeras de {book.rows.length} facturas; el CSV incluye todas.
         </p>
       ) : null}

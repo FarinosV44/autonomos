@@ -329,3 +329,76 @@
     transform: none;
   }
 }
+
+/*
+ * Área privada (/app): kit premium en src/components/app/ui.
+ * Selector propio (campo + menú flotante), cifras tabulares y animaciones sobrias.
+ */
+@layer components {
+  .app-field {
+    background: var(--color-blanco);
+    border: 1px solid var(--color-linea);
+    border-radius: var(--radius-md);
+    transition: border-color 140ms ease, box-shadow 140ms ease, background-color 140ms ease;
+  }
+  .app-field:hover:not(:disabled) {
+    border-color: color-mix(in srgb, var(--color-cuadra) 40%, var(--color-linea));
+  }
+  .app-field:focus-visible,
+  .app-field-open {
+    outline: 3px solid var(--color-cuadra);
+    outline-offset: 0;
+    border-color: var(--color-cuadra);
+    box-shadow: 0 0 0 4px var(--color-cuadra-claro);
+  }
+  .app-field[aria-invalid="true"] {
+    border-color: var(--color-aviso);
+  }
+  .app-field:disabled {
+    cursor: not-allowed;
+    background: var(--color-papel);
+    color: var(--color-tinta-3);
+  }
+  .app-menu {
+    background: var(--color-blanco);
+    border: 1px solid var(--color-linea);
+    border-radius: 14px;
+    box-shadow: 0 18px 40px -18px rgba(12, 28, 61, 0.35), 0 3px 8px -3px rgba(12, 28, 61, 0.1);
+    animation: app-menu-in 140ms ease-out;
+  }
+  .app-menu-up {
+    animation-name: app-menu-in-up;
+  }
+  @keyframes app-menu-in {
+    from {
+      opacity: 0;
+      transform: translateY(-4px);
+    }
+  }
+  @keyframes app-menu-in-up {
+    from {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+  }
+  @keyframes app-pulse {
+    50% {
+      opacity: 0.55;
+    }
+  }
+  /* Importes en columnas: alineados a la derecha. La variante tabular de Schibsted Grotesk separa demasiado la coma y los puntos, así que se usan cifras proporcionales (como .cifra). */
+  .cifra-tab {
+    font-variant-numeric: lining-nums proportional-nums;
+  }
+  /* Desborde seguro: correos, nombres y códigos largos se parten en lugar de ensanchar la página. */
+  .romper {
+    overflow-wrap: anywhere;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-menu,
+  .app-field {
+    animation: none;
+    transition: none;
+  }
+}
