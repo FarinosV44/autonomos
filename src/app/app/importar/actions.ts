@@ -6,6 +6,7 @@ import { analyseImport, dateRange, IMPORT_LIMITS, importCounts, markDuplicates, 
 import { decodeCsvBytes } from "@/lib/import/csv-parse";
 import { IMPORT_FIELDS, type ImportField, type ImportMapping } from "@/lib/import/presets";
 import { createSessionClient } from "@/lib/supabase/server";
+import { sessionMfaState } from "@/lib/supabase/mfa-session";
 import { limiters } from "@/server/http";
 import { featureAccess } from "@/server/billing/features";
 import { countInvoices, insertInvoices, loadExistingKeys, MAX_ACCOUNT_INVOICES } from "@/server/import";
@@ -49,8 +50,10 @@ const fail = (error: string) => ({ ok: false as const, error });
 
 async function prepare(form: FormData) {
   const supabase = await createSessionClient();
-  const { data } = supabase ? await supabase.auth.getUser() : { data: { user: null } };
-  if (!supabase || !data.user) return fail("Tu sesión ha caducado. Vuelve a iniciar sesión.");
+  const state = supabase ? await sessionMfaState(supabase) : null;
+  if (!supabase || !state) return fail("Tu sesión ha caducado. Vuelve a iniciar sesión.");
+  if (state.blocked) return fail("Verifica tu segundo factor para importar.");
+  const data = { user: state.user };
   const userId = data.user.id;
   // Con el cobro activo, el importador es del plan Digital (con los cobros cerrados está abierto).
   if (!(await featureAccess(supabase, userId, "importador")).allowed) return fail("El importador no está incluido en tu plan.");

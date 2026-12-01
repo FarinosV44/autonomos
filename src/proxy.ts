@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { SITE } from "@/content/site";
-import { buildCsp, createNonce, isPrivateAreaPath, isStrictCspPath } from "@/lib/security/csp";
+import { buildCsp, createNonce, isAdminAreaPath, isPrivateAreaPath, isStrictCspPath } from "@/lib/security/csp";
 import { privateAreaProxy } from "@/lib/supabase/proxy";
 
 /** Cabeceras de petición con las que un cliente podría colar su propia CSP o su propio nonce. */
@@ -51,7 +51,9 @@ export async function proxy(req: NextRequest) {
   // Áreas privadas: sesión obligatoria (primera barrera; la real es RLS + comprobaciones en servidor).
   if (isPrivateAreaPath(path)) {
     if (!path.endsWith("/")) return NextResponse.redirect(new URL(`${path}/`, req.url).toString(), 308);
-    return withCsp(await privateAreaProxy(req), csp);
+    // /admin no redirige al anónimo a /acceso/ (delataría que existe): refresca la sesión y deja pasar;
+    // la comprobación real (requireAdmin) responde 404 a quien no sea admin.
+    return withCsp(await privateAreaProxy(req, { redirectAnonymous: !isAdminAreaPath(path) }), csp);
   }
 
   const isApi = path.startsWith("/api/");

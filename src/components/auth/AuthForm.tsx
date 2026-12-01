@@ -6,6 +6,7 @@ import { CheckField, FormAlert, FormSuccess, SubmitButton, TextField } from "@/c
 import { Icon } from "@/components/ui/Icon";
 import { PRIVACY_POLICY_VERSION } from "@/content/site";
 import { PASSWORD_MIN, validateCurrentPassword, validateEmail, validateNewPassword } from "@/lib/form-validation";
+import { needsMfaChallenge } from "@/lib/mfa";
 import { safeNext } from "@/lib/safe-next";
 import { createBrowserSupabase } from "@/lib/supabase/browser";
 
@@ -60,7 +61,10 @@ export function AuthForm({ mode }: { mode: "signin" | "signup" }) {
     }
     const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
     if (error) return setState({ kind: "error", message: translate(error.message) });
-    router.replace(safeNext(params.get("next")));
+    const dest = safeNext(params.get("next"));
+    // Con un segundo factor activado la sesión nace en aal1: falta el desafío antes de ir al destino.
+    const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+    router.replace(needsMfaChallenge(aal) ? `/acceso/mfa/?next=${encodeURIComponent(dest)}` : dest);
     router.refresh();
   }
 

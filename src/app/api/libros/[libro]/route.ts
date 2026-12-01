@@ -2,6 +2,7 @@ import { rateLimitHeaders } from "@cuadra/shared";
 import { gastosCsv, ingresosCsv, LEDGER_FILE_LABEL, type LedgerKind } from "@/lib/ledger-csv";
 import { madridIso } from "@/lib/madrid-date";
 import { createSessionClient } from "@/lib/supabase/server";
+import { sessionMfaState } from "@/lib/supabase/mfa-session";
 import { limiters } from "@/server/http";
 import { LedgerTooLargeError, loadLedger, parseLedgerQuery } from "@/server/ledger";
 
@@ -28,8 +29,11 @@ export async function GET(req: Request, ctx: { params: Promise<{ libro: string }
 
   const supabase = await createSessionClient();
   if (!supabase) return fail(401, "Inicia sesión para descargar tus libros");
-  const { data } = await supabase.auth.getUser();
-  if (!data.user) return fail(401, "Inicia sesión para descargar tus libros");
+  const state = await sessionMfaState(supabase);
+  if (!state) return fail(401, "Inicia sesión para descargar tus libros");
+  // Con segundo factor verificado, la descarga exige una sesión aal2 (verificada en el servidor).
+  if (state.blocked) return fail(401, "Verifica tu segundo factor para descargar tus libros");
+  const data = { user: state.user };
 
   // Límite por usuario (cada descarga recorre todas las facturas del ejercicio).
   const rate = limiters.api.check(`libros:${data.user.id}`);

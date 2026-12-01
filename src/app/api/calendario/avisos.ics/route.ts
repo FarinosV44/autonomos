@@ -3,6 +3,7 @@ import { rateLimitHeaders } from "@cuadra/shared";
 import { alarmDaysByModel } from "@/lib/alerts";
 import { madridIso } from "@/lib/madrid-date";
 import { createSessionClient } from "@/lib/supabase/server";
+import { sessionMfaState } from "@/lib/supabase/mfa-session";
 import { relevantDeadlines, type ProfileRow } from "@/server/account";
 import { loadAlerts } from "@/server/alerts";
 import { featureAccess } from "@/server/billing/features";
@@ -23,8 +24,10 @@ const fail = (status: number, message: string, extra: Record<string, string> = {
 export async function GET() {
   const supabase = await createSessionClient();
   if (!supabase) return fail(401, "Inicia sesión para descargar tu calendario");
-  const { data } = await supabase.auth.getUser();
-  if (!data.user) return fail(401, "Inicia sesión para descargar tu calendario");
+  const state = await sessionMfaState(supabase);
+  if (!state) return fail(401, "Inicia sesión para descargar tu calendario");
+  if (state.blocked) return fail(401, "Verifica tu segundo factor para descargar tu calendario");
+  const data = { user: state.user };
   if (!(await featureAccess(supabase, data.user.id, "alertas")).allowed) return fail(403, "Los avisos no están incluidos en tu plan");
   const rate = limiters.api.check(`ics:${data.user.id}`);
   if (!rate.ok) return fail(429, "Demasiadas descargas seguidas; espera un minuto", rateLimitHeaders(rate));

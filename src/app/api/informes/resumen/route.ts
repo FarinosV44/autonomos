@@ -2,6 +2,7 @@ import { ENGINE_VERSION, SUPPORTED_YEARS, type FiscalYear } from "@cuadra/tax-en
 import { rateLimitHeaders } from "@cuadra/shared";
 import { buildReport, parseReportQuery, reportCsv } from "@/lib/report";
 import { createSessionClient } from "@/lib/supabase/server";
+import { sessionMfaState } from "@/lib/supabase/mfa-session";
 import { loadAccount, resolveFiscalYear, summarize } from "@/server/account";
 import { featureAccess } from "@/server/billing/features";
 import { limiters } from "@/server/http";
@@ -21,8 +22,10 @@ const fail = (status: number, message: string, extra: Record<string, string> = {
 export async function GET(req: Request) {
   const supabase = await createSessionClient();
   if (!supabase) return fail(401, "Inicia sesión para descargar tus informes");
-  const { data } = await supabase.auth.getUser();
-  if (!data.user) return fail(401, "Inicia sesión para descargar tus informes");
+  const state = await sessionMfaState(supabase);
+  if (!state) return fail(401, "Inicia sesión para descargar tus informes");
+  if (state.blocked) return fail(401, "Verifica tu segundo factor para descargar tus informes");
+  const data = { user: state.user };
   if (!(await featureAccess(supabase, data.user.id, "informes")).allowed) return fail(403, "Los informes no están incluidos en tu plan");
   const rate = limiters.api.check(`informes:${data.user.id}`);
   if (!rate.ok) return fail(429, "Demasiadas descargas seguidas; espera un minuto", rateLimitHeaders(rate));

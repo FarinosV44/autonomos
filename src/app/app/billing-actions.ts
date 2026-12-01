@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { createSessionClient } from "@/lib/supabase/server";
+import { requireSessionUser } from "@/server/session";
 import { billingEnabled } from "@/server/billing/stripe";
 import { createCheckout, createPortal } from "@/server/billing/checkout";
 import { SELF_SERVE_PLANS } from "@/server/billing/plans";
@@ -10,10 +10,7 @@ import { SELF_SERVE_PLANS } from "@/server/billing/plans";
 const Input = z.object({ plan: z.enum(["digital", "pro"]), interval: z.enum(["monthly", "yearly"]) });
 
 async function user() {
-  const supabase = await createSessionClient();
-  const { data } = (await supabase?.auth.getUser()) ?? { data: { user: null } };
-  if (!data.user) redirect("/acceso/?next=/app/suscripcion/");
-  return data.user;
+  return (await requireSessionUser("/app/suscripcion/")).user;
 }
 
 /** Abre el Checkout de Stripe. El plan efectivo solo cambia cuando llega el webhook. */

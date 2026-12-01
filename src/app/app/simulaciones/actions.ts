@@ -7,6 +7,7 @@ import { getTool } from "@/content/tools";
 import { formatDate } from "@/lib/format";
 import { madridIso } from "@/lib/madrid-date";
 import { createServiceClient, createSessionClient } from "@/lib/supabase/server";
+import { sessionMfaState } from "@/lib/supabase/mfa-session";
 import { limiters } from "@/server/http";
 
 export type SimulationState = { ok: boolean; message: string; needsLogin?: boolean };
@@ -25,8 +26,11 @@ const Title = z.string().trim().max(120).optional();
  */
 export async function saveSimulation(slug: string, values: unknown, title?: string): Promise<SimulationState> {
   const supabase = await createSessionClient();
-  const { data } = supabase ? await supabase.auth.getUser() : { data: { user: null } };
-  if (!supabase || !data.user) return { ok: false, needsLogin: true, message: "Inicia sesión para guardar tus simulaciones." };
+  const state = supabase ? await sessionMfaState(supabase) : null;
+  if (!supabase || !state) return { ok: false, needsLogin: true, message: "Inicia sesión para guardar tus simulaciones." };
+  // El alta va con service_role (salta RLS): el segundo factor se comprueba aquí.
+  if (state.blocked) return { ok: false, needsLogin: true, message: "Verifica tu segundo factor para guardar simulaciones." };
+  const data = { user: state.user };
 
   const tool = typeof slug === "string" && slug.length <= 60 ? getTool(slug) : undefined;
   const calc = tool ? getCalculator(tool.calculatorId) : undefined;
@@ -77,9 +81,10 @@ export async function saveSimulation(slug: string, values: unknown, title?: stri
 export async function deleteSimulation(form: FormData): Promise<void> {
   const supabase = await createSessionClient();
   if (!supabase) return;
-  const { data } = await supabase.auth.getUser();
+  const state = await sessionMfaState(supabase);
   const id = z.uuid().safeParse(form.get("id"));
-  if (!data.user || !id.success) return;
+  if (!state || state.blocked || !id.success) return;
+  const data = { user: state.user };
   await supabase.from("simulations").delete().eq("id", id.data).eq("owner_id", data.user.id);
   revalidatePath("/app/simulaciones/");
 }

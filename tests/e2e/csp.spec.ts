@@ -140,12 +140,12 @@ test.describe("Rutas estrictas (con nonce)", () => {
     });
   }
 
-  test("/app/x/ y /admin/… sin sesión pasan por la puerta de acceso (redirigen a /acceso/)", async ({ page }) => {
-    for (const p of ["/app/x/", "/admin/", "/admin/x/"]) {
-      await page.goto(p);
-      await expect(page, p).toHaveURL(/\/acceso\/\?next=/);
-    }
+  test("/app/x/ sin sesión pasa por la puerta de acceso (redirige a /acceso/)", async ({ page }) => {
+    await page.goto("/app/x/");
+    await expect(page).toHaveURL(/\/acceso\/\?next=/);
   });
+
+  // /admin NO redirige a /acceso/ (delataría que existe): ver tests/e2e/admin.spec.ts.
 
   test("una 404 bajo una ruta estricta (/acceso/x/) lleva nonce, se hidrata y sigue en noindex", async ({ page }) => {
     const violations = watchCsp(page);

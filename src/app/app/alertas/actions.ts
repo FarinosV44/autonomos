@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { isValidAlertDays } from "@/lib/alerts";
 import { madridIso } from "@/lib/madrid-date";
 import { createSessionClient } from "@/lib/supabase/server";
+import { sessionMfaState } from "@/lib/supabase/mfa-session";
 import { relevantDeadlines, type ProfileRow } from "@/server/account";
 import { featureAccess } from "@/server/billing/features";
 
@@ -17,8 +18,10 @@ export type AlertsState = { ok: boolean; message?: string };
 export async function saveAlerts(_prev: AlertsState, form: FormData): Promise<AlertsState> {
   const supabase = await createSessionClient();
   if (!supabase) redirect("/acceso/");
-  const { data } = await supabase.auth.getUser();
-  if (!data.user) redirect("/acceso/");
+  const state = await sessionMfaState(supabase);
+  if (!state) redirect("/acceso/");
+  if (state.blocked) redirect("/acceso/mfa/?next=%2Fapp%2Falertas%2F");
+  const data = { user: state.user };
   const userId = data.user.id;
   if (!(await featureAccess(supabase, userId, "alertas")).allowed) return { ok: false, message: "Los avisos no están incluidos en tu plan." };
 

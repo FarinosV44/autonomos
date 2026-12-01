@@ -15,7 +15,6 @@ const RULES = [
   "Allow: /api/md/",
   "Disallow: /api/",
   "Disallow: /app/",
-  "Disallow: /admin/",
   "Disallow: /auth/",
 ];
 

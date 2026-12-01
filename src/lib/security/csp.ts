@@ -41,6 +41,14 @@ export function isPrivateAreaPath(pathname: string): boolean {
   return pathVariants(pathname).some((v) => v === "/app" || v.startsWith("/app/") || v === "/admin" || v.startsWith("/admin/"));
 }
 
+/**
+ * ¿Es el backoffice (/admin)? Mismas variantes que isStrictCspPath. Sus rutas NO redirigen al anónimo a
+ * /acceso/ (eso delataría que existen): la propia página responde 404 a quien no es admin.
+ */
+export function isAdminAreaPath(pathname: string): boolean {
+  return pathVariants(pathname).some((v) => v === "/admin" || v.startsWith("/admin/"));
+}
+
 /** Nonce de 128 bits, aleatorio por petición, en base64 (Web Crypto: válido en Node y en Edge). */
 export function createNonce(): string {
   const bytes = new Uint8Array(16);

@@ -8,14 +8,10 @@ import { retaBaseRange } from "@cuadra/tax-engine";
 import { buildInvoiceRow, toCents } from "@/lib/invoice-row";
 import { createSessionClient } from "@/lib/supabase/server";
 import { resolveFiscalYear } from "@/server/account";
+import { requireSessionUser } from "@/server/session";
 
-async function requireUser() {
-  const supabase = await createSessionClient();
-  if (!supabase) redirect("/acceso/");
-  const { data } = await supabase.auth.getUser();
-  if (!data.user) redirect("/acceso/");
-  return { supabase, user: data.user };
-}
+// Sesión + segundo factor comprobados en el servidor (una acción puede llamarse sin pasar por el proxy ni el layout).
+const requireUser = () => requireSessionUser("/app/");
 
 export async function signOut() {
   const supabase = await createSessionClient();

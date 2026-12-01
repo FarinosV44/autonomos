@@ -157,3 +157,18 @@ Documento vivo para retomar el trabajo tras una interrupción. Encargo completo 
 - Regularización del RETA: los meses se cuentan desde el inicio de la actividad si es de este año (`activity_start_date`, nuevo campo en Ajustes) y no se calcula con la tarifa plana vigente (`flat_rate_until`); la cuota mostrada con tarifa plana es la fija. Sigue sin ajustarse por fecha de inicio la proyección de la reserva fiscal (comportamiento previo).
 - PWA instalable: `public/sw.js` (precachea solo `/offline/` y sus estáticos, sin credenciales; navegación red primero con `/offline/` de respaldo; nunca guarda ni sirve desde caché /app, /api, /admin, /acceso, /registro, /recuperar, /auth ni /precios), página estática `/offline/`, registro desde un componente empaquetado (`PwaRegister`, sin script en línea; la CSP estricta con nonce lo permite, comprobado en e2e sobre /acceso/), botón «Instalar app» (beforeinstallprompt; instrucciones «Compartir → Añadir a pantalla de inicio» en iOS) en el pie y en la barra de /app, apple-touch-icon y metadatos de iOS, `id`, categorías y atajos en el manifiesto. Sin capturas de pantalla en el manifiesto (no hay imágenes). Menú de cabecera sin cambios.
 - No verificado: la web y los formularios con una sesión real de Supabase (el e2e solo cubre el rechazo sin sesión; el resto son pruebas unitarias, de render y con clientes simulados); contenido de las explicaciones revisado por un profesional; las páginas privadas con axe.
+
+## Backoffice interno /admin (2026-11-30, rama worktree-agent-aa75e1da49fe86996)
+
+- Hecho: panel de solo lectura al estilo de DECA profesional (menú lateral por grupos, buscador, KPI, tablas con filtros, CSV, ficha de usuario). Secciones: Resumen, Usuarios, Suscripciones y cobros, Contenido y SEO, Estado del sistema, Auditoría. Detalle, seguridad y alta de admins en `docs/ADMIN.md`.
+- Acceso: fila activa en `public.staff` con `role = 'admin'` (se reutiliza la tabla existente) + `ADMIN_EMAILS` opcional + MFA `aal2`. Todo lo demás da la misma 404 (sin redirección a /acceso/). Sin Supabase, falla cerrado.
+- Migración nueva (NO aplicada, no hay proyecto Supabase): `20261201000000_admin_backoffice.sql` (`admin_audit_log` solo inserción y cuatro funciones de lectura solo para `service_role`).
+- Pruebas nuevas: `admin-access`, `admin-rls`, `admin-helpers` (vitest) y `admin.spec.ts` (e2e). El proxy ya no redirige a /acceso/ en /admin.
+- MFA TOTP hecho en la misma rama: `/acceso/mfa/` (desafío tras el login si hay factor y la sesión es aal1; destino validado con `safeNext`) y `/app/ajustes/seguridad/` (activar con QR SVG en data URL + clave manual, desactivar con código). Lógica en `src/lib/mfa.ts`. `img-src` ya permitía `data:`, CSP sin cambios. Sin verificar con Supabase real (flujo probado con GoTrue simulado en el navegador; MFA TOTP debe estar habilitado en el proyecto).
+
+## Correcciones de la auditoría de seguridad del backoffice y MFA (2026-11-30)
+
+- MFA de clientes aplicado en el SERVIDOR: proxy (/app), layout, acciones, API de libros y RLS restrictiva en la migración `20261201000300` (aal2 si hay factor verificado). El aal sale de `getClaims()`.
+- /admin: factor previo al rol (alta de admin: primero 2FA, luego rol), TOTP ≤ 12 h, 404 idéntica para el anónimo (reescritura del proxy), /admin fuera de robots, CSV solo con Sec-Fetch-Site same-origin/none, `ADMIN_REQUIRE_MFA=false` solo con Supabase local y NODE_ENV=development.
+- Contraseña de emergencia del backoffice (`ADMIN_BACKUP_PASSWORD`, ≥ 16 car.; `ADMIN_BACKUP_HMAC_KEY`): ver docs/ADMIN.md. Límite 5/15 min en BD, cookie firmada, auditada.
+- Residuo documentado: la 404 de un usuario con sesión no admin conserva nombres de segmento en el flujo RSC; `?q=` del listado puede quedar en logs del proxy.
