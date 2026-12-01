@@ -24,6 +24,7 @@ export function planLimitMessage(error: { message?: string } | null | undefined)
   if (m.includes("plan_limit:manual_operations")) return "Has llegado al límite de operaciones manuales de tu plan este mes. Pasa a Digital para registrar sin límite.";
   if (m.includes("plan_limit:simulations")) return "Has llegado al límite de simulaciones guardadas de tu plan. Borra alguna o cambia de plan para guardar más.";
   if (m.includes("plan_limit:storage")) return "Has llegado al almacenamiento de tu plan. Borra documentos o cambia de plan.";
+  if (m.includes("plan_limit:ai_documents")) return "Has llegado al límite de documentos leídos con IA de tu plan. Se renueva el mes que viene o al cambiar de plan.";
   return null;
 }
 

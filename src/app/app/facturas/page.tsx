@@ -233,10 +233,16 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
         title="Ingresos y gastos"
         description="Aquí está todo lo que has facturado y gastado. Cada movimiento que confirmas recalcula tus impuestos."
         actions={
-          <AppLink href="/app/facturas/?nueva=1#nueva-factura" className="btn btn-primario">
+          <>
+          <AppLink href="/app/documentos/escanear/" className="btn btn-primario" data-testid="scan-cta">
+            <AppIcon name="camera" className="size-5" />
+            Escanear factura o ticket
+          </AppLink>
+          <AppLink href="/app/facturas/?nueva=1#nueva-factura" className="btn btn-secundario">
             <AppIcon name="plus" className="size-5" />
             Añadir factura
           </AppLink>
+          </>
         }
       />
       <RouteTabs label="Ingresos y gastos" items={MOVIMIENTOS_TABS} current="movimientos" />

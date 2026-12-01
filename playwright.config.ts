@@ -25,7 +25,8 @@ export default defineConfig({
   webServer: process.env.E2E_BASE_URL
     ? undefined
     : [
-        { command: `npx next start -p ${port}`, port, reuseExistingServer: true, timeout: 60_000 },
+        // UI_PREVIEW=1 activa /vista-previa/escaner/ (componente de captura sin sesión, ver tests/e2e/documentos.spec.ts).
+        { command: `npx next start -p ${port}`, port, reuseExistingServer: true, timeout: 60_000, env: { UI_PREVIEW: "1" } },
         ...(authServers
           ? [
               { command: "npx next start -p 3218", port: 3218, reuseExistingServer: true, timeout: 60_000, env: { ...authEnv, NEXT_PUBLIC_AUTH_GOOGLE_ENABLED: "true" } },

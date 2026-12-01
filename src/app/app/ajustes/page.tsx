@@ -90,6 +90,13 @@ export default async function Page() {
         </AppLink>
       </Card>
 
+      <Card id="documentos" title="Documentos escaneados" description="Reglas para clasificar las facturas de un proveedor siempre igual cuando las escaneas.">
+        <AppLink href="/app/ajustes/reglas/" className="btn btn-secundario">
+          <AppIcon name="filter" className="size-4" />
+          Reglas de clasificación
+        </AppLink>
+      </Card>
+
       <Card id="datos" title="Tus datos" description="Son tuyos: puedes pedirnos una copia o el borrado de tu cuenta cuando quieras.">
         <p className="max-w-3xl text-tinta-2">
           Muy pronto podrás descargar todos tus datos y borrar tu cuenta desde esta pantalla. Mientras tanto, escríbenos desde <AppLink href="/contacto/" className="font-medium underline underline-offset-2">Contacto</AppLink> y lo gestionamos en un máximo de 30 días.

@@ -1,6 +1,7 @@
 import "server-only";
 import { RateLimiter, clientIp, rateLimitHeaders } from "@cuadra/shared";
 import { ASSISTANT_PER_MINUTE } from "./assistant/config";
+import { RETRIES_PER_MINUTE, UPLOADS_PER_MINUTE } from "./documents/config";
 
 /** Límites anónimos (por IP). Los autenticados usan cuotas por plan (pendiente: fase 2). */
 export const limiters = {
@@ -8,6 +9,10 @@ export const limiters = {
   mcp: new RateLimiter(Number(process.env.RATE_LIMIT_MCP_PER_MIN ?? 120), 60_000),
   /** Asistente fiscal: por USUARIO (clave assistant:<id>), además del cupo mensual en base de datos. */
   assistant: new RateLimiter(ASSISTANT_PER_MINUTE, 60_000),
+  /** Subidas de documentos para leer con IA: por USUARIO (clave documents:<id>), además del cupo en base de datos. */
+  documents: new RateLimiter(UPLOADS_PER_MINUTE, 60_000),
+  /** Reanudar y reintentar lecturas: por USUARIO (clave documents-retry:<id>). */
+  documentsRetry: new RateLimiter(RETRIES_PER_MINUTE, 60_000),
 };
 
 export function checkRate(kind: keyof typeof limiters, req: Request) {

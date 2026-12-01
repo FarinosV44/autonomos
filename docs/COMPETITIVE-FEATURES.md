@@ -133,7 +133,7 @@ Leyenda: **sí** = confirmado en página oficial [O]; **sí(T)** = según un ter
 | Renta incluida | sí | sí (Premium con asesor) | sí | extra +6 € | n/m | n/m | n/m | n/m | no | no | no | no | **no** |
 | Facturación | sí(T) | sí | sí | sí | sí | sí | sí | sí | sí | sí | sí | sí (limitada) | registro manual |
 | Facturas VeriFactu | n/m | sí | n/m | sí | n/m | sí | sí | n/m (una reseña dice «preparado») | sí | sí | sí | sí | no (§2.1) |
-| Lectura de tickets/facturas (OCR) | n/m | sí (todos los planes) | n/m (escaneo de recibos) | gestión documental | n/m | sí (30/250/350 al mes) | n/m (buzón de correo) | 5 de prueba | sí (60–1.500 al año) | sí (5/50/250 al mes) | sí | no | «próximamente» |
+| Lectura de tickets/facturas (OCR) | n/m | sí (todos los planes) | n/m (escaneo de recibos) | gestión documental | n/m | sí (30/250/350 al mes) | n/m (buzón de correo) | 5 de prueba | sí (60–1.500 al año) | sí (5/50/250 al mes) | sí | no | construido, apagado hasta `DOCUMENT_AI_ENABLED=true` (docs/DOCUMENT-AI.md) |
 | Banco conectado | n/m | desde Pro | n/m | n/m | n/m | desde Solution | desde Gestión (PSD2) | complemento de pago | sí | sí (2/4 cuentas) | es el banco | no | no |
 | Conciliación | n/m | desde Pro | n/m | n/m | n/m | Solution/Premium | sí | n/m | sí | sí | n/m | no | no |
 | Previsión de impuestos en vivo | n/m | sí | n/m | sí (tax forecast) | n/m | sí | n/m | n/m | n/m | n/m | n/m | no | **sí** (303 y 130 con tus facturas; reserva fiscal) |

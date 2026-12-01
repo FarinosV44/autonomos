@@ -32,8 +32,11 @@ export const MATRIX_GROUPS: { id: MatrixGroup; label: string }[] = [
   { id: "servicio", label: "Servicio profesional (bajo encargo)" },
 ];
 
-/** `true` = existe; `"assistant"` = existe pero solo si el asistente está activado en el entorno (ASSISTANT_ENABLED). */
-export type Built = boolean | "assistant";
+/**
+ * `true` = existe; `"assistant"` = existe pero solo si el asistente está activado en el entorno (ASSISTANT_ENABLED);
+ * `"documents"` = existe pero solo si la lectura de documentos con IA está activada (DOCUMENT_AI_ENABLED).
+ */
+export type Built = boolean | "assistant" | "documents";
 
 export interface MatrixRow {
   id: string;
@@ -86,8 +89,8 @@ export const MATRIX_ROWS: MatrixRow[] = [
     label: "Escaneos mediante IA",
     hint: "Lectura automática de facturas y tickets",
     group: "ia",
-    built: false,
-    evidence: "Sin construir en esta rama: la lectura de documentos se está desarrollando aparte; se abre al integrarla.",
+    built: "documents",
+    evidence: "src/server/documents + /app/documentos/ (activo con DOCUMENT_AI_ENABLED=true y clave de Anthropic; docs/DOCUMENT-AI.md)",
     cells: (l) => perPlan(l, (x, p) => text(p === "free" ? `${x.aiDocumentsPerMonth} de prueba` : `${x.aiDocumentsPerMonth}/mes`)),
   },
   {
@@ -95,8 +98,8 @@ export const MATRIX_ROWS: MatrixRow[] = [
     label: "Autocompletado documental",
     hint: "Rellena la factura con lo leído",
     group: "ia",
-    built: false,
-    evidence: "Depende de la lectura con IA, que no existe todavía.",
+    built: "documents",
+    evidence: "Revisión en /app/documentos/[id]/ con el formulario de alta relleno (activo con DOCUMENT_AI_ENABLED=true)",
     cells: () => from("digital"),
   },
   {
@@ -158,7 +161,8 @@ export const MATRIX_ROWS: MatrixRow[] = [
   },
 ];
 
-const rowBuilt = (row: MatrixRow, assistantEnabled: boolean): boolean => (row.built === "assistant" ? assistantEnabled : row.built);
+const rowBuilt = (row: MatrixRow, opts: { assistantEnabled: boolean; documentAiEnabled?: boolean }): boolean =>
+  row.built === "assistant" ? opts.assistantEnabled : row.built === "documents" ? Boolean(opts.documentAiEnabled) : row.built;
 
 function resolveCell(raw: RawCell, built: boolean, rowLabel: string): ResolvedCell {
   if (raw.k === "no") return { state: "no", label: "No incluido" };
@@ -179,9 +183,9 @@ export interface ResolvedRow {
 }
 
 /** La matriz lista para pintar, con los límites efectivos (código o los ajustados en /admin/planes/). */
-export function buildMatrix(limits: Limits, opts: { assistantEnabled: boolean }): ResolvedRow[] {
+export function buildMatrix(limits: Limits, opts: { assistantEnabled: boolean; documentAiEnabled?: boolean }): ResolvedRow[] {
   return MATRIX_ROWS.map((row) => {
-    const built = rowBuilt(row, opts.assistantEnabled);
+    const built = rowBuilt(row, opts);
     const raw = row.cells(limits);
     const cells = Object.fromEntries(PLANS.map((p) => [p.id, resolveCell(raw[p.id], built, row.label)])) as Record<PlanId, ResolvedCell>;
     return { id: row.id, label: row.label, hint: row.hint, group: row.group, built, cells };

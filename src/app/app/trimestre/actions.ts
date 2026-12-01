@@ -1,6 +1,6 @@
 "use server";
 
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { rulesetVersion, ENGINE_VERSION, getParams } from "@cuadra/tax-engine";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -72,7 +72,8 @@ export async function markFiled(_prev: FilingState, form: FormData): Promise<Fil
   const admin = createServiceClient();
   if (!admin) return fail("No se puede guardar ahora mismo. Inténtalo más tarde.");
 
-  // Subida del justificante con la sesión del cliente (bucket privado: RLS exige su carpeta y el segundo factor).
+  // Subida del justificante con service_role tras comprobarlo por sus bytes (el cliente ya no sube al bucket ni da de alta
+  // documentos: migración 20261201001400). Ruta <titular>/<uuid>.<ext> construida aquí y documento marcado como verificado.
   let documentId: string | null = null;
   // Qué ha creado ESTA petición (y solo eso se retira si algo falla): un objeto o un documento que ya existían no son nuestros.
   let createdDoc = false;
@@ -81,7 +82,7 @@ export async function markFiled(_prev: FilingState, form: FormData): Promise<Fil
   const findDoc = async (sha: string) => (await supabase.from("documents").select("id").eq("owner_id", user.id).eq("sha256", sha).maybeSingle<{ id: string }>()).data;
   if (receipt) {
     const sha = createHash("sha256").update(receipt.bytes).digest("hex");
-    storagePath = `${user.id}/_justificante-${model}-${year}-${q}T-${sha.slice(0, 16)}.${receipt.ext}`;
+    storagePath = `${user.id}/${randomUUID()}.${receipt.ext}`;
     const existing = await findDoc(sha);
     if (existing) {
       documentId = existing.id;
@@ -89,26 +90,26 @@ export async function markFiled(_prev: FilingState, form: FormData): Promise<Fil
       // Almacenamiento del plan (solo con los cobros abiertos).
       const quota = await checkStorage(supabase, user.id, receipt.bytes.length);
       if (!quota.ok) return fail(quota.message);
-      const up = await supabase.storage.from("documents").upload(storagePath, receipt.bytes, { contentType: receipt.mime, upsert: false });
+      const up = await admin.storage.from("documents").upload(storagePath, receipt.bytes, { contentType: receipt.mime, upsert: false });
       if (up.error && !/exists|duplicate/i.test(up.error.message)) return fail("No se ha podido subir el justificante. Inténtalo de nuevo o guarda solo el CSV.");
       uploadedHere = !up.error;
-      const ins = await supabase
+      const ins = await admin
         .from("documents")
-        .insert({ owner_id: user.id, storage_path: storagePath, original_name: receipt.name, mime_type: receipt.mime, size_bytes: receipt.bytes.length, sha256: sha })
+        .insert({ owner_id: user.id, storage_path: storagePath, original_name: receipt.name, mime_type: receipt.mime, size_bytes: receipt.bytes.length, sha256: sha, verified_at: new Date().toISOString() })
         .select("id")
         .single<{ id: string }>();
       if (ins.error || !ins.data) {
         // Carrera: otra petición registró el mismo archivo (unique owner_id + sha256) entre la comprobación y el alta: se reutiliza.
         const winner = ins.error?.code === "23505" ? await findDoc(sha) : null;
         if (!winner) {
-          if (uploadedHere) await supabase.storage.from("documents").remove([storagePath]);
+          if (uploadedHere) await admin.storage.from("documents").remove([storagePath]);
           const limit = planLimitMessage(ins.error);
           if (limit) return fail(limit);
           return fail("No se ha podido registrar el justificante. Inténtalo de nuevo o guarda solo el CSV.");
         }
         documentId = winner.id;
         // Nuestro objeto quedaría huérfano (el documento ganador apunta a su propia ruta): se retira solo el que subimos aquí.
-        if (uploadedHere) await supabase.storage.from("documents").remove([storagePath]);
+        if (uploadedHere) await admin.storage.from("documents").remove([storagePath]);
       } else {
         documentId = ins.data.id;
         createdDoc = true;
@@ -141,8 +142,8 @@ export async function markFiled(_prev: FilingState, form: FormData): Promise<Fil
     { onConflict: "owner_id,model,fiscal_year,period" },
   );
   if (error) {
-    if (createdDoc && documentId) await supabase.from("documents").delete().eq("id", documentId).eq("owner_id", user.id);
-    if (uploadedHere && storagePath && createdDoc) await supabase.storage.from("documents").remove([storagePath]);
+    if (createdDoc && documentId) await admin.from("documents").delete().eq("id", documentId).eq("owner_id", user.id);
+    if (uploadedHere && storagePath && createdDoc) await admin.storage.from("documents").remove([storagePath]);
     return fail("No se ha podido guardar. Inténtalo de nuevo.");
   }
   revalidatePath("/app/trimestre/");

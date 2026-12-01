@@ -7,6 +7,7 @@ import { buildMatrix, type Limits } from "@/content/plan-matrix";
 import { IVA_PERCENT, priceBreakdown, type Plan } from "@/content/pricing";
 import { formatEur } from "@/lib/format";
 import { assistantConfigured } from "@/server/assistant/config";
+import { documentAiConfigured } from "@/server/documents/config";
 import { loadPlans } from "@/server/billing/entitlements";
 import { SELF_SERVE_PLANS } from "@/server/billing/plans";
 import { billingEnabled } from "@/server/billing/stripe";
@@ -53,7 +54,7 @@ const faq = (digital: Plan): { q: string; a: string }[] => [
 export default async function Page() {
   const open = billingEnabled();
   const plans = await loadPlans();
-  const rows = buildMatrix(Object.fromEntries(plans.map((p) => [p.id, p.limits])) as Limits, { assistantEnabled: assistantConfigured() });
+  const rows = buildMatrix(Object.fromEntries(plans.map((p) => [p.id, p.limits])) as Limits, { assistantEnabled: assistantConfigured(), documentAiEnabled: documentAiConfigured() });
   return (
     <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
       <h1 className="text-4xl font-[750] sm:text-5xl">Planes y precios</h1>

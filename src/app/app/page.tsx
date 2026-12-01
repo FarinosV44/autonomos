@@ -52,10 +52,16 @@ export default async function Dashboard() {
         title={firstName ? `Hola, ${firstName}` : "Hola"}
         description="Así van tus cuentas con las facturas que has confirmado. Todas las cifras son estimaciones."
         actions={
-          <AppLink href="/app/facturas/?nueva=1#nueva-factura" className="btn btn-primario">
+          <>
+          <AppLink href="/app/documentos/escanear/" className="btn btn-primario" data-testid="scan-cta">
+            <AppIcon name="camera" className="size-5" />
+            Escanear factura o ticket
+          </AppLink>
+          <AppLink href="/app/facturas/?nueva=1#nueva-factura" className="btn btn-secundario">
             <AppIcon name="plus" className="size-5" />
             Añadir factura
           </AppLink>
+          </>
         }
       />
       <YearNotice fy={fy} ignored={s.outOfYearInvoices} />
