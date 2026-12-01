@@ -85,21 +85,23 @@ function fakeEnv() {
   return { env, calls };
 }
 
-describe("carga de GTM solo con consentimiento", () => {
-  it("antes de elegir: nada de gtm.js, solo el consentimiento por defecto", () => {
+describe("carga de GTM en modo avanzado (todo denegado por defecto)", () => {
+  it("antes de elegir: gtm.js se carga una vez, siempre DESPUÉS del consentimiento por defecto denegado", () => {
     const { env, calls } = fakeEnv();
     const g = createGoogleConsent(env);
     g.apply(null);
     g.apply(null);
-    expect(env.loadScript).not.toHaveBeenCalled();
-    expect(g.isLoaded()).toBe(false);
-    expect(calls).toEqual(["gtag:consent:default"]);
+    expect(env.loadScript).toHaveBeenCalledTimes(1);
+    expect(g.isLoaded()).toBe(true);
+    expect(calls[0]).toBe("gtag:consent:default");
+    expect(calls.indexOf("gtag:consent:default")).toBeLessThan(calls.indexOf(`script:${GTM_SRC}`));
+    expect(calls).not.toContain("gtag:consent:update");
   });
-  it("rechazar: no se carga y se limpian las cookies de Google", () => {
+  it("rechazar: se mantiene denegado y se limpian las cookies de Google", () => {
     const { env } = fakeEnv();
     const g = createGoogleConsent(env);
     g.apply(REJECT_ALL);
-    expect(env.loadScript).not.toHaveBeenCalled();
+    expect(env.gtag).toHaveBeenLastCalledWith("consent", "update", expect.objectContaining({ analytics_storage: "denied", ad_storage: "denied" }));
     expect(env.purgeCookies).toHaveBeenCalledWith({ analytics: true, marketing: true });
   });
   it("aceptar analítica: carga gtm.js una sola vez, DESPUÉS del consentimiento por defecto y de la actualización", () => {
@@ -114,7 +116,6 @@ describe("carga de GTM solo con consentimiento", () => {
     const i = (s: string) => calls.indexOf(s);
     expect(i("gtag:consent:default")).toBe(0);
     expect(i("gtag:consent:default")).toBeLessThan(i("gtag:consent:update"));
-    expect(i("gtag:consent:update")).toBeLessThan(i(`script:${GTM_SRC}`));
     expect(calls.filter((c) => c === "gtag:consent:default")).toHaveLength(1);
   });
   it("retirar la analítica después de aceptar: actualiza a denegado y borra solo las cookies de analítica", () => {

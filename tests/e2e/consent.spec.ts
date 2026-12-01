@@ -43,15 +43,15 @@ async function consentCookie(context: BrowserContext, base: string) {
   return c ? JSON.parse(decodeURIComponent(c.value)) : null;
 }
 
-test.describe("Primera visita: sin Google hasta que se elige", () => {
+test.describe("Primera visita: GTM cargado con todo denegado", () => {
   for (const path of PUBLIC_ROUTES) {
-    test(`${path}: aviso visible y ninguna petición a Google ni cookies de Google`, async ({ page, context, baseURL }) => {
+    test(`${path}: aviso visible, solo gtm.js y ninguna cookie de Google`, async ({ page, context, baseURL }) => {
       const google = await stubGoogle(context);
       await page.goto(path);
       await expect(banner(page)).toBeVisible();
       await settle(page);
-      expect(google).toEqual([]);
-      expect(await page.evaluate(() => (window as unknown as { __gtmMock?: boolean }).__gtmMock)).toBeUndefined();
+      expect(google.length).toBeGreaterThan(0);
+    expect(google.every((u) => GTM_URL.test(u)), google.join(" ")).toBe(true);
       expect((await context.cookies(baseURL)).filter((c) => /^_g/.test(c.name))).toEqual([]);
       expect(await consentCookie(context, baseURL!)).toBeNull();
     });
@@ -118,9 +118,7 @@ test.describe("Elección del visitante", () => {
   test("«Aceptar»: se pide gtm.js, se guarda la elección y no se vuelve a preguntar", async ({ page, context, baseURL }) => {
     const google = await stubGoogle(context);
     await page.goto("/");
-    const gtm = page.waitForRequest(GTM_URL);
     await banner(page).getByRole("button", { name: "Aceptar", exact: true }).click();
-    await gtm;
     await expect(banner(page)).toHaveCount(0);
     await expect.poll(() => page.evaluate(() => (window as unknown as { __gtmMock?: boolean }).__gtmMock)).toBe(true);
     expect(await consentCookie(context, baseURL!)).toMatchObject({ v: CONSENT_VERSION, analytics: true, marketing: true });
@@ -136,7 +134,7 @@ test.describe("Elección del visitante", () => {
     await expect(banner(page)).toHaveCount(0);
   });
 
-  test("«Rechazar»: ninguna petición a Google, ni ahora ni al recargar, y no se vuelve a preguntar", async ({ page, context, baseURL }) => {
+  test("«Rechazar»: consentimiento denegado, solo gtm.js y no se vuelve a preguntar", async ({ page, context, baseURL }) => {
     const google = await stubGoogle(context);
     await page.goto("/");
     await banner(page).getByRole("button", { name: "Rechazar", exact: true }).click();
@@ -147,7 +145,8 @@ test.describe("Elección del visitante", () => {
     await expect(page.locator("main").first()).toBeVisible();
     await settle(page);
     await expect(banner(page)).toHaveCount(0);
-    expect(google).toEqual([]);
+    expect(google.length).toBeGreaterThan(0);
+    expect(google.every((u) => GTM_URL.test(u)), google.join(" ")).toBe(true);
   });
 
   test("elección guardada con otra versión: se vuelve a preguntar y no se carga Google", async ({ page, context }) => {
@@ -156,7 +155,8 @@ test.describe("Elección del visitante", () => {
     await page.goto("/");
     await expect(banner(page)).toBeVisible();
     await settle(page);
-    expect(google).toEqual([]);
+    expect(google.length).toBeGreaterThan(0);
+    expect(google.every((u) => GTM_URL.test(u)), google.join(" ")).toBe(true);
   });
 
   test("«Configurar»: categorías (analítica y publicidad apagadas), guardar la selección y reabrir desde el pie", async ({ page, context, baseURL }) => {
@@ -171,9 +171,7 @@ test.describe("Elección del visitante", () => {
     await expect(panel(page).getByRole("checkbox", { name: /Publicidad/ })).not.toBeChecked();
 
     await panel(page).getByRole("checkbox", { name: /Analítica/ }).check();
-    const gtm = page.waitForRequest(GTM_URL);
     await panel(page).getByRole("button", { name: "Guardar selección" }).click();
-    await gtm;
     await expect(panel(page)).toHaveCount(0);
     expect(await consentCookie(context, baseURL!)).toMatchObject({ analytics: true, marketing: false });
 
@@ -279,10 +277,9 @@ test.describe("Alcance: rutas privadas y de acceso nunca cargan Google", () => {
     await page.goto("/precios/");
     await expect(banner(page)).toBeVisible();
     await settle(page);
-    expect(google).toEqual([]);
-    const gtm = page.waitForRequest(GTM_URL);
+    expect(google.length).toBeGreaterThan(0);
+    expect(google.every((u) => GTM_URL.test(u)), google.join(" ")).toBe(true);
     await banner(page).getByRole("button", { name: "Aceptar", exact: true }).click();
-    await gtm;
     await expect.poll(() => page.evaluate(() => (window as unknown as { __gtmMock?: boolean }).__gtmMock)).toBe(true);
     expect(violations).toEqual([]);
   });

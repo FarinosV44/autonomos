@@ -40,7 +40,7 @@ export function consentUpdateFor(choice: ConsentChoice): Record<string, ConsentS
   };
 }
 
-/** GTM solo se carga si el visitante concede al menos una categoría opcional. */
+/** ¿Ha concedido el visitante alguna categoría opcional? (GTM se carga siempre en modo avanzado de Consent Mode v2: sin consentimiento, las etiquetas de Google no guardan cookies). */
 export function shouldLoadGtm(choice: ConsentChoice | null): boolean {
   return choice !== null && (choice.analytics || choice.marketing);
 }
@@ -76,10 +76,12 @@ export function createGoogleConsent(env: GoogleEnv) {
 
   /** Aplica una elección (o ninguna: null = aún sin decidir). */
   function apply(choice: ConsentChoice | null) {
+    // Consent Mode v2 «avanzado» (decisión del titular, 2026-12-01): GTM se carga en todas las páginas públicas con
+    // todo denegado por defecto; las etiquetas de Google no escriben cookies hasta que el visitante acepta.
     init();
+    load();
     if (choice === null) return;
     env.gtag("consent", "update", consentUpdateFor(choice));
-    if (shouldLoadGtm(choice)) load();
     if (!choice.analytics || !choice.marketing) env.purgeCookies({ analytics: !choice.analytics, marketing: !choice.marketing });
   }
 
