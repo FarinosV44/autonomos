@@ -188,3 +188,12 @@ export function toIcs(list: Deadline[], stamp: string, host = "asesoriafiscaldig
   lines.push("END:VCALENDAR");
   return lines.join("\r\n") + "\r\n";
 }
+
+/**
+ * Plazos de los periodos que pertenecen al ejercicio `year` (los trimestrales y anuales de ese año, aunque venzan
+ * en el siguiente: 4T, 390, 190, 180, 347 y renta). Ordenados por fecha. Lo usa «Tu año fiscal».
+ */
+export function periodDeadlines(year: number, raw: CalendarInput): Deadline[] {
+  const i = CalendarInputSchema.parse(raw);
+  return forYearOfPeriods(year, i).sort((a, b) => a.date.localeCompare(b.date) || a.model.localeCompare(b.model));
+}

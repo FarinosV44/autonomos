@@ -124,6 +124,13 @@ export const AutonomoVsSlInputSchema = z.object({
   extraCompanyCosts: MoneySchema.default(1500),
   /** Sueldo de administrador. Si se omite, se busca el sueldo que maximiza el neto. */
   adminSalary: MoneySchema.optional(),
+  /**
+   * Computa los dividendos repartidos en la base de cotización del socio administrador (art. 308.1.c regla 1.ª LGSS
+   * con art. 305.2.b: «la totalidad de los rendimientos íntegros, dinerarios o en especie, derivados de la participación
+   * en los fondos propios» de la entidad, además de los rendimientos del trabajo). Por defecto sí (es lo que dice la ley
+   * para el socio con control efectivo); se puede desactivar para ver el escenario antiguo, solo con sueldo.
+   */
+  includeDividendsInRetaBase: z.boolean().default(true),
   /** Sustituye el % de gastos de difícil justificación del autónomo (p. ej. 5 % en 2027). */
   hardToJustifyRate: z.number().min(0).max(100).optional(),
   /** Sustituye el tope anual de gastos de difícil justificación del autónomo. */
@@ -133,6 +140,8 @@ export type AutonomoVsSlInput = z.input<typeof AutonomoVsSlInputSchema>;
 
 export interface SlScenario {
   adminSalary: number;
+  /** Rendimiento anual que computa para la base del RETA societario (sueldo + dividendos si el interruptor está activo), antes de la deducción del 3 %. */
+  retaComputableIncome: number;
   socialSecurity: number;
   irpf: number;
   corporateTax: number;
@@ -151,13 +160,16 @@ export interface AutonomoVsSlResult {
 }
 
 function slScenario(i: z.infer<typeof AutonomoVsSlInputSchema>, p: TaxParameters, salary: number): SlScenario & { _raw: Record<string, Dec> } {
-  const reta = computeReta({ fiscalYear: i.fiscalYear, annualNetIncomeBeforeSocialSecurity: salary, corporate: true }, new Trace());
-  const ss = reta.values.monthlyFee.times(12);
+  // Los dividendos no dependen de la cuota (la paga el socio, no la sociedad), así que no hay circularidad:
+  // primero beneficio → IS → dividendos, y luego la base del RETA con sueldo + dividendos (art. 308 LGSS).
   const companyProfit = d(i.annualProfit).minus(salary).minus(i.extraCompanyCosts);
   const is = corporateTax(p, companyProfit, i.companyType);
   const afterTax = companyProfit.minus(is);
   const dividends = clampZero(afterTax).times(pct(i.dividendPayout));
   const retained = afterTax.minus(dividends);
+  const retaIncome = d(salary).plus(i.includeDividendsInRetaBase ? dividends : ZERO);
+  const reta = computeReta({ fiscalYear: i.fiscalYear, annualNetIncomeBeforeSocialSecurity: eur(retaIncome), corporate: true }, new Trace());
+  const ss = reta.values.monthlyFee.times(12);
   const irpf = computeIrpf(
     { fiscalYear: i.fiscalYear, region: i.region, age: i.age, descendantsAges: i.descendantsAges, workGrossIncome: salary, workSocialSecurity: eur(ss), savingsIncome: eur(dividends) },
     new Trace(),
@@ -165,6 +177,7 @@ function slScenario(i: z.infer<typeof AutonomoVsSlInputSchema>, p: TaxParameters
   const net = d(salary).minus(ss).minus(irpf).plus(dividends);
   return {
     adminSalary: salary,
+    retaComputableIncome: eur(retaIncome),
     socialSecurity: eur(ss),
     irpf: eur(irpf),
     corporateTax: eur(is),
@@ -217,6 +230,7 @@ export function compareAutonomoVsSl(raw: AutonomoVsSlInput): CalculationResult<A
     }
   }
   t.add("CMP.SL.SUELDO", i.adminSalary !== undefined ? "SL · Sueldo de administrador indicado" : "SL · Sueldo de administrador óptimo (rejilla de 500 €)", d(best.adminSalary));
+  t.add("CMP.SL.BASE_RETA", i.includeDividendsInRetaBase ? "SL · Rendimiento computable para el RETA (sueldo + dividendos, art. 308 LGSS)" : "SL · Rendimiento computable para el RETA (solo sueldo; dividendos excluidos por elección)", d(best.retaComputableIncome));
   t.add("CMP.SL.CUOTA", "SL · Cuota de autónomo societario anual", best._raw.ss);
   t.add("CMP.SL.IS", "SL · Impuesto sobre Sociedades", best._raw.is);
   t.add("CMP.SL.IRPF", "SL · IRPF (sueldo + dividendos)", best._raw.irpf);
@@ -251,9 +265,13 @@ export function compareAutonomoVsSl(raw: AutonomoVsSlInput): CalculationResult<A
             ? "Con este beneficio la sociedad limitada resulta fiscalmente más eficiente en este escenario."
             : "Con este beneficio seguir como autónomo resulta más eficiente: los costes y la cuota societaria no compensan.",
     },
+    warnings: i.includeDividendsInRetaBase ? [] : ["Has desactivado el cómputo de dividendos en la base del RETA: el art. 308 LGSS los computa para el socio con control efectivo, así que la cuota societaria puede estar infravalorada."],
     sources: src("LIRPF", "LIS", "LEY_7_2024", "LGSS", "RDL_13_2022"),
     assumptions: [
       "El sueldo del administrador tributa como rendimiento del trabajo y la cuota de autónomo societario la paga el propio socio.",
+      i.includeDividendsInRetaBase
+        ? "Base de cotización del socio administrador: sueldo + dividendos repartidos en el año (art. 308.1.c regla 1.ª LGSS: totalidad de los rendimientos íntegros derivados de la participación en los fondos propios, con control efectivo según el art. 305.2.b), con la deducción del 3 % para societarios. El beneficio retenido no computa hasta que se reparte."
+        : "AVISO: has desactivado el cómputo de dividendos en la base del RETA. La ley (art. 308 LGSS) los computa para el socio con control efectivo, así que la cuota de este escenario puede estar infravalorada.",
       "Socio único que controla la sociedad y está obligado a cotizar en el RETA.",
       `Costes adicionales anuales de la SL: ${i.extraCompanyCosts} €.`,
       "El beneficio retenido en la sociedad se suma al neto del escenario SL porque sigue siendo patrimonio del socio (tributará al repartirse).",

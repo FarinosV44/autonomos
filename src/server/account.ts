@@ -50,6 +50,12 @@ export interface ProfileRow {
   activity_start_date?: string | null;
   /** Fin de la tarifa plana (aaaa-mm-dd): mientras dure, la cuota no se regulariza. */
   flat_rate_until?: string | null;
+  /** «Tu año fiscal» (migración 20261201000900). */
+  iae_code?: string | null;
+  vat_regime?: "general" | "recargo_equivalencia" | "exento" | "criterio_caja" | null;
+  estimation_mode?: "directa_simplificada" | "directa_normal" | "modulos" | null;
+  bills_companies?: boolean | null;
+  expected_net_monthly?: number | string | null;
 }
 
 /**

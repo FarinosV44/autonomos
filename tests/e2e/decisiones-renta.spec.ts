@@ -43,7 +43,7 @@ test.describe("Asistente de decisiones 2027 y renta del autónomo", () => {
     ];
     for (const c of cases) {
       const rest = await (await request.post(`/api/v1/tools/${c.rest}`, { data: c.args })).json();
-      expect(rest.engineVersion).toBe("0.7.1");
+      expect(rest.engineVersion).toBe("0.8.0");
       const mcp = await (
         await request.post("/api/mcp", {
           headers: { "content-type": "application/json", accept: "application/json, text/event-stream", "mcp-protocol-version": "2025-11-25" },
@@ -58,7 +58,7 @@ test.describe("Asistente de decisiones 2027 y renta del autónomo", () => {
   });
 
   test("las páginas privadas exigen sesión", async ({ page }) => {
-    for (const p of ["/app/renta/", "/app/decisiones/"]) {
+    for (const p of ["/app/renta/", "/app/decisiones/", "/app/trimestre/", "/app/ano-fiscal/"]) {
       await page.goto(p);
       await expect(page, p).toHaveURL(/\/acceso\//);
     }

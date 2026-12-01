@@ -6,7 +6,7 @@ import { expect, test, type APIResponse, type Page, type Response } from "@playw
  * política estricta con nonce y fuera de los índices. El contenido real solo se ve con un admin autenticado
  * (pruebas de la guarda en tests/unit/admin-access.test.ts y de la base en tests/unit/admin-rls.test.ts).
  */
-const ADMIN_PATHS = ["/admin/", "/admin/usuarios/", "/admin/usuarios/11111111-1111-4111-8111-111111111111/", "/admin/suscripciones/", "/admin/contenido/", "/admin/sistema/", "/admin/auditoria/", "/admin/no-existe/"];
+const ADMIN_PATHS = ["/admin/", "/admin/usuarios/", "/admin/usuarios/11111111-1111-4111-8111-111111111111/", "/admin/suscripciones/", "/admin/consultas/", "/admin/consultas/11111111-1111-4111-8111-111111111111/", "/admin/contenido/", "/admin/sistema/", "/admin/auditoria/", "/admin/no-existe/"];
 
 async function cspHeaders(res: Response | APIResponse): Promise<string[]> {
   return (await res.headersArray()).filter((h) => h.name.toLowerCase() === "content-security-policy").map((h) => h.value);

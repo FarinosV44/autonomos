@@ -43,7 +43,12 @@ export default async function Page() {
         </ul>
       </nav>
 
-      <Card id="situacion" title="Tu situación fiscal" description="Con estos datos calculamos tu IVA, tu IRPF y tu calendario de plazos.">
+      <Card
+        id="situacion"
+        title="Tu situación fiscal"
+        description="Con estos datos calculamos tu IVA, tu IRPF y tu calendario de plazos."
+        actions={<AppLink href="/app/ano-fiscal/" className="btn btn-secundario">Ver tu año fiscal</AppLink>}
+      >
         <ProfileForm profile={profile ?? {}} submitLabel="Guardar cambios" />
       </Card>
 

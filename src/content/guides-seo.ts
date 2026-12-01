@@ -292,7 +292,7 @@ const SOCIETARIO: GuideDef = {
       heading: `Cuánto paga de cuota un autónomo societario`,
       body: [
         `Su tramo se calcula con las reglas de cualquier autónomo y dos diferencias: la deducción por gastos genéricos es del ${pct(RETA.genericExpensesRateCorporate)} % en lugar del ${pct(RETA.genericExpensesRate)} %, y la base no puede ser inferior a ${n(CORP_MIN)} € al mes aunque el tramo permita una más baja. El tipo es el mismo, el ${pct(RETA_RATE)} % en ${YEAR}.`,
-        `Ojo con qué cuenta como rendimiento: además de lo que cobras de la sociedad, el art. 308 de la Ley General de la Seguridad Social computa los rendimientos de tu participación en ella (dividendos) cuando tu porcentaje en el capital es significativo. Nuestros ejemplos parten del rendimiento total que indiques; si cobras dividendos, súmalos.`,
+        `Ojo con qué cuenta como rendimiento: además de lo que cobras de la sociedad, el art. 308 de la Ley General de la Seguridad Social computa los rendimientos de tu participación en ella (dividendos) cuando tu porcentaje en el capital es significativo. Nuestros ejemplos parten del rendimiento total que indiques; si cobras dividendos, súmalos (el [comparador de autónomo o sociedad limitada](/autonomo-o-sociedad-limitada/) ya los suma a tu sueldo para calcular la cuota del administrador).`,
         `Ejemplos calculados con nuestro motor fiscal, cotizando por la base mínima posible:`,
       ],
       table: {
@@ -443,7 +443,7 @@ const SL: GuideDef = {
       heading: `¿Cuándo compensa? Cifras calculadas`,
       body: [
         `Comparación hecha con nuestro motor fiscal para ${YEAR}: microempresa, todo el beneficio repartido entre sueldo de administrador y dividendos con el reparto que más deja al socio, ${n(SL_EXTRA_COSTS)} € al año de costes extra de la sociedad, sin hijos y con la escala autonómica supletoria. Tu caso puede ser distinto: cámbialo en [autónomo o sociedad limitada](/autonomo-o-sociedad-limitada/).`,
-        `Una limitación importante: el comparador calcula la cuota del administrador solo con su sueldo, y la Seguridad Social puede computar también los dividendos de un socio con participación significativa (art. 308 de la Ley General de la Seguridad Social). Si es tu caso, la ventaja de la SL de esta tabla es menor; tómala como orientación, no como decisión.`,
+        `Un detalle importante: para la cuota del administrador el comparador suma al sueldo los dividendos repartidos, porque la Seguridad Social los computa en el socio con control efectivo (art. 308 de la Ley General de la Seguridad Social). El beneficio que dejas en la sociedad no cuenta hasta que lo repartes. Tómalo como orientación, no como decisión: confirma tu caso con un profesional.`,
       ],
       table: {
         caption: `Neto para el titular como autónomo y con una SL según el beneficio (${YEAR})`,
