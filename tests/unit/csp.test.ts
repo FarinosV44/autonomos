@@ -101,3 +101,36 @@ describe("rutas codificadas, con mayúsculas o con barras repetidas (falla cerra
     for (const p of ["/", "/applet/", "/acceso/", "/precios/", "/administracion/"]) expect(isPrivateAreaPath(p)).toBe(false);
   });
 });
+
+describe("buildCsp con analytics (Google Tag Manager tras consentimiento)", () => {
+  const nonce = createNonce();
+  const GTM = "https://www.googletagmanager.com";
+  const base = buildCsp({ nonce, dev: false, production: false, supabaseUrl: SUPABASE });
+  const lax = buildCsp({ dev: false, production: false, supabaseUrl: SUPABASE, analytics: true });
+  const strict = buildCsp({ nonce, dev: false, production: false, supabaseUrl: SUPABASE, analytics: true });
+
+  it("por defecto no se abre ningún origen de Google (rutas excluidas)", () => {
+    expect(base).not.toMatch(/google/);
+  });
+  it("laxa: añade el origen a script-src, connect-src e img-src y nada más", () => {
+    expect(directive(lax, "script-src")).toBe(`script-src 'self' 'unsafe-inline' ${GTM}`);
+    expect(directive(lax, "connect-src")).toBe(
+      `connect-src 'self' ${SUPABASE} https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com ${GTM}`,
+    );
+    expect(directive(lax, "img-src")).toBe(`img-src 'self' data: blob: ${GTM} https://*.google-analytics.com`);
+  });
+  it("estricta: mantiene nonce y strict-dynamic, sin unsafe-inline, y el extractor de Next sigue viendo el nonce", () => {
+    expect(directive(strict, "script-src")).toBe(`script-src 'self' 'nonce-${nonce}' 'strict-dynamic' ${GTM}`);
+    expect(strict).not.toMatch(/script-src[^;]*'unsafe-inline'/);
+    expect(getScriptNonceFromHeader(strict)).toBe(nonce);
+  });
+  it("sin iframe de GTM (el noscript cargaría sin consentimiento): no hay frame-src y default-src sigue en self", () => {
+    expect(directive(lax, "frame-src")).toBeUndefined();
+    expect(directive(strict, "frame-src")).toBeUndefined();
+    expect(directive(strict, "default-src")).toBe("default-src 'self'");
+  });
+  it("el resto de directivas no cambia", () => {
+    const rest = (c: string) => c.split(";").map((d) => d.trim()).filter((d) => !/^(script-src|connect-src|img-src) /.test(d));
+    expect(rest(strict)).toEqual(rest(base));
+  });
+});

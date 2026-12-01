@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { CookieSettingsButton } from "@/components/consent/CookieSettingsButton";
 import { PageShell } from "@/components/content/PageShell";
 import { SITE } from "@/content/site";
 
@@ -52,6 +53,7 @@ export default async function Page({ params }: { params: Promise<{ doc: string }
             <li>Calculadoras públicas: los datos se procesan en tu navegador y no se envían a nuestros servidores.</li>
             <li>Cuenta de usuario: datos de registro y la información fiscal que subas, para prestarte el servicio contratado (ejecución de contrato).</li>
             <li>Servicios profesionales: la documentación necesaria para el encargo, con deber de confidencialidad profesional.</li>
+            <li>Analítica y publicidad de Google (solo en las páginas públicas y solo si la aceptas en el aviso de cookies): consentimiento, que puedes retirar en cualquier momento. Detalle en la <a href="/legal/cookies/">política de cookies</a>.</li>
             <li>Registros técnicos de seguridad (dirección IP, fecha, recurso): interés legítimo en proteger la plataforma. No incluyen importes ni datos fiscales.</li>
           </ul>
           {/* TODO(titular): el asistente fiscal ya funciona con Anthropic (EE. UU.). Revisar con asesoría jurídica antes de
@@ -88,10 +90,44 @@ export default async function Page({ params }: { params: Promise<{ doc: string }
       )}
       {id === "cookies" && (
         <>
-          <h2>Cookies técnicas</h2>
-          <p>Usamos únicamente las cookies necesarias para iniciar sesión y mantener la seguridad. Las calculadoras guardan tu última simulación en el almacenamiento local de tu navegador, que puedes borrar cuando quieras.</p>
-          <h2>Analítica</h2>
-          <p>No hay analítica de terceros activa. Si se activa, será respetuosa con la privacidad y te pediremos consentimiento cuando sea necesario.</p>
+          {/* TODO(titular): completar con las cookies exactas según las etiquetas que se configuren en el contenedor de
+              Google Tag Manager (GTM-TWMZ6G7B): nombre, finalidad, duración y proveedor de cada una; la identidad y la
+              dirección de Google (Google Ireland Limited / Google LLC) y la transferencia internacional. Revisar con
+              asesoría jurídica antes de activar nuevas etiquetas (cambiar CONSENT_VERSION en src/lib/consent/consent.ts
+              obliga a pedir el consentimiento de nuevo). */}
+          <h2>Qué son las cookies</h2>
+          <p>Son pequeños archivos que se guardan en tu dispositivo al visitar una web. Usamos también otras tecnologías similares, como el almacenamiento local del navegador. Solo instalamos cookies que no son necesarias si nos das tu consentimiento, y rechazarlas es tan fácil como aceptarlas.</p>
+
+          <h2>Cookies necesarias (siempre activas)</h2>
+          <p>Permiten el funcionamiento y la seguridad del sitio y no necesitan consentimiento.</p>
+          <ul>
+            <li>Sesión y acceso a tu cuenta (prefijo «sb-» y cookies de verificación en dos pasos): mantienen tu sesión iniciada. Solo se usan en el área privada y en el acceso.</li>
+            <li>afd_consent: recuerda tu elección sobre las cookies. Duración: 12 meses.</li>
+            <li>Almacenamiento local del navegador: las calculadoras guardan tu última simulación y no se envía a nuestros servidores. Puedes borrarla cuando quieras.</li>
+          </ul>
+
+          <h2>Cookies de analítica (solo con tu consentimiento)</h2>
+          <p>
+            Si las aceptas, cargamos Google Tag Manager, que puede activar Google Analytics y otras etiquetas de medición de Google para saber
+            qué páginas se visitan y mejorar el sitio. Antes de que elijas, no se hace ninguna petición a Google. Si las rechazas, tampoco.
+          </p>
+          <ul>
+            <li>Proveedor: Google. Cookies habituales de Google Analytics: _ga y _ga_&lt;identificador&gt; (hasta 2 años) y _gid (24 horas).</li>
+            <li>Finalidad: estadísticas de uso agregadas.</li>
+          </ul>
+
+          <h2>Cookies de publicidad (solo con tu consentimiento, desactivadas por defecto)</h2>
+          <p>Medición de campañas y publicidad de Google (por ejemplo, _gcl_*), solo si activas esta categoría. Al ajustar tu elección usamos el modo de consentimiento de Google (Consent Mode v2).</p>
+
+          <h2>Dónde no usamos analítica</h2>
+          <p>No cargamos Google Tag Manager en el área privada (/app), el backoffice, ni en las pantallas de acceso, registro, recuperación de contraseña y aceptación de condiciones, porque contienen datos financieros y de autenticación.</p>
+
+          <h2>Cambiar o retirar tu elección</h2>
+          <p>
+            Puedes modificar tu elección cuando quieras, y la retirada es tan sencilla como el consentimiento:{" "}
+            <CookieSettingsButton className="font-semibold text-cuadra underline underline-offset-4" />. También puedes borrar las cookies desde la
+            configuración de tu navegador. Volveremos a preguntarte como máximo a los 12 meses o si cambian los proveedores o los fines.
+          </p>
         </>
       )}
     </PageShell>

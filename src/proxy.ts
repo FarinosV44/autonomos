@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { SITE } from "@/content/site";
-import { buildCsp, createNonce, isAdminAreaPath, isPrivateAreaPath, isStrictCspPath } from "@/lib/security/csp";
+import { buildCsp, createNonce, isAdminAreaPath, isAnalyticsExcludedPath, isPrivateAreaPath, isStrictCspPath } from "@/lib/security/csp";
 import { privateAreaProxy } from "@/lib/supabase/proxy";
 
 /** Cabeceras de petición con las que un cliente podría colar su propia CSP o su propio nonce. */
@@ -44,7 +44,8 @@ export async function proxy(req: NextRequest) {
   let csp: string | null = null;
   if (isStrictCspPath(path)) {
     const nonce = createNonce();
-    csp = buildCsp({ nonce, dev: process.env.NODE_ENV === "development", production: SITE.isProduction });
+    // GTM solo en las rutas públicas estrictas (/precios/); nunca en /app, /admin ni en los flujos de acceso.
+    csp = buildCsp({ nonce, dev: process.env.NODE_ENV === "development", production: SITE.isProduction, analytics: !isAnalyticsExcludedPath(path) });
     req.headers.set("content-security-policy", csp);
   }
 

@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import { CookieConsent } from "@/components/consent/CookieConsent";
 import { PwaRegister } from "@/components/pwa/PwaRegister";
 import { SITE } from "@/content/site";
 
@@ -27,6 +28,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="es">
       <body className="min-h-dvh antialiased">
+        {/* Aviso de cookies + Google Tag Manager tras consentimiento. Componente de cliente: no vuelve dinámicas las rutas.
+            Va antes del contenido para ser lo primero en el orden de tabulación (el aviso es de posición fija). */}
+        <CookieConsent />
         {children}
         <PwaRegister />
       </body>

@@ -210,6 +210,10 @@ test.describe("Rutas laxas (sitio público estático)", () => {
       expect(policies[0]).toMatch(/script-src 'self' 'unsafe-inline'/);
       expect(policies[0]).not.toContain("nonce-");
       expect(policies[0]).not.toContain("strict-dynamic");
+      // Google Tag Manager (solo tras el consentimiento): orígenes de script, conexión e imagen, sin iframe.
+      expect(policies[0]).toMatch(/script-src [^;]*https:\/\/www\.googletagmanager\.com/);
+      expect(policies[0]).toMatch(/connect-src [^;]*https:\/\/www\.google-analytics\.com/);
+      expect(policies[0]).not.toContain("frame-src");
 
       const html = await res!.text();
       for (const tag of executableScriptTags(html)) expect(tag).not.toMatch(/\snonce=/);
