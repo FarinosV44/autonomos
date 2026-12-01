@@ -5,7 +5,7 @@ import { rulesetVersion, ENGINE_VERSION, getParams } from "@cuadra/tax-engine";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { madridIso } from "@/lib/madrid-date";
-import { parseFiledOn, parseFilingReference, quarterRange, RECEIPT_MAX_BYTES, sniffReceipt } from "@/lib/quarter-close";
+import { dayAfter, parseFiledOn, parseFilingReference, quarterRange, RECEIPT_MAX_BYTES, sniffReceipt } from "@/lib/quarter-close";
 import { createServiceClient } from "@/lib/supabase/server";
 import { loadAccount } from "@/server/account";
 import { requireSessionUser } from "@/server/session";
@@ -41,11 +41,12 @@ export async function markFiled(_prev: FilingState, form: FormData): Promise<Fil
   const today = madridIso();
   if (!isSupportedYear(year)) return fail("El motor aún no tiene parámetros de ese ejercicio.");
   const range = quarterRange(year, q);
-  if (range.from > today) return fail("Ese trimestre todavía no ha empezado.");
+  // Un modelo trimestral solo se presenta cuando el trimestre ha terminado.
+  if (today <= range.to) return fail("Ese trimestre aún no ha terminado: podrás marcarlo como presentado a partir del día siguiente a su cierre.");
 
   const ref = parseFilingReference(form.get("reference"));
   if (!ref.ok) return fail(ref.reason);
-  const filedOn = parseFiledOn(form.get("filed_on"), today, range.from);
+  const filedOn = parseFiledOn(form.get("filed_on"), today, dayAfter(range.to));
   if (!filedOn.ok) return fail(filedOn.reason);
 
   // Justificante opcional: se valida por su contenido antes de tocar nada.
@@ -72,28 +73,40 @@ export async function markFiled(_prev: FilingState, form: FormData): Promise<Fil
 
   // Subida del justificante con la sesión del cliente (bucket privado: RLS exige su carpeta y el segundo factor).
   let documentId: string | null = null;
+  // Qué ha creado ESTA petición (y solo eso se retira si algo falla): un objeto o un documento que ya existían no son nuestros.
   let createdDoc = false;
+  let uploadedHere = false;
   let storagePath: string | null = null;
+  const findDoc = async (sha: string) => (await supabase.from("documents").select("id").eq("owner_id", user.id).eq("sha256", sha).maybeSingle<{ id: string }>()).data;
   if (receipt) {
     const sha = createHash("sha256").update(receipt.bytes).digest("hex");
     storagePath = `${user.id}/_justificante-${model}-${year}-${q}T-${sha.slice(0, 16)}.${receipt.ext}`;
-    const { data: existing } = await supabase.from("documents").select("id").eq("owner_id", user.id).eq("sha256", sha).maybeSingle<{ id: string }>();
+    const existing = await findDoc(sha);
     if (existing) {
       documentId = existing.id;
     } else {
       const up = await supabase.storage.from("documents").upload(storagePath, receipt.bytes, { contentType: receipt.mime, upsert: false });
       if (up.error && !/exists|duplicate/i.test(up.error.message)) return fail("No se ha podido subir el justificante. Inténtalo de nuevo o guarda solo el CSV.");
+      uploadedHere = !up.error;
       const ins = await supabase
         .from("documents")
         .insert({ owner_id: user.id, storage_path: storagePath, original_name: receipt.name, mime_type: receipt.mime, size_bytes: receipt.bytes.length, sha256: sha })
         .select("id")
         .single<{ id: string }>();
       if (ins.error || !ins.data) {
-        await supabase.storage.from("documents").remove([storagePath]);
-        return fail("No se ha podido registrar el justificante. Inténtalo de nuevo o guarda solo el CSV.");
+        // Carrera: otra petición registró el mismo archivo (unique owner_id + sha256) entre la comprobación y el alta: se reutiliza.
+        const winner = ins.error?.code === "23505" ? await findDoc(sha) : null;
+        if (!winner) {
+          if (uploadedHere) await supabase.storage.from("documents").remove([storagePath]);
+          return fail("No se ha podido registrar el justificante. Inténtalo de nuevo o guarda solo el CSV.");
+        }
+        documentId = winner.id;
+        // Nuestro objeto quedaría huérfano (el documento ganador apunta a su propia ruta): se retira solo el que subimos aquí.
+        if (uploadedHere) await supabase.storage.from("documents").remove([storagePath]);
+      } else {
+        documentId = ins.data.id;
+        createdDoc = true;
       }
-      documentId = ins.data.id;
-      createdDoc = true;
     }
   }
 
@@ -122,10 +135,8 @@ export async function markFiled(_prev: FilingState, form: FormData): Promise<Fil
     { onConflict: "owner_id,model,fiscal_year,period" },
   );
   if (error) {
-    if (createdDoc && documentId && storagePath) {
-      await supabase.from("documents").delete().eq("id", documentId).eq("owner_id", user.id);
-      await supabase.storage.from("documents").remove([storagePath]);
-    }
+    if (createdDoc && documentId) await supabase.from("documents").delete().eq("id", documentId).eq("owner_id", user.id);
+    if (uploadedHere && storagePath && createdDoc) await supabase.storage.from("documents").remove([storagePath]);
     return fail("No se ha podido guardar. Inténtalo de nuevo.");
   }
   revalidatePath("/app/trimestre/");

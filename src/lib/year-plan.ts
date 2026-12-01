@@ -1,5 +1,5 @@
 import type { FiscalYear, ObligationsProfile, Region } from "@cuadra/tax-engine";
-import { iaeKind } from "@/content/iae-epigrafes";
+import { findEpigrafe } from "@/content/iae-epigrafes";
 
 /** Campos del perfil que alimentan «Tu año fiscal» (subconjunto de `ProfileRow`; sin servidor ni Supabase). */
 export interface YearPlanProfile {
@@ -33,7 +33,7 @@ export function profileToObligations(p: YearPlanProfile, year: FiscalYear, today
     fiscalYear: year,
     region: p.region ?? "otra",
     entity: p.entity_type === "sociedad" ? "sociedad" : "autonomo",
-    activityKind: iaeKind(p.iae_code),
+    activityKind: findEpigrafe(p.iae_code)?.kind,
     activityStartDate: p.activity_start_date && ISO.test(p.activity_start_date) ? p.activity_start_date : undefined,
     invoicesToCompanies: Boolean(p.bills_companies),
     withholdingOver70: p.irpf_regime === "exento_130",

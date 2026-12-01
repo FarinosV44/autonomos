@@ -82,7 +82,7 @@ export async function getCaseDetail(admin: AdminContext, id: string): Promise<Ca
 
 /** Guarda la respuesta del admin (correo pendiente). Devuelve el id del mensaje o un motivo legible. */
 export async function replyToCase(admin: AdminContext, id: string, body: string, status: string | null): Promise<{ ok: true; messageId: string } | { ok: false; reason: string }> {
-  const { data, error } = await admin.db.rpc("admin_reply_case", { p_case: id, p_admin: admin.user.id, p_body: body, p_status: status });
+  const { data, error } = await admin.db.rpc("admin_reply_case", { p_case: id, p_admin: admin.user.id, p_body: body, p_status: status, p_admin_email: admin.user.email });
   if (error) {
     if (/cerrado/.test(error.message)) return { ok: false, reason: "La consulta está cerrada o cancelada: no admite más respuestas." };
     if (/no encontrado/.test(error.message)) return { ok: false, reason: "La consulta ya no existe." };

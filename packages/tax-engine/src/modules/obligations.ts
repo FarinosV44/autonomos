@@ -18,8 +18,8 @@ export const ObligationsProfileSchema = z.object({
   fiscalYear: FiscalYearSchema,
   region: RegionSchema.default("otra"),
   entity: z.enum(["autonomo", "sociedad"]).default("autonomo"),
-  /** Sección del IAE: profesional (sección 2.ª, retención en factura) o empresarial (sección 1.ª). */
-  activityKind: z.enum(["profesional", "empresarial"]).default("profesional"),
+  /** Sección del IAE: profesional (sección 2.ª, retención en factura) o empresarial (sección 1.ª). Sin indicar = no sabemos qué epígrafe tiene. */
+  activityKind: z.enum(["profesional", "empresarial"]).optional(),
   activityStartDate: IsoDate.optional(),
   /** Facturas a empresas o a otros profesionales (no a particulares). */
   invoicesToCompanies: z.boolean().default(false),
@@ -111,7 +111,9 @@ export function obligationsForProfile(raw: ObligationsProfile): ObligationsResul
   const isAutonomo = i.entity === "autonomo";
   const vatApplies = i.vatRegime === "general" || i.vatRegime === "criterio_caja";
   const modulos = i.estimation === "modulos";
-  const exempt130 = i.withholdingOver70 && i.invoicesToCompanies && !modulos;
+  // Exoneración del 130: solo actividades PROFESIONALES con al menos el 70 % de los ingresos con retención (art. 109.2 RIRPF).
+  const exempt130 = i.withholdingOver70 && i.invoicesToCompanies && !modulos && i.activityKind === "profesional";
+  const euServices = i.intraEu && !vatApplies;
 
   // Calendario del motor para este perfil: se calcula una vez con todas las obligaciones activas y se filtra por modelo.
   const irpfRegime = modulos ? ("modulos" as const) : exempt130 ? ("exento_130" as const) : ("directa" as const);
@@ -119,8 +121,8 @@ export function obligationsForProfile(raw: ObligationsProfile): ObligationsResul
     year: i.fiscalYear,
     entity: i.entity,
     irpfRegime,
-    vat: vatApplies,
-    employees: i.hasEmployees,
+    vat: vatApplies || euServices,
+    employees: i.hasEmployees || !isAutonomo,
     rentsPremises: i.rentsPremises,
     intraEu: i.intraEu,
     operations3005: true,
@@ -130,41 +132,57 @@ export function obligationsForProfile(raw: ObligationsProfile): ObligationsResul
   const add = (o: Omit<Obligation, "deadlines"> & { deadlines?: Deadline[] }) => out.push({ ...o, deadlines: o.applies === "no" ? [] : (o.deadlines ?? pick(all, o.models)) });
 
   // IVA: 303 trimestral y 390 resumen anual.
+  const euNote = " Aunque no liquides IVA por tu actividad, si recibes servicios de empresas de otros países de la UE debes autoliquidar ese IVA (inversión del sujeto pasivo, art. 84 LIVA) en el 303 de los trimestres en que los recibas.";
   if (vatApplies) {
     add({
       key: "303",
-      models: ["303", "390"],
-      title: "IVA: modelo 303 y resumen anual 390",
+      models: ["303"],
+      title: "IVA: modelo 303",
       applies: "yes",
       periodicity: "trimestral",
       why:
         i.vatRegime === "criterio_caja"
           ? "Facturas con IVA: ingresas la diferencia entre el IVA que repercutes y el que soportas. Con el criterio de caja el IVA que repercutes se devenga cuando cobras (con el límite del 31 de diciembre del año siguiente)."
-          : "Facturas con IVA: cada trimestre ingresas la diferencia entre el IVA que has repercutido a tus clientes y el IVA deducible de tus gastos. En enero presentas además el resumen anual (390).",
-      rule: "Régimen general del IVA: autoliquidación trimestral (art. 71 RIVA) y declaración-resumen anual (art. 71.7 RIVA).",
-      sources: [withRef(src("LIVA")[0], "Régimen general y art. 163 decies (criterio de caja)"), ...src("AEAT_303", "AEAT_390")],
+          : "Facturas con IVA: cada trimestre ingresas la diferencia entre el IVA que has repercutido a tus clientes y el IVA deducible de tus gastos.",
+      rule: "Régimen general del IVA: autoliquidación trimestral (art. 71 RIVA).",
+      sources: [withRef(src("LIVA")[0], "Régimen general y art. 163 decies (criterio de caja)"), ...src("AEAT_303")],
     });
-  } else if (i.vatRegime === "recargo_equivalencia") {
     add({
-      key: "303",
-      models: ["303", "390"],
-      title: "IVA: modelo 303 y resumen anual 390",
-      applies: "no",
-      periodicity: "trimestral",
-      why: "En el recargo de equivalencia (comerciantes minoristas) el IVA de lo que compras ya incluye el recargo y no liquidas IVA por esas ventas. Si además tienes otra actividad fuera del recargo, por esa sí presentas el 303.",
-      rule: "Régimen especial del recargo de equivalencia (arts. 148 a 163 LIVA).",
-      sources: [withRef(src("LIVA")[0], "Arts. 148 a 163 (recargo de equivalencia)")],
+      key: "390",
+      models: ["390"],
+      title: "Resumen anual del IVA: modelo 390",
+      applies: modulos ? "maybe" : "yes",
+      periodicity: "anual",
+      why: modulos
+        ? "En módulos lo habitual es el régimen simplificado del IVA: el 303 del 4T ya recoge los datos anuales y puedes estar exonerado del 390. Comprueba con tu gestor si te corresponde."
+        : "En enero presentas el resumen anual del IVA, que debe cuadrar con tus cuatro 303.",
+      rule: "Declaración-resumen anual del IVA (art. 71.7 RIVA), con las exoneraciones previstas en la propia norma.",
+      sources: [withRef(src("LIVA")[0], "Declaración-resumen anual"), ...src("AEAT_390")],
     });
   } else {
+    const recargo = i.vatRegime === "recargo_equivalencia";
     add({
       key: "303",
-      models: ["303", "390"],
-      title: "IVA: modelo 303 y resumen anual 390",
-      applies: "no",
+      models: ["303"],
+      title: "IVA: modelo 303",
+      applies: euServices ? "maybe" : "no",
       periodicity: "trimestral",
-      why: "Con una actividad exenta de IVA no repercutes IVA ni deduces el que pagas en tus compras, así que no presentas el 303. Si realizas alguna operación sujeta y no exenta, esa sí se declara.",
-      rule: "Operaciones exentas sin derecho a deducción (art. 20 LIVA).",
-      sources: [withRef(src("LIVA")[0], "Art. 20 (exenciones en operaciones interiores)")],
+      why:
+        (recargo
+          ? "En el recargo de equivalencia (comerciantes minoristas) el IVA de lo que compras ya incluye el recargo y no liquidas IVA por esas ventas. Si además tienes otra actividad fuera del recargo, por esa sí presentas el 303."
+          : "Con una actividad exenta de IVA no repercutes IVA ni deduces el que pagas en tus compras, así que no presentas el 303. Si realizas alguna operación sujeta y no exenta, esa sí se declara.") + (euServices ? euNote : ""),
+      rule: recargo ? "Régimen especial del recargo de equivalencia (arts. 148 a 163 LIVA)." : "Operaciones exentas sin derecho a deducción (art. 20 LIVA).",
+      sources: [withRef(src("LIVA")[0], recargo ? "Arts. 148 a 163 (recargo de equivalencia)" : "Art. 20 (exenciones en operaciones interiores)")],
+    });
+    add({
+      key: "390",
+      models: ["390"],
+      title: "Resumen anual del IVA: modelo 390",
+      applies: "no",
+      periodicity: "anual",
+      why: "Sin 303 ordinario no hay resumen anual del IVA.",
+      rule: "Declaración-resumen anual del IVA (art. 71.7 RIVA).",
+      sources: [withRef(src("LIVA")[0], "Declaración-resumen anual")],
     });
   }
 
@@ -189,8 +207,8 @@ export function obligationsForProfile(raw: ObligationsProfile): ObligationsResul
         applies: "no",
         periodicity: "trimestral",
         why: "No presentas el 130 porque más del 70 % de tus ingresos de la actividad llevan retención: tus clientes ya adelantan el IRPF por ti.",
-        rule: "Exoneración cuando en el año anterior al menos el 70 % de los ingresos de la actividad tuvo retención o ingreso a cuenta (art. 110.3.a RIRPF).",
-        sources: [withRef(src("RIRPF")[0], "Art. 110.3.a"), ...src("AEAT_130")],
+        rule: "Exoneración de los pagos fraccionados en actividades profesionales cuando en el año anterior al menos el 70 % de los ingresos de la actividad tuvo retención o ingreso a cuenta (art. 109.2 RIRPF).",
+        sources: [withRef(src("RIRPF")[0], "Art. 109.2"), ...src("AEAT_130")],
       });
     } else {
       add({
@@ -214,11 +232,13 @@ export function obligationsForProfile(raw: ObligationsProfile): ObligationsResul
     key: "111",
     models: ["111", "190"],
     title: "Retenciones de trabajadores y profesionales: modelo 111 y resumen 190",
-    applies: i.hasEmployees ? "yes" : "no",
+    applies: i.hasEmployees ? "yes" : !isAutonomo ? "maybe" : "no",
     periodicity: "trimestral",
     why: i.hasEmployees
       ? "Pagas nóminas o facturas de profesionales con retención: ingresas cada trimestre lo que has retenido (15 % general, 7 % si el profesional está en inicio de actividad) y en enero presentas el resumen anual (190)."
-      : "No pagas nóminas ni facturas de profesionales con retención. Si contratas a alguien o pagas a un profesional con retención, pasarás a presentar el 111 el trimestre siguiente.",
+      : !isAutonomo
+        ? "Si la sociedad paga un sueldo al administrador (o a otros trabajadores) o factura de profesionales con retención, retiene IRPF y presenta el 111 cada trimestre y el 190 en enero. Si el administrador no cobra, no hay 111."
+        : "No pagas nóminas ni facturas de profesionales con retención. Si contratas a alguien o pagas a un profesional con retención, pasarás a presentar el 111 el trimestre siguiente.",
     rule: "Obligación de retener e ingresar a cuenta sobre rendimientos del trabajo y de actividades profesionales (arts. 99 y 101 LIRPF; arts. 75 y 95 RIRPF).",
     sources: [withRef(src("RIRPF")[0], "Arts. 75 y siguientes, retenciones"), ...src("AEAT_111")],
   });
@@ -253,9 +273,9 @@ export function obligationsForProfile(raw: ObligationsProfile): ObligationsResul
       key: "349",
       models: ["349"],
       title: "Operaciones intracomunitarias: modelo 349",
-      applies: "yes",
+      applies: "maybe",
       periodicity: "trimestral",
-      why: "Prestas o recibes servicios de empresas de otros países de la UE: informas de esas operaciones cada trimestre. Si lo que haces es vender bienes a consumidores de otros países, es otro asunto (comercio electrónico internacional) que tratamos con European Commerce Compliance.",
+      why: "Prestas o recibes servicios de empresas de otros países de la UE: solo presentas el 349 de los trimestres en que hayas tenido esas operaciones. Si lo que haces es vender bienes a consumidores de otros países, es otro asunto (comercio electrónico internacional) que tratamos con European Commerce Compliance.",
       rule: "Declaración recapitulativa de operaciones intracomunitarias (art. 78 RIVA).",
       sources: [withRef(src("LIVA")[0], "Operaciones intracomunitarias"), ...src("AEAT_CALENDARIO")],
     });
@@ -276,13 +296,23 @@ export function obligationsForProfile(raw: ObligationsProfile): ObligationsResul
   if (!isAutonomo) {
     add({
       key: "200",
-      models: ["200", "202"],
-      title: "Impuesto sobre Sociedades: modelos 200 y 202",
+      models: ["200"],
+      title: "Impuesto sobre Sociedades: modelo 200",
       applies: "yes",
       periodicity: "anual",
-      why: "Una sociedad presenta el Impuesto sobre Sociedades en julio y los pagos fraccionados (202) en abril, octubre y diciembre.",
-      rule: "Impuesto sobre Sociedades y pagos fraccionados (arts. 124 y 40 LIS).",
-      sources: [withRef(src("LIS")[0], "Arts. 40 y 124"), ...src("AEAT_CALENDARIO")],
+      why: "Una sociedad presenta el Impuesto sobre Sociedades en julio del año siguiente.",
+      rule: "Declaración del Impuesto sobre Sociedades (art. 124 LIS).",
+      sources: [withRef(src("LIS")[0], "Art. 124"), ...src("AEAT_CALENDARIO")],
+    });
+    add({
+      key: "202",
+      models: ["202"],
+      title: "Pagos fraccionados del Impuesto sobre Sociedades: modelo 202",
+      applies: "maybe",
+      periodicity: "trimestral",
+      why: "Se presenta en abril, octubre y diciembre solo si el último impuesto declarado tuvo cuota a ingresar; no hay pago fraccionado el primer ejercicio ni si la cuota fue cero.",
+      rule: "Pagos fraccionados a cuenta del Impuesto sobre Sociedades (art. 40 LIS).",
+      sources: [withRef(src("LIS")[0], "Art. 40"), ...src("AEAT_CALENDARIO")],
     });
   }
 
@@ -290,14 +320,22 @@ export function obligationsForProfile(raw: ObligationsProfile): ObligationsResul
   const start = startYear(i.activityStartDate);
   const newActivity = start !== null && i.fiscalYear >= start && i.fiscalYear <= start + 2;
   let withholding: WithholdingAdvice;
-  if (!i.invoicesToCompanies) {
+  const kind = i.activityKind ?? "profesional";
+  if (!isAutonomo) {
+    withholding = {
+      applies: false,
+      rate: null,
+      why: "Las sociedades no sufren retención de IRPF en sus facturas: la retención a cuenta del IRPF es de personas físicas.",
+      sources: [withRef(src("RIRPF")[0], "Art. 95")],
+    };
+  } else if (!i.invoicesToCompanies) {
     withholding = {
       applies: false,
       rate: null,
       why: "Facturas a particulares: no te retienen IRPF. Si más adelante facturas a empresas o a otros profesionales, lo harán.",
       sources: [withRef(src("RIRPF")[0], "Art. 95")],
     };
-  } else if (i.activityKind !== "profesional") {
+  } else if (kind !== "profesional") {
     withholding = {
       applies: false,
       rate: null,
@@ -312,16 +350,22 @@ export function obligationsForProfile(raw: ObligationsProfile): ObligationsResul
       sources: [withRef(src("RIRPF")[0], "Art. 95")],
     };
   } else {
+    const lead =
+      i.activityKind === undefined
+        ? "Si tu actividad es profesional (sección 2.ª del IAE; no nos has indicado tu epígrafe) y facturas a empresas, te retienen el IRPF en factura. "
+        : "Eres profesional y facturas a empresas: te retienen el IRPF en factura. ";
     withholding = {
       applies: true,
       rate: newActivity ? 7 : 15,
-      why: newActivity
-        ? `Eres profesional y facturas a empresas: te retienen el IRPF en factura. Estás en el ejercicio de inicio o en los dos siguientes, así que puedes pedir el tipo reducido del ${p.irpf.professionalWithholdingNewRate} % (comunicándoselo por escrito a tu cliente); el general es el ${p.irpf.professionalWithholdingRate} %.`
-        : `Eres profesional y facturas a empresas: te retienen el ${p.irpf.professionalWithholdingRate} % de IRPF sobre la base de cada factura (el tipo del ${p.irpf.professionalWithholdingNewRate} % es solo para el inicio de actividad y los dos años siguientes).`,
+      why:
+        lead +
+        (newActivity
+          ? `Estás en el ejercicio de inicio o en los dos siguientes, así que puedes pedir el tipo reducido del ${p.irpf.professionalWithholdingNewRate} % (comunicándoselo por escrito a tu cliente); el general es el ${p.irpf.professionalWithholdingRate} %.`
+          : `El tipo es el ${p.irpf.professionalWithholdingRate} % sobre la base de cada factura (el del ${p.irpf.professionalWithholdingNewRate} % es solo para el inicio de actividad y los dos años siguientes).`),
       sources: [withRef(src("RIRPF")[0], "Art. 95.1, tipos de retención de actividades profesionales")],
     };
   }
-  if (newActivity && withholding.rate === 7 && !i.activityStartDate) warnings.push("Falta la fecha de alta para saber si te corresponde el 7 %.");
+  if (withholding.applies && !i.activityStartDate) warnings.push("Falta la fecha de alta: sin ella no sabemos si te corresponde la retención reducida del 7 %.");
 
   // Sugerencia de base del RETA.
   let reta: RetaSuggestion | null = null;

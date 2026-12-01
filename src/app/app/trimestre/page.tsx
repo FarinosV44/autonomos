@@ -124,7 +124,8 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
                       </div>
                     ) : (
                       m.calculatorHref && (
-                        <p className="text-sm text-tinta-2">
+                        <p className="max-w-sm text-sm text-tinta-2">
+                          {m.amountNote && <span className="mb-1 block">{m.amountNote}</span>}
                           Importe: <AppLink href={m.calculatorHref} className="font-semibold text-cuadra underline underline-offset-2">calcúlalo con tus datos</AppLink>
                         </p>
                       )

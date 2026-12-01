@@ -21,7 +21,7 @@ ruta inexistente.
 Sin acciones de escritura sobre usuarios, planes ni datos fiscales. **Única excepción: responder una consulta** (y marcarla como enviada por correo), con estas garantías:
 - Server action con comprobación de `Origin`, `requireAdmin()` en el servidor y validación (id uuid, texto 1–10.000 caracteres, estado entre `waiting_client`, `in_progress` y `closed`).
 - La escritura es la función SQL `admin_reply_case` (solo `service_role`, `EXECUTE` revocado a `anon`/`authenticated`): comprueba que quien responde es `staff` admin activo, que el expediente no está cerrado y guarda el mensaje con `email_status = pending`. Un cliente no tiene `INSERT` sobre `email_status`, así que no puede falsearlo.
-- Auditoría en `admin_audit_log`: `cases.list`, `case.view`, `case.reply` (solo nº de caracteres y estado, nunca el texto) y `case.email_marked`. Si no se puede escribir el registro, la acción falla.
+- Auditoría en `admin_audit_log`: `cases.list`, `case.view`, `case.reply` (solo nº de caracteres y estado, nunca el texto; lo inserta la propia función SQL `admin_reply_case` en la misma transacción que el mensaje: o quedan las dos filas o ninguna) y `case.email_marked`. Si no se puede escribir el registro, la acción falla.
 - Migración `20261201001000_admin_cases.sql` (columnas `case_messages.email_status` y `emailed_at`, y las funciones `admin_list_cases`, `admin_case_detail`, `admin_reply_case`, `admin_mark_message_emailed`).
 - El envío por correo queda para una fase posterior (requiere proveedor de correo y decisión del titular).
 

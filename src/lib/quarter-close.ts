@@ -104,12 +104,17 @@ export function parseFilingReference(v: unknown): { ok: true; value: string } | 
   return { ok: true, value: s };
 }
 
-/** Fecha de presentación: aaaa-mm-dd, no futura y no anterior al inicio del trimestre. Sin fecha → hoy. */
-export function parseFiledOn(v: unknown, todayIso: string, periodStart: string): { ok: true; value: string } | { ok: false; reason: string } {
+/** Día siguiente (aaaa-mm-dd). */
+export function dayAfter(iso: string): string {
+  return new Date(Date.parse(`${iso}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+}
+
+/** Fecha de presentación: aaaa-mm-dd, no futura y no anterior a `notBefore` (el día siguiente al fin del trimestre). Sin fecha → hoy. */
+export function parseFiledOn(v: unknown, todayIso: string, notBefore: string): { ok: true; value: string } | { ok: false; reason: string } {
   if (v === undefined || v === null || v === "") return { ok: true, value: todayIso };
   if (typeof v !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(v) || new Date(`${v}T00:00:00Z`).toISOString().slice(0, 10) !== v) return { ok: false, reason: "Fecha de presentación no válida." };
   if (v > todayIso) return { ok: false, reason: "La fecha de presentación no puede ser futura." };
-  if (v < periodStart) return { ok: false, reason: "La fecha de presentación no puede ser anterior al trimestre que cierras." };
+  if (v < notBefore) return { ok: false, reason: "La fecha de presentación no puede ser anterior al fin del trimestre que cierras: el modelo se presenta una vez terminado." };
   return { ok: true, value: v };
 }
 

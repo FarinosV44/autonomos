@@ -131,8 +131,13 @@ export async function saveProfile(_prev: ActionState, form: FormData): Promise<A
   }
   const v = parsed.data;
   const billsCompanies = Boolean(v.bills_companies);
-  // Más del 70 % con retención solo tiene sentido si facturas a empresas y no estás en módulos (art. 110.3.a RIRPF).
-  const irpfRegime = v.estimation_mode === "modulos" ? "modulos" : billsCompanies && v.retained_over_70 ? "exento_130" : "directa";
+  // Más del 70 % con retención: solo actividades profesionales (epígrafe de la sección 2.ª), si facturas a empresas y no estás en módulos (art. 109.2 RIRPF).
+  const professional = findEpigrafe(v.iae_code)?.kind === "profesional";
+  // No se descarta en silencio una exoneración que la persona ha marcado: se le dice qué falta.
+  if (v.retained_over_70 && v.estimation_mode !== "modulos" && !(billsCompanies && professional)) {
+    return { ok: false, message: "«Más del 70 % con retención» solo vale si facturas a empresas y tu epígrafe del IAE es profesional (sección 2.ª). Elige tu epígrafe o desmarca la casilla." };
+  }
+  const irpfRegime = v.estimation_mode === "modulos" ? "modulos" : billsCompanies && v.retained_over_70 && professional ? "exento_130" : "directa";
   const { error } = await supabase
     .from("profiles")
     .update({

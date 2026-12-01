@@ -29,7 +29,7 @@ import { computeIrpf } from "./irpf";
 import { computeReta } from "./reta";
 
 /** Sube con cualquier cambio de las reglas del asistente (independiente de ENGINE_VERSION y CALENDAR_VERSION). */
-export const DECISIONS_VERSION = "2026.12-d2";
+export const DECISIONS_VERSION = "2026.12-d3";
 
 /** Reglas del RDL 43/2026 que usa el asistente, con el artículo del que salen. Fuente única de cifras y fechas. */
 export const RDL_43_2026 = {

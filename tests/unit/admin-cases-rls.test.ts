@@ -96,7 +96,11 @@ describe("respuesta del admin", () => {
     await expect(asService(`select public.admin_reply_case($1, $2, 'ok', 'requested')`, [caseId, ADMIN])).rejects.toThrow(/estado/);
   });
   it("guarda un case_message con correo pendiente y pasa el caso a «esperando al cliente»", async () => {
-    const [{ admin_reply_case: msg }] = await asService<{ admin_reply_case: string }>(`select public.admin_reply_case($1, $2, '  Revisa la factura 14  ')`, [caseId, ADMIN]);
+    const [{ admin_reply_case: msg }] = await asService<{ admin_reply_case: string }>(`select public.admin_reply_case($1, $2, '  Revisa la factura 14  ', null, 'admin@example.test')`, [caseId, ADMIN]);
+    // La auditoría va en la misma transacción: solo metadatos (nº de caracteres y estado), nunca el texto.
+    const audit = (await db.query<{ action: string; admin_email: string; target_id: string; path: string; meta: Record<string, unknown> }>(`select action, admin_email, target_id, path, meta from public.admin_audit_log where action = 'case.reply'`)).rows;
+    expect(audit).toEqual([{ action: "case.reply", admin_email: "admin@example.test", target_id: caseId, path: `/admin/consultas/${caseId}/`, meta: { chars: 20, status: "waiting_client" } }]);
+    expect(JSON.stringify(audit)).not.toContain("factura 14");
     const [m] = await db.query<{ body: string; author_id: string; email_status: string; emailed_at: string | null }>(`select body, author_id, email_status, emailed_at from public.case_messages where id = $1`, [msg]).then((r) => r.rows);
     expect(m).toEqual({ body: "Revisa la factura 14", author_id: ADMIN, email_status: "pending", emailed_at: null });
     const [c] = (await db.query<{ status: string }>(`select status from public.cases where id = $1`, [caseId])).rows;
@@ -123,6 +127,20 @@ describe("respuesta del admin", () => {
   it("un caso cerrado no admite respuesta", async () => {
     await asService(`select public.admin_reply_case($1, $2, 'cerramos', 'closed')`, [caseId, ADMIN]);
     await expect(asService(`select public.admin_reply_case($1, $2, 'otra')`, [caseId, ADMIN])).rejects.toThrow(/cerrado/);
+  });
+});
+
+describe("backfill de perfiles anteriores (migración 20261201000900)", () => {
+  it("módulos → estimation_mode = modulos; exento_130 → bills_companies = true; sin tocar irpf_regime", async () => {
+    const block = fs.readFileSync(path.join(root, "supabase/migrations/20261201000900_year_profile.sql"), "utf8").split("-- BACKFILL")[1].split("-- FIN BACKFILL")[0].split("\n").slice(1).join("\n");
+    await db.query(`update public.profiles set irpf_regime = 'modulos', estimation_mode = 'directa_simplificada', bills_companies = false where id = $1`, [B]);
+    await db.query(`update public.profiles set irpf_regime = 'exento_130', estimation_mode = 'directa_simplificada', bills_companies = false where id = $1`, [SUPPORT]);
+    await db.exec(block);
+    const rows = (await db.query<{ id: string; irpf_regime: string; estimation_mode: string; bills_companies: boolean }>(`select id, irpf_regime, estimation_mode, bills_companies from public.profiles where id in ($1, $2) order by id`, [B, SUPPORT])).rows;
+    expect(rows).toEqual([
+      { id: B, irpf_regime: "modulos", estimation_mode: "modulos", bills_companies: false },
+      { id: SUPPORT, irpf_regime: "exento_130", estimation_mode: "directa_simplificada", bills_companies: true },
+    ]);
   });
 });
 

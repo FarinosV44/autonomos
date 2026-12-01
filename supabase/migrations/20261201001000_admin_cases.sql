@@ -91,7 +91,7 @@ end $$;
 
 -- Respuesta del admin: un case_message del admin con correo pendiente y, opcionalmente, el nuevo estado.
 -- Sin estado indicado el expediente pasa a «esperando al cliente». No se responde en un expediente cerrado o cancelado.
-create or replace function public.admin_reply_case(p_case uuid, p_admin uuid, p_body text, p_status text default null) returns uuid
+create or replace function public.admin_reply_case(p_case uuid, p_admin uuid, p_body text, p_status text default null, p_admin_email text default null) returns uuid
 language plpgsql volatile security definer set search_path = public, pg_temp as $$
 declare
   v_status text := coalesce(p_status, 'waiting_client');
@@ -118,6 +118,11 @@ begin
   insert into public.case_messages (case_id, author_id, body, email_status)
   values (p_case, p_admin, btrim(p_body), 'pending') returning id into v_message;
   update public.cases set status = v_status, updated_at = now() where id = p_case;
+  -- Auditoría en la MISMA transacción que el mensaje (solo metadatos: nº de caracteres y estado, nunca el texto):
+  -- o quedan las dos filas o ninguna; una respuesta sin rastro no es posible.
+  insert into public.admin_audit_log (admin_id, admin_email, action, path, target_id, meta)
+  values (p_admin, left(p_admin_email, 320), 'case.reply', '/admin/consultas/' || p_case::text || '/', p_case::text,
+          jsonb_build_object('chars', length(btrim(p_body)), 'status', v_status));
   return v_message;
 end $$;
 
@@ -135,9 +140,9 @@ end $$;
 
 revoke all on function public.admin_list_cases(text, text, timestamptz, uuid, integer) from public, anon, authenticated;
 revoke all on function public.admin_case_detail(uuid) from public, anon, authenticated;
-revoke all on function public.admin_reply_case(uuid, uuid, text, text) from public, anon, authenticated;
+revoke all on function public.admin_reply_case(uuid, uuid, text, text, text) from public, anon, authenticated;
 revoke all on function public.admin_mark_message_emailed(uuid) from public, anon, authenticated;
 grant execute on function public.admin_list_cases(text, text, timestamptz, uuid, integer) to service_role;
 grant execute on function public.admin_case_detail(uuid) to service_role;
-grant execute on function public.admin_reply_case(uuid, uuid, text, text) to service_role;
+grant execute on function public.admin_reply_case(uuid, uuid, text, text, text) to service_role;
 grant execute on function public.admin_mark_message_emailed(uuid) to service_role;

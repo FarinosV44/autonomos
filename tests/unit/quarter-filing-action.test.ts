@@ -11,14 +11,27 @@ const state = {
   filings: [] as unknown[],
   profile: {} as Record<string, unknown>,
   upsertError: false,
+  removes: [] as string[],
+  collide: false,
+  objectExists: false,
 };
 
 function fakeSupabase() {
   const docs = {
-    select: () => ({ eq: () => ({ eq: () => ({ maybeSingle: async () => ({ data: state.existingDoc }) }) }) }),
+    select: () => ({
+      eq: () => ({
+        eq: () => ({
+          maybeSingle: async () => {
+            // Con colisión, el documento «ganador» aparece solo tras el intento de alta (carrera).
+            if (state.collide) return { data: state.docInserts.length > 0 ? { id: "doc-ganador" } : null };
+            return { data: state.existingDoc };
+          },
+        }),
+      }),
+    }),
     insert: (row: Record<string, unknown>) => {
       state.docInserts.push(row);
-      return { select: () => ({ single: async () => ({ data: { id: "doc-1" }, error: null }) }) };
+      return { select: () => ({ single: async () => (state.collide ? { data: null, error: { code: "23505" } } : { data: { id: "doc-1" }, error: null }) }) };
     },
     delete: () => ({ eq: () => ({ eq: async () => ({}) }) }),
   };
@@ -31,9 +44,12 @@ function fakeSupabase() {
       from: () => ({
         upload: async (path: string, _b: unknown, o: { contentType: string }) => {
           state.uploads.push({ path, mime: o.contentType });
-          return { error: null };
+          return { error: state.objectExists ? { message: "The resource already exists" } : null };
         },
-        remove: async () => ({}),
+        remove: async (paths: string[]) => {
+          state.removes.push(...paths);
+          return {};
+        },
       }),
     },
   };
@@ -79,6 +95,9 @@ beforeEach(() => {
   state.filings = [];
   state.profile = { ...profile };
   state.upsertError = false;
+  state.removes = [];
+  state.collide = false;
+  state.objectExists = false;
 });
 
 async function act(f: FormData) {
@@ -110,6 +129,38 @@ describe("markFiled: «marcar como presentado»", () => {
     expect((await act(form({ receipt: pdf() }))).ok).toBe(true);
     expect(state.uploads).toEqual([]);
     expect(state.upserts[0]).toMatchObject({ receipt_document_id: "doc-previo" });
+  });
+
+  it("si otra petición registró el mismo archivo a la vez (unique), reutiliza su documento y retira solo lo subido aquí", async () => {
+    state.collide = true;
+    const r = await act(form({ receipt: pdf() }));
+    expect(r.ok).toBe(true);
+    expect(state.upserts[0]).toMatchObject({ receipt_document_id: "doc-ganador" });
+    expect(state.removes).toEqual([state.uploads[0].path]);
+  });
+
+  it("un objeto de almacenamiento que ya existía no es nuestro: si el alta falla, NO se borra", async () => {
+    state.objectExists = true;
+    state.upsertError = true;
+    expect((await act(form({ receipt: pdf() }))).ok).toBe(false);
+    expect(state.removes).toEqual([]);
+  });
+
+  it("si el guardado falla tras subir un archivo nuevo, se retira lo que creó esta petición", async () => {
+    state.upsertError = true;
+    expect((await act(form({ receipt: pdf() }))).ok).toBe(false);
+    expect(state.removes).toEqual([state.uploads[0].path]);
+  });
+
+  it("solo se marca un trimestre ya terminado y con fecha posterior a su cierre", async () => {
+    const early = await act(form({ quarter: "2" })); // hoy 2026-04-10: el 2T no ha terminado
+    expect(early.ok).toBe(false);
+    expect(early.message).toMatch(/aún no ha terminado/);
+    const before = await act(form({ filed_on: "2026-03-31" })); // último día del 1T
+    expect(before.ok).toBe(false);
+    expect(before.message).toMatch(/fin del trimestre/);
+    expect(state.upserts).toEqual([]);
+    expect((await act(form({ filed_on: "2026-04-01" }))).ok).toBe(true);
   });
 
   it("rechaza lo que no sea PDF/PNG/JPEG por contenido y lo que pase de 900 KB, sin escribir nada", async () => {

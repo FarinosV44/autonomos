@@ -37,8 +37,7 @@ export async function replyCaseAction(form: FormData): Promise<void> {
   if (raw !== "" && raw !== null && status === null) back(id, "estado");
   const res = await replyToCase(admin, id, body.ok ? body.body : "", status);
   if (!res.ok) back(id, "error");
-  // Solo metadatos: nunca el texto de la respuesta.
-  await logAdmin(admin, "case.reply", `/admin/consultas/${id}/`, { targetId: id, meta: { chars: body.ok ? body.body.length : 0, status: status ?? "waiting_client" } });
+  // La auditoría de la respuesta (solo metadatos, nunca el texto) la escribe la propia función SQL en la misma transacción.
   revalidatePath("/admin/consultas/");
   back(id, "ok");
 }

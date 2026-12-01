@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { findNumberingGaps, parseFiledOn, parseFilingReference, parseQuarterParams, quarterRange, quarterToClose, sniffReceipt } from "@/lib/quarter-close";
+import { dayAfter, findNumberingGaps, parseFiledOn, parseFilingReference, parseQuarterParams, quarterRange, quarterToClose, sniffReceipt } from "@/lib/quarter-close";
 import { profileToObligations } from "@/lib/year-plan";
 import { buildQuarterClose, type FilingRow, type IssuedRow } from "@/server/trimestre";
 import type { InvoiceRow, ProfileRow } from "@/server/account";
@@ -21,6 +21,9 @@ describe("quarterToClose: qué trimestre toca cerrar", () => {
 });
 
 describe("quarterRange y parámetros", () => {
+  it("dayAfter pasa de mes y de año", () => {
+    expect([dayAfter("2026-03-31"), dayAfter("2026-12-31"), dayAfter("2028-02-28")]).toEqual(["2026-04-01", "2027-01-01", "2028-02-29"]);
+  });
   it("fechas de los trimestres naturales", () => {
     expect(quarterRange(2026, 1)).toEqual({ from: "2026-01-01", to: "2026-03-31" });
     expect(quarterRange(2026, 2)).toEqual({ from: "2026-04-01", to: "2026-06-30" });
@@ -70,13 +73,13 @@ describe("validación del cierre", () => {
     expect(parseFilingReference("1234567890123")).toEqual({ ok: true, value: "1234567890123" });
     for (const bad of ["", "corto", "con espacios 123456", "x".repeat(41), "abc;drop table", null, 5]) expect(parseFilingReference(bad).ok).toBe(false);
   });
-  it("fecha de presentación: no futura, no anterior al trimestre; sin fecha, hoy", () => {
-    expect(parseFiledOn("", "2026-04-10", "2026-01-01")).toEqual({ ok: true, value: "2026-04-10" });
-    expect(parseFiledOn("2026-04-08", "2026-04-10", "2026-01-01")).toEqual({ ok: true, value: "2026-04-08" });
-    expect(parseFiledOn("2026-04-11", "2026-04-10", "2026-01-01").ok).toBe(false);
-    expect(parseFiledOn("2025-12-31", "2026-04-10", "2026-01-01").ok).toBe(false);
-    expect(parseFiledOn("2026-02-30", "2026-04-10", "2026-01-01").ok).toBe(false);
-    expect(parseFiledOn("ayer", "2026-04-10", "2026-01-01").ok).toBe(false);
+  it("fecha de presentación: no futura, no anterior al fin del trimestre (día siguiente); sin fecha, hoy", () => {
+    expect(parseFiledOn("", "2026-04-10", "2026-04-01")).toEqual({ ok: true, value: "2026-04-10" });
+    expect(parseFiledOn("2026-04-08", "2026-04-10", "2026-04-01")).toEqual({ ok: true, value: "2026-04-08" });
+    expect(parseFiledOn("2026-04-11", "2026-04-10", "2026-04-01").ok).toBe(false);
+    expect(parseFiledOn("2026-03-31", "2026-04-10", "2026-04-01").ok).toBe(false);
+    expect(parseFiledOn("2026-02-30", "2026-04-10", "2026-04-01").ok).toBe(false);
+    expect(parseFiledOn("ayer", "2026-04-10", "2026-04-01").ok).toBe(false);
   });
   it("el justificante se reconoce por su contenido, no por su nombre", () => {
     expect(sniffReceipt(new TextEncoder().encode("%PDF-1.7\n"))).toMatchObject({ mime: "application/pdf", ext: "pdf" });
@@ -95,7 +98,8 @@ describe("profileToObligations", () => {
   });
   it("valores ausentes o raros caen en lo más habitual y nunca lanzan", () => {
     const o = profileToObligations({ ...base, region: null, vat_regime: "otra-cosa", estimation_mode: "x", iae_code: "9-999", activity_start_date: "ayer", expected_net_monthly: "abc", flat_rate_until: "2026-01-01" }, 2026, "2026-12-01");
-    expect(o).toMatchObject({ region: "otra", vatRegime: "general", estimation: "directa_simplificada", activityKind: "profesional", flatRate: false });
+    expect(o).toMatchObject({ region: "otra", vatRegime: "general", estimation: "directa_simplificada", flatRate: false });
+    expect(o.activityKind).toBeUndefined(); // epígrafe desconocido: el motor redacta en condicional
     expect(o.activityStartDate).toBeUndefined();
     expect(o.expectedNetMonthly).toBeUndefined();
   });
@@ -163,6 +167,21 @@ describe("buildQuarterClose (cifras hechas a mano)", () => {
     expect(c.models.map((m) => m.model)).toEqual(["111", "115", "130", "303"].sort((a, b) => a.localeCompare(b)));
     expect(c.models.find((m) => m.model === "303")?.filing?.receipt_csv).toBe("ABCD1234EFGH5678");
     expect(c.models.find((m) => m.model === "111")?.filing).toBeNull();
+  });
+
+  it("criterio de caja o módulos: no se estima el importe del 303 y se explica por qué", () => {
+    const invs = [inv("2026-02-10", "issued", 1000)];
+    const caja = run(invs, [], [], { ...profile, vat_regime: "criterio_caja" }).models.find((m) => m.model === "303")!;
+    expect(caja.amount).toBeNull();
+    expect(caja.amountNote).toMatch(/criterio de caja/);
+    const mod = run(invs, [], [], { ...profile, irpf_regime: "modulos", estimation_mode: "modulos" }).models.find((m) => m.model === "303")!;
+    expect(mod.amount).toBeNull();
+    expect(mod.amountNote).toMatch(/módulos/);
+    expect(run(invs, []).models.find((m) => m.model === "303")?.amount).not.toBeNull();
+  });
+
+  it("recargo de equivalencia o exento: no sale el 303 en el trimestre", () => {
+    for (const vat_regime of ["recargo_equivalencia", "exento"] as const) expect(run([], [], [], { ...profile, vat_regime }).models.map((m) => m.model)).not.toContain("303");
   });
 
   it("en módulos sale el 131 y no el 130", () => {

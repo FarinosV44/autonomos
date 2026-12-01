@@ -118,11 +118,10 @@ describe("consultas: acciones del servidor", () => {
     expect(calls.some((c) => c.startsWith("reply:") || c.startsWith("audit:"))).toBe(false);
   });
 
-  it("responde, audita sin guardar el texto y vuelve a la ficha", async () => {
+  it("responde y vuelve a la ficha; la auditoría la escribe la función SQL (no el texto)", async () => {
     const { replyCaseAction } = await import("@/app/admin/(protected)/consultas/actions");
     expect(await run(() => replyCaseAction(form({ case_id: ID, body: "  Datos de Ana  ", status: "closed" })))).toBe(`REDIRECT:/admin/consultas/${ID}/?r=ok#respuesta`);
-    expect(calls).toEqual(["requireAdmin", "reply:Datos de Ana:closed", 'audit:case.reply:{"chars":12,"status":"closed"}']);
-    expect(calls.join(" ")).not.toMatch(/audit:[^ ]*Ana/);
+    expect(calls).toEqual(["requireAdmin", "reply:Datos de Ana:closed"]);
   });
 
   it("si la base rechaza la respuesta no se audita como hecha", async () => {

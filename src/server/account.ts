@@ -120,7 +120,7 @@ function modelo303Of(ledger: { issued: LedgerBook; received: LedgerBook }, year:
  * Próximos plazos del calendario para el perfil: el calendario es anual, así que se une con el del año
  * siguiente para que a final de año sigan apareciendo los vencimientos de enero. Ordenados por fecha.
  */
-export function relevantDeadlines(profile: Pick<ProfileRow, "entity_type" | "irpf_regime" | "has_employees" | "rents_premises" | "intra_eu">, todayIso: string) {
+export function relevantDeadlines(profile: Pick<ProfileRow, "entity_type" | "irpf_regime" | "has_employees" | "rents_premises" | "intra_eu"> & Partial<Pick<ProfileRow, "vat_regime">>, todayIso: string) {
   const thisYear = Number(todayIso.slice(0, 4));
   const calendarInput = {
     entity: (profile.entity_type === "sociedad" ? "sociedad" : "autonomo") as "sociedad" | "autonomo",
@@ -128,6 +128,8 @@ export function relevantDeadlines(profile: Pick<ProfileRow, "entity_type" | "irp
     employees: profile.has_employees,
     rentsPremises: profile.rents_premises,
     intraEu: profile.intra_eu,
+    // 303 y 390 solo en régimen general o criterio de caja (recargo de equivalencia y actividades exentas no los presentan).
+    vat: !profile.vat_regime || profile.vat_regime === "general" || profile.vat_regime === "criterio_caja",
   };
   const seen = new Set<string>();
   return [thisYear, thisYear + 1]

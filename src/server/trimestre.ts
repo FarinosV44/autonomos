@@ -1,6 +1,9 @@
 import "server-only";
 import { obligationsForProfile, SUPPORTED_YEARS, type FiscalYear } from "@cuadra/tax-engine";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { LedgerEntrySchema } from "@cuadra/tax-engine";
+import { toLedgerEntry } from "@/lib/ledger-entry";
+import { vatRateRecognised } from "@/lib/vat-rates";
 import { findNumberingGaps, quarterRange, type NumberingGap, type Quarter } from "@/lib/quarter-close";
 import { profileToObligations } from "@/lib/year-plan";
 import { summarize, type InvoiceRow, type ProfileRow } from "./account";
@@ -78,6 +81,8 @@ export interface QuarterModel {
   due: string;
   /** Importe estimado por el motor (303 y 130); null si el panel no lo calcula para este modelo. */
   amount: { euros: number; outcome: "a_ingresar" | "a_compensar" | "sin_cuota" } | null;
+  /** Por qué no se muestra importe (criterio de caja, módulos). */
+  amountNote?: string;
   calculatorHref: string | null;
   filing: FilingRow | null;
 }
@@ -190,14 +195,35 @@ export function buildQuarterClose(input: {
   }
   if (input.issuedTruncated) warnings.push("Hay más facturas emitidas de las que se pueden comprobar a la vez: la numeración solo se ha revisado en parte.");
 
-  // 5. Libros cuadrados: el libro registro y el 303 coinciden y ninguna factura se ha quedado fuera.
+  // 5. Libros cuadrados: el libro registro del motor coincide con la suma INDEPENDIENTE de tus facturas emitidas confirmadas
+  //    del trimestre (base, IVA repercutido de tipos reconocidos y retenciones) y ninguna se ha quedado fuera de los cálculos.
   const q303 = s.m303ByQuarter.get(quarter);
-  const ledgerVatOut = s.quarterly[quarter - 1].vatOutCents;
-  const matches = !q303 || Math.abs(Math.round(q303.result.totalOutputVat * 100) - ledgerVatOut) <= 1;
+  const raw = { base: 0, vat: 0, withholding: 0 };
+  for (const i of invoices) {
+    if (i.direction !== "issued" || i.status !== "confirmed" || !inQuarter(i.issue_date)) continue;
+    if (!LedgerEntrySchema.safeParse(toLedgerEntry(i)).success) continue;
+    raw.base += Number(i.base_cents);
+    raw.withholding += Number(i.withholding_cents);
+    if (vatRateRecognised(i)) raw.vat += Number(i.vat_cents);
+  }
+  const book = s.quarterly[quarter - 1];
+  const diffs = (
+    [
+      ["base imponible", raw.base, book.incomeCents],
+      ["IVA repercutido", raw.vat, book.vatOutCents],
+      ["retenciones", raw.withholding, book.withholdingCents],
+    ] as [string, number, number][]
+  ).filter(([, a, b]) => a !== b);
   items.push(
-    s.warnings.length === 0 && matches
-      ? { id: "libros", status: "ok", title: "Libros cuadrados", text: "El libro registro y el modelo 303 coinciden al céntimo y ninguna factura se ha quedado fuera de los cálculos.", action: { href: "/app/libros/", label: "Ver libros" } }
-      : { id: "libros", status: "todo", title: "Los libros no cuadran", text: s.warnings.join(" ") || "El IVA repercutido del 303 no coincide con el libro registro: revisa las facturas del trimestre.", action: { href: "/app/libros/", label: "Revisar libros" } },
+    s.warnings.length === 0 && diffs.length === 0
+      ? { id: "libros", status: "ok", title: "Libros cuadrados", text: "El libro registro coincide con la suma de tus facturas emitidas confirmadas del trimestre (base, IVA y retenciones) y ninguna factura se ha quedado fuera de los cálculos.", action: { href: "/app/libros/", label: "Ver libros" } }
+      : {
+          id: "libros",
+          status: "todo",
+          title: "Los libros no cuadran",
+          text: [...s.warnings, ...diffs.map(([k, a, b]) => `La ${k} de tus facturas (${(a / 100).toFixed(2)} €) no coincide con el libro (${(b / 100).toFixed(2)} €).`)].join(" "),
+          action: { href: "/app/libros/", label: "Revisar libros" },
+        },
   );
 
   // 6. Modelos del trimestre, con plazos del motor y cifras del panel.
@@ -209,14 +235,22 @@ export function buildQuarterClose(input: {
     for (const d of o.deadlines) {
       if (d.period !== period || !isFilingModel(d.model)) continue;
       let amount: QuarterModel["amount"] = null;
-      if (d.model === "303" && q303) {
+      let amountNote: string | undefined;
+      const cashBasis = profile.vat_regime === "criterio_caja";
+      const modulosVat = profile.estimation_mode === "modulos" || profile.irpf_regime === "modulos";
+      if (d.model === "303" && (cashBasis || modulosVat)) {
+        // El cálculo del panel es el del régimen general con IVA devengado en la fecha de la factura: aquí no vale.
+        amountNote = cashBasis
+          ? "Con criterio de caja el IVA se devenga al cobrar y se deduce al pagar: el panel calcula por fecha de factura y no estima este importe."
+          : "En módulos el IVA suele ir por el régimen simplificado, con otro cálculo: el panel no estima este importe.";
+      } else if (d.model === "303" && q303) {
         const r = q303.result.finalResult;
         amount = { euros: Math.abs(r), outcome: r > 0 ? "a_ingresar" : r < 0 ? "a_compensar" : "sin_cuota" };
       } else if (d.model === "130") {
         const r = s.m130ByQuarter.get(quarter);
         if (r) amount = { euros: r.result.amountToPay, outcome: r.result.amountToPay > 0 ? "a_ingresar" : "sin_cuota" };
       }
-      models.push({ model: d.model, title: d.title, due: d.date, amount, calculatorHref: CALCULATOR[d.model] ?? null, filing: filings.find((f) => f.model === d.model) ?? null });
+      models.push({ model: d.model, title: d.title, due: d.date, amount, amountNote, calculatorHref: CALCULATOR[d.model] ?? null, filing: filings.find((f) => f.model === d.model) ?? null });
     }
   }
   models.sort((a, b) => a.due.localeCompare(b.due) || a.model.localeCompare(b.model));

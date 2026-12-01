@@ -19,3 +19,11 @@ alter table public.profiles
     check (expected_net_monthly is null or expected_net_monthly between 0 and 1000000);
 
 grant update (bills_companies, estimation_mode, expected_net_monthly) on public.profiles to authenticated;
+
+-- BACKFILL: los perfiles anteriores solo tenían `irpf_regime`. Se conserva sin tocarlo y se refleja en las columnas nuevas para que
+-- el formulario de Ajustes muestre lo que ya había y guardarlo no cambie el régimen sin querer:
+--  * módulos → estimation_mode = 'modulos' (la directa normal no se podía indicar antes: queda la simplificada por defecto);
+--  * exento_130 (más del 70 % con retención) → bills_companies = true, porque esa exoneración solo existe si se factura a empresas.
+update public.profiles set estimation_mode = 'modulos' where irpf_regime = 'modulos';
+update public.profiles set bills_companies = true where irpf_regime = 'exento_130';
+-- FIN BACKFILL

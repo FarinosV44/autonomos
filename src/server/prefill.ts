@@ -27,7 +27,7 @@ export function rentaInitialValues(profile: ProfileRow, s: Summary): Record<stri
     annualExpenses: round2(s.expensesYtd),
     activityWithholdings: round2(s.quarterly.reduce((a, q) => a + q.withholdingCents, 0) / 100),
     modelo130Paid: round2(paid130),
-    simplifiedDirectEstimation: profile.irpf_regime !== "modulos",
+    simplifiedDirectEstimation: profile.estimation_mode ? profile.estimation_mode === "directa_simplificada" : profile.irpf_regime !== "modulos",
     age: ageFor(profile, s.year),
     descendantsAges: profile.descendants_ages ?? [],
   };
