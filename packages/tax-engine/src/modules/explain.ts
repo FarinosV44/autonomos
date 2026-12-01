@@ -305,6 +305,202 @@ export const RULE_DOCS: Record<string, RuleDoc> = {
     inputs: ["REG.DIFERENCIA_BASE"],
     sources: [["LGSS", "Art. 308 (regularización con los rendimientos comunicados por la AEAT)"], ["RDL_13_2022"], ["SS_AUTONOMOS", COTIZACION]],
   },
+
+  /* ---------------- Tu renta de autónomo (modelo 100) ---------------- */
+  "RENTA.INGRESOS": {
+    what: "Todo lo que has facturado en el año por tu actividad, sin IVA.",
+    formula: "Suma de las bases imponibles de tus facturas emitidas del ejercicio.",
+    sources: [["LIRPF", "Art. 28 (rendimiento neto de actividades económicas)"]],
+  },
+  "RENTA.GASTOS": {
+    what: "Los gastos de tu actividad que Hacienda admite, sin IVA y sin la cuota de autónomos.",
+    formula: "Suma de las bases de tus gastos deducibles (solo la parte afecta a la actividad).",
+    sources: [["LIRPF", "Arts. 28 y 30"], ["RIRPF", "Arts. 28 a 30"]],
+  },
+  "RENTA.CUOTA_RETA": {
+    what: "Lo que pagaste de cuota de autónomos en el año: es un gasto deducible del titular de la actividad.",
+    formula: "Suma de las cuotas mensuales del RETA pagadas en el ejercicio.",
+    sources: [["LIRPF", "Art. 30.2.5.ª (cotizaciones a la Seguridad Social del titular)"]],
+  },
+  "RENTA.DIFICIL_JUSTIFICACION": {
+    what: "Una deducción a tanto alzado por gastos que no puedes justificar con factura, solo en estimación directa simplificada.",
+    formula: "Porcentaje del ejercicio × (ingresos − gastos − cuota de autónomos), con el tope anual del ejercicio. En 2026 el porcentaje sube cinco puntos y el tope a 3.000 €.",
+    inputs: ["RENTA.INGRESOS", "RENTA.GASTOS", "RENTA.CUOTA_RETA"],
+    sources: [["RIRPF", "Art. 30.2.4.ª (provisiones y gastos de difícil justificación)"], ["RDL_43_2026", "Art. 2.Dos (DA 67.ª LIRPF, 2026)"]],
+  },
+  "RENTA.RENDIMIENTO_NETO": {
+    what: "El beneficio fiscal de tu actividad en el año: lo que se suma a tu renta.",
+    formula: "Ingresos − gastos − cuota de autónomos − gastos de difícil justificación.",
+    inputs: ["RENTA.INGRESOS", "RENTA.GASTOS", "RENTA.CUOTA_RETA", "RENTA.DIFICIL_JUSTIFICACION"],
+    sources: [["LIRPF", "Art. 28"], ["RIRPF", "Arts. 28 a 30"]],
+  },
+  "RENTA.DEDUCCIONES": {
+    what: "Deducciones en la cuota que tú indicas (estatales o autonómicas). El motor no las calcula.",
+    formula: "Importe indicado, limitado a la cuota íntegra.",
+    sources: [["LIRPF", "Arts. 67 a 70 y normativa autonómica"]],
+  },
+  "RENTA.CUOTA_LIQUIDA": {
+    what: "El impuesto que te corresponde por toda la renta del año, antes de restar lo ya adelantado.",
+    formula: "Cuota íntegra total − deducciones en la cuota.",
+    sources: [["LIRPF", "Arts. 62 a 70 (cuotas íntegra y líquida)"]],
+  },
+  "RENTA.RETENCIONES_ACTIVIDAD": {
+    what: "Las retenciones que tus clientes practicaron en tus facturas y que ya ingresaron a Hacienda en tu nombre.",
+    formula: "Suma de las retenciones de IRPF de tus facturas emitidas del ejercicio.",
+    sources: [["LIRPF", "Art. 99 (retenciones e ingresos a cuenta)"], ["RIRPF", "Art. 95"]],
+  },
+  "RENTA.RETENCIONES_TRABAJO": {
+    what: "Las retenciones de tu nómina, si tienes otros rendimientos del trabajo.",
+    formula: "Retenciones que figuran en tu certificado de retenciones.",
+    sources: [["LIRPF", "Art. 99"]],
+  },
+  "RENTA.PAGOS_130": {
+    what: "Los pagos fraccionados (modelo 130) que adelantaste durante el año, incluido el del cuarto trimestre que se ingresa en enero.",
+    formula: "Suma de los importes ingresados en los modelos 130 del ejercicio.",
+    sources: [["RIRPF", IRPF_130], ["AEAT_130", INSTR_130]],
+  },
+  "RENTA.RESULTADO": {
+    what: "Lo que sale a pagar (positivo) o a devolver (negativo) en la declaración de la renta.",
+    formula: "Cuota líquida − retenciones de la actividad − retenciones del trabajo − pagos fraccionados.",
+    inputs: ["RENTA.CUOTA_LIQUIDA", "RENTA.RETENCIONES_ACTIVIDAD", "RENTA.RETENCIONES_TRABAJO", "RENTA.PAGOS_130"],
+    sources: [["LIRPF", "Art. 79 (cuota diferencial)"]],
+  },
+  "IRPF.ACTIVIDAD.NETO": {
+    what: "El rendimiento neto de la actividad que entra en la base de tu renta.",
+    formula: "Rendimiento neto calculado más arriba, antes de la reducción para rentas bajas.",
+    sources: [["LIRPF", "Art. 28"]],
+  },
+  "IRPF.ACTIVIDAD.REDUCCION": {
+    what: "Una reducción para quien tiene poca renta total y actividad económica.",
+    formula: "Importe fijo que baja según tu renta total hasta desaparecer, sin dejar el rendimiento en negativo.",
+    sources: [["LIRPF", "Art. 32.2.3.º"]],
+  },
+  "IRPF.TRABAJO.*": {
+    what: "Cifra de los rendimientos del trabajo (nómina) que se suman a la renta.",
+    formula: "Sueldo bruto − Seguridad Social − otros gastos (2.000 €) − reducción por obtención de rendimientos del trabajo.",
+    sources: [["LIRPF", "Arts. 19 y 20"]],
+  },
+  "IRPF.BASE_GENERAL": {
+    what: "Todas tus rentas del trabajo y de la actividad sumadas.",
+    formula: "Rendimiento neto del trabajo + rendimiento neto de la actividad + otras rentas generales.",
+    sources: [["LIRPF", "Arts. 45 a 48 (base imponible general)"]],
+  },
+  "IRPF.PLAN_PENSIONES": {
+    what: "La reducción por tus aportaciones a planes de pensiones, con su límite anual.",
+    formula: "Menor de: lo aportado, el máximo anual y el 30 % de tus rendimientos del trabajo y de actividades.",
+    sources: [["LIRPF", "Arts. 51 y 52 (reducciones y límites de las aportaciones a sistemas de previsión social)"]],
+  },
+  "IRPF.BASE_LIQUIDABLE_GENERAL": {
+    what: "La base sobre la que se aplica la escala del impuesto.",
+    formula: "Base general − reducciones.",
+    sources: [["LIRPF", "Art. 50"]],
+  },
+  "IRPF.MINIMO": {
+    what: "La parte de tu renta que no tributa porque se reserva para tu mínimo vital y familiar.",
+    formula: "Mínimo del contribuyente + aumentos por edad y por descendientes.",
+    sources: [["LIRPF", "Arts. 56 a 61"]],
+  },
+  "IRPF.CUOTA_ESTATAL": {
+    what: "La parte estatal del impuesto sobre tu base general.",
+    formula: "Escala estatal sobre la base liquidable − escala estatal sobre el mínimo personal y familiar.",
+    sources: [["LIRPF", "Arts. 63 y 64"]],
+  },
+  "IRPF.CUOTA_AUTONOMICA": {
+    what: "La parte autonómica del impuesto sobre tu base general.",
+    formula: "Escala de tu comunidad sobre la base liquidable − escala de tu comunidad sobre el mínimo.",
+    sources: [["LIRPF", "Arts. 72 a 74"]],
+  },
+  "IRPF.CUOTA_AHORRO": {
+    what: "El impuesto sobre tus rentas del ahorro (dividendos, intereses y ganancias).",
+    formula: "Escala del ahorro sobre la base del ahorro − escala sobre la parte del mínimo no usada.",
+    sources: [["LIRPF", "Art. 66 (escala del ahorro)"]],
+  },
+  "IRPF.CUOTA_TOTAL": {
+    what: "El impuesto total que te corresponde antes de deducciones y de restar lo adelantado.",
+    formula: "Cuota estatal + cuota autonómica + cuota del ahorro.",
+    inputs: ["IRPF.CUOTA_ESTATAL", "IRPF.CUOTA_AUTONOMICA", "IRPF.CUOTA_AHORRO"],
+    sources: [["LIRPF", "Arts. 62 a 66"]],
+  },
+
+  /* ---------------- Asistente de decisiones 2027 (RDL 43/2026) ---------------- */
+  "DEC.BASE.CIFRA_NEGOCIOS": {
+    what: "La cifra de negocios que decide los umbrales de 85.000 € y 250.000 €: la de 2026, elevada al año si empezaste durante ese año.",
+    formula: "Ingresos de 2026 × 12 ÷ meses de actividad en 2026.",
+    sources: [["RDL_43_2026", "Art. 2 (arts. 101.11, 109.2 y 110.5) y art. 3 (art. 163 novovicies LIVA)"]],
+  },
+  "DEC.BASE.RENDIMIENTO_2026": {
+    what: "Tu beneficio fiscal de 2026 en estimación directa simplificada, con el 10 % de difícil justificación (tope 3.000 €).",
+    formula: "Ingresos − gastos − cuota de autónomos − gastos de difícil justificación.",
+    sources: [["RDL_43_2026", "Art. 2.Dos (DA 67.ª LIRPF)"], ["RIRPF", "Art. 30"]],
+  },
+  "DEC.BASE.RENDIMIENTO_2027": {
+    what: "Tu beneficio fiscal previsto en 2027. La subida de cinco puntos de difícil justificación solo vale para 2026, así que vuelve al 5 % con tope de 2.000 €.",
+    formula: "Ingresos y gastos de 2026 ajustados a la variación indicada − cuota de autónomos − gastos de difícil justificación al 5 %.",
+    sources: [["RDL_43_2026", "Art. 2.Dos (DA 67.ª LIRPF, solo 2026)"], ["RIRPF", "Art. 30"]],
+  },
+  "DEC.BASE.CUOTA_IRPF_2027": {
+    what: "El IRPF que saldría en 2027 con ese beneficio, con las escalas de 2026 (las de 2027 no están publicadas).",
+    formula: "Escala estatal más autonómica sobre el rendimiento neto − mínimo personal y familiar.",
+    sources: [["LIRPF", "Arts. 56 a 74"]],
+  },
+  "DEC.IVA.CUOTA_REFERENCIA": {
+    what: "La cuota de IVA de 2026: el IVA que repercutiste menos el IVA soportado deducible. Es la base de los pagos a cuenta del régimen anual.",
+    formula: "IVA repercutido de 2026 − IVA soportado deducible de 2026 (suma de los 303 del año).",
+    sources: [["RDL_43_2026", "Art. 3 (art. 163 duotricies LIVA)"]],
+  },
+  "DEC.IVA.PAGO_A_CUENTA": {
+    what: "Cada uno de los tres pagos a cuenta del régimen anual, que se cargan por domiciliación el 20 de abril, julio y octubre.",
+    formula: "Cuota de IVA del año anterior ÷ 4 (cero si no es positiva o si es tu primer año de actividad).",
+    inputs: ["DEC.IVA.CUOTA_REFERENCIA"],
+    sources: [["RDL_43_2026", "Art. 3 (art. 163 duotricies LIVA y art. 61 octodecies RIVA)"]],
+  },
+  "DEC.IVA.SALDO_ENERO": {
+    what: "Lo que resta de pagar (o devolver) en la declaración anual tras los tres pagos a cuenta.",
+    formula: "Cuota de IVA prevista de 2027 − tres pagos a cuenta.",
+    inputs: ["DEC.IVA.PAGO_A_CUENTA"],
+    sources: [["RDL_43_2026", "Art. 3 (art. 61 octodecies.4 RIVA)"]],
+  },
+  "DEC.IRPF.PAGO_REGLA_GENERAL": {
+    what: "Cuánto adelantarías de IRPF en 2027 con el pago fraccionado general: 19 % si tu cifra de negocios es inferior a 250.000 €, 20 % si no.",
+    formula: "Porcentaje × (ingresos − gastos − cuota de autónomos), menos las retenciones que soportas; nunca menos de cero.",
+    sources: [["RDL_43_2026", "Art. 2.Uno (art. 101.11.a LIRPF)"], ["RIRPF", IRPF_130]],
+  },
+  "DEC.IRPF.CUOTA_DIFERENCIAL_2026": {
+    what: "El resultado estimado de tu renta de 2026. Si sale a devolver, puedes quedar exento de pagos fraccionados o optar por el método de cuota.",
+    formula: "Cuota íntegra de 2026 − retenciones − pagos fraccionados de 2026.",
+    sources: [["RDL_43_2026", "Art. 2.Cuatro y Cinco (arts. 109.2 y 110.5 RIRPF)"], ["LIRPF", "Art. 79"]],
+  },
+  "DEC.IRPF.TIPO_MEDIO": {
+    what: "El porcentaje medio que pagas de IRPF sobre tu base general: sale de la cuota entre la base, sumando la parte estatal y la autonómica.",
+    formula: "(Cuota íntegra estatal + autonómica) ÷ base liquidable general.",
+    sources: [["LIRPF", "Arts. 63.2 y 74.2 (tipos medios de gravamen)"]],
+  },
+  "DEC.IRPF.PAGO_METODO_CUOTA": {
+    what: "Lo que adelantarías en 2027 por el método de cuota: cuatro pagos iguales que fija y domicilia la AEAT.",
+    formula: "Cada pago = 25 % × (rendimiento neto de 2026 × tipo medio de 2026). El texto no descuenta retenciones.",
+    inputs: ["DEC.BASE.RENDIMIENTO_2026", "DEC.IRPF.TIPO_MEDIO"],
+    sources: [["RDL_43_2026", "Art. 2.Cinco (art. 110.5 RIRPF)"]],
+  },
+  "DEC.MOD.IRPF_MODULOS": {
+    what: "El IRPF de 2027 si tributas por módulos con el rendimiento neto que has indicado.",
+    formula: "Escala del IRPF sobre el rendimiento neto de módulos − mínimo personal y familiar.",
+    sources: [["LIRPF", "Art. 31 (estimación objetiva)"], ["RDL_43_2026", "Art. 2.Tres (DT 32.ª LIRPF)"]],
+  },
+  "DEC.MOD.IRPF_DIRECTA": {
+    what: "El IRPF de 2027 si tributas en estimación directa simplificada.",
+    formula: "Escala del IRPF sobre el rendimiento neto de 2027 en directa simplificada − mínimo personal y familiar.",
+    sources: [["LIRPF", "Art. 28"], ["RIRPF", "Art. 30"]],
+  },
+  "DEC.SL.NETO_AUTONOMO": {
+    what: "Lo que te queda al año como autónomo después de la cuota y el IRPF.",
+    formula: "Beneficio − cuota de autónomos − IRPF.",
+    sources: [["LIRPF"], ["LGSS", "Art. 308"]],
+  },
+  "DEC.SL.NETO_SL": {
+    what: "Lo que te queda con una SL: sueldo y dividendos netos más el beneficio que dejas en la sociedad.",
+    formula: "Sueldo − cuota − IRPF + dividendos netos + beneficio retenido, tras el Impuesto sobre Sociedades y los costes de la SL.",
+    sources: [["LIS"], ["LEY_7_2024"], ["LIRPF"]],
+  },
 };
 
 export interface StepExplanation {

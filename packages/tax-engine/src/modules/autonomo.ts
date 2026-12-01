@@ -44,6 +44,15 @@ export interface AutonomoResult {
   marginalRate: number;
 }
 
+/**
+ * Provisiones y gastos de difícil justificación en estimación directa simplificada: porcentaje del
+ * rendimiento neto previo positivo (art. 30.2.4.ª RIRPF), con tope anual. Lo comparten el cálculo
+ * del autónomo, la renta anual y el asistente de decisiones 2027 (que usa el porcentaje sin la DA 67.ª).
+ */
+export function hardToJustifyExpenses(preliminary: Dec, rate: number, cap: number): Dec {
+  return preliminary.gt(0) ? min(preliminary.times(pct(rate)), cap) : ZERO;
+}
+
 export function computeAutonomo(raw: AutonomoInput, trace = new Trace()) {
   const i = AutonomoInputSchema.parse(raw);
   const revenue = d(i.annualRevenue);
@@ -63,7 +72,7 @@ export function computeAutonomo(raw: AutonomoInput, trace = new Trace()) {
   let hardToJustify: Dec = ZERO;
   const p = reta.params;
   if (i.simplifiedDirectEstimation && preliminary.gt(0)) {
-    hardToJustify = min(preliminary.times(pct(p.irpf.edsHardToJustifyRate)), p.irpf.edsHardToJustifyCap);
+    hardToJustify = hardToJustifyExpenses(preliminary, p.irpf.edsHardToJustifyRate, p.irpf.edsHardToJustifyCap);
     trace.add("AUT.DIFICIL_JUSTIFICACION", `Gastos de difícil justificación (${p.irpf.edsHardToJustifyRate} %, máx. ${p.irpf.edsHardToJustifyCap} €)`, hardToJustify.neg());
   }
   const activityNet = preliminary.minus(hardToJustify);

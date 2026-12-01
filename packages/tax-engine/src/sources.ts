@@ -47,6 +47,11 @@ export const SOURCES = {
     title: "Seguridad Social: bases y tipos de cotización del Régimen General",
     url: "https://www.seg-social.es/wps/portal/wss/internet/Trabajadores/CotizacionRecaudacionTrabajadores/36537",
   },
+  RDL_43_2026: {
+    id: "RDL_43_2026",
+    title: "Real Decreto-ley 43/2026, de 24 de noviembre (BOE núm. 293, de 25/11/2026): medidas tributarias para autónomos, régimen anual del IVA y pagos fraccionados del IRPF. Pendiente de convalidación por el Congreso",
+    url: "https://www.boe.es/buscar/act.php?id=BOE-A-2026-24701",
+  },
   AEAT_130: {
     id: "AEAT_130",
     title: "Agencia Tributaria: Modelo 130, pago fraccionado IRPF (estimación directa)",

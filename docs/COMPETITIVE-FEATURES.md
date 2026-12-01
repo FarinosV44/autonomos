@@ -252,7 +252,9 @@ Facilidad de uso (casi todos), asesores concretos con nombre y cercanía (Declar
 | — | **Hecho** | Guardar simulaciones (tabla `simulations` ya existente), informes trimestral y anual imprimibles con CSV, alertas personalizadas dentro de la app y con VALARM en un .ics propio. |
 | F2, F8 | Fuera de esta ola | Llevan IA. |
 | F5, F7, F13, F14, F16 | Fuera de esta ola | Exigen trámites legales o servicios de pago. |
-| F4, F6, F11, F12, F15 | No abordados | Siguen en el backlog. |
+| F4 | **Hecho (sin IA)** | Ver «Estado F4 y F11-lite» al final: asistente público y versión con tus datos. |
+| F11 | **Versión ligera** | /app/renta/ y guía /renta-autonomo/. Sin borrador de la AEAT, sin deducciones autonómicas ni presentación. |
+| F6, F12, F15 | No abordados | Siguen en el backlog. |
 
 ### Olas sugeridas
 - **Ola 0 (empezar ya, sin código):** trámites de F5 (convenio de colaboración o apoderamiento, seguro de responsabilidad civil, hoja de encargo), decisión sobre el proveedor de lectura con IA y revisión del encaje RGPD, alta del proveedor de pagos en modo prueba.
@@ -460,3 +462,10 @@ Nada de esto se activa sin orden expresa del titular (CLAUDE.md).
 - R27 GoCardless Bank Account Data: <https://gocardless.com/bank-account-data> [B; la página oficial no mostró precios]
 
 **Interno:** `docs/BUSINESS-SCOPE.md`, `docs/COMPETITIVE-ANALYSIS.md`, `docs/PROGRESS.md`, `docs/MASTER-PROMPT.md` (§11–16), `src/content/pricing.ts`, `src/content/tools.ts`, `src/app/app/*`.
+
+### Estado F4 y F11-lite (2026-12-01, rama worktree-agent-af8c52834f19d5082, motor 0.7.0)
+
+- **F4 hecho, sin IA.** Calculadora `decisiones-2027` (REST `/api/v1/tools/decisiones-2027`, MCP `compare_decisions_2027`; `calculateDecisions2027`, `DECISIONS_VERSION` 2026.12-d1). Cuatro decisiones: IVA anual o trimestral, pagos fraccionados del IRPF 2027 (19 %, exención, método de cuota), módulos o directa simplificada (solo si el usuario aporta su rendimiento neto de módulos) y autónomo o SL (reutiliza `compareAutonomoVsSl`). Salida: recomendación con cifras, plazos con días restantes (reloj inyectado), supuestos, limitaciones, lo pendiente y CTA «Hablar con un asesor». Pública `/decisiones-autonomo-2027/` (en el navegador) y privada `/app/decisiones/` (plan Pro con cobro activo), rellenada desde el libro.
+- **RDL 43/2026 leído en el BOE-A-2026-24701 (01/12/2026): la página del BOE, salvo los últimos 17.666 caracteres.** Verificado en el articulado: IVA anual (arts. 163 novovicies a 163 duotricies LIVA, 61 octodecies RIVA, DT 7.ª: 85.000 €, tres pagos a cuenta del 25 % de la cuota del año anterior el 20/04, 20/07 y 20/10, opción en marzo de 2027, renuncia mínima de tres años, exclusiones); pago fraccionado 19 % con cifra de negocios < 250.000 € (art. 101.11 LIRPF); exención del art. 109.2 RIRPF (< 85.000 € y cuota diferencial negativa ≥ pagos; 70 % con retención); método de cuota del art. 110.5 (cuatro pagos del 25 % de rendimiento neto × tipo medio; opción en marzo de 2027, DT 22.ª); DA 67.ª LIRPF (+5 puntos de difícil justificación solo en 2026, tope 3.000 €); DT única (renuncia a módulos hasta el 31/12/2026); límites de módulos prorrogados (DT 32.ª); art. 4 (pagos a cuenta del IVA anual no aplazables). Entrada en vigor 26/11/2026.
+- **Pendiente de confirmar:** convalidación por el Congreso (no encontrada; el asistente y las páginas lo muestran como «pendiente de convalidación»); modelo y plazo de la declaración anual del IVA (se cita el art. 71 RIVA, «treinta primeros días de enero», marcado «pendiente»); si el recargo de equivalencia es compatible; discrepancia articulado/preámbulo en el método de cuota («cuota del último ejercicio» frente a rendimiento × tipo medio: se aplica el articulado y se avisa); permanencia de la renuncia a módulos; parámetros de 2027 (se usan los de 2026, con difícil justificación al 5 % y 2.000 € en 2027).
+- **F11-lite:** `calculateRentaAutonomo` (REST `renta-autonomo`, MCP `estimate_renta_autonomo`), `/app/renta/` (plan Digital con cobro activo), guía `/renta-autonomo/`. Reutiliza `computeIrpf` y `hardToJustifyExpenses`; sin deducciones autonómicas (el motor no las modela por comunidad): la persona introduce el importe. Cuotas del RETA, nómina y planes de pensiones se introducen a mano.

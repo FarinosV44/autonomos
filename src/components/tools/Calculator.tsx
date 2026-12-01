@@ -142,7 +142,7 @@ function humanError(e: unknown, fields: FieldDef[]): string {
   return "No se ha podido calcular con estos datos. Revisa los importes.";
 }
 
-function Field({ field, value, onChange }: { field: FieldDef; value: unknown; onChange: (v: unknown) => void }) {
+export function Field({ field, value, onChange }: { field: FieldDef; value: unknown; onChange: (v: unknown) => void }) {
   const id = useId();
   const helpId = `${id}-help`;
   const help = field.help ? (

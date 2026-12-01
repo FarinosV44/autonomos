@@ -46,6 +46,22 @@ export default function Page() {
               )}
               {g.id === "autonomos" && (
                 <li>
+                  <Link href="/decisiones-autonomo-2027/" className="flex h-full flex-col rounded-lg border border-linea bg-blanco p-5 transition-colors hover:border-cuadra">
+                    <span className="font-semibold">Decisiones fiscales de 2027</span>
+                    <span className="mt-2 text-sm text-tinta-2">IVA anual, pago fraccionado al 19 %, módulos o SL según el RDL 43/2026, con tus cifras y sus plazos.</span>
+                  </Link>
+                </li>
+              )}
+              {g.id === "autonomos" && (
+                <li>
+                  <Link href="/renta-autonomo/" className="flex h-full flex-col rounded-lg border border-linea bg-blanco p-5 transition-colors hover:border-cuadra">
+                    <span className="font-semibold">La renta del autónomo</span>
+                    <span className="mt-2 text-sm text-tinta-2">Cómo se calcula tu declaración: rendimiento neto, retenciones y pagos del 130.</span>
+                  </Link>
+                </li>
+              )}
+              {g.id === "autonomos" && (
+                <li>
                   <Link href="/calendario-fiscal/" className="flex h-full flex-col rounded-lg border border-linea bg-blanco p-5 transition-colors hover:border-cuadra">
                     <span className="font-semibold">Calendario fiscal</span>
                     <span className="mt-2 text-sm text-tinta-2">Tus plazos del año según lo que presentas, para añadir a tu agenda.</span>

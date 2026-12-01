@@ -2,6 +2,7 @@ import { explainResult } from "@cuadra/tax-engine";
 import { ResultDetails } from "@/components/tools/ResultDetails";
 import { createSessionClient } from "@/lib/supabase/server";
 import { loadAccount, resolveFiscalYear, summarize } from "@/server/account";
+import { SiteLink } from "@/components/layout/SiteLink";
 import { AccountWarnings } from "@/components/app/AccountWarnings";
 import { YearNotice } from "@/components/app/YearNotice";
 import { formatDate, formatEur } from "@/lib/format";
@@ -28,6 +29,10 @@ export default async function Page() {
       <AccountWarnings warnings={[...loadWarnings, ...s.warnings]} />
       <p className="mt-1 max-w-2xl text-tinta-2">
         Son simulaciones calculadas con tus facturas confirmadas. Nada se presenta sin tu autorización expresa y nada aparecerá como presentado sin el justificante de la Agencia Tributaria.
+      </p>
+      <p className="mt-3 flex flex-wrap gap-x-6 gap-y-1">
+        <SiteLink href="/app/renta/" className="text-cuadra underline underline-offset-4">Tu renta de autónomo</SiteLink>
+        <SiteLink href="/app/decisiones/" className="text-cuadra underline underline-offset-4">Decisiones fiscales de 2027</SiteLink>
       </p>
       <ol className="mt-6 flex flex-wrap gap-2 text-sm" aria-label="Estados de una declaración">
         {STEPS.map((st, i) => (

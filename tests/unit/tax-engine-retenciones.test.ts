@@ -266,7 +266,7 @@ describe("Registro de calculadoras: 111, 115 y tarifa plana", () => {
     for (const id of ["modelo-111", "modelo-115", "flat-rate"]) expect(getCalculator(id)).toBeTruthy();
   });
   it("la versión del motor sube con las nuevas reglas", () => {
-    expect(ENGINE_VERSION).toBe("0.6.1");
-    expect(calculateModelo115({ monthlyRent: 100, quarter: 1 }).engineVersion).toBe("0.6.1");
+    expect(ENGINE_VERSION).toBe("0.7.0");
+    expect(calculateModelo115({ monthlyRent: 100, quarter: 1 }).engineVersion).toBe("0.7.0");
   });
 });
