@@ -38,7 +38,7 @@ describe("modelo 303: casillas", () => {
       "27": 268,
       "28": 400, "29": 84, "31": 10,
       "45": 94, "46": 174, "64": 174, "65": 100, "66": 174,
-      "78": 5, "69": 169, "71": 169,
+      "78": 5, "69": 169, "71": 169, "30": 0, "110": 5, "87": 0,
     });
     expect(r.result.finalResult).toBe(169);
   });
@@ -117,10 +117,12 @@ describe("sugerencia de deducibilidad", () => {
 
   it("vehículo: 50 % con uso mixto (presunción del IVA) y 100 % si es exclusivo", () => {
     const mixed = suggestDeductibility({ category: "vehiculo" });
-    expect(mixed).toMatchObject({ status: "partial", percentage: 50, basis: "presuncion" });
-    expect(mixed.caution).toContain("Hacienda");
+    // IRPF y IVA por separado: un turismo de uso mixto no deduce IRPF (art. 22.4 RIRPF) pero sí el 50 % del IVA (art. 95.Tres.2.ª LIVA).
+    expect(mixed).toMatchObject({ status: "not_deductible", irpfPercentage: 0, ivaPercentage: 50, percentage: 0, basis: "presuncion", requiresIndividualConfirmation: true });
+    expect(mixed.caution).toContain("0 % de IRPF");
     expect(mixed.citations.map((c) => c.reference).join(" ")).toContain("95.Tres.2.ª");
-    expect(suggestDeductibility({ category: "vehiculo", vehicleExclusive: true })).toMatchObject({ status: "deductible", percentage: 100 });
+    expect(mixed.citations.map((c) => c.reference).join(" ")).toContain("22.4");
+    expect(suggestDeductibility({ category: "vehiculo", vehicleExclusive: true })).toMatchObject({ status: "deductible", irpfPercentage: 100, ivaPercentage: 100, requiresIndividualConfirmation: true });
   });
 
   it("móvil e internet: 50 % como criterio prudente, no como norma", () => {
@@ -135,7 +137,7 @@ describe("sugerencia de deducibilidad", () => {
   });
 
   it("categorías generales al 100 %, «otros» y vacío sin sugerencia", () => {
-    for (const c of ["material", "software", "gestoria", "alquiler", "suministros", "formacion", "publicidad", "cuota_autonomos", "equipos"]) {
+    for (const c of ["material", "software", "gestoria", "alquiler", "suministros", "formacion", "publicidad", "cuota_autonomos"]) {
       expect(suggestDeductibility({ category: c })).toMatchObject({ status: "deductible", percentage: 100 });
       expect(suggestDeductibility({ category: c }).citations.length).toBeGreaterThan(0);
     }

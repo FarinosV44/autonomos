@@ -37,6 +37,10 @@ export interface ValidatedInvoice {
   payment_status?: PaymentStatus;
   /** Vencimiento de una factura emitida (aaaa-mm-dd). */
   due_date?: string | null;
+  /** Fecha de pago (gasto) o de cobro (ingreso). */
+  payment_date?: string | null;
+  /** % de IVA deducible si difiere del del IRPF (solo gastos ya revisados). */
+  deductible_share_iva?: number | null;
 }
 
 /**
@@ -76,6 +80,8 @@ export function buildInvoiceRow(ownerId: string, v: ValidatedInvoice) {
     deductible_share: v.deductibility === "partial" ? v.deductible_share : null,
     ...(v.direction === "issued" && v.payment_status !== undefined ? { payment_status: v.payment_status } : {}),
     ...(v.direction === "issued" && v.due_date !== undefined ? { due_date: v.due_date } : {}),
+    ...(v.payment_date ? { payment_date: v.payment_date, ...(v.direction === "received" ? { payment_status: "paid" as const } : {}) } : {}),
+    ...(v.direction === "received" && v.deductible_share_iva != null && v.deductibility !== "pending_review" ? { deductible_share_iva: v.deductible_share_iva } : {}),
     status: "confirmed" as const,
   };
 }

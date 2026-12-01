@@ -36,6 +36,8 @@ export async function createInvoice(_prev: ActionState, form: FormData): Promise
       base_cents: toCents(v.base),
       deductible_share: v.deductible_share ?? null,
       withholding_kind: v.withholding_kind ?? null,
+      payment_date: v.payment_date ?? null,
+      deductible_share_iva: v.deductible_share_iva ?? null,
       due_date: v.direction === "issued" ? (v.due_date ?? null) : undefined,
       payment_status: v.direction === "issued" ? v.payment_status : undefined,
       series: v.direction === "issued" ? v.series : undefined,

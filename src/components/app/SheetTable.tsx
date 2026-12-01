@@ -65,7 +65,10 @@ export function SheetTable({ model, boxes }: { model: string; boxes: readonly Sh
                             </AppLink>
                             {i.note && <span className="text-tinta-3"> · {i.note}</span>}
                           </span>
-                          <span className="cifra-tab whitespace-nowrap font-medium">{formatMoney(i.amountCents / 100)}</span>
+                          <span className="cifra-tab whitespace-nowrap font-medium">
+                            {formatMoney(i.amountCents / 100)}
+                            {i.fullAmountCents !== null && i.fullAmountCents !== i.amountCents && <span className="block text-xs font-normal text-tinta-3">de {formatMoney(i.fullAmountCents / 100)}</span>}
+                          </span>
                         </li>
                       ))}
                     </ul>

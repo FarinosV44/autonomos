@@ -18,7 +18,7 @@ Estado a 2026-12-01 (migración `20261201000800`, motor 0.8.0). **Este documento
 | Cliente y NIF | `counterparty_name`, `counterparty_tax_id` | El cliente |
 | Base, tipo, cuota, retención y total (en céntimos) | `base_cents`, `vat_rate`, `vat_cents`, `withholding_*`, `total_cents` | El servidor, con `buildInvoiceRow` / `invoiceAmounts` |
 | Factura rectificativa | `is_rectifying`, `rectifies_invoice_id` | (esquema ya existente; sin pantalla todavía) |
-| Estado de cobro y vencimiento | `payment_status` (`unknown`/`pending`/`paid`), `due_date` | El cliente |
+| Estado, vencimiento y fecha de cobro | `payment_status` (`unknown`/`pending`/`paid`), `due_date`, `payment_date` | El cliente (son los únicos datos que cambian en una emitida confirmada) |
 | Huella del registro | `vf_hash` (nulo) | **Nadie** (reservado) |
 | Huella del registro anterior | `vf_prev_hash` (nulo) | **Nadie** (reservado) |
 | Posición en la cadena | `vf_chain_seq` (nulo, ≥ 1) | **Nadie** (reservado) |
@@ -29,9 +29,9 @@ Las cuatro columnas `vf_*` no tienen `GRANT` de inserción ni de actualización 
 ## Reglas que ya se cumplen y conviene mantener
 
 1. **Numeración por serie**: el motor (`analyzeInvoiceNumbering`, `packages/tax-engine/src/modules/cobros.ts`) detecta saltos, repetidos y fechas fuera de orden por serie, prefijo y ejercicio; una factura anulada ocupa su número. Es una **detección**, no un bloqueo: no hay restricción de unicidad por serie y número (los datos importados pueden traer repetidos). Antes de emitir habrá que añadir un índice único `(owner_id, coalesce(series, ''), number, año)` sobre facturas emitidas no anuladas y decidir cómo se reservan los números (secuencia por serie con bloqueo).
-2. **Una factura encadenada no se edita**: `edit_invoice` rechaza (`invoice_emitted`) cualquier cambio en una fila con `vf_hash`. La corrección debe hacerse con una factura rectificativa. La anulación (`status = 'void'`) tampoco debería permitirse sobre una factura ya registrada en la cadena: **pendiente de decidir** cuando exista el emisor (un registro de anulación propio, no un cambio de estado).
+2. **Una factura encadenada no se corrige ni se anula por el cliente**: con `vf_hash` informado, `edit_invoice` solo admite datos de cobro (`payment_status`, `due_date`, `payment_date`) y `invoices_guard` impide cualquier otro cambio, incluida la anulación (`status = 'void'`). La corrección debe hacerse con una factura rectificativa y la anulación necesitará su propio registro de anulación: **pendiente de diseñar** cuando exista el emisor.
 3. **Trazabilidad**: toda corrección de una factura queda en `invoice_corrections` (campo, valor anterior y nuevo, origen y usuario), escrita por un disparador que el cliente no puede saltarse. La pantalla `/app/facturas/[id]/` la muestra.
-4. **Inmutabilidad para el cliente**: una factura confirmada solo cambia por las funciones `edit_invoice` y `review_invoices` (lista cerrada de campos, titular y segundo factor comprobados) o se anula; `direction`, `owner_id`, `status` y `vf_*` no se pueden modificar por ellas.
+4. **Inmutabilidad para el cliente**: una factura EMITIDA y confirmada solo admite cambios en los datos de cobro (estado, vencimiento y fecha de cobro); cualquier otro cambio (importe, fecha, número, cliente) exige una factura rectificativa y `edit_invoice` lo rechaza (`issued_requires_rectification`), con aviso en la pantalla. Los gastos confirmados se corrigen por `edit_invoice` y `review_invoices` (lista cerrada de campos, titular y segundo factor comprobados; `review_invoices` solo toca gastos «por revisar»). Además, si el trimestre de la factura (antiguo o nuevo) tiene una presentación del 303, 130, 111 o 115 en estado `filed` o `receipt_received`, no se corrige, no se anula y no se revisa. `direction`, `owner_id`, `status` y `vf_*` no se pueden modificar por estas funciones.
 5. **Importes en céntimos enteros** y cálculo de cuota, retención y total en un único punto (`src/lib/invoice-row.ts`).
 
 ## Lista para el día en que se decida emitir
@@ -39,7 +39,7 @@ Las cuatro columnas `vf_*` no tienen `GRANT` de inserción ni de actualización 
 - [ ] Revisión jurídica del alcance (¿software de facturación propio o recomendar uno ya declarado?) y de la declaración responsable.
 - [ ] Diseño del registro de facturación y de anulación; algoritmo y formato de la huella; reloj y zona horaria.
 - [ ] Reserva atómica de números por serie e índice único (punto 1).
-- [ ] Bloqueo de la anulación directa de facturas encadenadas (punto 2) y pantalla de factura rectificativa.
+- [ ] Registro de anulación propio para facturas encadenadas (hoy el cliente no puede anularlas) y pantalla de factura rectificativa (hoy no existe: las emitidas confirmadas solo cambian sus datos de cobro).
 - [ ] Generación de QR, envío a la AEAT (o conservación) y gestión de errores de remisión.
 - [ ] Pruebas de cadena (huella N depende de la N-1), de concurrencia y de recuperación.
 - [ ] Revisión de privacidad: qué datos viajan a la AEAT y cuáles se conservan.

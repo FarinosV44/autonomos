@@ -35,6 +35,8 @@ export interface LedgerInvoice {
   category: string | null;
   deductibility: string;
   deductible_share: number | null;
+  /** % de IVA deducible si difiere del del IRPF (vehículo de uso mixto…). */
+  deductible_share_iva?: number | null;
   is_rectifying: boolean;
 }
 

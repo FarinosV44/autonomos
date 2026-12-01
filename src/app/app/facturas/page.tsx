@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { analyzeInvoiceNumbering, analyzeReceivables } from "@cuadra/tax-engine";
+import { analyzeInvoiceNumbering, analyzeReceivables, suggestDeductibility } from "@cuadra/tax-engine";
 import { AccountWarnings } from "@/components/app/AccountWarnings";
 import { InvoiceForm } from "@/components/app/InvoiceForm";
 import { Alert, AppIcon, DataTable, EmptyState, FilterBar, MOVIMIENTOS_TABS, PageHeader, Pill, PremiumSelect, RouteTabs, SearchField, formatMoney, shortDate, type Column, type FilterChip, type PillTone } from "@/components/app/ui";
@@ -28,6 +28,11 @@ const AVISOS: Record<string, { tone: "success" | "error" | "info"; text: (n: num
   anulada: { tone: "success", text: () => "Movimiento anulado: ya no cuenta en tus cálculos ni en los libros. Puedes verlo con el filtro «Anuladas»." },
   revisados_confirmar: { tone: "success", text: (n, o) => `${n} ${n === 1 ? "gasto confirmado" : "gastos confirmados"} con la sugerencia del motor.${o > 0 ? ` ${o} sin sugerencia: revísalos uno a uno.` : ""}` },
   revisados_rechazar: { tone: "success", text: (n) => `${n} ${n === 1 ? "gasto marcado" : "gastos marcados"} como no deducible${n === 1 ? "" : "s"}.` },
+  confirmar_individual: { tone: "info", text: () => "Ese gasto depende de datos que solo tú conoces (uso del vehículo, equipos, dietas…): ábrelo con «Revisar» y confírmalo con la advertencia a la vista." },
+  ya_revisado: { tone: "info", text: () => "Ese gasto ya estaba revisado: para cambiarlo, ábrelo con «Editar»." },
+  revision_bloqueada: { tone: "error", text: () => "No se ha podido cambiar: el trimestre de esa factura ya está presentado, o el gasto ya estaba revisado." },
+  anular_bloqueada: { tone: "error", text: () => "No se puede anular: el trimestre de esa factura ya está presentado o forma parte de una cadena de registros." },
+  cobro_guardado: { tone: "success", text: () => "Datos de cobro guardados." },
   sin_sugerencia: { tone: "info", text: () => "Ese gasto no tiene una sugerencia automática: ábrelo con «Editar» y elige tú el porcentaje." },
   nada_seleccionado: { tone: "info", text: () => "No has seleccionado ningún gasto." },
   demasiados: { tone: "error", text: () => "Se pueden revisar hasta 200 gastos a la vez." },
@@ -80,10 +85,14 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const numberingReports = numbering.reports.filter((r) => r.gaps.length > 0 || r.duplicates.length > 0 || r.outOfOrderIds.length > 0);
 
   // Gastos de la lista actual que el motor sabe sugerir (los que recibe «Confirmar todos»).
+  const home = profile?.home_office_percent != null ? Number(profile.home_office_percent) : undefined;
+  const rowSuggestion = (i: InvoiceRow) => suggestDeductibility({ category: i.category, baseCents: Math.max(0, Number(i.base_cents)), ...(home ? { homeOfficePercent: home } : {}) });
+  // Solo las que se pueden aplicar sin mirar: las que dependen de un hecho del cliente (vehículo, equipos, dietas, teléfono) se revisan una a una.
   const bulkIds = rows
-    .filter((i) => i.direction === "received" && i.deductibility === "pending_review" && suggestions[i.category ?? "otros"]?.percentage != null)
+    .filter((i) => i.direction === "received" && i.deductibility === "pending_review" && (() => { const s = rowSuggestion(i); return s.irpfPercentage !== null && !s.requiresIndividualConfirmation; })())
     .slice(0, 200)
     .map((i) => i.id);
+  const individualCount = rows.filter((i) => i.direction === "received" && i.deductibility === "pending_review" && rowSuggestion(i).requiresIndividualConfirmation).length;
   const hasHomeSupplies = invoices.some((i) => i.category === "suministros_vivienda");
 
   const labelTipo = { ingreso: "Ingresos", gasto: "Gastos" };
@@ -149,14 +158,22 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
           return <Pill tone={i.payment_status === "paid" ? "ok" : "info"}>{i.payment_status === "paid" ? "Cobrada" : "Ingreso"}</Pill>;
         }
         const d = DEDUCT[i.deductibility];
-        const s = i.deductibility === "pending_review" ? suggestions[i.category ?? "otros"] : undefined;
+        const s = i.deductibility === "pending_review" ? rowSuggestion(i) : undefined;
         return (
           <span className="block space-y-1">
             <Pill tone={d?.tone ?? "neutral"}>{d ? (i.deductibility === "partial" && i.deductible_share ? `Deducible ${Number(i.deductible_share).toLocaleString("es-ES")} %` : d.label) : i.deductibility}</Pill>
             {Number(i.withholding_cents) !== 0 && i.withholding_kind && <span className="block text-sm text-tinta-3">Retención del {Number(i.withholding_rate)} % → modelo {i.withholding_kind === "alquiler" ? "115" : "111"}</span>}
             {s && (
               <span className="block text-sm text-tinta-2">
-                {s.percentage !== null ? <>Sugerido: <strong className="font-semibold text-tinta">{s.percentage.toLocaleString("es-ES")} %</strong> · {categoryLabel(i.category)}</> : <>Sin sugerencia ({categoryLabel(i.category)})</>}
+                {s.irpfPercentage !== null ? (
+                  <>
+                    Sugerido: IRPF <strong className="font-semibold text-tinta">{s.irpfPercentage.toLocaleString("es-ES")} %</strong>
+                    {s.ivaPercentage !== null && s.ivaPercentage !== s.irpfPercentage && <> · IVA <strong className="font-semibold text-tinta">{s.ivaPercentage.toLocaleString("es-ES")} %</strong></>} · {categoryLabel(i.category)}
+                  </>
+                ) : (
+                  <>{s.amortization ? "Se amortiza: no es gasto del trimestre" : "Sin sugerencia"} ({categoryLabel(i.category)})</>
+                )}
+                {s.requiresIndividualConfirmation && <span className="block text-xs text-tinta-3">Revísalo uno a uno: depende de datos que solo tú conoces.</span>}
               </span>
             )}
           </span>
@@ -175,15 +192,25 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
           )}
           {i.direction === "received" && i.deductibility === "pending_review" && i.status !== "void" && (
             <>
-              <form action={reviewExpense}>
-                <input type="hidden" name="id" value={i.id} />
-                <button name="decision" value="confirmar" className={smallBtn}>Confirmar<span className="sr-only"> con la sugerencia el gasto de {i.counterparty_name ?? "sin nombre"}</span></button>
-              </form>
+              {rowSuggestion(i).requiresIndividualConfirmation || rowSuggestion(i).irpfPercentage === null ? (
+                <AppLink href={`/app/facturas/${i.id}/`} className={smallBtn}>Revisar<span className="sr-only"> el gasto de {i.counterparty_name ?? "sin nombre"} con la advertencia a la vista</span></AppLink>
+              ) : (
+                <form action={reviewExpense}>
+                  <input type="hidden" name="id" value={i.id} />
+                  <button name="decision" value="confirmar" className={smallBtn}>Confirmar<span className="sr-only"> con la sugerencia el gasto de {i.counterparty_name ?? "sin nombre"}</span></button>
+                </form>
+              )}
               <form action={reviewExpense}>
                 <input type="hidden" name="id" value={i.id} />
                 <button name="decision" value="rechazar" className={smallBtn}>Rechazar<span className="sr-only"> el gasto de {i.counterparty_name ?? "sin nombre"} (no deducible)</span></button>
               </form>
             </>
+          )}
+          {i.direction === "received" && i.status === "confirmed" && i.withholding_kind && !i.payment_date && (
+            <form action={setPaymentStatus}>
+              <input type="hidden" name="id" value={i.id} />
+              <button name="estado" value="paid" className={smallBtn}>Marcar pagada hoy<span className="sr-only">: {i.counterparty_name ?? "sin nombre"} (fija el trimestre de la retención)</span></button>
+            </form>
           )}
           {i.direction === "issued" && i.status === "confirmed" && (
             <form action={setPaymentStatus}>
@@ -310,7 +337,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
         {toReview > 0 && filtro !== "pendientes" && filtro !== "anuladas" && (
           <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-linea bg-papel p-4" role="group" aria-label="Revisar gastos en bloque">
             <p className="min-w-0 flex-1 text-[0.95rem] text-tinta-2">
-              <strong className="text-tinta">{toReview} {toReview === 1 ? "gasto por revisar" : "gastos por revisar"}.</strong> Marca los que quieras en la lista, o acepta la sugerencia del motor de golpe.
+              <strong className="text-tinta">{toReview} {toReview === 1 ? "gasto por revisar" : "gastos por revisar"}.</strong> Marca los que quieras en la lista, o acepta la sugerencia del motor de golpe{individualCount > 0 ? ` (${individualCount} ${individualCount === 1 ? "se revisa" : "se revisan"} uno a uno: vehículo, equipos, dietas o teléfono)` : ""}.
             </p>
             <form id="revision-lote" action={reviewExpenses} className="flex flex-wrap gap-2">
               <button name="decision" value="confirmar" className={smallBtn}>Confirmar marcados</button>

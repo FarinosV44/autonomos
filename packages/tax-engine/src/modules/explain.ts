@@ -247,9 +247,19 @@ export const RULE_DOCS: Record<string, RuleDoc> = {
   },
   "SPLIT.DINERO": {
     what: "El dinero que tendrías si lo registrado estuviera cobrado y pagado (salvo lo que marcaste como pendiente de cobro) y hubieras ingresado lo vencido.",
-    formula: "Facturado − pendiente de cobro − pagado − IVA ya ingresado − 130 ya ingresados.",
-    inputs: ["SPLIT.COBRADO", "SPLIT.PENDIENTE_COBRO", "SPLIT.PAGADO", "SPLIT.IVA_INGRESADO", "SPLIT.130_INGRESADO"],
+    formula: "Facturado − pendiente de cobro − pagado − IVA ya ingresado − 130 ya ingresados − retenciones (111 y 115) ya ingresadas.",
+    inputs: ["SPLIT.COBRADO", "SPLIT.PENDIENTE_COBRO", "SPLIT.PAGADO", "SPLIT.IVA_INGRESADO", "SPLIT.130_INGRESADO", "SPLIT.RETENCIONES_INGRESADAS"],
     sources: [["AEAT_LIBROS"]],
+  },
+  "SPLIT.RETENCIONES_INGRESADAS": {
+    what: "Las retenciones de los modelos 111 y 115 de trimestres cuyo plazo ya pasó: se supone que las ingresaste.",
+    formula: "Suma de los resultados a ingresar de los 111 y 115 de trimestres vencidos.",
+    sources: [["RIRPF", "Arts. 76, 78 y 100 (obligados a retener, devengo y retención del alquiler)"], ["AEAT_111"], ["AEAT_115"]],
+  },
+  "SPLIT.RETENCIONES": {
+    what: "Las retenciones que has practicado a profesionales y arrendadores y aún no has ingresado. No las pagaste al proveedor: están en tu cuenta, pero son de Hacienda.",
+    formula: "Suma de los resultados a ingresar de los 111 y 115 del trimestre en curso y, si no venció, del anterior.",
+    sources: [["RIRPF", "Arts. 76, 78 y 100 (obligados a retener, devengo y retención del alquiler)"], ["AEAT_111"], ["AEAT_115"]],
   },
   "SPLIT.IVA": {
     what: "El IVA pendiente de ingresar: lo cobraste a tus clientes, pero no es tuyo.",
@@ -269,8 +279,8 @@ export const RULE_DOCS: Record<string, RuleDoc> = {
   },
   "SPLIT.HACIENDA": {
     what: "Todo lo que, de lo que tienes, es de Hacienda.",
-    formula: "IVA + IRPF del trimestre + IRPF de la renta.",
-    inputs: ["SPLIT.IVA", "SPLIT.IRPF_130", "SPLIT.IRPF_RENTA"],
+    formula: "IVA + IRPF del trimestre + IRPF de la renta + retenciones practicadas (111 y 115).",
+    inputs: ["SPLIT.IVA", "SPLIT.IRPF_130", "SPLIT.IRPF_RENTA", "SPLIT.RETENCIONES"],
     sources: [["LIVA"], ["LIRPF"]],
   },
   "SPLIT.TUYO": {

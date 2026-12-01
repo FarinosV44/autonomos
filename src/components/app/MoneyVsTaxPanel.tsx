@@ -25,6 +25,9 @@ function parts(split: Split) {
     { id: "iva", label: "IVA que es de Hacienda", hint: "Cobrado a tus clientes y pendiente de ingresar en el 303.", value: r.vat, bar: "bg-hacienda", why: why("SPLIT.IVA") },
     { id: "130", label: "IRPF del trimestre (modelo 130)", hint: "El adelanto que ingresas en el próximo 130.", value: r.irpfModelo130, bar: "bg-hacienda-fuerte", why: why("SPLIT.IRPF_130") },
     { id: "renta", label: "IRPF para la renta", hint: "Lo que supera al 130 y se ajusta al presentar la renta.", value: r.irpfAnnual, bar: "bg-aviso", why: why("SPLIT.IRPF_RENTA") },
+    ...(r.withholdings > 0
+      ? [{ id: "retenciones", label: "Retenciones que has practicado (111 y 115)", hint: "Descontadas de lo que pagaste a profesionales y arrendadores: son de Hacienda.", value: r.withholdings, bar: "bg-ss", why: why("SPLIT.RETENCIONES") }]
+      : []),
     { id: "tuyo", label: "Tuyo", hint: "Lo que queda una vez apartado lo de Hacienda.", value: r.yours, bar: "bg-cuadra", why: why("SPLIT.TUYO") },
   ];
 }

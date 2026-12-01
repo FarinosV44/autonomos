@@ -49,6 +49,13 @@ export const MoneySplitInputSchema = z.object({
    * incluido en lo que es de Hacienda aunque el dinero no esté cobrado. Solo se muestra aparte.
    */
   pendingCollectionVat: MoneySchema.default(0),
+  /**
+   * Retenciones que has practicado a profesionales y arrendadores (modelos 111 y 115) de trimestres aún por ingresar.
+   * El dinero retenido no se pagó al proveedor (la factura se registra neta), así que sigue en tu cuenta pero es de Hacienda.
+   */
+  withholdingsToReserve: MoneySchema.default(0),
+  /** Retenciones (111 y 115) de trimestres cuyo plazo ya venció y que se dan por ingresadas: ya no están en tu cuenta. */
+  withholdingsSettledToDate: MoneySchema.default(0),
 });
 export type MoneySplitInput = z.input<typeof MoneySplitInputSchema>;
 
@@ -73,6 +80,8 @@ export interface MoneySplitResult {
   pendingCollection: number;
   /** IVA de las facturas pendientes de cobro: es de Hacienda (criterio de devengo) aunque aún no lo hayas cobrado. */
   unpaidVat: number;
+  /** Retenciones practicadas (111 y 115) pendientes de ingresar: son de Hacienda y están incluidas en `haciendaTotal`. */
+  withholdings: number;
 }
 
 export function calculateMoneySplit(raw: MoneySplitInput): CalculationResult<MoneySplitResult> {
@@ -90,7 +99,9 @@ export function calculateMoneySplit(raw: MoneySplitInput): CalculationResult<Mon
   if (vatSettled.gt(0)) t.add("SPLIT.IVA_INGRESADO", "IVA de trimestres vencidos, dado por ingresado", vatSettled.neg());
   const paid130 = d(i.modelo130PaidToDate);
   if (paid130.gt(0)) t.add("SPLIT.130_INGRESADO", "Pagos fraccionados (130) de trimestres vencidos, dados por ingresados", paid130.neg());
-  const cash = collected.minus(pendingCollection).minus(paid).minus(vatSettled).minus(paid130);
+  const whSettled = d(i.withholdingsSettledToDate);
+  if (whSettled.gt(0)) t.add("SPLIT.RETENCIONES_INGRESADAS", "Retenciones (111 y 115) de trimestres vencidos, dadas por ingresadas", whSettled.neg());
+  const cash = collected.minus(pendingCollection).minus(paid).minus(vatSettled).minus(paid130).minus(whSettled);
   t.add("SPLIT.DINERO", "Dinero estimado según tus facturas", cash);
 
   const vat = d(i.vatToReserve);
@@ -103,7 +114,9 @@ export function calculateMoneySplit(raw: MoneySplitInput): CalculationResult<Mon
   const irpfAnnual = irpfTotal.minus(r130);
   t.add("SPLIT.IRPF_130", "IRPF del trimestre (modelo 130)", r130);
   t.add("SPLIT.IRPF_RENTA", "IRPF que se regulariza en la renta", irpfAnnual);
-  const hacienda = vat.plus(irpfTotal);
+  const withholdings = d(i.withholdingsToReserve);
+  if (withholdings.gt(0)) t.add("SPLIT.RETENCIONES", "Retenciones practicadas (111 y 115) pendientes de ingresar", withholdings);
+  const hacienda = vat.plus(irpfTotal).plus(withholdings);
   t.add("SPLIT.HACIENDA", "Total que es de Hacienda", hacienda);
   const yours = cash.minus(hacienda);
   t.add("SPLIT.TUYO", "Lo que es tuyo", yours);
@@ -133,6 +146,7 @@ export function calculateMoneySplit(raw: MoneySplitInput): CalculationResult<Mon
       haciendaSharePercent: eur(share),
       pendingCollection: eur(pendingCollection),
       unpaidVat: eur(unpaidVat),
+      withholdings: eur(withholdings),
     },
     sources: [...src("LIVA", "LIRPF", "RIRPF", "LGSS").map((s) => (s.id === "LIVA" ? { ...s, reference: "Art. 75 (devengo en el momento de prestar el servicio o entregar el bien, no al cobrar) y art. 80.Cuatro (modificación de la base por impago)" } : s))],
     assumptions: [

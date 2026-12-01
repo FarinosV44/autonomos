@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import { CollectionForm } from "@/components/app/CollectionForm";
 import { InvoiceForm } from "@/components/app/InvoiceForm";
 import { Alert, Card, PageHeader, Pill, formatMoney, shortDate } from "@/components/app/ui";
 import { categoryLabel } from "@/lib/expense-categories";
-import { BASIS_LABEL, suggestionsByCategory } from "@/lib/suggestions";
+import { suggestDeductibility } from "@cuadra/tax-engine";
+import { BASIS_LABEL, suggestionsByCategory, toSuggestionView } from "@/lib/suggestions";
 import { createSessionClient } from "@/lib/supabase/server";
 import { INVOICE_COLUMNS, type InvoiceRow } from "@/server/account";
 import { voidInvoice } from "../actions";
@@ -28,7 +30,9 @@ const FIELD_LABEL: Record<string, string> = {
   total_cents: "Total",
   category: "Categoría",
   deductibility: "Deducibilidad",
-  deductible_share: "Porcentaje deducible",
+  deductible_share: "Porcentaje deducible (IRPF)",
+  deductible_share_iva: "Porcentaje de IVA deducible",
+  payment_date: "Fecha de pago o cobro",
   payment_status: "Estado de cobro",
   due_date: "Vencimiento",
   status: "Estado",
@@ -61,8 +65,14 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
     supabase.from("invoice_corrections").select("id,field,old_value,new_value,source,changed_at").eq("invoice_id", id).order("changed_at", { ascending: false }).order("id", { ascending: false }).limit(40),
   ]);
   const suggestions = suggestionsByCategory(profile?.home_office_percent);
+  // Para esta factura el motor conoce su importe (equipos: libertad de amortización o bien de inversión).
+  if (invoice.direction === "received" && invoice.category) {
+    const home = profile?.home_office_percent != null ? Number(profile.home_office_percent) : undefined;
+    suggestions[invoice.category] = toSuggestionView(suggestDeductibility({ category: invoice.category, baseCents: Math.max(0, Number(invoice.base_cents)), ...(home ? { homeOfficePercent: home } : {}) }));
+  }
   const s = invoice.direction === "received" ? suggestions[invoice.category ?? "otros"] : undefined;
   const voided = invoice.status === "void";
+  const lockedIssued = invoice.direction === "issued" && invoice.status === "confirmed";
   const who = invoice.counterparty_name ?? "Sin nombre";
 
   return (
@@ -76,6 +86,15 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
 
       {voided ? (
         <Alert tone="info" title="Este movimiento está anulado">Ya no cuenta en tus cálculos ni en los libros, y no se puede cambiar. Se conserva con su historial.</Alert>
+      ) : lockedIssued ? (
+        <>
+          <Alert tone="warn" title="Una factura emitida y confirmada no se corrige" testId="aviso-rectificativa">
+            Para cambiar su importe, su fecha, su número o su cliente hay que emitir una factura rectificativa (todavía no puedes hacerlo desde aquí). Si fue un error al registrarla, puedes anularla más abajo y volver a registrarla bien. Sí puedes actualizar si se ha cobrado.
+          </Alert>
+          <Card title="Datos de cobro" description="Es lo único que cambia en una factura emitida: no modifica ninguna cifra fiscal.">
+            <CollectionForm invoice={invoice} />
+          </Card>
+        </>
       ) : (
         <Card title="Datos del movimiento" description="Cada cambio que guardes queda registrado en el historial de abajo (quién, cuándo, valor anterior y nuevo).">
           <InvoiceForm invoice={invoice} suggestions={suggestions} />
@@ -84,13 +103,19 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
 
       {s && !voided && (
         <Card title="Qué dice el motor fiscal de este gasto" description={`Categoría: ${categoryLabel(invoice.category)}`} surface="tint" testId="suggestion-detail">
-          {s.status === "review" || s.percentage === null ? (
-            <p className="text-tinta-2">{s.reason}</p>
-          ) : (
+          {s.status === "review" || s.irpfPercentage === null ? (
             <div className="space-y-2">
-              <p className="text-lg font-[700]">Deducible al {s.percentage.toLocaleString("es-ES")} % {s.basis && <Pill tone={s.basis === "criterio" ? "warn" : "ok"} className="ml-1 align-middle">{BASIS_LABEL[s.basis]}</Pill>}</p>
               <p className="text-tinta-2">{s.reason}</p>
               {s.caution && <Alert tone="warn">{s.caution}</Alert>}
+            </div>
+          ) : (
+            <div className="space-y-2">
+              <p className="text-lg font-[700]">
+                IRPF {s.irpfPercentage.toLocaleString("es-ES")} %{s.ivaPercentage !== null && s.ivaPercentage !== s.irpfPercentage ? ` · IVA ${s.ivaPercentage.toLocaleString("es-ES")} %` : ""}{" "}
+                {s.basis && <Pill tone={s.basis === "criterio" ? "warn" : "ok"} className="ml-1 align-middle">{BASIS_LABEL[s.basis]}</Pill>}
+              </p>
+              <p className="text-tinta-2">{s.reason}</p>
+              {s.caution && <Alert tone="warn" title="Antes de aplicarla">{s.caution}</Alert>}
             </div>
           )}
           {s.citations.length > 0 && (

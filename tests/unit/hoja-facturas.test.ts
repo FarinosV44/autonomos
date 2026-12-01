@@ -72,7 +72,7 @@ describe("hoja del modelo 303", () => {
     expect(by("07").invoices[0]).toMatchObject({ id: "i1", amountCents: 100_000, number: "A · 001" });
     expect(by("27").invoiceCount).toBe(3);
     expect(by("28").invoiceCount).toBe(5);
-    expect(by("29").invoices.find((i) => i.id === "e2")).toMatchObject({ amountCents: 2_100, note: "Deducible 50 %" });
+    expect(by("29").invoices.find((i) => i.id === "e2")).toMatchObject({ amountCents: 1_050, fullAmountCents: 2_100, note: "IVA deducible 50 %" });
     expect(by("46").invoiceCount).toBe(0);
   });
   it("el texto para copiar usa coma decimal y no lleva separador de miles", () => {

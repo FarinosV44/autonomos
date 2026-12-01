@@ -3,7 +3,13 @@ import { EXPENSE_CATEGORY_KEYS, suggestDeductibility, type DeductibilitySuggesti
 /** Datos de una sugerencia del motor listos para enviarlos a un componente de cliente (solo valores simples). */
 export interface SuggestionView {
   status: DeductibilitySuggestion["status"];
+  /** % del IRPF (igual que irpfPercentage). */
   percentage: number | null;
+  irpfPercentage: number | null;
+  ivaPercentage: number | null;
+  requiresIndividualConfirmation: boolean;
+  amortization: boolean;
+  investmentGood: boolean;
   basis: DeductibilitySuggestion["basis"];
   reason: string;
   caution: string | null;
@@ -15,6 +21,11 @@ export function toSuggestionView(s: DeductibilitySuggestion): SuggestionView {
   return {
     status: s.status,
     percentage: s.percentage,
+    irpfPercentage: s.irpfPercentage,
+    ivaPercentage: s.ivaPercentage,
+    requiresIndividualConfirmation: s.requiresIndividualConfirmation,
+    amortization: s.amortization,
+    investmentGood: s.investmentGood,
     basis: s.basis,
     reason: s.reason,
     caution: s.caution,

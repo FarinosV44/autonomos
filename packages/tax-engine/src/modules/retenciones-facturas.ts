@@ -21,6 +21,12 @@ const QuarterSchema = z.union([z.literal(1), z.literal(2), z.literal(3), z.liter
 const CountSchema = z.number().int().min(0).max(1_000_000);
 const RatesSeenSchema = z.array(z.number().min(0).max(100)).max(50).default([]);
 
+/** Criterio de periodo (art. 78.1 RIRPF) y aviso cuando una factura no tiene fecha de pago. */
+export const WITHHOLDING_PERIOD_ASSUMPTION =
+  "Las facturas se agrupan por la fecha de pago (la obligación de retener nace al pagar la renta o, si es anterior, cuando es exigible: art. 78.1 del Reglamento del IRPF); sin fecha de pago se usa la de la factura.";
+const WITHOUT_PAYMENT_DATE = (n: number) =>
+  `${n === 1 ? "1 factura no tiene" : `${n} facturas no tienen`} fecha de pago: se ha usado la fecha de la factura para asignarla${n === 1 ? "" : "s"} al trimestre. Si la pagaste en otro trimestre, indica la fecha de pago para que se cuente donde corresponde.`;
+
 /* ------------------------------------------------------------------ */
 /* Suma de las facturas con retención de un periodo                    */
 /* ------------------------------------------------------------------ */
@@ -89,6 +95,8 @@ export const Modelo111FromInvoicesInputSchema = z
     employeesPaid: MoneySchema.default(0),
     employeesWithheld: MoneySchema.default(0),
     previousResult: MoneySchema.default(0),
+    /** Facturas del periodo sin fecha de pago: se han agrupado por la fecha de la factura (aviso). */
+    invoicesWithoutPaymentDate: CountSchema.default(0),
   })
   .refine((v) => v.professionalsWithheld <= v.professionalsPaid, { path: ["professionalsWithheld"], message: "La retención no puede superar la base" })
   .refine((v) => v.employeesWithheld <= v.employeesPaid, { path: ["employeesWithheld"], message: "La retención no puede superar lo pagado" });
@@ -134,6 +142,7 @@ export function calculateModelo111FromInvoices(raw: Modelo111FromInvoicesInput):
   }
   if (i.professionalsPaid > 0 && i.professionalsCount === 0) warnings.push("Hay facturas de profesionales pero ninguna con NIF o nombre del profesional: indica cuántos son en la casilla 07.");
   if (c08.isZero() && c02.isZero()) warnings.push("No hay pagos sujetos a retención este trimestre: si no has pagado nada a trabajadores ni a profesionales, no tienes que presentar el 111.");
+  if (i.invoicesWithoutPaymentDate > 0) warnings.push(WITHOUT_PAYMENT_DATE(i.invoicesWithoutPaymentDate));
   if (c29.gt(0) && c30.lte(0)) warnings.push("Una autoliquidación complementaria solo procede si el resultado es una cantidad a ingresar positiva: revisa el importe de la anterior.");
 
   return envelope({
@@ -160,6 +169,7 @@ export function calculateModelo111FromInvoices(raw: Modelo111FromInvoicesInput):
     ],
     assumptions: [
       "La retención de cada profesional es la que figura en tu factura recibida (la que has practicado): se suma tal cual, no se recalcula.",
+      WITHHOLDING_PERIOD_ASSUMPTION,
       "La base de cada factura es el importe sin IVA.",
       "El NIF o el nombre del profesional distingue a los perceptores de la casilla 07: dos facturas del mismo NIF cuentan como un solo perceptor.",
     ],
@@ -188,6 +198,8 @@ export const Modelo115FromInvoicesInputSchema = z
     withheld: MoneySchema.default(0),
     ratesSeen: RatesSeenSchema,
     previousResult: MoneySchema.default(0),
+    /** Facturas del periodo sin fecha de pago: se han agrupado por la fecha de la factura (aviso). */
+    invoicesWithoutPaymentDate: CountSchema.default(0),
   })
   .refine((v) => v.withheld <= v.rentBase, { path: ["withheld"], message: "La retención no puede superar la base" });
 export type Modelo115FromInvoicesInput = z.input<typeof Modelo115FromInvoicesInputSchema>;
@@ -224,6 +236,7 @@ export function calculateModelo115FromInvoices(raw: Modelo115FromInvoicesInput):
     );
   }
   if (c02.isZero()) warnings.push("No hay alquileres con retención este trimestre: si no has pagado alquiler de un local con retención, no tienes que presentar el 115.");
+  if (i.invoicesWithoutPaymentDate > 0) warnings.push(WITHOUT_PAYMENT_DATE(i.invoicesWithoutPaymentDate));
   if (c04.gt(0) && c05.lte(0)) warnings.push("Una autoliquidación complementaria solo procede si el resultado es una cantidad a ingresar positiva: revisa el importe de la anterior.");
 
   return envelope({
@@ -245,6 +258,7 @@ export function calculateModelo115FromInvoices(raw: Modelo115FromInvoicesInput):
     ],
     assumptions: [
       "La retención de cada factura de alquiler es la que figura en ella (la que has practicado): se suma tal cual, no se recalcula.",
+      WITHHOLDING_PERIOD_ASSUMPTION,
       "La base es el importe sin IVA, incluidos los demás conceptos que te repercute el arrendador.",
       "El NIF o el nombre del arrendador distingue a los perceptores de la casilla 01.",
     ],

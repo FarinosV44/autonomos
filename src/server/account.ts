@@ -1,7 +1,8 @@
 import "server-only";
-import { SUPPORTED_YEARS, analyzeReceivables, buildCalendar, buildLedger, LEDGER_QUARTERS, type LedgerBook, type LedgerQuarter, quarterDueDate, calculateModelo130, calculateModelo303FromInvoices, calculateTaxReserve, calculateMoneySplit, calculateRetaRegularization, retaMonthlyFee, LedgerEntrySchema, type LedgerEntryInput, type FiscalYear, type Region } from "@cuadra/tax-engine";
+import { SUPPORTED_YEARS, analyzeReceivables, isInvestmentGood, buildCalendar, buildLedger, LEDGER_QUARTERS, type LedgerBook, type LedgerQuarter, quarterDueDate, calculateModelo130, calculateModelo303FromInvoices, calculateTaxReserve, calculateMoneySplit, calculateRetaRegularization, retaMonthlyFee, LedgerEntrySchema, type LedgerEntryInput, type FiscalYear, type Region } from "@cuadra/tax-engine";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { toLedgerEntry } from "@/lib/ledger-entry";
+import { withholdingQuarter } from "@/lib/withholdings";
 import { madridIso } from "@/lib/madrid-date";
 import { unrecognisedVatWarning, vatRateRecognised } from "@/lib/vat-rates";
 import { keysetAfter } from "./keyset";
@@ -36,6 +37,10 @@ export interface InvoiceRow {
   withholding_rate?: number | null;
   /** Clase de retención practicada en un gasto: va al modelo 111 (profesional) o al 115 (alquiler). */
   withholding_kind?: "profesional" | "alquiler" | null;
+  /** Fecha de pago (gasto) o de cobro (ingreso): en un gasto con retención decide el trimestre del 111 o 115. */
+  payment_date?: string | null;
+  /** % de IVA deducible si difiere del del IRPF (vehículo de uso mixto…). */
+  deductible_share_iva?: number | string | null;
   /** Estado de cobro de una factura emitida: unknown se trata como cobrada. */
   payment_status?: "unknown" | "pending" | "paid" | null;
   /** Vencimiento pactado de una factura emitida (aaaa-mm-dd). */
@@ -110,15 +115,27 @@ export function resolveFiscalYear(now = new Date()): { year: FiscalYear; current
 function vatLines(book: LedgerBook, q: LedgerQuarter, deductible: boolean) {
   return book.byRate[q]
     .map((g) => ({
-      base: (deductible ? g.deductibleBaseCents : g.baseCents) / 100,
+      base: (deductible ? g.deductibleVatBaseCents : g.baseCents) / 100,
       quota: (deductible ? g.deductibleVatCents : g.vatCents) / 100,
       rate: g.rate as 21 | 10 | 4 | 0,
     }))
     .filter((l) => !deductible || l.base !== 0 || l.quota !== 0);
 }
 
-function modelo303Of(ledger: { issued: LedgerBook; received: LedgerBook }, year: FiscalYear, q: LedgerQuarter) {
-  return calculateModelo303FromInvoices({ fiscalYear: year, quarter: q, sales: vatLines(ledger.issued, q, false), purchases: vatLines(ledger.received, q, true) });
+/**
+ * `investment`: libro de los gastos que son bienes de inversión del IVA (equipos de más de 3.005,06 €, art. 108 LIVA): su
+ * base y su cuota deducibles van a las casillas 30 y 31, no a las 28 y 29.
+ */
+function modelo303Of(ledger: { issued: LedgerBook; received: LedgerBook }, investment: { received: LedgerBook }, year: FiscalYear, q: LedgerQuarter) {
+  const inv = investment.received.quarters[q];
+  return calculateModelo303FromInvoices({
+    fiscalYear: year,
+    quarter: q,
+    sales: vatLines(ledger.issued, q, false),
+    purchases: vatLines(ledger.received, q, true),
+    investmentBase: Math.max(0, inv.deductibleVatBaseCents) / 100,
+    investmentVat: Math.max(0, inv.deductibleVatCents) / 100,
+  });
 }
 
 
@@ -174,7 +191,11 @@ export function summarize(profile: ProfileRow, invoices: InvoiceRow[], year: Fis
   // El 303 solo recoge tipos reconocidos: una factura con otro tipo (p. ej. 5 %) se queda en el libro y en
   // el 130, pero se excluye del 303 con aviso, en lugar de colarla como 0 % con cuota.
   const unrecognised = valid.filter((v) => !vatRateRecognised(v.inv));
-  const ledger303 = unrecognised.length === 0 ? ledger : buildLedger({ year, entries: valid.filter((v) => vatRateRecognised(v.inv)).map((v) => v.entry) });
+  // Bienes de inversión del IVA (equipos de más de 3.005,06 €): van aparte, a las casillas 30 y 31 del 303.
+  const isInvestment = (v: { inv: InvoiceRow }) => v.inv.direction === "received" && isInvestmentGood(v.inv.category, Number(v.inv.base_cents));
+  const recognised = valid.filter((v) => vatRateRecognised(v.inv));
+  const investmentLedger = buildLedger({ year, entries: recognised.filter(isInvestment).map((v) => v.entry) });
+  const ledger303 = unrecognised.length === 0 && investmentLedger.received.year.count === 0 ? ledger : buildLedger({ year, entries: recognised.filter((v) => !isInvestment(v)).map((v) => v.entry) });
   const warnings: string[] = [];
   if (skipped > 0) warnings.push(`${skipped === 1 ? "1 factura tiene" : `${skipped} facturas tienen`} importes o fechas fuera de rango y no entra${skipped === 1 ? "" : "n"} en los cálculos: revísa${skipped === 1 ? "la" : "las"}.`);
   const vatWarning = unrecognisedVatWarning(unrecognised.map((v) => v.inv));
@@ -209,15 +230,15 @@ export function summarize(profile: ProfileRow, invoices: InvoiceRow[], year: Fis
     incomeCents: ledger.issued.quarters[q].baseCents,
     expenseCents: ledger.received.quarters[q].deductibleBaseCents,
     vatOutCents: ledger303.issued.quarters[q].vatCents,
-    vatInCents: ledger303.received.quarters[q].deductibleVatCents,
+    vatInCents: ledger303.received.quarters[q].deductibleVatCents + investmentLedger.received.quarters[q].deductibleVatCents,
     withholdingCents: ledger.issued.quarters[q].withholdingCents,
   }));
 
-  const m303 = modelo303Of(ledger303, year, currentQ);
+  const m303 = modelo303Of(ledger303, investmentLedger, year, currentQ);
   // 303 de cada trimestre ya empezado: alimenta los plazos con importe, el IVA ya vencido y los informes.
   const m303ByQuarter = new Map<number, ReturnType<typeof modelo303Of>>();
   for (let q = 1 as LedgerQuarter; q <= currentQ; q = (q + 1) as LedgerQuarter) {
-    m303ByQuarter.set(q, q === currentQ ? m303 : modelo303Of(ledger303, year, q));
+    m303ByQuarter.set(q, q === currentQ ? m303 : modelo303Of(ledger303, investmentLedger, year, q));
     if (q === 4) break;
   }
 
@@ -257,7 +278,7 @@ export function summarize(profile: ProfileRow, invoices: InvoiceRow[], year: Fis
   let prevVatIn = 0;
   if (currentQ > 1 && quarterDueDate(year, (currentQ - 1) as 1 | 2 | 3) >= todayIso) {
     const prevQ = (currentQ - 1) as 1 | 2 | 3;
-    const prev303 = modelo303Of(ledger303, year, prevQ);
+    const prev303 = modelo303Of(ledger303, investmentLedger, year, prevQ);
     prevVatOut = prev303.result.totalOutputVat;
     prevVatIn = prev303.result.totalInputVat;
   }
@@ -314,6 +335,18 @@ export function summarize(profile: ProfileRow, invoices: InvoiceRow[], year: Fis
       .filter((v) => v.inv.direction === "issued")
       .map((v) => ({ id: v.inv.id, issueDate: v.inv.issue_date, dueDate: v.inv.due_date ?? null, paymentStatus: v.inv.payment_status ?? "unknown", vatCents: Number(v.inv.vat_cents), totalCents: Number(v.inv.total_cents) })),
   });
+  // Retenciones practicadas (111 y 115): no se pagaron al proveedor, así que siguen en la cuenta pero son de Hacienda hasta
+  // que se ingresan. Se asignan al trimestre de la fecha de pago; las de trimestres con plazo vencido se dan por ingresadas.
+  let withholdingsToReserve = 0;
+  let withholdingsSettled = 0;
+  for (let q = 1 as LedgerQuarter; q <= currentQ; q = (q + 1) as LedgerQuarter) {
+    for (const model of ["111", "115"] as const) {
+      const r = withholdingQuarter(model, invoices, year, q).calc.result;
+      if (r.dueDate < todayIso) withholdingsSettled += r.amountToPay;
+      else withholdingsToReserve += r.amountToPay;
+    }
+    if (q === 4) break;
+  }
   const retaBase = profile.reta_base_monthly != null && Number.isFinite(Number(profile.reta_base_monthly)) ? Number(profile.reta_base_monthly) : null;
   
   const onFlatRate = Boolean(profile.flat_rate_until) && (profile.flat_rate_until as string) >= todayIso;
@@ -330,6 +363,8 @@ export function summarize(profile: ProfileRow, invoices: InvoiceRow[], year: Fis
     socialSecurityMonthlyFee,
     pendingCollectionToDate: money(eur(receivables.pendingTotalCents)),
     pendingCollectionVat: money(eur(receivables.pendingVatCents)),
+    withholdingsToReserve: money(withholdingsToReserve),
+    withholdingsSettledToDate: money(withholdingsSettled),
   });
 
   // Aviso de regularización de la cuota de autónomos: solo con la base elegida y para autónomos.
@@ -385,7 +420,7 @@ function round2(n: number) {
 }
 
 export const INVOICE_COLUMNS =
-  "id,direction,number,issue_date,counterparty_name,concept,base_cents,vat_rate,vat_cents,withholding_cents,total_cents,category,deductibility,deductible_share,status,series,counterparty_tax_id,withholding_rate,withholding_kind,payment_status,due_date";
+  "id,direction,number,issue_date,counterparty_name,concept,base_cents,vat_rate,vat_cents,withholding_cents,total_cents,category,deductibility,deductible_share,status,series,counterparty_tax_id,withholding_rate,withholding_kind,payment_status,due_date,payment_date,deductible_share_iva";
 const PAGE = 500;
 const MAX_INVOICES = 20_000;
 

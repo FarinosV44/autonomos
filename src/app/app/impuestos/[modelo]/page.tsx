@@ -89,6 +89,16 @@ export default async function Page({ params, searchParams }: { params: Promise<{
             <SheetTable model={modelo} boxes={sheet.boxes} />
           </section>
 
+          {sheet.assumptions.length > 0 && (
+            <Card title="Criterios aplicados" headingLevel={2}>
+              <ul className="list-disc space-y-1 pl-5 text-tinta-2" data-testid="sheet-assumptions">
+                {sheet.assumptions.map((a) => (
+                  <li key={a}>{a}</li>
+                ))}
+              </ul>
+            </Card>
+          )}
+
           <Card title="Cómo rellenarlo en la Sede" description="Los pasos son orientativos: guíate por el número de casilla, que no cambia, y no por el nombre de las pantallas.">
             <ol className="list-decimal space-y-2 pl-5 text-tinta-2" data-testid="sheet-steps">
               {sheet.steps.map((st) => (

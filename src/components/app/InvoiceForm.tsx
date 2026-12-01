@@ -53,6 +53,7 @@ export function InvoiceForm({ invoice, suggestions = {} }: { invoice?: InvoiceRo
   );
   const [deductibility, setDeductibility] = useState(invoice && invoice.direction === "received" ? invoice.deductibility : "pending_review");
   const [share, setShare] = useState(invoice?.deductible_share != null ? String(Number(invoice.deductible_share)) : "");
+  const [shareIva, setShareIva] = useState(invoice?.deductible_share_iva != null ? String(Number(invoice.deductible_share_iva)) : "");
   const [category, setCategory] = useState(invoice?.category ?? "otros");
   const [payment, setPayment] = useState<string>(invoice?.payment_status && invoice.payment_status !== "unknown" ? invoice.payment_status : invoice ? "unknown" : "paid");
   const b = parseEsNumber(base) ?? 0;
@@ -64,14 +65,20 @@ export function InvoiceForm({ invoice, suggestions = {} }: { invoice?: InvoiceRo
   const err = (k: string) => state.errors?.[k] && <p className="campo-error" id={`${k}-error`}>{state.errors[k]}</p>;
   const suggestion = direction === "received" ? suggestions[category] : undefined;
   const useSuggestion = () => {
-    if (!suggestion || suggestion.percentage === null) return;
-    if (suggestion.percentage >= 100) {
+    if (!suggestion || suggestion.irpfPercentage === null) return;
+    const irpf = suggestion.irpfPercentage;
+    if (irpf >= 100) {
       setDeductibility("deductible");
+      setShare("");
+    } else if (irpf <= 0) {
+      setDeductibility("not_deductible");
       setShare("");
     } else {
       setDeductibility("partial");
-      setShare(String(suggestion.percentage));
+      setShare(String(irpf));
     }
+    // El IVA puede deducirse en otro porcentaje (vehículo de uso mixto: 0 % de IRPF y 50 % de IVA).
+    setShareIva(suggestion.ivaPercentage !== null && suggestion.ivaPercentage !== irpf ? String(suggestion.ivaPercentage) : "");
   };
 
   return (
@@ -185,17 +192,43 @@ export function InvoiceForm({ invoice, suggestions = {} }: { invoice?: InvoiceRo
                 {err("deductible_share")}
               </div>
             )}
+            {deductibility !== "pending_review" && (
+              <div>
+                <label htmlFor="deductible_share_iva" className="campo-etiqueta">IVA deducible (%) <span className="campo-opcional">(solo si es distinto)</span></label>
+                <div className="flex items-center gap-2">
+                  <input id="deductible_share_iva" name="deductible_share_iva" type="number" inputMode="decimal" min={0} max={100} step={0.01} className="campo w-28" value={shareIva} onChange={(e) => setShareIva(e.target.value)} aria-describedby={state.errors?.deductible_share_iva ? "deductible_share_iva-help deductible_share_iva-error" : "deductible_share_iva-help"} aria-invalid={Boolean(state.errors?.deductible_share_iva)} />
+                  <span aria-hidden>%</span>
+                </div>
+                <p id="deductible_share_iva-help" className="campo-ayuda">Déjalo vacío si el IVA se deduce en el mismo porcentaje. Un vehículo de uso mixto, por ejemplo, no deduce IRPF pero sí el 50 % del IVA.</p>
+                {err("deductible_share_iva")}
+              </div>
+            )}
           </div>
-          {suggestion && suggestion.status !== "review" && suggestion.percentage !== null && (
+          {expenseKind && (
+            <div className="max-w-xs">
+              <label htmlFor="payment_date" className="campo-etiqueta">Fecha de pago <span className="campo-opcional">(recomendada)</span></label>
+              <input id="payment_date" name="payment_date" type="date" className="campo" defaultValue={invoice?.payment_date ?? ""} aria-describedby="payment_date-help" />
+              <p id="payment_date-help" className="campo-ayuda">La retención cuenta en el trimestre en que pagas la factura (art. 78.1 del Reglamento del IRPF). Sin fecha, se usa la de la factura y te lo avisamos.</p>
+              {err("payment_date")}
+            </div>
+          )}
+          {suggestion && suggestion.status !== "review" && suggestion.irpfPercentage !== null && (
             <div className="rounded-xl border border-cuadra/25 bg-cuadra-claro/60 p-4 text-[0.95rem]" data-testid="deductibility-suggestion">
-              <p className="font-semibold">Sugerencia: deducible al {suggestion.percentage.toLocaleString("es-ES")} %</p>
+              <p className="font-semibold">
+                Sugerencia: IRPF {suggestion.irpfPercentage.toLocaleString("es-ES")} %
+                {suggestion.ivaPercentage !== null && suggestion.ivaPercentage !== suggestion.irpfPercentage ? ` · IVA ${suggestion.ivaPercentage.toLocaleString("es-ES")} %` : ""}
+              </p>
               <p className="mt-1 text-tinta-2">{suggestion.reason}</p>
+              {suggestion.caution && <p className="mt-2 rounded-lg border border-hacienda/40 bg-hacienda-claro p-3 text-sm text-tinta" data-testid="suggestion-caution"><strong>Antes de aplicarla:</strong> {suggestion.caution}</p>}
               {suggestion.citations.length > 0 && <p className="mt-1 text-sm text-tinta-3">{suggestion.citations.map((c) => c.reference).filter(Boolean).join(" · ")}</p>}
               <button type="button" onClick={useSuggestion} className="btn btn-secundario mt-3">Usar esta sugerencia</button>
             </div>
           )}
-          {suggestion && suggestion.status === "review" && (
-            <p className="rounded-xl border border-linea bg-papel p-4 text-[0.95rem] text-tinta-2" data-testid="deductibility-suggestion">{suggestion.reason}</p>
+          {suggestion && (suggestion.status === "review" || suggestion.irpfPercentage === null) && (
+            <div className="rounded-xl border border-linea bg-papel p-4 text-[0.95rem] text-tinta-2" data-testid="deductibility-suggestion">
+              <p>{suggestion.reason}</p>
+              {suggestion.caution && <p className="mt-2 rounded-lg border border-hacienda/40 bg-hacienda-claro p-3 text-sm text-tinta" data-testid="suggestion-caution"><strong>Atención:</strong> {suggestion.caution}</p>}
+            </div>
           )}
         </div>
       )}

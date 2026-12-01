@@ -55,6 +55,10 @@ export const InvoiceInput = z
       .refine((v) => Math.abs(v * 100 - Math.round(v * 100)) < 1e-6, "Como mucho dos decimales.")
       .optional(),
     payment_status: z.enum(["unknown", "pending", "paid"]).default("unknown"),
+    /** Fecha de pago (gasto) o de cobro (ingreso). En un gasto con retención decide el trimestre del 111 o 115. */
+    payment_date: z.iso.date({ error: "Fecha de pago no válida." }).optional(),
+    /** % de IVA deducible si es distinto del % del IRPF (p. ej. vehículo de uso mixto: IRPF 0 %, IVA 50 %). */
+    deductible_share_iva: z.coerce.number().min(0, "Entre 0 y 100 %.").max(100, "Entre 0 y 100 %.").refine((v) => Math.abs(v * 100 - Math.round(v * 100)) < 1e-6, "Como mucho dos decimales.").optional(),
     due_date: z.iso.date({ error: "Fecha de vencimiento no válida." }).optional(),
   })
   .superRefine((v, ctx) => {

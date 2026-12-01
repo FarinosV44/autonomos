@@ -23,6 +23,8 @@ export interface SheetInvoiceRef {
   number: string | null;
   /** Importe de la factura que alimenta la casilla, en céntimos. */
   amountCents: number;
+  /** Importe de la factura entera si la casilla solo recoge una parte (gasto de uso mixto); si no, null. */
+  fullAmountCents: number | null;
   /** Matiz corto («Deducible 50 %», «Retención 15 %»). */
   note: string | null;
 }
@@ -57,6 +59,8 @@ export interface Sheet {
   dueDate: string | null;
   boxes: SheetBox[];
   warnings: string[];
+  /** Criterios aplicados (periodo de las retenciones, bienes de inversión…). */
+  assumptions: string[];
   steps: SheetStep[];
   /** Enlaces oficiales: procedimiento de la Sede e instrucciones. */
   links: { label: string; url: string }[];
@@ -95,6 +99,7 @@ export const BOX_CONCEPTS: Record<SheetModel, Record<string, { concept: string; 
     "27": { concept: "Total cuota devengada", entry: "auto", formula: "Suma de las cuotas devengadas (03 + 06 + 09)" },
     "28": { concept: "IVA deducible, operaciones interiores corrientes: base", entry: "escribir", hint: "Solo la parte deducible de tus gastos." },
     "29": { concept: "IVA deducible, operaciones interiores corrientes: cuota", entry: "escribir", hint: "Solo la cuota deducible: en los gastos de uso mixto, la parte que has confirmado." },
+    "30": { concept: "IVA deducible, bienes de inversión: base", entry: "escribir", hint: "Equipos de más de 3.005,06 € (art. 108 LIVA)." },
     "31": { concept: "IVA deducible, bienes de inversión: cuota", entry: "escribir" },
     "45": { concept: "Total a deducir", entry: "auto", formula: "Suma del IVA deducible (29 + 31)" },
     "46": { concept: "Resultado de la autoliquidación, régimen general", entry: "auto", formula: "Casilla 27 − casilla 45" },

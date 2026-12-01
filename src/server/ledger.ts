@@ -14,7 +14,7 @@ import { keysetAfter } from "./keyset";
  */
 
 const COLUMNS =
-  "id,direction,series,number,issue_date,counterparty_name,counterparty_tax_id,concept,base_cents,vat_rate,vat_cents,withholding_rate,withholding_cents,total_cents,category,deductibility,deductible_share,is_rectifying";
+  "id,direction,series,number,issue_date,counterparty_name,counterparty_tax_id,concept,base_cents,vat_rate,vat_cents,withholding_rate,withholding_cents,total_cents,category,deductibility,deductible_share,deductible_share_iva,is_rectifying";
 const PAGE = 500;
 /** Tope de facturas por ejercicio. Si se alcanza NO se devuelve un libro incompleto: se falla. */
 export const MAX_LEDGER_INVOICES = 20_000;
@@ -32,7 +32,7 @@ export class LedgerTooLargeError extends Error {
 
 const num = (v: unknown) => Number(v ?? 0);
 
-type Raw = Omit<LedgerInvoice, "base_cents" | "vat_rate" | "vat_cents" | "withholding_rate" | "withholding_cents" | "total_cents" | "deductible_share"> & {
+type Raw = Omit<LedgerInvoice, "base_cents" | "vat_rate" | "vat_cents" | "withholding_rate" | "withholding_cents" | "total_cents" | "deductible_share" | "deductible_share_iva"> & {
   base_cents: number | string;
   vat_rate: number | string;
   vat_cents: number | string;
@@ -40,6 +40,7 @@ type Raw = Omit<LedgerInvoice, "base_cents" | "vat_rate" | "vat_cents" | "withho
   withholding_cents: number | string;
   total_cents: number | string;
   deductible_share: number | string | null;
+  deductible_share_iva?: number | string | null;
 };
 
 /**
@@ -77,6 +78,7 @@ export async function loadLedgerInvoices(supabase: SupabaseClient, userId: strin
         withholding_cents: num(r.withholding_cents),
         total_cents: num(r.total_cents),
         deductible_share: r.deductible_share === null ? null : num(r.deductible_share),
+        deductible_share_iva: r.deductible_share_iva == null ? null : num(r.deductible_share_iva),
       });
     }
     if (rows.length < PAGE) return out;

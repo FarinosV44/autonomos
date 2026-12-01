@@ -49,6 +49,11 @@ export const LedgerEntrySchema = z.object({
   totalCents: Cents,
   /** % del gasto deducible (0-100). Solo se usa en los recibidos; en los emitidos se ignora. */
   deductiblePercent: z.number().min(0).max(100).default(0),
+  /**
+   * % deducible del IVA soportado de un gasto, si es distinto del del IRPF (p. ej. vehículo de uso mixto: 50 % en el IVA por
+   * presunción del art. 95.Tres.2.ª LIVA y 0 % en el IRPF, art. 22.4 RIRPF). Sin indicar, es el mismo que `deductiblePercent`.
+   */
+  deductibleVatPercent: z.number().min(0).max(100).optional(),
 });
 export type LedgerEntryInput = z.input<typeof LedgerEntrySchema>;
 
@@ -70,6 +75,8 @@ export interface LedgerTotals {
   /** Solo recibidos: base y cuota de IVA deducibles (según el % de deducibilidad de cada asiento). */
   deductibleBaseCents: number;
   deductibleVatCents: number;
+  /** Solo recibidos: base sobre la que se deduce el IVA (base × % de IVA deducible): la casilla 28 del 303. */
+  deductibleVatBaseCents: number;
 }
 
 /** Desglose de un trimestre por tipo de IVA (para las bases y cuotas del 303). */
@@ -87,6 +94,7 @@ export interface LedgerRow {
   totalCents: number;
   deductibleBaseCents: number;
   deductibleVatCents: number;
+  deductibleVatBaseCents: number;
 }
 
 export interface LedgerBook {
@@ -121,6 +129,7 @@ const emptyTotals = (): LedgerTotals => ({
   totalCents: 0,
   deductibleBaseCents: 0,
   deductibleVatCents: 0,
+  deductibleVatBaseCents: 0,
 });
 
 /** Trimestre natural de una fecha ISO. */
@@ -129,6 +138,9 @@ export function ledgerQuarterOf(isoDate: string): LedgerQuarter {
 }
 
 /** Parte deducible de un importe en céntimos: importe × % / 100, redondeado half-up a céntimo (abonos simétricos). */
+export function portionCents(cents: number, percent: number): number {
+  return portion(cents, percent);
+}
 function portion(cents: number, percent: number): number {
   return new D(cents).times(percent).div(100).toDecimalPlaces(0, D.ROUND_HALF_UP).toNumber();
 }
@@ -145,6 +157,7 @@ function add(t: LedgerTotals, r: LedgerRow) {
   t.totalCents += r.totalCents;
   t.deductibleBaseCents += r.deductibleBaseCents;
   t.deductibleVatCents += r.deductibleVatCents;
+  t.deductibleVatBaseCents += r.deductibleVatBaseCents;
 }
 
 function buildBook(rows: InternalRow[], quarter: LedgerQuarter | undefined): LedgerBook {
@@ -184,7 +197,9 @@ export function buildLedger(input: LedgerInput): LedgerResult {
     const isReceived = e.direction === "received";
     // Un abono (importes negativos) mantiene su signo: resta de los totales.
     const deductibleBaseCents = isReceived ? portion(e.baseCents, e.deductiblePercent) : 0;
-    const deductibleVatCents = isReceived ? portion(e.vatCents, e.deductiblePercent) : 0;
+    const vatPercent = e.deductibleVatPercent ?? e.deductiblePercent;
+    const deductibleVatCents = isReceived ? portion(e.vatCents, vatPercent) : 0;
+    const deductibleVatBaseCents = isReceived ? portion(e.baseCents, vatPercent) : 0;
     (isReceived ? received : issued).push({
       id: e.id,
       date: e.date,
@@ -196,6 +211,7 @@ export function buildLedger(input: LedgerInput): LedgerResult {
       totalCents: e.totalCents,
       deductibleBaseCents,
       deductibleVatCents,
+      deductibleVatBaseCents,
     });
   }
   return {
