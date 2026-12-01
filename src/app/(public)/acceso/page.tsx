@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { AuthForm } from "@/components/auth/AuthForm";
 import { AuthShell } from "@/components/auth/AuthShell";
+import { googleAuthEnabled } from "@/lib/auth/google";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 
 export const metadata: Metadata = { title: "Entrar", robots: { index: false }, alternates: { canonical: "/acceso/" } };
@@ -21,7 +22,7 @@ export default function Page() {
       }
     >
       {isSupabaseConfigured() ? (
-        <Suspense><AuthForm mode="signin" /></Suspense>
+        <Suspense><AuthForm mode="signin" googleEnabled={googleAuthEnabled()} /></Suspense>
       ) : (
         <p className="rounded-lg border border-linea bg-papel p-4 text-tinta-2">El acceso todavía no está abierto en este entorno.</p>
       )}

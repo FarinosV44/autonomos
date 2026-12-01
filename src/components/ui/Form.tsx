@@ -100,7 +100,7 @@ export function TextField({ label, value, onChange, onBlur, error, hint, type = 
   );
 }
 
-export function CheckField({ label, checked, onChange, error, onBlur }: { label: ReactNode; checked: boolean; onChange: (v: boolean) => void; error?: string | null; onBlur?: () => void }) {
+export function CheckField({ label, checked, onChange, error, onBlur, inputRef }: { label: ReactNode; checked: boolean; onChange: (v: boolean) => void; error?: string | null; onBlur?: () => void; inputRef?: (el: HTMLInputElement | null) => void }) {
   const id = useId();
   const errId = `${id}-err`;
   return (
@@ -108,6 +108,7 @@ export function CheckField({ label, checked, onChange, error, onBlur }: { label:
       <label htmlFor={id} className="flex min-h-[44px] cursor-pointer items-start gap-3 rounded-md text-[0.95rem]">
         <input
           id={id}
+          ref={inputRef}
           type="checkbox"
           className="mt-0.5 size-5 shrink-0 accent-[var(--color-cuadra)]"
           checked={checked}
