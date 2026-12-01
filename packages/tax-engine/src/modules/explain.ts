@@ -320,7 +320,7 @@ export const RULE_DOCS: Record<string, RuleDoc> = {
   "RENTA.CUOTA_RETA": {
     what: "Lo que pagaste de cuota de autónomos en el año: es un gasto deducible del titular de la actividad.",
     formula: "Suma de las cuotas mensuales del RETA pagadas en el ejercicio.",
-    sources: [["LIRPF", "Art. 30.2.5.ª (cotizaciones a la Seguridad Social del titular)"]],
+    sources: [["LIRPF", "Art. 28 (gastos de la actividad; el art. 30.2.1.ª solo excluye las mutualidades de previsión social)"], ["AEAT_MANUAL_RENTA", "Gastos del titular de la actividad: cuota del RETA"]],
   },
   "RENTA.DIFICIL_JUSTIFICACION": {
     what: "Una deducción a tanto alzado por gastos que no puedes justificar con factura, solo en estimación directa simplificada.",
@@ -387,7 +387,7 @@ export const RULE_DOCS: Record<string, RuleDoc> = {
   },
   "IRPF.PLAN_PENSIONES": {
     what: "La reducción por tus aportaciones a planes de pensiones, con su límite anual.",
-    formula: "Menor de: lo aportado, el máximo anual y el 30 % de tus rendimientos del trabajo y de actividades.",
+    formula: "Menor de: lo aportado y el límite del ejercicio (el menor del 30 % de tus rendimientos del trabajo y de actividades y 1.500 € más los incrementos de 8.500 € y 4.250 €, con máximo conjunto de 8.500 €). El exceso se puede reducir en los cinco ejercicios siguientes.",
     sources: [["LIRPF", "Arts. 51 y 52 (reducciones y límites de las aportaciones a sistemas de previsión social)"]],
   },
   "IRPF.BASE_LIQUIDABLE_GENERAL": {
@@ -424,12 +424,12 @@ export const RULE_DOCS: Record<string, RuleDoc> = {
 
   /* ---------------- Asistente de decisiones 2027 (RDL 43/2026) ---------------- */
   "DEC.BASE.CIFRA_NEGOCIOS": {
-    what: "La cifra de negocios que decide los umbrales de 85.000 € y 250.000 €: la de 2026, elevada al año si empezaste durante ese año.",
+    what: "La cifra de negocios de 2026, elevada al año si empezaste durante ese año: decide el umbral de 85.000 € del IVA anual y los límites de módulos. Los umbrales de 85.000 € y 250.000 € del IRPF usan el ejercicio de referencia (2025).",
     formula: "Ingresos de 2026 × 12 ÷ meses de actividad en 2026.",
     sources: [["RDL_43_2026", "Art. 2 (arts. 101.11, 109.2 y 110.5) y art. 3 (art. 163 novovicies LIVA)"]],
   },
-  "DEC.BASE.RENDIMIENTO_2026": {
-    what: "Tu beneficio fiscal de 2026 en estimación directa simplificada, con el 10 % de difícil justificación (tope 3.000 €).",
+  "DEC.BASE.RENDIMIENTO_REFERENCIA": {
+    what: "Tu beneficio fiscal de 2025, el ejercicio de referencia de los pagos fraccionados de 2027 (el último con plazo de declaración vencido antes de abril de 2027), con el 5 % de difícil justificación (tope 2.000 €).",
     formula: "Ingresos − gastos − cuota de autónomos − gastos de difícil justificación.",
     sources: [["RDL_43_2026", "Art. 2.Dos (DA 67.ª LIRPF)"], ["RIRPF", "Art. 30"]],
   },
@@ -465,20 +465,20 @@ export const RULE_DOCS: Record<string, RuleDoc> = {
     formula: "Porcentaje × (ingresos − gastos − cuota de autónomos), menos las retenciones que soportas; nunca menos de cero.",
     sources: [["RDL_43_2026", "Art. 2.Uno (art. 101.11.a LIRPF)"], ["RIRPF", IRPF_130]],
   },
-  "DEC.IRPF.CUOTA_DIFERENCIAL_2026": {
-    what: "El resultado estimado de tu renta de 2026. Si sale a devolver, puedes quedar exento de pagos fraccionados o optar por el método de cuota.",
-    formula: "Cuota íntegra de 2026 − retenciones − pagos fraccionados de 2026.",
+  "DEC.IRPF.CUOTA_DIFERENCIAL_2025": {
+    what: "El resultado estimado de tu renta de 2025, el ejercicio de referencia. Si sale a devolver, puedes quedar exento de pagos fraccionados o optar por el método de cuota.",
+    formula: "Cuota íntegra de 2025 − retenciones − pagos fraccionados de 2025.",
     sources: [["RDL_43_2026", "Art. 2.Cuatro y Cinco (arts. 109.2 y 110.5 RIRPF)"], ["LIRPF", "Art. 79"]],
   },
   "DEC.IRPF.TIPO_MEDIO": {
-    what: "El porcentaje medio que pagas de IRPF sobre tu base general: sale de la cuota entre la base, sumando la parte estatal y la autonómica.",
+    what: "El porcentaje medio que pagas de IRPF sobre tu base general en 2025: sale de la cuota entre la base, sumando la parte estatal y la autonómica.",
     formula: "(Cuota íntegra estatal + autonómica) ÷ base liquidable general.",
     sources: [["LIRPF", "Arts. 63.2 y 74.2 (tipos medios de gravamen)"]],
   },
   "DEC.IRPF.PAGO_METODO_CUOTA": {
     what: "Lo que adelantarías en 2027 por el método de cuota: cuatro pagos iguales que fija y domicilia la AEAT.",
-    formula: "Cada pago = 25 % × (rendimiento neto de 2026 × tipo medio de 2026). El texto no descuenta retenciones.",
-    inputs: ["DEC.BASE.RENDIMIENTO_2026", "DEC.IRPF.TIPO_MEDIO"],
+    formula: "Cada pago = 25 % × (rendimiento neto de 2025 × tipo medio de 2025). El texto no descuenta retenciones.",
+    inputs: ["DEC.BASE.RENDIMIENTO_REFERENCIA", "DEC.IRPF.TIPO_MEDIO"],
     sources: [["RDL_43_2026", "Art. 2.Cinco (art. 110.5 RIRPF)"]],
   },
   "DEC.MOD.IRPF_MODULOS": {

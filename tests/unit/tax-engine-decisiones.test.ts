@@ -6,6 +6,7 @@ import {
   RDL_43_2026,
   calculateDecisions2027,
   calculateReta,
+  compareAutonomoVsSl,
   calculateRentaAutonomo,
   explainResult,
   getCalculator,
@@ -89,7 +90,7 @@ describe("Renta del autónomo (F11-lite)", () => {
     expect(r.warnings.join(" ")).toContain("pagos fraccionados");
     expect(r.warnings.join(" ")).toContain("cuotas de autónomos");
     expect(r.limitations.join(" ")).toContain("deducciones estatales ni autonómicas");
-    expect(r.engineVersion).toBe("0.7.0");
+    expect(r.engineVersion).toBe("0.7.1");
   });
 
   it("rechaza importes negativos y es determinista", () => {
@@ -133,9 +134,10 @@ describe("Asistente de decisiones 2027: IVA anual", () => {
     expect(figure(iva, "Saldo de enero")).toBe(2625);
     expect(iva.applicable).toBe("si");
     expect(iva.recommendation).toBe("anual");
-    expect(iva.deadlines.map((x) => x.to)).toEqual(["2027-03-31", "2027-04-20", "2027-07-20", "2027-10-20", "2028-01-30"]);
-    expect(iva.deadlines.slice(0, 4).every((x) => x.verified)).toBe(true);
-    expect(iva.deadlines[4].verified).toBe(false);
+    expect(iva.deadlines.map((x) => x.to)).toEqual(["2027-03-31", "2027-04-20", "2027-07-20", "2027-10-20", "2028-01-31"]);
+    // 30/01/2028 es domingo: se traslada al lunes 31 y queda pendiente de confirmar.
+    expect(iva.deadlines.slice(0, 4).every((x) => x.basis === "rdl")).toBe(true);
+    expect(iva.deadlines[4].basis).toBe("pendiente");
   });
 
   it("si la cuota baja un 40 % en 2027 el anual adelanta de más: recomienda seguir trimestral", () => {
@@ -195,7 +197,7 @@ describe("Asistente de decisiones 2027: plazos con reloj inyectado", () => {
   const base = { region: "otra" as const, annualRevenue: 60000, annualExpenses: 10000, moduleNetIncome: 25000 };
   it("cuenta los días hasta cada plazo desde `today`", () => {
     const r = calculateDecisions2027({ ...base, today: "2026-12-01" });
-    expect(decision(r, "modulos_directa").deadlines[0]).toMatchObject({ to: "2026-12-31", daysLeft: 30, expired: false, verified: true });
+    expect(decision(r, "modulos_directa").deadlines[0]).toMatchObject({ to: "2026-12-31", daysLeft: 30, expired: false, basis: "rdl" });
     // 1 dic 2026 -> 31 mar 2027: 30 + 31 + 28 + 31 = 120 días
     expect(decision(r, "iva_anual").deadlines[0]).toMatchObject({ from: "2027-03-01", to: "2027-03-31", daysLeft: 120 });
     expect(decision(r, "pago_fraccionado_irpf").deadlines[0]).toMatchObject({ to: "2027-03-31", daysLeft: 120 });
@@ -218,30 +220,59 @@ describe("Asistente de decisiones 2027: pagos fraccionados del IRPF", () => {
   // Ingresos 35.000, gastos 5.000, sin retenciones. Cuota de autónomos con el motor (verificado aparte).
   const input = { region: "otra" as const, annualRevenue: 35000, annualExpenses: 5000 };
   const ss = calculateReta({ fiscalYear: 2026, annualNetIncomeBeforeSocialSecurity: 30000 }).result.annualFee;
+  const ss25 = calculateReta({ fiscalYear: 2025, annualNetIncomeBeforeSocialSecurity: 30000 }).result.annualFee;
 
-  it("19 % y 20 % sobre ingresos - gastos - cuota, sin retenciones", () => {
+  it("19 % y 20 % sobre el rendimiento neto con difícil justificación del 5 % (como el 130 con includeHardToJustify), sin retenciones", () => {
     const irpf = decision(calculateDecisions2027({ ...input, moduleNetIncome: undefined }), "pago_fraccionado_irpf");
-    const profit = 30000 - ss;
+    // Beneficio del 130 = 30.000 - cuota - 5 % de (30.000 - cuota) (por debajo del tope de 2.000)
+    const profit = (30000 - ss) * 0.95;
+    expect((30000 - ss) * 0.05).toBeLessThan(2000);
     expect(figure(irpf, "Con el 19 %")).toBeCloseTo(profit * 0.19, 2);
     expect(figure(irpf, "Con el 20 %")).toBeCloseTo(profit * 0.2, 2);
   });
 
-  it("método de cuota: cuatro pagos de 25 % de (rendimiento neto de 2026 x tipo medio) = la cuota de 2026, y es más barato que el 19 %", () => {
+  it("método de cuota: cuatro pagos de 25 % de (rendimiento neto de 2025 x tipo medio) = la cuota de 2025, y es más barato que el 19 %", () => {
     const r = calculateDecisions2027(input);
     const irpf = decision(r, "pago_fraccionado_irpf");
-    // Rendimiento neto 2026: (30.000 - cuota) menos el 10 % de difícil justificación (por debajo del tope de 3.000)
-    const net26 = (30000 - ss) * 0.9;
-    const stateQuota = 1182.75 + 930 + (net26 - 20200) * 0.15 - 527.25;
-    const quota26 = 2 * stateQuota;
-    expect(net26).toBeGreaterThan(20200);
-    expect(net26).toBeLessThan(35200);
-    expect(figure(irpf, "Con el método de cuota")).toBeCloseTo(quota26, 1);
-    expect(figure(irpf, "Cada pago del método de cuota")).toBeCloseTo(quota26 / 4, 1);
-    // La renta de 2026 sale a devolver (20 % del beneficio > cuota) y la cifra de negocios es menor de 250.000
-    expect(figure(irpf, "Cuota diferencial estimada")).toBeLessThan(0);
+    // Ejercicio de referencia 2025 (aproximado con las cifras de 2026 y los parámetros de 2025): 5 % de difícil justificación
+    const net25 = (30000 - ss25) * 0.95;
+    const stateQuota = 1182.75 + 930 + (net25 - 20200) * 0.15 - 527.25;
+    const quota25 = 2 * stateQuota;
+    expect(net25).toBeGreaterThan(20200);
+    expect(net25).toBeLessThan(35200);
+    expect(figure(irpf, "Con el método de cuota")).toBeCloseTo(quota25, 1);
+    expect(figure(irpf, "Cada pago del método de cuota")).toBeCloseTo(quota25 / 4, 1);
+    // La renta de 2025 sale a devolver (20 % del beneficio > cuota) y la cifra de negocios es menor de 250.000
+    expect(figure(irpf, "Cuota diferencial estimada de 2025")).toBeLessThan(0);
     expect(irpf.recommendation).toBe("metodo_cuota");
-    expect(irpf.deadlines[0]).toMatchObject({ from: "2027-03-01", to: "2027-03-31", verified: true });
+    expect(irpf.deadlines[0]).toMatchObject({ from: "2027-03-01", to: "2027-03-31", basis: "rdl" });
     expect(irpf.headline).toContain("método de cuota");
+    // Sin las cifras de 2025 se avisa de la aproximación, y el texto cita 2025 como ejercicio de referencia.
+    expect(irpf.pending.join(" ")).toContain("No has indicado tus cifras de 2025");
+    expect(irpf.pending.join(" ")).toContain("2025 (la renta de 2026 se presenta de abril a junio de 2027)");
+    // Los plazos de los 130 salen del calendario fiscal, no del texto del RDL.
+    expect(irpf.deadlines.slice(1).every((x) => x.basis === "calendario")).toBe(true);
+  });
+
+  it("las cifras de 2025 indicadas sustituyen a las de 2026 en la exención y el método de cuota", () => {
+    // 2025: 20.000 de ingresos y 2.000 de gastos => 18.000 antes de la cuota; 2026: 60.000 y 10.000
+    const ss18 = calculateReta({ fiscalYear: 2025, annualNetIncomeBeforeSocialSecurity: 18000 }).result.annualFee;
+    const r = calculateDecisions2027({ region: "otra", annualRevenue: 60000, annualExpenses: 10000, referenceRevenue2025: 20000, referenceExpenses2025: 2000 });
+    const irpf = decision(r, "pago_fraccionado_irpf");
+    const net25 = (18000 - ss18) * 0.95;
+    // (18.000 - cuota) x 5 % queda por debajo de 2.000; la base cae entre 12.450 y 20.200 (12 %)
+    expect(net25).toBeGreaterThan(12450);
+    expect(net25).toBeLessThan(20200);
+    const quota25 = 2 * (1182.75 + (net25 - 12450) * 0.12 - 527.25);
+    expect(figure(irpf, "Con el método de cuota")).toBeCloseTo(quota25, 1);
+    expect(irpf.pending.join(" ")).not.toContain("No has indicado tus cifras de 2025");
+  });
+
+  it("sin actividad en 2025 (empezaste en 2026) el 19 % se aplica sin exención por cuota diferencial ni método de cuota", () => {
+    const irpf = decision(calculateDecisions2027({ ...input, activityMonthsInReferenceYear: 6 }), "pago_fraccionado_irpf");
+    expect(irpf.recommendation).toBe("regla_general");
+    expect(irpf.figures.some((f) => f.label.startsWith("Con el método de cuota"))).toBe(false);
+    expect(irpf.reasons.join(" ")).toContain("Sin actividad en el ejercicio de referencia");
   });
 
   it("exención del art. 109.2: cifra de negocios < 85.000 y retenciones que cubren la cuota", () => {
@@ -269,7 +300,7 @@ describe("Asistente de decisiones 2027: pagos fraccionados del IRPF", () => {
     const irpf = decision(calculateDecisions2027({ ...input, startsIn2027: true }), "pago_fraccionado_irpf");
     expect(irpf.recommendation).toBe("regla_general");
     expect(irpf.headline).toContain("19 %");
-    expect(irpf.reasons.join(" ")).toContain("Sin ejercicio de referencia");
+    expect(irpf.reasons.join(" ")).toContain("Sin actividad en el ejercicio de referencia");
   });
 
   it("en módulos el RDL no cambia el 131", () => {
@@ -280,8 +311,8 @@ describe("Asistente de decisiones 2027: pagos fraccionados del IRPF", () => {
   it("el rendimiento de 2027 vuelve al 5 % de difícil justificación (la subida de la DA 67.ª es solo de 2026)", () => {
     const r = calculateDecisions2027(input);
     const step = (id: string) => r.breakdown.find((s) => s.ruleId === id)!.value as number;
-    // 2026: 10 % con tope de 3.000; 2027: 5 % con tope de 2.000
-    expect(step("DEC.BASE.RENDIMIENTO_2026")).toBeCloseTo((30000 - ss) * 0.9, 2);
+    // Referencia 2025 y 2027: 5 % con tope de 2.000 (la DA 67.ª solo vale para 2026)
+    expect(step("DEC.BASE.RENDIMIENTO_REFERENCIA")).toBeCloseTo((30000 - ss25) * 0.95, 2);
     expect(step("DEC.BASE.RENDIMIENTO_2027")).toBeCloseTo((30000 - ss) * 0.95, 2);
   });
 });
@@ -353,8 +384,8 @@ describe("Asistente de decisiones 2027: transparencia", () => {
   });
 
   it("la versión del motor es 0.7.0 y el registro expone las dos calculadoras nuevas", () => {
-    expect(ENGINE_VERSION).toBe("0.7.0");
-    expect(r.engineVersion).toBe("0.7.0");
+    expect(ENGINE_VERSION).toBe("0.7.1");
+    expect(r.engineVersion).toBe("0.7.1");
     const names = CALCULATORS.map((c) => c.mcpName);
     expect(names).toEqual(expect.arrayContaining(["compare_decisions_2027", "estimate_renta_autonomo"]));
     expect(getCalculator("decisiones-2027")!.run({ region: "otra", annualRevenue: 40000 })).toBeTruthy();

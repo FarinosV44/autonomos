@@ -158,7 +158,8 @@ function DecisionCard({ item }: { item: DecisionItem }) {
                 <tr key={d.label} className="border-t border-linea-suave align-top">
                   <th scope="row" className="py-2 pr-3 text-left font-normal">
                     {d.label}
-                    {!d.verified && <span className="block text-sm text-hacienda-fuerte">Pendiente de confirmar</span>}
+                    {d.basis === "pendiente" && <span className="block text-sm text-hacienda-fuerte">Pendiente de confirmar</span>}
+                    {d.basis === "calendario" && <span className="block text-sm text-tinta-3">Plazo ordinario del calendario fiscal</span>}
                   </th>
                   <td className="cifra whitespace-nowrap py-2 pr-3">{formatDate(d.to)}</td>
                   <td className="py-2">{d.expired ? "Vencido" : d.daysLeft === null ? "—" : d.daysLeft === 0 ? "Hoy es el último día" : `${d.daysLeft} ${d.daysLeft === 1 ? "día" : "días"}`}</td>

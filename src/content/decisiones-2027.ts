@@ -43,17 +43,17 @@ export const DECISIONES_SECTIONS: ContentSection[] = [
         ],
         [
           "IRPF: pago fraccionado del 19 % (art. 101.11 de la Ley del IRPF)",
-          `El pago fraccionado en estimación directa baja del 20 % al ${R.irpf.reducedRate} % si la cifra de negocios del último ejercicio presentado es inferior a ${n(R.irpf.reducedRateTurnoverLimit)} €. No se aplica a actividades agrícolas, ganaderas, forestales ni pesqueras.`,
+          `El pago fraccionado en estimación directa baja del 20 % al ${R.irpf.reducedRate} % si la cifra de negocios del último período cuyo plazo de declaración haya terminado antes del primer pago fraccionado del año (2025 para los pagos de 2027, que empiezan en abril) es inferior a ${n(R.irpf.reducedRateTurnoverLimit)} €. No se aplica a actividades agrícolas, ganaderas, forestales ni pesqueras.`,
           "Desde el 1 de enero de 2027, sin trámite.",
         ],
         [
           "IRPF: exención de pagos fraccionados (art. 109.2 del Reglamento del IRPF)",
-          `No hay que hacer pagos fraccionados si la cifra de negocios del último ejercicio es inferior a ${n(R.irpf.exemptionTurnoverLimit)} € y la cuota diferencial de ese ejercicio fue negativa y, en valor absoluto, igual o superior a los pagos fraccionados hechos. Los profesionales con al menos el 70 % de sus ingresos con retención también están exentos.`,
+          `No hay que hacer pagos fraccionados si la cifra de negocios de ese ejercicio de referencia (2025 en 2027) es inferior a ${n(R.irpf.exemptionTurnoverLimit)} € y la cuota diferencial de ese ejercicio fue negativa y, en valor absoluto, igual o superior a los pagos fraccionados hechos. Los profesionales con al menos el 70 % de sus ingresos con retención también están exentos.`,
           "Desde el 1 de enero de 2027, sin trámite.",
         ],
         [
           "IRPF: método de cuota (art. 110.5 del Reglamento del IRPF)",
-          `Con cifra de negocios inferior a ${n(R.irpf.quotaMethodTurnoverLimit)} € y una renta a devolver tras haber hecho pagos fraccionados, puedes optar por cuatro pagos del ${R.irpf.quotaMethodShare} % del resultado de multiplicar el rendimiento neto del último ejercicio por el tipo medio de gravamen. La AEAT publica el importe y lo cobra por domiciliación.`,
+          `Con cifra de negocios inferior a ${n(R.irpf.quotaMethodTurnoverLimit)} € y una renta a devolver tras haber hecho pagos fraccionados, puedes optar por cuatro pagos del ${R.irpf.quotaMethodShare} % del resultado de multiplicar el rendimiento neto del ejercicio de referencia (2025 en 2027) por el tipo medio de gravamen. La AEAT publica el importe y lo cobra por domiciliación.`,
           "Opción en marzo de 2027 para los pagos de 2027 (disposición transitoria 22.ª del Reglamento del IRPF); después, en diciembre.",
         ],
         [
@@ -95,7 +95,7 @@ export const DECISIONES_FAQ: FaqItem[] = [
   },
   {
     q: "¿El pago fraccionado del 19 % tengo que pedirlo?",
-    a: "No: es el nuevo porcentaje del modelo 130 en estimación directa para quien tenga una cifra de negocios inferior a 250.000 € en el último ejercicio presentado. Lo que sí hay que pedir, en marzo de 2027, es el método de cuota.",
+    a: "No: es el nuevo porcentaje del modelo 130 en estimación directa para quien tenga una cifra de negocios inferior a 250.000 € en el ejercicio de referencia: el último cuyo plazo de declaración haya terminado antes del primer pago del año, es decir, 2025 para los pagos de 2027. Lo que sí hay que pedir, en marzo de 2027, es el método de cuota.",
   },
   {
     q: "¿Ahorro impuestos con el 19 % o con el método de cuota?",
@@ -171,6 +171,7 @@ export const DECISION_FIELDS: FieldDef[] = [
       { value: "simplificado", label: "Simplificado" },
       { value: "caja", label: "Criterio de caja" },
       { value: "recargo_equivalencia", label: "Recargo de equivalencia" },
+      { value: "exento", label: "Actividad exenta de IVA" },
     ],
   },
   { name: "monthlyVatPeriod", label: "Liquido el IVA cada mes", type: "boolean", default: false },
@@ -179,6 +180,10 @@ export const DECISION_FIELDS: FieldDef[] = [
   { name: "vatDeductible", label: "IVA soportado deducible en 2026", type: "money", default: 2100 },
   { name: "professional", label: "Soy profesional (mis facturas a empresas llevan retención)", type: "boolean", default: true },
   { name: "withholdingShare", label: "Parte de la facturación con retención de IRPF", type: "number", default: 0, min: 0, max: 100, suffix: "%" },
+  { name: "newProfessional", label: "Soy profesional en mis tres primeros años (retención del 7 %)", type: "boolean", default: false },
+  { name: "refKnown", label: "Conozco mis cifras de 2025, el ejercicio de referencia de los pagos fraccionados de 2027", type: "boolean", default: false, help: "Si no, se aproxima con las de 2026 y se avisa." },
+  { name: "referenceRevenue2025", label: "Ingresos de 2025 (sin IVA)", type: "money", default: 50000 },
+  { name: "referenceExpenses2025", label: "Gastos deducibles de 2025 (sin IVA y sin la cuota de autónomos)", type: "money", default: 8000 },
   { name: "moduleKnown", label: "Conozco mi rendimiento neto por módulos", type: "boolean", default: false },
   { name: "moduleNetIncome", label: "Rendimiento neto reducido por módulos", type: "money", default: 25000, help: "De tu último modelo 131 o de tu declaración de la renta." },
   { name: "revenueToBusinesses", label: "Parte facturada a empresarios o profesionales (para el límite de módulos)", type: "money", default: 0 },
@@ -197,6 +202,8 @@ export const DECISION_FIELD_GATES: Record<string, string> = {
   vatCollected: "vatKnown",
   vatDeductible: "vatKnown",
   moduleNetIncome: "moduleKnown",
+  referenceRevenue2025: "refKnown",
+  referenceExpenses2025: "refKnown",
   activityMonthsInReferenceYear: "!startsIn2027",
 };
 
@@ -215,12 +222,14 @@ export function toDecisionsInput(values: Record<string, unknown>, today?: string
     monthlyVatPeriod: v.monthlyVatPeriod,
     professional: v.professional,
     withholdingShare: v.withholdingShare,
+    newProfessional: v.newProfessional,
     revenueToBusinesses: v.revenueToBusinesses,
     companyType: v.companyType,
     age: v.age,
     descendantsAges: v.descendantsAges,
     ...(v.vatKnown ? { vatCollected: v.vatCollected, vatDeductible: v.vatDeductible } : {}),
     ...(v.moduleKnown ? { moduleNetIncome: v.moduleNetIncome } : {}),
+    ...(v.refKnown ? { referenceRevenue2025: v.referenceRevenue2025, referenceExpenses2025: v.referenceExpenses2025 } : {}),
     ...(today ? { today } : {}),
   };
 }

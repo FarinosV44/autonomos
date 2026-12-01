@@ -57,6 +57,12 @@ export interface TaxParameters {
     };
     pensionPlanLimit: number;
     pensionPlanIncomeRate: number;
+    /** Art. 52.1.b.1.º LIRPF: incremento del límite por contribuciones empresariales. */
+    pensionPlanEmployerExtra: number;
+    /** Art. 52.1.b.2.º LIRPF: incremento por aportaciones propias a planes de empleo de autónomos y sectoriales. */
+    pensionPlanSelfEmployedExtra: number;
+    /** Art. 52.1.b LIRPF: máximo conjunto de los dos incrementos. */
+    pensionPlanExtraMax: number;
     professionalWithholdingRate: number;
     professionalWithholdingNewRate: number;
   };

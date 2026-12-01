@@ -9,7 +9,7 @@
  */
 import { z } from "zod";
 import { Trace, envelope } from "../core";
-import { type Dec, ZERO, clampZero, d, eur, min, ratio } from "../money";
+import { type Dec, ZERO, clampZero, d, esAmount, eur, min, ratio } from "../money";
 import { getParams } from "../params";
 import { FiscalYearSchema, MoneySchema, RegionSchema } from "../schemas";
 import { src } from "../sources";
@@ -40,8 +40,12 @@ export const RentaAutonomoInputSchema = z.object({
   workSocialSecurity: MoneySchema.default(0),
   /** Retenciones practicadas en esa nómina. */
   workWithholdings: MoneySchema.default(0),
-  /** Aportaciones a planes de pensiones (se limitan al máximo del ejercicio). */
+  /** Aportaciones propias a planes de pensiones individuales (límite general de 1.500 €). */
   pensionPlanContributions: MoneySchema.default(0),
+  /** Aportaciones propias a planes de empleo de autónomos o sectoriales (incremento de hasta 4.250 €, art. 52.1.b.2.º LIRPF). */
+  pensionPlanSelfEmployedContributions: MoneySchema.default(0),
+  /** Contribuciones empresariales al plan de pensiones (incremento de hasta 8.500 €, art. 52.1.b.1.º LIRPF). */
+  pensionPlanEmployerContributions: MoneySchema.default(0),
   /** Deducciones en la cuota (estatales o autonómicas) que ya conozcas y quieras aplicar: el motor no las calcula. */
   otherQuotaDeductions: MoneySchema.default(0),
 });
@@ -59,34 +63,32 @@ export interface RentaAutonomoResult {
   workWithholdings: number;
   modelo130Paid: number;
   totalPaidOnAccount: number;
+  pensionContributed: number;
+  pensionApplied: number;
   /** Positivo: a pagar. Negativo: a devolver. */
   result: number;
+  /** Solo en 2026 con estimación simplificada: el mismo resultado sin la DA 67.ª (5 % y 2.000 €), por si el RDL 43/2026 no se convalida. */
+  resultWithoutDa67: number | null;
   outcome: "a_pagar" | "a_devolver" | "cero";
   effectiveRate: number;
   marginalRate: number;
 }
 
-export function calculateRentaAutonomo(raw: RentaAutonomoInput): CalculationResult<RentaAutonomoResult> {
-  const i = RentaAutonomoInputSchema.parse(raw);
-  const t = new Trace();
-
+/** Cálculo de la cuota con un porcentaje y un tope de difícil justificación dados. */
+function run(i: z.infer<typeof RentaAutonomoInputSchema>, hardRate: number, hardCap: number, trace: Trace, withTrace: boolean) {
   const revenue = d(i.annualRevenue);
   const expenses = d(i.annualExpenses);
   const ss = d(i.socialSecurityPaid);
-  t.add("RENTA.INGRESOS", "Ingresos de la actividad (sin IVA)", revenue);
-  t.add("RENTA.GASTOS", "Gastos deducibles (sin la cuota de autónomos)", expenses.neg());
-  if (ss.gt(0)) t.add("RENTA.CUOTA_RETA", "Cuotas de autónomos pagadas en el año", ss.neg());
   const preliminary = revenue.minus(expenses).minus(ss);
-
-  const p = getParams(i.fiscalYear);
-  const hard: Dec = i.simplifiedDirectEstimation ? hardToJustifyExpenses(preliminary, p.irpf.edsHardToJustifyRate, p.irpf.edsHardToJustifyCap) : ZERO;
-  if (hard.gt(0)) {
-    t.add("RENTA.DIFICIL_JUSTIFICACION", `Provisiones y gastos de difícil justificación (${p.irpf.edsHardToJustifyRate} %, máx. ${p.irpf.edsHardToJustifyCap} €)`, hard.neg());
-  }
+  const hard: Dec = i.simplifiedDirectEstimation ? hardToJustifyExpenses(preliminary, hardRate, hardCap) : ZERO;
   const activityNet = preliminary.minus(hard);
-  t.add("RENTA.RENDIMIENTO_NETO", "Rendimiento neto de la actividad", activityNet);
-
-  // Cuota íntegra sin pagos a cuenta: los pagos y retenciones se restan aquí, uno a uno, para que cada uno tenga su paso.
+  if (withTrace) {
+    trace.add("RENTA.INGRESOS", "Ingresos de la actividad (sin IVA)", revenue);
+    trace.add("RENTA.GASTOS", "Gastos deducibles (sin la cuota de autónomos)", expenses.neg());
+    if (ss.gt(0)) trace.add("RENTA.CUOTA_RETA", "Cuotas de autónomos pagadas en el año", ss.neg());
+    if (hard.gt(0)) trace.add("RENTA.DIFICIL_JUSTIFICACION", `Provisiones y gastos de difícil justificación (${hardRate} %, máx. ${hardCap} €)`, hard.neg());
+    trace.add("RENTA.RENDIMIENTO_NETO", "Rendimiento neto de la actividad", activityNet);
+  }
   const irpf = computeIrpf(
     {
       fiscalYear: i.fiscalYear,
@@ -97,42 +99,69 @@ export function calculateRentaAutonomo(raw: RentaAutonomoInput): CalculationResu
       workSocialSecurity: i.workSocialSecurity,
       activityNetIncome: activityNet.toNumber(),
       pensionPlanContributions: i.pensionPlanContributions,
+      pensionPlanSelfEmployedContributions: i.pensionPlanSelfEmployedContributions,
+      pensionPlanEmployerContributions: i.pensionPlanEmployerContributions,
       withholdingsAndPayments: 0,
     },
     new Trace(),
   );
-  // Del cómputo del IRPF solo se muestran los pasos hasta la cuota total (el resultado se rehace aquí con cada pago).
-  const upToQuota = irpf.trace.steps.slice(0, irpf.trace.steps.findIndex((s) => s.ruleId === "IRPF.CUOTA_TOTAL") + 1);
-  t.merge("IRPF", upToQuota);
-
+  if (withTrace) {
+    // Del cómputo del IRPF solo se muestran los pasos hasta la cuota total (el resultado se rehace aquí con cada pago).
+    const steps = irpf.trace.steps;
+    trace.merge("IRPF", steps.slice(0, steps.findIndex((s) => s.ruleId === "IRPF.CUOTA_TOTAL") + 1));
+  }
   const quota = irpf.values.totalQuota;
   const deductions = min(d(i.otherQuotaDeductions), quota);
-  if (deductions.gt(0)) t.add("RENTA.DEDUCCIONES", "Deducciones en la cuota indicadas por ti", deductions.neg());
   const quotaAfter = quota.minus(deductions);
-  t.add("RENTA.CUOTA_LIQUIDA", "Cuota líquida tras las deducciones", quotaAfter);
-
+  if (withTrace) {
+    if (deductions.gt(0)) trace.add("RENTA.DEDUCCIONES", "Deducciones en la cuota indicadas por ti", deductions.neg());
+    trace.add("RENTA.CUOTA_LIQUIDA", "Cuota líquida tras las deducciones", quotaAfter);
+  }
   const whActivity = d(i.activityWithholdings);
   const whWork = d(i.workWithholdings);
   const paid130 = d(i.modelo130Paid);
-  if (whActivity.gt(0)) t.add("RENTA.RETENCIONES_ACTIVIDAD", "Retenciones soportadas en tus facturas", whActivity.neg());
-  if (whWork.gt(0)) t.add("RENTA.RETENCIONES_TRABAJO", "Retenciones de la nómina", whWork.neg());
-  if (paid130.gt(0)) t.add("RENTA.PAGOS_130", "Pagos fraccionados (modelo 130) ya ingresados", paid130.neg());
   const totalPaid = whActivity.plus(whWork).plus(paid130);
+  if (withTrace) {
+    if (whActivity.gt(0)) trace.add("RENTA.RETENCIONES_ACTIVIDAD", "Retenciones soportadas en tus facturas", whActivity.neg());
+    if (whWork.gt(0)) trace.add("RENTA.RETENCIONES_TRABAJO", "Retenciones de la nómina", whWork.neg());
+    if (paid130.gt(0)) trace.add("RENTA.PAGOS_130", "Pagos fraccionados (modelo 130) ya ingresados", paid130.neg());
+  }
   const result = quotaAfter.minus(totalPaid);
-  t.add("RENTA.RESULTADO", result.gt(0) ? "Resultado de la renta: a pagar" : result.lt(0) ? "Resultado de la renta: a devolver" : "Resultado de la renta: cero", result);
+  if (withTrace) trace.add("RENTA.RESULTADO", result.gt(0) ? "Resultado de la renta: a pagar" : result.lt(0) ? "Resultado de la renta: a devolver" : "Resultado de la renta: cero", result);
+  return { hard, activityNet, irpf, quota, deductions, quotaAfter, whActivity, whWork, paid130, totalPaid, result };
+}
+
+export function calculateRentaAutonomo(raw: RentaAutonomoInput): CalculationResult<RentaAutonomoResult> {
+  const i = RentaAutonomoInputSchema.parse(raw);
+  const t = new Trace();
+  const p = getParams(i.fiscalYear);
+  const c = run(i, p.irpf.edsHardToJustifyRate, p.irpf.edsHardToJustifyCap, t, true);
+  const iv = c.irpf.values;
+
+  // DA 67.ª LIRPF (RDL 43/2026, pendiente de convalidación): en 2026 el porcentaje y el tope son mayores que los base (2025).
+  const base = getParams(2025).irpf;
+  const da67 = i.fiscalYear === 2026 && i.simplifiedDirectEstimation && (p.irpf.edsHardToJustifyRate !== base.edsHardToJustifyRate || p.irpf.edsHardToJustifyCap !== base.edsHardToJustifyCap);
+  const alt = da67 ? run(i, base.edsHardToJustifyRate, base.edsHardToJustifyCap, new Trace(), false) : null;
 
   const warnings: string[] = [];
-  if (paid130.isZero() && i.simplifiedDirectEstimation && activityNet.gt(0)) {
+  if (da67 && alt) {
+    warnings.push(
+      `Para 2026 se aplica la disposición adicional 67.ª de la Ley del IRPF (Real Decreto-ley 43/2026, pendiente de convalidación en el Congreso): ${p.irpf.edsHardToJustifyRate} % de difícil justificación con máximo de ${esAmount(p.irpf.edsHardToJustifyCap)} €. Sin ella (${base.edsHardToJustifyRate} % y ${esAmount(base.edsHardToJustifyCap)} €) el resultado sería ${esAmount(alt.result)} € (${alt.result.gte(0) ? "a pagar" : "a devolver"}).`,
+    );
+  }
+  if (c.paid130.isZero() && i.simplifiedDirectEstimation && c.activityNet.gt(0)) {
     warnings.push("No has indicado pagos fraccionados (modelo 130). Si presentaste el 130 durante el año, indícalos o el resultado saldrá más alto de lo real.");
   }
-  if (revenue.gt(0) && ss.isZero()) {
+  if (d(i.annualRevenue).gt(0) && d(i.socialSecurityPaid).isZero()) {
     warnings.push("No has indicado cuotas de autónomos: son un gasto deducible. Si ya las registraste como gasto, no las repitas; si no, añádelas.");
   }
-  if (!d(i.pensionPlanContributions).isZero() && irpf.trace.steps.every((s) => s.ruleId !== "IRPF.PLAN_PENSIONES")) {
-    warnings.push("Las aportaciones a planes de pensiones no reducen la base porque no hay rendimientos del trabajo ni de actividades positivos.");
+  if (iv.pensionContributed.gt(iv.pension)) {
+    warnings.push(
+      `Solo se aplican ${esAmount(iv.pension)} € de los ${esAmount(iv.pensionContributed)} € aportados a planes de pensiones (límite del ejercicio: ${esAmount(iv.pensionLimit)} €). El exceso por insuficiencia de base o por el límite del 30 % se puede reducir en los cinco ejercicios siguientes (art. 52.2 de la Ley del IRPF); el cálculo no lo arrastra.`,
+    );
   }
 
-  const totalIncome = irpf.values.totalIncome;
+  const totalIncome = iv.totalIncome;
   return envelope({
     calculation: "renta_autonomo",
     input: i,
@@ -141,32 +170,38 @@ export function calculateRentaAutonomo(raw: RentaAutonomoInput): CalculationResu
     regime: i.simplifiedDirectEstimation ? "IRPF anual: estimación directa simplificada" : "IRPF anual: estimación directa normal",
     trace: t,
     result: {
-      activityNetIncome: eur(activityNet),
-      hardToJustifyExpenses: eur(hard),
-      generalTaxableBase: eur(irpf.values.generalTaxable),
-      personalFamilyMinimum: eur(irpf.values.mpf),
-      totalQuota: eur(quota),
-      quotaDeductions: eur(deductions),
-      quotaAfterDeductions: eur(quotaAfter),
-      activityWithholdings: eur(whActivity),
-      workWithholdings: eur(whWork),
-      modelo130Paid: eur(paid130),
-      totalPaidOnAccount: eur(totalPaid),
-      result: eur(result),
-      outcome: result.gt(0) ? "a_pagar" : result.lt(0) ? "a_devolver" : "cero",
-      effectiveRate: ratio(quotaAfter, clampZero(totalIncome)),
-      marginalRate: irpf.values.marginal,
+      activityNetIncome: eur(c.activityNet),
+      hardToJustifyExpenses: eur(c.hard),
+      generalTaxableBase: eur(iv.generalTaxable),
+      personalFamilyMinimum: eur(iv.mpf),
+      totalQuota: eur(c.quota),
+      quotaDeductions: eur(c.deductions),
+      quotaAfterDeductions: eur(c.quotaAfter),
+      activityWithholdings: eur(c.whActivity),
+      workWithholdings: eur(c.whWork),
+      modelo130Paid: eur(c.paid130),
+      totalPaidOnAccount: eur(c.totalPaid),
+      pensionContributed: eur(iv.pensionContributed),
+      pensionApplied: eur(iv.pension),
+      result: eur(c.result),
+      resultWithoutDa67: alt ? eur(alt.result) : null,
+      outcome: c.result.gt(0) ? "a_pagar" : c.result.lt(0) ? "a_devolver" : "cero",
+      effectiveRate: ratio(c.quotaAfter, clampZero(totalIncome)),
+      marginalRate: iv.marginal,
     },
-    sources: src("LIRPF", "RIRPF", "AEAT_MANUAL_RENTA", "RDL_43_2026"),
+    // El RDL 43/2026 solo interviene en 2026 (DA 67.ª LIRPF).
+    sources: src("LIRPF", "RIRPF", "AEAT_MANUAL_RENTA", ...(da67 ? (["RDL_43_2026"] as const) : [])),
     assumptions: [
       "Tributación individual y residencia fiscal en España durante todo el ejercicio; la actividad es tu única actividad económica.",
       "Ingresos y gastos son los del ejercicio completo, sin IVA; las cuotas de autónomos se tratan como gasto deducible del titular.",
       "El mínimo personal y familiar se calcula con la edad y los descendientes indicados (computados íntegramente por ti).",
       "Los pagos fraccionados y las retenciones se restan de la cuota líquida; el 4.º trimestre del 130 se ingresa en enero pero es pago a cuenta del ejercicio.",
+      "Planes de pensiones: límite del art. 52.1 LIRPF (el menor del 30 % de los rendimientos y 1.500 € más los incrementos por contribuciones empresariales y planes de empleo de autónomos, con máximo conjunto de 8.500 €); la escala de la contribución empresarial no se modela.",
     ],
     limitations: [
       "No calcula deducciones estatales ni autonómicas (maternidad, familia numerosa, donativos, alquiler, vivienda...): solo resta el importe que indiques.",
       "No modela discapacidad, ascendientes, pensiones compensatorias, tributación conjunta, rendimientos del capital, ganancias patrimoniales ni bases negativas de otros años.",
+      "No arrastra los excesos de aportaciones a planes de pensiones de otros ejercicios (art. 52.2).",
       "No es la declaración: el borrador de la AEAT puede incluir datos que tú no tienes aquí (rentas, retenciones de terceros, deducciones).",
     ],
     warnings,

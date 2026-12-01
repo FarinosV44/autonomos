@@ -5,7 +5,7 @@ import { SiteLink } from "@/components/layout/SiteLink";
 import { Decisiones2027 } from "@/components/tools/Decisiones2027";
 import { loadAccount, summarize } from "@/server/account";
 import { FEATURE_NAME, featureAccess } from "@/server/billing/features";
-import { decisionsInitialValues } from "@/server/prefill";
+import { decisionsInitialValues, hasLedgerData } from "@/server/prefill";
 import { requireSessionUser } from "@/server/session";
 
 export const metadata: Metadata = { title: "Decisiones 2027", robots: { index: false, follow: false } };
@@ -30,9 +30,9 @@ export default async function Page() {
   return (
     <div>
       <h1 className="text-3xl font-[750]">Decisiones fiscales de 2027</h1>
-      <AccountWarnings warnings={[...loadWarnings, ...s.warnings]} />
+      <AccountWarnings warnings={[...loadWarnings, ...s.warnings, ...(hasLedgerData(s) ? [] : ["No tienes facturas confirmadas de 2026: el formulario muestra valores de ejemplo, no tus cifras. Cámbialos por los tuyos antes de decidir."])]} />
       <p className="mt-1 max-w-3xl text-tinta-2">
-        El formulario viene rellenado con tus facturas confirmadas de 2026 y tu perfil: revisa cada dato antes de decidir. Qué dice el Real Decreto-ley 43/2026 y qué falta por confirmar, en la{" "}
+        {hasLedgerData(s) ? "El formulario viene rellenado con tus facturas confirmadas de 2026 y tu perfil" : "Tu perfil rellena parte del formulario, pero sin facturas confirmadas de 2026 las cifras son de ejemplo"}: revisa cada dato antes de decidir. Qué dice el Real Decreto-ley 43/2026 y qué falta por confirmar, en la{" "}
         <SiteLink href="/decisiones-autonomo-2027/" className="text-cuadra underline underline-offset-4">
           guía pública
         </SiteLink>

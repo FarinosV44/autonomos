@@ -20,7 +20,9 @@ const FIELDS: FieldDef[] = [
   { name: "workGrossIncome", label: "Otros rendimientos del trabajo (sueldo bruto anual)", type: "money", default: 0 },
   { name: "workSocialSecurity", label: "Seguridad Social de esa nómina", type: "money", default: 0 },
   { name: "workWithholdings", label: "Retenciones de esa nómina", type: "money", default: 0 },
-  { name: "pensionPlanContributions", label: "Aportaciones a planes de pensiones", type: "money", default: 0, help: "Se limitan al máximo anual." },
+  { name: "pensionPlanContributions", label: "Aportaciones propias a planes de pensiones individuales", type: "money", default: 0, help: "Límite general de 1.500 € al año (y el 30 % de tus rendimientos)." },
+  { name: "pensionPlanSelfEmployedContributions", label: "Aportaciones propias a planes de empleo de autónomos o sectoriales", type: "money", default: 0, help: "Permiten hasta 4.250 € más de límite (art. 52.1.b.2.º de la Ley del IRPF)." },
+  { name: "pensionPlanEmployerContributions", label: "Contribuciones empresariales a tu plan de pensiones", type: "money", default: 0, help: "Permiten hasta 8.500 € más de límite (art. 52.1.b.1.º); el incremento conjunto máximo es de 8.500 €." },
   { name: "otherQuotaDeductions", label: "Deducciones en la cuota que ya conoces (estatales o autonómicas)", type: "money", default: 0, help: "El cálculo no incluye deducciones autonómicas: si tienes alguna, escribe aquí su importe." },
   { name: "age", label: "Edad", type: "number", default: 40, min: 16, max: 120 },
   { name: "descendantsAges", label: "Hijos a tu cargo", type: "ages", default: [] },
@@ -79,6 +81,7 @@ export function RentaForm({ initial, fiscalYear, region, explanations }: { initi
                 ["Base imponible general", r.generalTaxableBase],
                 ["Cuota líquida", r.quotaAfterDeductions],
                 ["Retenciones y pagos ya hechos", r.totalPaidOnAccount],
+                ...(r.resultWithoutDa67 !== null ? [["Resultado sin la DA 67.ª (5 % y 2.000 €), si el RDL no se convalida", r.resultWithoutDa67]] : []),
               ].map(([label, v]) => (
                 <div key={label as string} className="border-b border-linea-suave p-4 sm:px-6 sm:odd:border-r">
                   <dt className="text-sm text-tinta-2">{label}</dt>

@@ -286,7 +286,7 @@ export const CALCULATORS: CalculatorDefinition[] = [
     mcpName: "estimate_renta_autonomo",
     title: "Renta del autónomo (estimación del modelo 100)",
     description:
-      "Estima la declaración anual del IRPF de un autónomo en estimación directa: rendimiento neto con gastos de difícil justificación, cuota, retenciones y pagos fraccionados ya hechos, y resultado a pagar o a devolver. Sin deducciones autonómicas.",
+      "Estima la declaración anual del IRPF de un autónomo en estimación directa: rendimiento neto con gastos de difícil justificación, cuota, retenciones y pagos fraccionados ya hechos, y resultado a pagar o a devolver. En 2026 aplica la DA 67.ª LIRPF (RDL 43/2026, pendiente de convalidación) y da también el resultado sin ella. Sin deducciones autonómicas; planes de pensiones con el límite del art. 52 LIRPF.",
     inputSchema: RentaAutonomoInputSchema,
     run: calculateRentaAutonomo,
   }),

@@ -24,7 +24,7 @@ export const RENTA_GUIDE: GuideDef = {
     {
       heading: "Quién tiene que presentarla",
       body: [
-        "Quien en algún momento del año ha estado de alta en el RETA está obligado a declarar, sin que valgan los límites de ingresos que eximen a otros contribuyentes (art. 96.2 de la Ley del IRPF). La declaración anual es el modelo 100 y se presenta en la campaña de renta del año siguiente; los plazos concretos los fija la Agencia Tributaria cada año y están en el [calendario fiscal](/calendario-fiscal/).",
+        "Estás obligado a declarar si tus rendimientos íntegros del trabajo, del capital y de actividades económicas y tus ganancias patrimoniales superan conjuntamente 1.000 € al año (art. 96.3 de la Ley del IRPF); los límites de 22.000 y 15.000 € son solo para rendimientos del trabajo (art. 96.2). Un autónomo con actividad casi siempre supera ese umbral. La declaración anual es el modelo 100 y se presenta en la campaña de renta del año siguiente; los plazos concretos los fija la Agencia Tributaria cada año y están en el [calendario fiscal](/calendario-fiscal/).",
       ],
     },
     {
@@ -33,10 +33,10 @@ export const RENTA_GUIDE: GuideDef = {
       steps: [
         "Ingresos de la actividad del año, sin IVA.",
         "Menos los gastos deducibles de la actividad (arts. 28 y 30 de la Ley del IRPF), sin IVA. Ver [gastos deducibles de autónomos](/gastos-deducibles-autonomos/).",
-        "Menos las cuotas de autónomos pagadas en el año: son gasto deducible del titular (art. 30.2.5.ª de la Ley del IRPF).",
+        "Menos las cuotas de autónomos pagadas en el año: son gasto de la actividad, según la regla general del art. 28 de la Ley del IRPF y el manual de Renta de la Agencia Tributaria (el art. 30.2.1.ª solo excluye las aportaciones a mutualidades de previsión social).",
         `Menos las provisiones y gastos de difícil justificación, solo en estimación directa simplificada: el ${B.edsHardToJustifyRate} % del resultado anterior con un máximo de ${n(B.edsHardToJustifyCap)} € al año (art. 30.2.4.ª). Para 2026, la disposición adicional 67.ª de la Ley del IRPF, añadida por el Real Decreto-ley 43/2026, sube ese porcentaje cinco puntos (${P.irpf.edsHardToJustifyRate} %) con un máximo de ${n(P.irpf.edsHardToJustifyCap)} €. Es un real decreto-ley pendiente de convalidación en el Congreso.`,
         "El rendimiento neto se suma a tus demás rentas (por ejemplo una nómina) en la base imponible general.",
-        `Se resta, si las has hecho, la reducción por aportaciones a planes de pensiones, con un máximo de ${n(P.irpf.pensionPlanLimit)} € al año o el ${P.irpf.pensionPlanIncomeRate} % de tus rendimientos del trabajo y de actividades si es menor (art. 52).`,
+        `Se resta, si las has hecho, la reducción por aportaciones a planes de pensiones, con un límite de ${n(P.irpf.pensionPlanLimit)} € al año o el ${P.irpf.pensionPlanIncomeRate} % de tus rendimientos del trabajo y de actividades si es menor, ampliable hasta ${n(P.irpf.pensionPlanEmployerExtra)} € por contribuciones empresariales y ${n(P.irpf.pensionPlanSelfEmployedExtra)} € por planes de empleo de autónomos (máximo conjunto de ${n(P.irpf.pensionPlanExtraMax)} €, art. 52.1.b). Lo que no puedas reducir se puede aplicar en los cinco ejercicios siguientes (art. 52.2).`,
         `Sobre la base se aplica la escala estatal y la de tu comunidad, restando lo que correspondería al mínimo personal y familiar (${n(P.irpf.personalMinimum)} € el del contribuyente en 2026, con aumentos por edad e hijos; arts. 56 a 61).`,
         "A la cuota se restan las deducciones que te correspondan, que dependen de tu situación y de tu comunidad.",
       ],

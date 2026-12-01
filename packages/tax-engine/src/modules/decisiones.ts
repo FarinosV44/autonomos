@@ -23,13 +23,13 @@ import { MoneySchema, RegionSchema } from "../schemas";
 import { SOURCES } from "../sources";
 import type { CalculationResult, LegalSource } from "../types";
 import { hardToJustifyExpenses } from "./autonomo";
-import { quarterDueDate } from "./calendar";
+import { nextBusinessDay, quarterDueDate } from "./calendar";
 import { CompanyTypeSchema, compareAutonomoVsSl } from "./company";
 import { computeIrpf } from "./irpf";
 import { computeReta } from "./reta";
 
 /** Sube con cualquier cambio de las reglas del asistente (independiente de ENGINE_VERSION y CALENDAR_VERSION). */
-export const DECISIONS_VERSION = "2026.12-d1";
+export const DECISIONS_VERSION = "2026.12-d2";
 
 /** Reglas del RDL 43/2026 que usa el asistente, con el artículo del que salen. Fuente única de cifras y fechas. */
 export const RDL_43_2026 = {
@@ -93,9 +93,13 @@ export const Decisions2027InputSchema = z.object({
   /** Retención del 7 % de nuevo profesional. */
   newProfessional: z.boolean().default(false),
   irpfRegime: z.enum(["directa_simplificada", "directa_normal", "modulos"]).default("directa_simplificada"),
-  vatRegime: z.enum(["general", "simplificado", "caja", "recargo_equivalencia"]).default("general"),
+  vatRegime: z.enum(["general", "simplificado", "caja", "recargo_equivalencia", "exento"]).default("general"),
   /** Liquidas el IVA mensualmente (REDEME, grandes empresas): incompatible con el régimen anual. */
   monthlyVatPeriod: z.boolean().default(false),
+  /** Ingresos de 2025, el ejercicio de referencia de los pagos fraccionados de 2027 (último con plazo de declaración vencido antes de abril de 2027). Si se omite, se aproxima con 2026. */
+  referenceRevenue2025: MoneySchema.optional(),
+  /** Gastos deducibles de 2025 (sin IVA y sin la cuota de autónomos). Con `referenceRevenue2025`, por defecto 0. */
+  referenceExpenses2025: MoneySchema.optional(),
   /** Rendimiento neto reducido que te sale por módulos (de tu último modelo 131 o de tu declaración). Sin él no se compara. */
   moduleNetIncome: MoneySchema.optional(),
   /** Parte de los ingresos facturada a empresarios o profesionales (límite de 125.000 € en módulos). */
@@ -128,8 +132,8 @@ export interface DecisionDeadline {
   /** Días naturales hasta `to` (0 el último día); null si no se indicó `today` o ya venció. */
   daysLeft: number | null;
   expired: boolean;
-  /** true: fecha tomada del texto del BOE; false: pendiente de confirmar. */
-  verified: boolean;
+  /** De dónde sale la fecha: texto del RDL 43/2026, calendario fiscal (plazos ordinarios) o pendiente de confirmar. */
+  basis: "rdl" | "calendario" | "pendiente";
 }
 
 export interface DecisionItem {
@@ -169,9 +173,9 @@ function daysBetween(from: string, to: string): number {
   return Math.round((Date.UTC(+to.slice(0, 4), +to.slice(5, 7) - 1, +to.slice(8, 10)) - Date.UTC(+from.slice(0, 4), +from.slice(5, 7) - 1, +from.slice(8, 10))) / 86_400_000);
 }
 
-function deadline(label: string, from: string | null, to: string, verified: boolean, today?: string): DecisionDeadline {
+function deadline(label: string, from: string | null, to: string, basis: DecisionDeadline["basis"], today?: string): DecisionDeadline {
   const left = today ? daysBetween(today, to) : null;
-  return { label, from, to, daysLeft: left !== null && left >= 0 ? left : null, expired: left !== null && left < 0, verified };
+  return { label, from, to, daysLeft: left !== null && left >= 0 ? left : null, expired: left !== null && left < 0, basis };
 }
 
 interface Projection {
@@ -185,23 +189,35 @@ interface Projection {
   /** Tipo medio de gravamen general estatal + autonómico (arts. 63.2 y 74.2 LIRPF), en %. */
   avgRate: Dec;
   withholdings: Dec;
-  /** Base del modelo 130: ingresos - gastos - cuota de autónomos (sin gastos de difícil justificación). */
+  /**
+   * Base del modelo 130: ingresos - gastos - cuota de autónomos - gastos de difícil justificación en la simplificada
+   * (como `includeHardToJustify` del modelo 130). Es el rendimiento neto positivo.
+   */
   profit130: Dec;
 }
 
-function project(i: z.infer<typeof Decisions2027InputSchema>, revenue: Dec, expenses: Dec, hardRate: number, hardCap: number): Projection {
-  const p = getParams(2026);
-  const reta = computeReta({ fiscalYear: 2026, annualNetIncomeBeforeSocialSecurity: revenue.minus(expenses).toNumber() }, new Trace());
+interface ProjectionOptions {
+  /** Ejercicio cuyos parámetros se usan (la referencia de los pagos de 2027 es 2025; 2027 se estima con 2026). */
+  year: 2025 | 2026;
+  /** Estimación directa simplificada (aplica gastos de difícil justificación). */
+  simplified: boolean;
+  hardRate: number;
+  hardCap: number;
+}
+
+function project(i: z.infer<typeof Decisions2027InputSchema>, revenue: Dec, expenses: Dec, o: ProjectionOptions): Projection {
+  const p = getParams(o.year);
+  const reta = computeReta({ fiscalYear: o.year, annualNetIncomeBeforeSocialSecurity: revenue.minus(expenses).toNumber() }, new Trace());
   const ssAnnual = reta.values.monthlyFee.times(12);
   const preliminary = revenue.minus(expenses).minus(ssAnnual);
-  const hard = i.irpfRegime === "directa_simplificada" ? hardToJustifyExpenses(preliminary, hardRate, hardCap) : ZERO;
+  const hard = o.simplified ? hardToJustifyExpenses(preliminary, o.hardRate, o.hardCap) : ZERO;
   const activityNet = preliminary.minus(hard);
-  const irpf = computeIrpf({ fiscalYear: 2026, region: i.region, age: i.age, descendantsAges: i.descendantsAges, activityNetIncome: activityNet.toNumber() }, new Trace());
+  const irpf = computeIrpf({ fiscalYear: o.year, region: i.region, age: i.age, descendantsAges: i.descendantsAges, activityNetIncome: activityNet.toNumber() }, new Trace());
   const v = irpf.values;
   const avg = v.generalTaxable.gt(0) ? v.stateQuota.plus(v.regionalQuota).div(v.generalTaxable).times(100) : ZERO;
   const whRate = i.newProfessional ? p.irpf.professionalWithholdingNewRate : p.irpf.professionalWithholdingRate;
   const withholdings = i.professional ? revenue.times(pct(i.withholdingShare)).times(pct(whRate)) : ZERO;
-  return { revenue, expenses, ssAnnual, hardToJustify: hard, activityNet, quota: v.totalQuota, avgRate: avg, withholdings, profit130: clampZero(preliminary) };
+  return { revenue, expenses, ssAnnual, hardToJustify: hard, activityNet, quota: v.totalQuota, avgRate: avg, withholdings, profit130: clampZero(activityNet) };
 }
 
 /** Pago fraccionado del año con el porcentaje dado, descontadas las retenciones (art. 110.1.a RIRPF). */
@@ -220,6 +236,7 @@ function ivaDecision(i: z.infer<typeof Decisions2027InputSchema>, ctx: { turnove
   ];
   const blockers: string[] = [];
   if (!i.startsIn2027 && turnover.gt(R.volumeLimit)) blockers.push(`Tu volumen de operaciones de referencia (${esAmount(turnover)} €) supera ${esAmount(R.volumeLimit)} €.`);
+  if (i.vatRegime === "exento") blockers.push("Tu actividad está exenta de IVA: no presentas el 303, así que no hay régimen de IVA que decidir.");
   if (i.monthlyVatPeriod) blockers.push("Liquidas el IVA por meses: el régimen anual no se admite con periodo de liquidación mensual.");
   const conditions: string[] = [];
   if (i.vatRegime === "simplificado") conditions.push("Estás en el régimen simplificado del IVA: es incompatible; tendrías que renunciar a él (hasta el 31/12/2026 en la ventana abierta por el RDL, o con la opción de marzo de 2027).");
@@ -246,9 +263,10 @@ function ivaDecision(i: z.infer<typeof Decisions2027InputSchema>, ctx: { turnove
   ];
   const sources = [RDL("Art. 3 (arts. 163 novovicies a 163 duotricies LIVA, art. 61 octodecies RIVA y DT 7.ª RIVA)")];
   const deadlines = [
-    deadline("Opción por el régimen anual de 2027 (declaración censal)", R.optionWindow2027.from, R.optionWindow2027.to, true, i.today),
-    ...R.paymentDays.map((day, n) => deadline(`Pago a cuenta ${n + 1} de 3 (domiciliado)`, null, day, true, i.today)),
-    deadline("Declaración anual de 2027 (plazo pendiente de confirmar)", null, "2028-01-30", false, i.today),
+    deadline("Opción por el régimen anual de 2027 (declaración censal)", R.optionWindow2027.from, R.optionWindow2027.to, "rdl", i.today),
+    ...R.paymentDays.map((day, n) => deadline(`Pago a cuenta ${n + 1} de 3 (domiciliado)`, null, day, "rdl", i.today)),
+    // 30 de enero de 2028 es domingo: se traslada al siguiente día hábil, como el calendario de los trimestrales.
+    deadline("Declaración anual de 2027 (plazo pendiente de confirmar)", null, nextBusinessDay("2028-01-30"), "pendiente", i.today),
   ];
 
   let applicable: DecisionApplicable;
@@ -257,7 +275,10 @@ function ivaDecision(i: z.infer<typeof Decisions2027InputSchema>, ctx: { turnove
   if (blockers.length > 0) {
     applicable = "no";
     recommendation = "no_aplicable";
-    headline = "No puedes acogerte al régimen anual del IVA en 2027 con estos datos: sigues presentando el 303 cada trimestre.";
+    headline =
+      i.vatRegime === "exento"
+        ? "El régimen anual del IVA no te afecta: tu actividad está exenta y no presentas el 303."
+        : "No puedes acogerte al régimen anual del IVA en 2027 con estos datos: sigues presentando el 303 cada trimestre.";
     reasons.push(...blockers);
   } else {
     const overpay = diff.gt(Math.max(100, clampZero(quota27).times(0.1).toNumber()));
@@ -289,17 +310,21 @@ function ivaDecision(i: z.infer<typeof Decisions2027InputSchema>, ctx: { turnove
 
 function irpfDecision(
   i: z.infer<typeof Decisions2027InputSchema>,
-  ctx: { turnover: Dec; y26: Projection; y27: Projection; t: Trace },
+  ctx: { turnoverRef: Dec; hasRef: boolean; refGiven: boolean; yRef: Projection; y27: Projection; t: Trace },
 ): DecisionItem {
   const R = RDL_43_2026.irpf;
   const p = getParams(2026);
-  const { turnover, y26, y27, t } = ctx;
+  const { turnoverRef, hasRef, refGiven, yRef, y27, t } = ctx;
   const sources = [RDL("Art. 2.Uno, Cuatro, Cinco y Seis (art. 101.11 LIRPF; arts. 109.2 y 110.5 y DT 22.ª RIRPF)")];
   const deadlines = [
-    deadline("Opción por el método de cuota para 2027 (declaración censal)", R.optionWindow2027.from, R.optionWindow2027.to, true, i.today),
-    ...([1, 2, 3, 4] as const).map((q) => deadline(`Pago fraccionado ${q}T 2027 (modelo 130)`, null, quarterDueDate(2027, q), true, i.today)),
+    deadline("Opción por el método de cuota para 2027 (declaración censal)", R.optionWindow2027.from, R.optionWindow2027.to, "rdl", i.today),
+    ...([1, 2, 3, 4] as const).map((q) => deadline(`Pago fraccionado ${q}T 2027 (modelo 130)`, null, quarterDueDate(2027, q), "calendario", i.today)),
   ];
-  const pending = ["Se aplica el texto del articulado: pago = 25 % de (rendimiento neto de 2026 × tipo medio); el preámbulo habla de «la cuota del último ejercicio». Si la orden de desarrollo lo precisa distinto, la cifra puede variar."];
+  const pending = [
+    "Se aplica el texto del articulado: pago = 25 % de (rendimiento neto del ejercicio de referencia × tipo medio); el preámbulo habla de «la cuota del último ejercicio». Si la orden de desarrollo lo precisa distinto, la cifra puede variar.",
+    "Ejercicio de referencia: el texto fija el último período cuyo plazo de declaración haya terminado antes de que empiece el primer pago fraccionado del año (abril de 2027), es decir, 2025 (la renta de 2026 se presenta de abril a junio de 2027).",
+  ];
+  if (!refGiven) pending.push("No has indicado tus cifras de 2025: se han usado las de 2026 como aproximación del ejercicio de referencia (con los parámetros de 2025). Indícalas para afinar la exención y el método de cuota.");
 
   if (i.irpfRegime === "modulos") {
     return {
@@ -311,7 +336,8 @@ function irpfDecision(
   }
 
   const rate20 = p.modelo130.rate;
-  const reduced = i.startsIn2027 || turnover.lt(R.reducedRateTurnoverLimit);
+  // Sin actividad en el ejercicio de referencia (empiezas en 2026 o 2027) el 19 % se aplica sin más (art. 101.11.a LIRPF).
+  const reduced = !hasRef || turnoverRef.lt(R.reducedRateTurnoverLimit);
   const rateDefault = reduced ? R.reducedRate : rate20;
   const payDefault = installments(y27.profit130, rateDefault, y27.withholdings);
   const payOld = installments(y27.profit130, rate20, y27.withholdings);
@@ -321,53 +347,58 @@ function irpfDecision(
   const reasons: string[] = [];
   let best = { code: "regla_general", pay: payDefault, label: `mantener el ${rateDefault} % general` };
 
-  if (!i.startsIn2027) {
+  const exemptBy70 = !i.startsIn2027 && i.professional && i.withholdingShare >= 70;
+  if (hasRef) {
     figures.push(FIG(`Con el ${rate20} % del régimen de 2026 (referencia)`, payOld));
-    const payments26 = installments(y26.profit130, rate20, y26.withholdings);
-    const cd26 = y26.quota.minus(y26.withholdings).minus(payments26);
-    t.add("DEC.IRPF.CUOTA_DIFERENCIAL_2026", "Cuota diferencial estimada de 2026 (negativa: a devolver)", cd26);
-    figures.push(FIG("Cuota diferencial estimada de 2026 (negativa = a devolver)", cd26));
+    const paymentsRef = installments(yRef.profit130, rate20, yRef.withholdings);
+    const cdRef = yRef.quota.minus(yRef.withholdings).minus(paymentsRef);
+    t.add("DEC.IRPF.CUOTA_DIFERENCIAL_2025", "Cuota diferencial estimada del ejercicio de referencia, 2025 (negativa: a devolver)", cdRef);
+    figures.push(FIG("Cuota diferencial estimada de 2025 (negativa = a devolver)", cdRef));
 
-    const exemptByDiff = turnover.lt(R.exemptionTurnoverLimit) && cd26.lt(0) && cd26.abs().gte(payments26);
-    const exemptBy70 = i.professional && i.withholdingShare >= 70;
+    const exemptByDiff = turnoverRef.lt(R.exemptionTurnoverLimit) && cdRef.lt(0) && cdRef.abs().gte(paymentsRef);
     if (exemptByDiff || exemptBy70) {
       figures.push(FIG("Sin pagos fraccionados (exención)", ZERO));
       reasons.push(
         exemptByDiff
-          ? `Exención del art. 109.2 RIRPF: tu cifra de negocios de 2026 (${esAmount(turnover)} €) es inferior a ${esAmount(R.exemptionTurnoverLimit)} € y tu renta estimada de 2026 sale a devolver ${esAmount(cd26.abs())} €, igual o más que los pagos fraccionados (${esAmount(payments26)} €).`
-          : "Exención por retenciones: al menos el 70 % de tus ingresos profesionales soportan retención (art. 109 RIRPF).",
+          ? `Exención del art. 109.2 RIRPF: tu cifra de negocios de 2025, el ejercicio de referencia (${esAmount(turnoverRef)} €), es inferior a ${esAmount(R.exemptionTurnoverLimit)} € y tu renta estimada de ese año sale a devolver ${esAmount(cdRef.abs())} €, igual o más que los pagos fraccionados (${esAmount(paymentsRef)} €).`
+          : "Exención por retenciones: al menos el 70 % de tus ingresos profesionales soportan retención (art. 109.2 RIRPF).",
       );
       best = { code: "exencion", pay: ZERO, label: "no presentar el modelo 130" };
     } else {
-      const baseAbove = turnover.gte(R.exemptionTurnoverLimit);
+      const baseAbove = turnoverRef.gte(R.exemptionTurnoverLimit);
       reasons.push(
         baseAbove
-          ? `No te alcanza la exención del art. 109.2 RIRPF: tu cifra de negocios (${esAmount(turnover)} €) no es inferior a ${esAmount(R.exemptionTurnoverLimit)} €.`
-          : "No te alcanza la exención del art. 109.2 RIRPF: tu renta estimada de 2026 no sale a devolver una cifra igual o superior a los pagos fraccionados.",
+          ? `No te alcanza la exención del art. 109.2 RIRPF: tu cifra de negocios de 2025 (${esAmount(turnoverRef)} €) no es inferior a ${esAmount(R.exemptionTurnoverLimit)} €.`
+          : "No te alcanza la exención del art. 109.2 RIRPF: tu renta estimada de 2025 no sale a devolver una cifra igual o superior a los pagos fraccionados.",
       );
     }
 
-    const quotaEligible = turnover.lt(R.quotaMethodTurnoverLimit) && cd26.lt(0) && payments26.gt(0);
-    t.add("DEC.IRPF.TIPO_MEDIO", "Tipo medio de gravamen general estatal + autonómico de 2026", y26.avgRate, "%");
+    const quotaEligible = turnoverRef.lt(R.quotaMethodTurnoverLimit) && cdRef.lt(0) && paymentsRef.gt(0);
+    t.add("DEC.IRPF.TIPO_MEDIO", "Tipo medio de gravamen general estatal + autonómico de 2025", yRef.avgRate, "%");
     if (quotaEligible) {
-      const payQuota = y26.activityNet.times(y26.avgRate.div(100));
+      const payQuota = yRef.activityNet.times(yRef.avgRate.div(100));
       t.add("DEC.IRPF.PAGO_METODO_CUOTA", "Pagos fraccionados 2027 por el método de cuota (4 × 25 % × rendimiento neto × tipo medio)", payQuota);
       figures.push(FIG("Con el método de cuota (art. 110.5 RIRPF), sin descontar retenciones", payQuota));
       figures.push(FIG("Cada pago del método de cuota (25 %)", payQuota.times(pct(R.quotaMethodShare))));
       reasons.push("Cumples los requisitos del método de cuota: cifra de negocios inferior a 250.000 € y renta de 2026 a devolver con pagos fraccionados hechos. Los cuatro pagos son iguales, los fija la AEAT y se cargan por domiciliación.");
       if (payQuota.lt(best.pay)) best = { code: "metodo_cuota", pay: payQuota, label: "optar por el método de cuota" };
     } else {
-      reasons.push("No cumples los requisitos del método de cuota (art. 110.5 RIRPF): hace falta cifra de negocios inferior a 250.000 € y que tu renta de 2026 salga a devolver tras haber hecho pagos fraccionados.");
+      reasons.push("No cumples los requisitos del método de cuota (art. 110.5 RIRPF): hace falta cifra de negocios inferior a 250.000 € y que tu renta de 2025 salga a devolver tras haber hecho pagos fraccionados.");
     }
-    reasons.push(reduced ? `Tu cifra de negocios (${esAmount(turnover)} €) es inferior a 250.000 €: el pago fraccionado baja del ${rate20} % al ${R.reducedRate} % sin que tengas que pedirlo.` : `Tu cifra de negocios (${esAmount(turnover)} €) no es inferior a 250.000 €: sigues con el ${rate20} %.`);
+    reasons.push(reduced ? `Tu cifra de negocios de 2025 (${esAmount(turnoverRef)} €) es inferior a 250.000 €: el pago fraccionado baja del ${rate20} % al ${R.reducedRate} % sin que tengas que pedirlo.` : `Tu cifra de negocios de 2025 (${esAmount(turnoverRef)} €) no es inferior a 250.000 €: sigues con el ${rate20} %.`);
   } else {
-    reasons.push("Sin ejercicio de referencia: en 2027 el pago fraccionado es el 19 % y no se puede optar por el método de cuota ni aplicar la exención hasta tener un ejercicio presentado.");
+    reasons.push("Sin actividad en el ejercicio de referencia (2025): en 2027 el pago fraccionado es el 19 % y no se puede optar por el método de cuota ni aplicar la exención por cuota diferencial hasta tener un ejercicio presentado.");
+    if (exemptBy70) {
+      figures.push(FIG("Sin pagos fraccionados (exención)", ZERO));
+      reasons.push("Exención por retenciones: al menos el 70 % de tus ingresos profesionales soportan retención (art. 109.2 RIRPF).");
+      best = { code: "exencion", pay: ZERO, label: "no presentar el modelo 130" };
+    }
   }
 
   const saving = payDefault.minus(best.pay);
   const headline =
     best.code === "regla_general"
-      ? `Mantén el ${rateDefault} %: ${i.startsIn2027 ? "es lo que corresponde en tu primer año" : "es la opción más barata a tu alcance"} (${esAmount(payDefault)} € de pagos fraccionados previstos en 2027).`
+      ? `Mantén el ${rateDefault} %: ${!hasRef ? "es lo que corresponde sin ejercicio de referencia" : "es la opción más barata a tu alcance"} (${esAmount(payDefault)} € de pagos fraccionados previstos en 2027).`
       : best.code === "exencion"
         ? `Con tus datos no tendrías que presentar el 130 en 2027: te ahorras ${esAmount(payDefault)} € de adelanto frente al ${rateDefault} %. El impuesto del año no cambia: lo regularizas en la renta.`
         : `Optar por el método de cuota en marzo de 2027 reduce tus adelantos de 2027 en ${esAmount(saving)} € (de ${esAmount(payDefault)} € a ${esAmount(best.pay)} €). El impuesto del año no cambia: lo regularizas en la renta.`;
@@ -381,24 +412,28 @@ function irpfDecision(
 /* 3. Módulos o directa simplificada                                    */
 /* ------------------------------------------------------------------ */
 
-function modulosDecision(i: z.infer<typeof Decisions2027InputSchema>, ctx: { y27: Projection; t: Trace }): DecisionItem {
+function modulosDecision(
+  i: z.infer<typeof Decisions2027InputSchema>,
+  ctx: { yDirect: Projection; limits26: { revenue: Dec; toBusinesses: Dec; purchases: Dec }; t: Trace },
+): DecisionItem {
   const R = RDL_43_2026.modulos;
-  const { y27, t } = ctx;
+  const { yDirect, limits26, t } = ctx;
   const sources = [RDL("Disposición transitoria única (plazo de renuncias y revocaciones) y art. 2.Tres (DT 32.ª LIRPF, límites de la estimación objetiva)")];
-  const deadlines = [deadline("Renuncia o revocación del método de estimación objetiva para 2027", R.renunciationWindow.from, R.renunciationWindow.to, true, i.today)];
+  const deadlines = [deadline("Renuncia o revocación del método de estimación objetiva para 2027", R.renunciationWindow.from, R.renunciationWindow.to, "rdl", i.today)];
   const pending = [
     "La permanencia mínima de tres años de la renuncia a módulos y las actividades que admite la orden de módulos de 2027 no se han contrastado en esta revisión.",
     "No se compara el IVA (régimen simplificado frente a general): depende de índices y módulos propios de cada actividad.",
   ];
   const lim = R.limits;
   const breaches: string[] = [];
-  if (y27.revenue.gt(lim.revenue)) breaches.push(`ingresos de ${esAmount(y27.revenue)} € (máximo ${esAmount(lim.revenue)} €)`);
-  if (d(i.revenueToBusinesses).gt(lim.revenueToBusinesses)) breaches.push(`${esAmount(i.revenueToBusinesses)} € facturados a empresarios o profesionales (máximo ${esAmount(lim.revenueToBusinesses)} €)`);
-  if (y27.expenses.gt(lim.purchases)) breaches.push(`compras y servicios de ${esAmount(y27.expenses)} € (máximo ${esAmount(lim.purchases)} €)`);
+  // Los límites se miden con el volumen del año inmediato anterior (2026, elevado al año si empezaste en él).
+  if (limits26.revenue.gt(lim.revenue)) breaches.push(`ingresos de 2026 de ${esAmount(limits26.revenue)} € (máximo ${esAmount(lim.revenue)} €)`);
+  if (limits26.toBusinesses.gt(lim.revenueToBusinesses)) breaches.push(`${esAmount(limits26.toBusinesses)} € de 2026 facturados a empresarios o profesionales (máximo ${esAmount(lim.revenueToBusinesses)} €)`);
+  if (limits26.purchases.gt(lim.purchases)) breaches.push(`compras y servicios de 2026 de ${esAmount(limits26.purchases)} € (máximo ${esAmount(lim.purchases)} €)`);
 
   const reasons: string[] = [];
   if (breaches.length > 0) {
-    reasons.push(`Superas los límites de la estimación objetiva para 2027: ${breaches.join("; ")}. Estarías en estimación directa.`);
+    reasons.push(`Superas los límites de la estimación objetiva para 2027, que se miden con el año anterior: ${breaches.join("; ")}. Estarías en estimación directa.`);
     return { id: "modulos_directa", title: "Módulos o directa simplificada", applicable: "no", recommendation: "directa", headline: "No puedes estar en módulos en 2027 con estos datos: tu régimen sería la estimación directa.", figures: [], reasons, deadlines, pending, sources };
   }
   if (i.moduleNetIncome === undefined) {
@@ -409,7 +444,8 @@ function modulosDecision(i: z.infer<typeof Decisions2027InputSchema>, ctx: { y27
     };
   }
   const moduleIrpf = computeIrpf({ fiscalYear: 2026, region: i.region, age: i.age, descendantsAges: i.descendantsAges, activityNetIncome: i.moduleNetIncome }, new Trace()).values.totalQuota;
-  const directIrpf = y27.quota;
+  // Siempre se compara con la directa SIMPLIFICADA (con difícil justificación), aunque hoy estés en módulos.
+  const directIrpf = yDirect.quota;
   const diff = directIrpf.minus(moduleIrpf);
   t.add("DEC.MOD.IRPF_MODULOS", "IRPF 2027 en módulos (sobre el rendimiento neto indicado)", moduleIrpf);
   t.add("DEC.MOD.IRPF_DIRECTA", "IRPF 2027 en estimación directa simplificada", directIrpf);
@@ -417,7 +453,7 @@ function modulosDecision(i: z.infer<typeof Decisions2027InputSchema>, ctx: { y27
   const rec = diff.abs().lte(margin) ? "indiferente" : diff.gt(0) ? "modulos" : "directa";
   const figures = [
     FIG("Rendimiento neto en módulos", i.moduleNetIncome),
-    FIG("Rendimiento neto en directa simplificada (2027)", y27.activityNet),
+    FIG("Rendimiento neto en directa simplificada (2027)", yDirect.activityNet),
     FIG("IRPF en módulos", moduleIrpf),
     FIG("IRPF en directa simplificada", directIrpf),
     FIG("Diferencia (directa - módulos)", diff),
@@ -447,7 +483,20 @@ function slDecision(i: z.infer<typeof Decisions2027InputSchema>, ctx: { y27: Pro
   if (profit.lte(0)) {
     return { id: "autonomo_sl", title: "Autónomo o sociedad limitada", applicable: "pendiente", recommendation: "sin_beneficio", headline: "Sin beneficio previsto no hay nada que comparar: seguir como autónomo.", figures: [], reasons: ["La sociedad tiene costes fijos que sin beneficio no compensan."], deadlines: [], pending, sources };
   }
-  const cmp = compareAutonomoVsSl({ fiscalYear: 2026, region: i.region, annualProfit: eur(profit), age: i.age, descendantsAges: i.descendantsAges, companyType: i.companyType, dividendPayout: i.dividendPayout, extraCompanyCosts: i.extraCompanyCosts });
+  // El autónomo de 2027 deduce la difícil justificación al 5 % con tope de 2.000 € (la DA 67.ª solo vale para 2026).
+  const base = getParams(2025).irpf;
+  const cmp = compareAutonomoVsSl({
+    fiscalYear: 2026,
+    region: i.region,
+    annualProfit: eur(profit),
+    age: i.age,
+    descendantsAges: i.descendantsAges,
+    companyType: i.companyType,
+    dividendPayout: i.dividendPayout,
+    extraCompanyCosts: i.extraCompanyCosts,
+    hardToJustifyRate: base.edsHardToJustifyRate,
+    hardToJustifyCap: base.edsHardToJustifyCap,
+  });
   const r = cmp.result;
   t.add("DEC.SL.NETO_AUTONOMO", "Neto como autónomo (beneficio 2027 previsto)", r.autonomo.netToOwner);
   t.add("DEC.SL.NETO_SL", "Neto con SL (sueldo, dividendos y lo retenido)", r.sociedad.netToOwner + r.sociedad.retainedInCompany);
@@ -490,23 +539,35 @@ export function calculateDecisions2027(raw: Decisions2027Input): CalculationResu
   const revenue26 = d(i.annualRevenue);
   const expenses26 = d(i.annualExpenses);
   const months = i.startsIn2027 ? 12 : i.activityMonthsInReferenceYear;
-  const turnover = revenue26.times(12).div(months);
-  t.add("DEC.BASE.CIFRA_NEGOCIOS", "Cifra de negocios de referencia (2026, elevada al año)", turnover);
+  // Volumen de 2026 elevado al año: el de «año natural anterior» del IVA anual y de los límites de módulos.
+  const annualize = (v: Dec) => v.times(12).div(months);
+  const turnover = annualize(revenue26);
+  t.add("DEC.BASE.CIFRA_NEGOCIOS", "Cifra de negocios de 2026, elevada al año (IVA anual y límites de módulos)", turnover);
 
-  const y26 = project(i, revenue26, expenses26, p.irpf.edsHardToJustifyRate, p.irpf.edsHardToJustifyCap);
+  // Ejercicio de referencia de los pagos fraccionados de 2027: 2025 (último con plazo de declaración vencido antes de abril de 2027).
+  const refGiven = i.referenceRevenue2025 !== undefined;
+  const refRevenue = refGiven ? d(i.referenceRevenue2025!) : turnover;
+  const refExpenses = refGiven ? d(i.referenceExpenses2025 ?? 0) : annualize(expenses26);
+  const hasRef = !i.startsIn2027 && (refGiven ? refRevenue.gt(0) : months === 12);
+  const simplified = i.irpfRegime !== "directa_normal";
+  const yRef = project(i, refRevenue, refExpenses, { year: 2025, simplified, hardRate: base.edsHardToJustifyRate, hardCap: base.edsHardToJustifyCap });
   // En 2027 los gastos de difícil justificación vuelven al porcentaje y tope base: la DA 67.ª solo vale para 2026.
-  const y27 = project(i, revenue26.times(growth), expenses26.times(growth), base.edsHardToJustifyRate, base.edsHardToJustifyCap);
-  t.add("DEC.BASE.RENDIMIENTO_2026", "Rendimiento neto de la actividad en 2026", y26.activityNet);
+  const o27 = { year: 2026 as const, simplified, hardRate: base.edsHardToJustifyRate, hardCap: base.edsHardToJustifyCap };
+  const y27 = project(i, revenue26.times(growth), expenses26.times(growth), o27);
+  // Para comparar con módulos se usa siempre la directa simplificada, esté o no el usuario en ella.
+  const yDirect = simplified ? y27 : project(i, revenue26.times(growth), expenses26.times(growth), { ...o27, simplified: true });
+  t.add("DEC.BASE.RENDIMIENTO_REFERENCIA", "Rendimiento neto de la actividad en 2025, ejercicio de referencia de los pagos fraccionados", yRef.activityNet);
   t.add("DEC.BASE.RENDIMIENTO_2027", "Rendimiento neto previsto en 2027 (difícil justificación al 5 %, máx. 2.000 €)", y27.activityNet);
   t.add("DEC.BASE.CUOTA_IRPF_2027", "IRPF previsto de 2027", y27.quota);
+  const limits26 = { revenue: turnover, toBusinesses: annualize(d(i.revenueToBusinesses)), purchases: annualize(expenses26) };
 
   const vat26 = d(i.vatCollected ?? revenue26.times(pct(p.iva.general))).minus(i.vatDeductible ?? expenses26.times(pct(p.iva.general)));
   const vat27 = vat26.times(growth);
 
   const decisions = [
     ivaDecision(i, { turnover, quota26: vat26, quota27: vat27, t }),
-    irpfDecision(i, { turnover, y26, y27, t }),
-    modulosDecision(i, { y27, t }),
+    irpfDecision(i, { turnoverRef: refRevenue, hasRef, refGiven, yRef, y27, t }),
+    modulosDecision(i, { yDirect, limits26, t }),
     slDecision(i, { y27, t }),
   ];
   const pendingConfirmation = [
@@ -521,7 +582,8 @@ export function calculateDecisions2027(raw: Decisions2027Input): CalculationResu
 
   return envelope({
     calculation: "decisiones_2027",
-    input: i,
+    // El identificador del cálculo incluye la versión de las reglas del asistente (el id solo usa esto para el hash).
+    input: { ...i, decisionsVersion: DECISIONS_VERSION },
     params: p,
     region: i.region,
     regime: "RDL 43/2026: decisiones fiscales de 2027",
