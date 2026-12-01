@@ -26,7 +26,7 @@ describe("menú del área privada (una sola fuente)", () => {
     expect(active("/app/ajustes/seguridad/")).toEqual(["Ajustes"]);
   });
   it("«IA e integraciones» no está en el menú y las rutas no se rompen", () => {
-    expect(APP_NAV.map((n) => n.label)).toEqual(["Resumen", "Ingresos y gastos", "Impuestos", "Libros e informes", "Avisos", "Ajustes"]);
+    expect(APP_NAV.map((n) => n.label)).toEqual(["Resumen", "Ingresos y gastos", "Impuestos", "Asistente", "Libros e informes", "Avisos", "Ajustes"]);
     expect(APP_NAV.some((n) => n.href.includes("integraciones"))).toBe(false);
   });
 });

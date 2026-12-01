@@ -54,6 +54,10 @@ export default async function Page({ params }: { params: Promise<{ doc: string }
             <li>Servicios profesionales: la documentación necesaria para el encargo, con deber de confidencialidad profesional.</li>
             <li>Registros técnicos de seguridad (dirección IP, fecha, recurso): interés legítimo en proteger la plataforma. No incluyen importes ni datos fiscales.</li>
           </ul>
+          {/* TODO(titular): el asistente fiscal ya funciona con Anthropic (EE. UU.). Revisar con asesoría jurídica antes de
+              activarlo en producción: nombrar a Anthropic como encargado del tratamiento, la transferencia internacional
+              y su garantía (cláusulas tipo / DPF), el plazo de conservación del proveedor y el de las conversaciones.
+              Ver docs/ASSISTANT.md, apartado «Privacidad». */}
           <h2>Inteligencia artificial</h2>
           <p>Cuando usas la lectura automática de facturas o el asistente, el contenido necesario se envía a proveedores de IA con contrato de encargado del tratamiento y sin uso para entrenamiento.</p>
           <h2>Tus derechos</h2>

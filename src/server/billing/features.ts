@@ -8,7 +8,7 @@ import { effectivePlan } from "./plans";
  * anuncia en cada plan). Los límites SOLO se aplican cuando el cobro está activo (PRICING_APPROVED, es decir
  * BILLING_ENABLED=true): con los cobros cerrados todo el área privada está abierta para todos.
  */
-export type FeatureId = "simulaciones" | "panel" | "explicaciones" | "importador" | "informes" | "alertas" | "renta" | "decisiones";
+export type FeatureId = "simulaciones" | "panel" | "explicaciones" | "importador" | "informes" | "alertas" | "renta" | "decisiones" | "asistente";
 
 export const FEATURE_MIN_PLAN: Record<FeatureId, PlanId> = {
   simulaciones: "free",
@@ -19,6 +19,7 @@ export const FEATURE_MIN_PLAN: Record<FeatureId, PlanId> = {
   alertas: "pro",
   renta: "digital",
   decisiones: "pro",
+  asistente: "free",
 };
 
 export const FEATURE_NAME: Record<FeatureId, string> = {
@@ -30,6 +31,7 @@ export const FEATURE_NAME: Record<FeatureId, string> = {
   alertas: "Los avisos de plazos",
   renta: "«Tu renta de autónomo»",
   decisiones: "El asistente de decisiones 2027 con tus datos",
+  asistente: "El asistente fiscal",
 };
 
 const ORDER: PlanId[] = ["free", "digital", "pro", "profesional"];

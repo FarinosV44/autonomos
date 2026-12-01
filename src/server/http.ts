@@ -1,10 +1,13 @@
 import "server-only";
 import { RateLimiter, clientIp, rateLimitHeaders } from "@cuadra/shared";
+import { ASSISTANT_PER_MINUTE } from "./assistant/config";
 
 /** Límites anónimos (por IP). Los autenticados usan cuotas por plan (pendiente: fase 2). */
 export const limiters = {
   api: new RateLimiter(Number(process.env.RATE_LIMIT_API_PER_MIN ?? 60), 60_000),
   mcp: new RateLimiter(Number(process.env.RATE_LIMIT_MCP_PER_MIN ?? 120), 60_000),
+  /** Asistente fiscal: por USUARIO (clave assistant:<id>), además del cupo mensual en base de datos. */
+  assistant: new RateLimiter(ASSISTANT_PER_MINUTE, 60_000),
 };
 
 export function checkRate(kind: keyof typeof limiters, req: Request) {
