@@ -9,15 +9,16 @@ import { readJson } from "@/server/http";
 import { apiErrorStatus } from "./client";
 import { monthlyMessageLimit } from "./config";
 import { buildRequest, pickEffort } from "./prompt";
-import { runTurn } from "./run";
-import { consumeQuota, conversationTitle, createConversation, getConversation, insertMessage, loadContext, loadHistory, logUsage, refundQuota } from "./store";
+import { runTurn, TurnError, type UsageTotals } from "./run";
+import { consumeQuota, conversationTitle, createConversation, getConversation, insertMessage, loadConsents, loadContext, loadHistory, logUsage, refundQuota } from "./store";
 import { executeTool } from "./tools";
 import type { ModelClient } from "./types";
 
 /**
  * POST /api/asistente: un mensaje del usuario y la respuesta en streaming (text/event-stream).
- * Orden de las comprobaciones: mismo origen → sesión y segundo factor (401) → disponibilidad (503) → plan (403) →
- * límite por minuto (429) → cuerpo (400) → conversación propia (404) → cupo mensual atómico (429).
+ * Orden de las comprobaciones: sesión y segundo factor (401) → mismo origen y JSON (403) → disponibilidad (503) →
+ * plan (403) → política de privacidad y aviso del asistente aceptados en servidor (403) → límite por minuto (429) →
+ * cuerpo (400) → conversación propia (404) → cupo mensual atómico (429).
  * Todas las dependencias se inyectan para poder probar el flujo sin red ni base de datos.
  */
 
@@ -36,9 +37,14 @@ const Body = z.object({ conversationId: z.uuid().optional(), message: z.string()
 
 const NO_STORE = { "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" } as const;
 const fail = (status: number, error: string, extra: Record<string, string> = {}) => Response.json({ error }, { status, headers: { ...NO_STORE, ...extra } });
+const ZERO_USAGE: UsageTotals = { input_tokens: 0, output_tokens: 0, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 };
 
 export const UNAVAILABLE = "El asistente no está disponible ahora mismo. Puedes escribirnos desde la página de contacto.";
+export const PRIVACY_REQUIRED = "Acepta la política de privacidad para usar el asistente.";
+export const NOTICE_REQUIRED = "Antes de empezar, lee y acepta el aviso sobre cómo tratamos lo que escribes.";
 const API_ERROR = "El asistente no ha podido responder ahora mismo. Inténtalo de nuevo en unos minutos; no se ha descontado el mensaje.";
+const API_ERROR_CHARGED = "La respuesta se ha interrumpido antes de terminar. Inténtalo de nuevo en unos minutos.";
+export const INTERRUPTED_NOTE = "\n\n(Respuesta interrumpida antes de terminar.)";
 
 /** Solo peticiones del propio sitio: Origin igual al Host y, si el navegador lo indica, Sec-Fetch-Site same-origin. */
 export function sameOrigin(req: Request): boolean {
@@ -67,6 +73,10 @@ export async function handleAssistantPost(req: Request, deps: AssistantDeps): Pr
   if (!deps.configured() || !service) return fail(503, UNAVAILABLE);
   const access = await deps.featureAccess(supabase, userId);
   if (!access.allowed) return fail(403, "El asistente no está incluido en tu plan");
+  // Consentimientos comprobados en SERVIDOR (no basta con lo que diga el navegador).
+  const consents = await loadConsents(supabase, userId);
+  if (!consents.privacy) return fail(403, PRIVACY_REQUIRED);
+  if (!consents.notice) return fail(403, NOTICE_REQUIRED);
   const rate = deps.rateLimit(userId);
   if (!rate.ok) return fail(429, "Demasiados mensajes seguidos; espera un minuto", rate.headers);
 
@@ -75,8 +85,8 @@ export async function handleAssistantPost(req: Request, deps: AssistantDeps): Pr
   const body = Body.safeParse(raw.value);
   if (!body.success) return fail(400, `Escribe un mensaje de 1 a ${USER_MESSAGE_MAX_CHARS} caracteres`);
 
-  let conversationId = body.data.conversationId ?? null;
-  if (conversationId && !(await getConversation(supabase, userId, conversationId))) return fail(404, "Conversación no encontrada");
+  const existing = body.data.conversationId ? await getConversation(supabase, userId, body.data.conversationId) : null;
+  if (body.data.conversationId && !existing) return fail(404, "Conversación no encontrada");
   const client = await deps.modelClient();
   if (!client) return fail(503, UNAVAILABLE);
 
@@ -91,18 +101,19 @@ export async function handleAssistantPost(req: Request, deps: AssistantDeps): Pr
 
   // Lo que se guarda y lo que se envía al modelo es lo mismo: el texto sin datos identificativos.
   const userText = redactPersonalData(body.data.message).text;
-  const history = conversationId ? await loadHistory(supabase, conversationId) : [];
+  // Esfuerzo fijo por conversación (se elige con su primer mensaje): cambiarlo invalidaría la caché del historial.
+  const effort = existing?.effort ?? pickEffort(userText);
+  const history = existing ? await loadHistory(supabase, existing.id) : [];
+  let convId: string;
   try {
-    conversationId ??= await createConversation(service, userId, conversationTitle(userText));
+    convId = existing?.id ?? (await createConversation(service, userId, conversationTitle(userText), effort));
   } catch {
-    await refundQuota(service, userId);
+    await refundQuota(service, userId).catch(() => {});
     return fail(503, UNAVAILABLE);
   }
-  const convId = conversationId;
   await insertMessage(service, { conversationId: convId, ownerId: userId, role: "user", content: userText });
 
   const now = deps.now();
-  const effort = pickEffort(userText);
   const request = buildRequest({ history, userText, context: await loadContext(supabase, userId, now), effort });
   const toolCtx = { supabase, userId, now };
 
@@ -126,10 +137,31 @@ export async function handleAssistantPost(req: Request, deps: AssistantDeps): Pr
         if (result.sources.length > 0) emit({ type: "sources", sources: result.sources });
         emit({ type: "done", status: result.status, text: result.text, messageId: messageId ?? undefined });
       } catch (err) {
-        // Error del API o de red: no se guarda respuesta y se devuelve el mensaje del cupo.
-        await refundQuota(service, userId).catch(() => {});
-        await logUsage(service, { userId, conversationId: convId, model: request.model, effort, apiCalls: 0, usage: { input_tokens: 0, output_tokens: 0, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 }, stopReason: apiErrorStatus(err) ? `http_${apiErrorStatus(err)}` : "network", fallback: false, status: "error" }).catch(() => {});
-        emit({ type: "error", message: API_ERROR });
+        // Error del API o de red, o el usuario se ha ido (cancelación). Lo ya facturado se registra siempre.
+        const partial = err instanceof TurnError ? err.partial : null;
+        const original = err instanceof TurnError ? err.original : err;
+        const aborted = req.signal.aborted;
+        const billed = (partial?.apiCalls ?? 0) > 0;
+        // El mensaje vuelve al cupo SOLO si no se ha facturado ninguna llamada y no ha sido una cancelación.
+        if (!billed && !aborted) await refundQuota(service, userId).catch(() => {});
+        // El texto que dio tiempo a recibir se guarda como respuesta truncada (nunca una fila vacía).
+        if (partial && partial.text.trim()) {
+          await insertMessage(service, { conversationId: convId, ownerId: userId, role: "assistant", content: `${partial.text}${INTERRUPTED_NOTE}`, sources: partial.sources, status: "truncated" }).catch(() => null);
+        }
+        const httpStatus = apiErrorStatus(original);
+        const stopReason = aborted ? "aborted" : httpStatus ? `http_${httpStatus}` : "network";
+        await logUsage(service, {
+          userId,
+          conversationId: convId,
+          model: partial?.model ?? request.model,
+          effort,
+          apiCalls: partial?.apiCalls ?? 0,
+          usage: partial?.usage ?? ZERO_USAGE,
+          stopReason,
+          fallback: partial?.fallback ?? false,
+          status: "error",
+        }).catch(() => {});
+        emit({ type: "error", message: billed || aborted ? API_ERROR_CHARGED : API_ERROR });
       } finally {
         open = false;
         try {

@@ -3,7 +3,7 @@
  * truncado sin ejecutar herramientas, respaldo en servidor y consumo por intento.
  */
 import { describe, expect, it, vi } from "vitest";
-import { addUsage, echoContent, REFUSAL_MESSAGE, runTurn, type UsageTotals } from "@/server/assistant/run";
+import { addUsage, echoContent, EMPTY_REPLY, REFUSAL_MESSAGE, runTurn, TurnError, usedFallback, type UsageTotals } from "@/server/assistant/run";
 import { buildRequest } from "@/server/assistant/prompt";
 import type { ApiMessage, AssistantRequest, ContentBlock, ModelClient, StreamEvent } from "@/server/assistant/types";
 import type { AssistantStreamEvent } from "@/lib/assistant/shared";
@@ -147,6 +147,71 @@ describe("respaldo en servidor y consumo", () => {
         };
       },
     };
-    await expect(runTurn({ client, request: baseRequest(), runTool: vi.fn(), emit: () => {} })).rejects.toMatchObject({ status: 529 });
+    // Fallo antes de message_start: nada facturado (el llamador sí devuelve el cupo).
+    const err = await runTurn({ client, request: baseRequest(), runTool: vi.fn(), emit: () => {} }).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(TurnError);
+    expect((err as TurnError).original).toMatchObject({ status: 529 });
+    expect((err as TurnError).partial).toMatchObject({ apiCalls: 0, usage: { input_tokens: 0, output_tokens: 0 } });
+  });
+
+  it("un corte a mitad de una llamada ya empezada lleva lo facturado y el texto recibido", async () => {
+    const first = msg([{ type: "tool_use", id: "t1", name: "calcular", input: {} }], "tool_use");
+    let n = 0;
+    const client: ModelClient = {
+      stream() {
+        n++;
+        const call = n;
+        return {
+          async *[Symbol.asyncIterator]() {
+            yield { type: "message_start", message: { model: "claude-opus-5-5", usage: { input_tokens: 300, output_tokens: 1, cache_read_input_tokens: 900 } } };
+            if (call === 1) return;
+            yield { type: "content_block_delta", index: 0, delta: { type: "text_delta", text: "Te sale" } };
+            yield { type: "message_delta", usage: { output_tokens: 25 } };
+            throw Object.assign(new Error("aborted"), { name: "AbortError" });
+          },
+          finalMessage: async () => first,
+          abort: () => {},
+        };
+      },
+    };
+    const err = (await runTurn({ client, request: baseRequest(), runTool: async () => okTool(), emit: () => {} }).catch((e: unknown) => e)) as TurnError;
+    expect(err).toBeInstanceOf(TurnError);
+    // 1.ª llamada completa (usage de la respuesta final) + 2.ª parcial (message_start + message_delta).
+    expect(err.partial.apiCalls).toBe(2);
+    expect(err.partial.usage).toEqual({ input_tokens: 400, output_tokens: 75, cache_read_input_tokens: 1900, cache_creation_input_tokens: 0 });
+    expect(err.partial.text).toBe("Te sale");
+    expect(err.partial.status).toBe("truncated");
+  });
+
+  it("tras un respaldo solo se ejecutan los tool_use posteriores al último bloque fallback (los mismos que se devuelven)", async () => {
+    const turn = msg(
+      [
+        { type: "tool_use", id: "antes", name: "calcular", input: { calculadora: "vat" } },
+        { type: "fallback", from: { model: "claude-opus-5-5" }, to: { model: "claude-opus-5" } },
+        { type: "tool_use", id: "despues", name: "calendario", input: { cuantos: 2 } },
+      ],
+      "tool_use",
+    );
+    const { client, requests } = fakeClient([turn, msg([{ type: "text", text: "Listo." }], "end_turn")]);
+    const runTool = vi.fn(async () => okTool([]));
+    const r = await runTurn({ client, request: baseRequest(), runTool, emit: () => {} });
+    expect(runTool).toHaveBeenCalledTimes(1);
+    expect(runTool).toHaveBeenCalledWith("calendario", { cuantos: 2 });
+    const results = requests[1].messages[requests[1].messages.length - 1].content as unknown as Array<{ tool_use_id: string }>;
+    expect(results.map((b) => b.tool_use_id)).toEqual(["despues"]);
+    expect(r.fallback).toBe(true);
+  });
+
+  it("detecta el respaldo también por usage.iterations (fallback_message) aunque no haya bloque fallback", async () => {
+    const m = msg([{ type: "text", text: "Hola" }], "end_turn", { input_tokens: 1, output_tokens: 1, iterations: [{ type: "message" }, { type: "fallback_message", input_tokens: 5, output_tokens: 2 }] });
+    const { client } = fakeClient([m]);
+    expect((await runTurn({ client, request: baseRequest(), runTool: vi.fn(), emit: () => {} })).fallback).toBe(true);
+    expect(usedFallback(msg([{ type: "text", text: "x" }], "end_turn"))).toBe(false);
+  });
+
+  it("texto final vacío: aviso explícito y estado error, sin fuentes", async () => {
+    const { client } = fakeClient([msg([{ type: "thinking", thinking: "" }], "end_turn")]);
+    const r = await runTurn({ client, request: baseRequest(), runTool: vi.fn(), emit: () => {} });
+    expect(r).toMatchObject({ status: "error", text: EMPTY_REPLY, sources: [] });
   });
 });

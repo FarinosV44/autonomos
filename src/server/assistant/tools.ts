@@ -43,7 +43,10 @@ export const TOOL_LABELS: Record<string, string> = {
 };
 
 export const CASE_SERVICE_ID = "asistente-fiscal";
-/** Expedientes que el asistente puede abrir por usuario en 24 horas. */
+/**
+ * Expedientes que un cliente puede abrir en 24 horas (por cualquier camino). Lo aplica la base de datos de forma atómica
+ * (disparador cases_client_daily_limit, migración 20261201000700); aquí solo se documenta y se prueba que coincide.
+ */
 export const MAX_CASES_PER_DAY = 3;
 const MAX_TOOL_RESULT_CHARS = 14_000;
 
@@ -273,45 +276,44 @@ async function runCalendar(ctx: ToolContext, input: z.infer<typeof TOOL_INPUTS.c
   };
 }
 
+/**
+ * Abre el expediente y su primer mensaje en UNA transacción con el cliente de sesión (RLS, segundo factor y GRANT por
+ * columna). El límite diario lo aplica la base de datos bajo bloqueo: si se supera, el error es «case_daily_limit».
+ */
 async function runEscalation(ctx: ToolContext, input: z.infer<typeof TOOL_INPUTS.hablar_con_asesor>): Promise<ToolOutcome> {
-  const since = new Date(ctx.now.getTime() - 24 * 3600 * 1000).toISOString();
-  const { count, error: countError } = await ctx.supabase
-    .from("cases")
-    .select("id", { count: "exact", head: true })
-    .eq("client_id", ctx.userId)
-    .eq("service_id", CASE_SERVICE_ID)
-    .gte("created_at", since);
-  if (countError) return fail("No se ha podido enviar la consulta ahora mismo");
   const contacto = { correo: SITE.contact.email, telefono: SITE.contact.phone, whatsapp: SITE.contact.whatsapp };
-  if ((count ?? 0) >= MAX_CASES_PER_DAY) {
-    return { content: json({ enviado: false, motivo: "Ya hay varias consultas enviadas hoy; un asesor las está revisando.", contacto }), isError: false, sources: [], pages: [] };
-  }
   const title = input.motivo === "peticion_usuario" ? "Consulta desde el asistente fiscal" : "Revisión profesional pedida desde el asistente fiscal";
-  const { data: created, error } = await ctx.supabase
-    .from("cases")
-    .insert({ client_id: ctx.userId, service_id: CASE_SERVICE_ID, title })
-    .select("id")
-    .single<{ id: string }>();
-  if (error || !created) return fail("No se ha podido enviar la consulta ahora mismo");
-  const { error: msgError } = await ctx.supabase
-    .from("case_messages")
-    .insert({ case_id: created.id, author_id: ctx.userId, body: `${input.resumen}\n\n(Enviado desde el asistente fiscal)` });
-  if (msgError) return fail("La consulta se ha registrado sin el resumen; escríbenos para completarla");
+  const { data, error } = await ctx.supabase.rpc("open_client_case", {
+    p_service_id: CASE_SERVICE_ID,
+    p_title: title,
+    p_body: `${input.resumen}\n\n(Enviado desde el asistente fiscal)`,
+  });
+  if (error) {
+    const message = typeof (error as { message?: unknown }).message === "string" ? (error as { message: string }).message : "";
+    if (message.includes("case_daily_limit")) {
+      return { content: json({ enviado: false, motivo: "Ya hay varias consultas enviadas hoy; un asesor las está revisando.", contacto }), isError: false, sources: [], pages: [] };
+    }
+    return fail("No se ha podido enviar la consulta ahora mismo");
+  }
+  if (typeof data !== "string") return fail("No se ha podido enviar la consulta ahora mismo");
   return {
-    content: json({ enviado: true, referencia: created.id.slice(0, 8).toUpperCase(), queSigue: "Un asesor revisará la consulta y contestará por correo electrónico a la dirección de la cuenta.", contacto }),
+    content: json({ enviado: true, referencia: data.slice(0, 8).toUpperCase(), queSigue: "Un asesor revisará la consulta y contestará por correo electrónico a la dirección de la cuenta.", contacto }),
     isError: false,
     sources: [],
     pages: [],
   };
 }
 
-/** Valida la entrada con zod y ejecuta la herramienta. Nunca lanza: un fallo vuelve como tool_result con is_error. */
+/**
+ * Valida la entrada con zod y ejecuta la herramienta. Nunca lanza: un fallo (también al validar) vuelve como tool_result
+ * con is_error. Solo nombres PROPIOS del registro (Object.hasOwn: nada de «toString», «__proto__» ni heredados).
+ */
 export async function executeTool(ctx: ToolContext, name: string, input: unknown): Promise<ToolOutcome> {
-  if (!(name in TOOL_INPUTS)) return fail(`Herramienta desconocida: ${name}`);
-  const tool = name as ToolName;
-  const parsed = TOOL_INPUTS[tool].safeParse(input);
-  if (!parsed.success) return fail(`Entrada no válida: ${issuesText(parsed.error)}`);
   try {
+    if (typeof name !== "string" || !Object.hasOwn(TOOL_INPUTS, name)) return fail(`Herramienta desconocida: ${String(name).slice(0, 60)}`);
+    const tool = name as ToolName;
+    const parsed = TOOL_INPUTS[tool].safeParse(input);
+    if (!parsed.success) return fail(`Entrada no válida: ${issuesText(parsed.error)}`);
     switch (tool) {
       case "calcular":
         return runCalculator(parsed.data as z.infer<typeof TOOL_INPUTS.calcular>);
@@ -323,6 +325,8 @@ export async function executeTool(ctx: ToolContext, name: string, input: unknown
         return await runCalendar(ctx, parsed.data as z.infer<typeof TOOL_INPUTS.calendario>);
       case "hablar_con_asesor":
         return await runEscalation(ctx, parsed.data as z.infer<typeof TOOL_INPUTS.hablar_con_asesor>);
+      default:
+        return fail("Herramienta desconocida");
     }
   } catch {
     return fail("La herramienta ha fallado; inténtalo de otra forma");

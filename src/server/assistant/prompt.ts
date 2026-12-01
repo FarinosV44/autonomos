@@ -1,7 +1,7 @@
 import "server-only";
 import { SITE } from "@/content/site";
 import { redactPersonalData } from "@/lib/assistant/redact";
-import { ASSISTANT_MODEL, FALLBACK_BETA, HISTORY_MAX_CHARS, HISTORY_MAX_MESSAGES, HISTORY_MESSAGE_MAX_CHARS, MAX_TOKENS } from "./config";
+import { ASSISTANT_MODEL, FALLBACK_BETA, HISTORY_LAST_USER_MAX_CHARS, HISTORY_MAX_CHARS, HISTORY_MAX_MESSAGES, HISTORY_MESSAGE_MAX_CHARS, MAX_TOKENS } from "./config";
 import { toolDefinitions } from "./tools";
 import type { AssistantRequest, Effort, MessageParam } from "./types";
 
@@ -65,9 +65,10 @@ const TOOL_HINT =
   /\d|cu[aá]nt[oa]s?\b|calcul|importe|cuota|pagar|pago|devolu|devolver|reserv|aparta|plazo|vence|vencimiento|cu[aá]ndo|fecha|\bmis?\b|resultado|sale a|compar|asesor|humano|persona/i;
 
 /**
- * Esfuerzo por turno (heurística barata, sin llamada extra): «medium» si el mensaje pide cifras, plazos, datos
- * propios o un asesor (necesitará herramientas); «low» para dudas conceptuales. Se fija para todo el turno, también
- * entre llamadas del bucle de herramientas, porque cambiar el esfuerzo invalida la caché de los mensajes.
+ * Esfuerzo de la CONVERSACIÓN (heurística barata, sin llamada extra) a partir de su primer mensaje: «medium» si pide
+ * cifras, plazos, datos propios o un asesor (necesitará herramientas); «low» para dudas conceptuales. Se guarda con la
+ * conversación y no cambia después (ni entre turnos ni dentro del bucle de herramientas): cambiar el esfuerzo de nivel
+ * superior invalida la caché de los mensajes. Ver docs/ASSISTANT.md.
  */
 export function pickEffort(userText: string): Effort {
   return TOOL_HINT.test(userText) ? "medium" : "low";
@@ -80,7 +81,9 @@ export interface StoredMessage {
 
 /**
  * Ventana de historial: como mucho HISTORY_MAX_MESSAGES y HISTORY_MAX_CHARS, empezando siempre por un mensaje del
- * usuario y alternando roles (dos seguidos del mismo rol se unen). Las respuestas largas se recortan.
+ * usuario y alternando roles (dos seguidos del mismo rol se unen). Las respuestas largas se recortan. El ÚLTIMO mensaje
+ * del usuario (la pregunta actual, quizá unida a otras anteriores sin respuesta) se conserva siempre, recortado a
+ * HISTORY_LAST_USER_MAX_CHARS por el principio: la petición nunca sale vacía.
  */
 export function trimHistory(history: readonly StoredMessage[]): StoredMessage[] {
   const clipped = history
@@ -92,9 +95,13 @@ export function trimHistory(history: readonly StoredMessage[]): StoredMessage[] 
     if (last && last.role === m.role) last.content = `${last.content}\n\n${m.content}`;
     else merged.push({ ...m });
   }
-  let window = merged.slice(-HISTORY_MAX_MESSAGES);
-  while (window.length > 0 && (window[0].role !== "user" || window.reduce((a, m) => a + m.content.length, 0) > HISTORY_MAX_CHARS)) window = window.slice(1);
-  return window;
+  const last = merged.pop();
+  if (last === undefined) return [];
+  if (last.content.length > HISTORY_LAST_USER_MAX_CHARS) last.content = `…${last.content.slice(-HISTORY_LAST_USER_MAX_CHARS)}`;
+  const budget = HISTORY_MAX_CHARS - last.content.length;
+  let window = HISTORY_MAX_MESSAGES > 1 ? merged.slice(-(HISTORY_MAX_MESSAGES - 1)) : [];
+  while (window.length > 0 && (window[0].role !== "user" || window.reduce((a, m) => a + m.content.length, 0) > budget)) window = window.slice(1);
+  return [...window, last];
 }
 
 /**
@@ -111,7 +118,7 @@ export function buildRequest(args: { history: readonly StoredMessage[]; userText
   });
   return {
     model: ASSISTANT_MODEL,
-    max_tokens: MAX_TOKENS[args.effort],
+    max_tokens: MAX_TOKENS,
     betas: [FALLBACK_BETA],
     fallbacks: "default",
     output_config: { effort: args.effort },

@@ -36,9 +36,32 @@ export async function listConversations(session: SupabaseClient, userId: string)
   return data ?? [];
 }
 
-export async function getConversation(session: SupabaseClient, userId: string, id: string): Promise<{ id: string; title: string } | null> {
-  const { data } = await session.from("assistant_conversations").select("id,title").eq("id", id).eq("owner_id", userId).maybeSingle<{ id: string; title: string }>();
-  return data ?? null;
+export async function getConversation(session: SupabaseClient, userId: string, id: string): Promise<{ id: string; title: string; effort: Effort } | null> {
+  const { data } = await session
+    .from("assistant_conversations")
+    .select("id,title,effort")
+    .eq("id", id)
+    .eq("owner_id", userId)
+    .maybeSingle<{ id: string; title: string; effort: string | null }>();
+  if (!data) return null;
+  return { id: data.id, title: data.title, effort: data.effort === "low" ? "low" : "medium" };
+}
+
+/** Consentimientos que exige el asistente: política de privacidad aceptada y aviso del asistente reconocido (en servidor). */
+export async function loadConsents(session: SupabaseClient, userId: string): Promise<{ privacy: boolean; notice: boolean }> {
+  const { data, error } = await session
+    .from("profiles")
+    .select("privacy_accepted_at,assistant_notice_accepted_at")
+    .eq("id", userId)
+    .maybeSingle<{ privacy_accepted_at: string | null; assistant_notice_accepted_at: string | null }>();
+  if (error || !data) return { privacy: false, notice: false };
+  return { privacy: Boolean(data.privacy_accepted_at), notice: Boolean(data.assistant_notice_accepted_at) };
+}
+
+/** Registra el reconocimiento del aviso con la sesión del usuario (la hora la pone la base de datos). */
+export async function acceptNotice(session: SupabaseClient): Promise<boolean> {
+  const { data, error } = await session.rpc("accept_assistant_notice");
+  return !error && data === true;
 }
 
 /** Mensajes para mostrar (los 200 últimos, en orden). Las fuentes se vuelven a sanear al leerlas. */
@@ -63,8 +86,8 @@ export function conversationTitle(text: string): string {
   return line.length > 80 ? `${line.slice(0, 79)}…` : line || "Consulta";
 }
 
-export async function createConversation(service: SupabaseClient, userId: string, title: string): Promise<string> {
-  const { data, error } = await service.from("assistant_conversations").insert({ owner_id: userId, title }).select("id").single<{ id: string }>();
+export async function createConversation(service: SupabaseClient, userId: string, title: string, effort: Effort): Promise<string> {
+  const { data, error } = await service.from("assistant_conversations").insert({ owner_id: userId, title, effort }).select("id").single<{ id: string }>();
   if (error || !data) throw new Error("No se ha podido crear la conversación");
   return data.id;
 }
@@ -73,6 +96,8 @@ export async function insertMessage(
   service: SupabaseClient,
   m: { conversationId: string; ownerId: string; role: "user" | "assistant"; content: string; sources?: AssistantSource[]; status?: AssistantStatus },
 ): Promise<number | null> {
+  // Nunca una fila vacía (la tabla exige de 1 a 20.000 caracteres): el llamador ya sustituye el texto vacío por un aviso.
+  if (m.content.trim() === "") return null;
   const { data, error } = await service
     .from("assistant_messages")
     .insert({ conversation_id: m.conversationId, owner_id: m.ownerId, role: m.role, content: m.content.slice(0, 20_000), sources: m.sources ?? [], status: m.status ?? "ok" })

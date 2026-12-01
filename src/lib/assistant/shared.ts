@@ -6,8 +6,6 @@
 /** Longitud máxima de un mensaje del usuario (también la aplica el formulario). */
 export const USER_MESSAGE_MAX_CHARS = 4000;
 
-/** Clave de localStorage con la que el navegador recuerda que ya se ha leído el aviso de privacidad. */
-export const ASSISTANT_NOTICE_KEY = "afd-asistente-aviso-v1";
 
 export interface AssistantSource {
   title: string;

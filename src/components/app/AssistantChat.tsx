@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { useRouter } from "next/navigation";
-import { ASSISTANT_NOTICE_KEY, parseSseBuffer, USER_MESSAGE_MAX_CHARS, type AssistantSource, type AssistantStatus } from "@/lib/assistant/shared";
+import { parseSseBuffer, USER_MESSAGE_MAX_CHARS, type AssistantSource, type AssistantStatus } from "@/lib/assistant/shared";
+import { acknowledgeAssistantNotice } from "@/app/app/asistente/actions";
 import { RichText } from "./AssistantRichText";
 
 export interface ChatMessage {
@@ -15,35 +16,44 @@ export interface ChatMessage {
 
 const ESCALATE = "Quiero hablar con un asesor sobre esta consulta.";
 
-export function AssistantChat({ available, conversationId, initialMessages }: { available: boolean; conversationId: string | null; initialMessages: ChatMessage[] }) {
+export function AssistantChat({
+  available,
+  noticeAccepted,
+  conversationId,
+  initialMessages,
+}: {
+  available: boolean;
+  /** Reconocimiento del aviso guardado en servidor (perfil); el API lo vuelve a exigir en cada mensaje. */
+  noticeAccepted: boolean;
+  conversationId: string | null;
+  initialMessages: ChatMessage[];
+}) {
   const router = useRouter();
   const [messages, setMessages] = useState<ChatMessage[]>(initialMessages);
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
-  const [noticeRead, setNoticeRead] = useState<boolean | null>(null);
+  const [noticeRead, setNoticeRead] = useState<boolean>(noticeAccepted);
+  const [saving, setSaving] = useState(false);
   const convRef = useRef<string | null>(conversationId);
   const logRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    try {
-      setNoticeRead(window.localStorage.getItem(ASSISTANT_NOTICE_KEY) === "1");
-    } catch {
-      setNoticeRead(false);
-    }
-  }, []);
-  useEffect(() => {
     if (logRef.current) logRef.current.scrollTop = logRef.current.scrollHeight;
   }, [messages]);
 
-  const acknowledge = () => {
+  const acknowledge = async () => {
+    setSaving(true);
+    setError("");
     try {
-      window.localStorage.setItem(ASSISTANT_NOTICE_KEY, "1");
+      if (await acknowledgeAssistantNotice()) setNoticeRead(true);
+      else setError("No se ha podido guardar tu conformidad. Recarga la página e inténtalo de nuevo.");
     } catch {
-      // Sin almacenamiento local, el aviso se vuelve a mostrar la próxima vez.
+      setError("No se ha podido guardar tu conformidad. Recarga la página e inténtalo de nuevo.");
+    } finally {
+      setSaving(false);
     }
-    setNoticeRead(true);
   };
 
   const patchLast = (fn: (m: ChatMessage) => ChatMessage) => setMessages((list) => list.map((m, i) => (i === list.length - 1 && m.role === "assistant" ? fn(m) : m)));
@@ -135,7 +145,7 @@ export function AssistantChat({ available, conversationId, initialMessages }: { 
             <li>Es información general y orientativa: para decisiones importantes, pide que lo revise un asesor.</li>
           </ul>
           <p className="mt-2 text-tinta-2">Más detalle en la <a className="text-cuadra underline" href="/legal/privacidad/">política de privacidad</a>.</p>
-          <button type="button" onClick={acknowledge} className="btn btn-primario mt-3">Entendido</button>
+          <button type="button" onClick={() => void acknowledge()} disabled={saving} className="btn btn-primario mt-3">{saving ? "Guardando…" : "Entendido"}</button>
         </div>
       )}
       <div ref={logRef} role="log" aria-label="Mensajes" tabIndex={0} className="max-h-[60vh] min-h-48 overflow-y-auto p-4">

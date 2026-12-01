@@ -31,7 +31,14 @@ export const PLANS: Plan[] = [
     monthly: 0,
     yearly: 0,
     description: "Para entender tus números antes de dar el paso.",
-    features: ["Todas las calculadoras", "Calendario fiscal personalizado y en tu agenda", "Servidor MCP con calculadoras públicas", "Registro manual de ingresos y gastos con resumen trimestral", "Guardar tus simulaciones en tu cuenta"],
+    features: [
+      "Todas las calculadoras",
+      "Calendario fiscal personalizado y en tu agenda",
+      "Servidor MCP con calculadoras públicas",
+      "Registro manual de ingresos y gastos con resumen trimestral",
+      "Guardar tus simulaciones en tu cuenta",
+      "Asistente fiscal con fuentes (10 preguntas al mes)",
+    ],
     limits: { ocrDocsPerMonth: 0, assistantMessagesPerMonth: 10, mcpCallsPerDay: 100 },
   },
   {

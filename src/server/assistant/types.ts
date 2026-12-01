@@ -102,6 +102,10 @@ export interface StreamEvent {
   index?: number;
   delta?: { type: string; text?: string };
   content_block?: ContentBlock;
+  /** message_start: modelo y consumo inicial (entrada y caché). */
+  message?: { model?: string; usage?: Usage | null };
+  /** message_delta: contadores acumulados de la llamada. */
+  usage?: Usage | null;
 }
 
 export interface ModelStream extends AsyncIterable<StreamEvent> {

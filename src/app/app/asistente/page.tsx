@@ -3,7 +3,7 @@ import { AssistantChat } from "@/components/app/AssistantChat";
 import { UpgradeNotice } from "@/components/app/UpgradeNotice";
 import { createServiceClient } from "@/lib/supabase/server";
 import { assistantConfigured } from "@/server/assistant/config";
-import { getConversation, listConversations, loadMessages } from "@/server/assistant/store";
+import { getConversation, listConversations, loadConsents, loadMessages } from "@/server/assistant/store";
 import { FEATURE_NAME, featureAccess } from "@/server/billing/features";
 import { requireSessionUser } from "@/server/session";
 import { deleteConversation } from "./actions";
@@ -26,7 +26,11 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
   const { c } = await searchParams;
   const selected = z.uuid().safeParse(c);
   const conversation = selected.success ? await getConversation(supabase, user.id, selected.data) : null;
-  const [conversations, messages] = await Promise.all([listConversations(supabase, user.id), conversation ? loadMessages(supabase, conversation.id) : Promise.resolve([])]);
+  const [conversations, messages, consents] = await Promise.all([
+    listConversations(supabase, user.id),
+    conversation ? loadMessages(supabase, conversation.id) : Promise.resolve([]),
+    loadConsents(supabase, user.id),
+  ]);
   const available = assistantConfigured() && createServiceClient() !== null;
 
   return (
@@ -60,7 +64,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
           <p className="mt-3 text-xs text-tinta-3">Al borrar una conversación se eliminan todos sus mensajes de tu cuenta.</p>
         </aside>
         <div className="order-1 lg:order-2">
-          <AssistantChat key={conversation?.id ?? "nueva"} available={available} conversationId={conversation?.id ?? null} initialMessages={messages} />
+          <AssistantChat key={conversation?.id ?? "nueva"} available={available} noticeAccepted={consents.notice} conversationId={conversation?.id ?? null} initialMessages={messages} />
         </div>
       </div>
     </div>

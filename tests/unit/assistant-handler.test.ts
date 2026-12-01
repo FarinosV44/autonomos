@@ -5,18 +5,28 @@
 import type { User } from "@supabase/supabase-js";
 import { describe, expect, it, vi } from "vitest";
 import { parseSseBuffer, type AssistantStreamEvent } from "@/lib/assistant/shared";
-import { handleAssistantPost, sameOrigin, type AssistantDeps } from "@/server/assistant/handler";
+import { handleAssistantPost, NOTICE_REQUIRED, PRIVACY_REQUIRED, sameOrigin, type AssistantDeps } from "@/server/assistant/handler";
+import { EMPTY_REPLY } from "@/server/assistant/run";
 import { getModelClient } from "@/server/assistant/client";
 import { assistantConfigured, monthlyMessageLimit } from "@/server/assistant/config";
-import type { ApiMessage, ModelClient } from "@/server/assistant/types";
-import { fakeSupabase, type Responder } from "./assistant-fakes";
+import type { ApiMessage, AssistantRequest, ModelClient, StreamEvent } from "@/server/assistant/types";
+import { fakeSupabase, type FakeCall, type Responder } from "./assistant-fakes";
 
 const USER = { id: "11111111-1111-4111-8111-111111111111", factors: [] } as unknown as User;
 const CONV = "22222222-2222-4222-8222-222222222222";
+const CONSENTED = { privacy_accepted_at: "2026-11-30T10:00:00Z", assistant_notice_accepted_at: "2026-11-30T10:05:00Z" };
 
-function post(body: unknown, headers: Record<string, string> = {}) {
+/** Sesión por defecto: perfil con los consentimientos y una conversación propia (esfuerzo guardado «low»). */
+const sessionDefault: Responder = (c) => {
+  if (c.table === "profiles") return { data: CONSENTED };
+  if (c.table === "assistant_conversations") return { data: { id: CONV, title: "t", effort: "low" } };
+  return { data: c.table === "assistant_messages" ? [] : null };
+};
+
+function post(body: unknown, headers: Record<string, string> = {}, signal?: AbortSignal) {
   return new Request("https://asesoriafiscaldigital.es/api/asistente", {
     method: "POST",
+    signal,
     headers: { "content-type": "application/json", origin: "https://asesoriafiscaldigital.es", host: "asesoriafiscaldigital.es", "sec-fetch-site": "same-origin", ...headers },
     body: typeof body === "string" ? body : JSON.stringify(body),
   });
@@ -41,7 +51,7 @@ function modelReplying(text: string): ModelClient & { calls: number } {
 }
 
 function deps(over: Partial<AssistantDeps> = {}, sessionRespond?: Responder, serviceRespond?: Responder) {
-  const session = fakeSupabase(sessionRespond ?? ((c) => (c.table === "assistant_conversations" ? { data: { id: CONV, title: "t" } } : { data: c.table === "assistant_messages" ? [] : null })));
+  const session = fakeSupabase(sessionRespond ?? sessionDefault);
   const service = fakeSupabase(serviceRespond ?? ((c) => (c.op === "rpc" ? { data: 29 } : c.table === "assistant_conversations" && c.op === "insert" ? { data: { id: CONV } } : { data: { id: 7 } })));
   const model = modelReplying("Hola, soy el asistente.");
   const d: AssistantDeps = {
@@ -93,7 +103,7 @@ describe("acceso", () => {
     expect((await handleAssistantPost(post({ message: "  " }), d)).status).toBe(400);
     expect((await handleAssistantPost(post({ message: "x".repeat(4001) }), d)).status).toBe(400);
     expect((await handleAssistantPost(post({ message: "hola", userId: "otro" }), d)).status).toBe(400);
-    const ajena = deps({}, () => ({ data: null }));
+    const ajena = deps({}, (c) => (c.table === "profiles" ? { data: CONSENTED } : { data: null }));
     expect((await handleAssistantPost(post({ message: "hola", conversationId: CONV }), ajena.d)).status).toBe(404);
   });
 
@@ -152,11 +162,13 @@ describe("flujo completo", () => {
 });
 
 describe("configuración", () => {
-  it("disponible solo con ANTHROPIC_API_KEY y sin ASSISTANT_ENABLED=false; sin clave no carga el SDK", async () => {
+  it("disponible solo con ASSISTANT_ENABLED=true Y clave; sin clave no carga el SDK", async () => {
     expect(assistantConfigured({})).toBe(false);
-    expect(assistantConfigured({ ANTHROPIC_API_KEY: "  " })).toBe(false);
-    expect(assistantConfigured({ ANTHROPIC_API_KEY: "k" })).toBe(true);
+    expect(assistantConfigured({ ANTHROPIC_API_KEY: "k" })).toBe(false);
     expect(assistantConfigured({ ANTHROPIC_API_KEY: "k", ASSISTANT_ENABLED: "false" })).toBe(false);
+    expect(assistantConfigured({ ANTHROPIC_API_KEY: "k", ASSISTANT_ENABLED: "1" })).toBe(false);
+    expect(assistantConfigured({ ANTHROPIC_API_KEY: "  ", ASSISTANT_ENABLED: "true" })).toBe(false);
+    expect(assistantConfigured({ ANTHROPIC_API_KEY: "k", ASSISTANT_ENABLED: "true" })).toBe(true);
     vi.stubEnv("ANTHROPIC_API_KEY", "");
     expect(await getModelClient()).toBeNull();
     vi.unstubAllEnvs();
@@ -166,5 +178,126 @@ describe("configuración", () => {
     expect(monthlyMessageLimit("pro", false)).toBe(30);
     expect(monthlyMessageLimit("free", true)).toBe(10);
     expect(monthlyMessageLimit("digital", true)).toBe(150);
+  });
+});
+
+/** Una llamada simulada: eventos del streaming y, al final, la respuesta completa o un error (que puede llegar a mitad).
+ *  `before` se ejecuta justo antes de fallar (p. ej. para cancelar la petición). */
+interface ScriptedCall {
+  events: StreamEvent[];
+  final?: ApiMessage;
+  error?: unknown;
+  before?: () => void;
+}
+
+function scripted(calls: ScriptedCall[]): ModelClient & { requests: AssistantRequest[] } {
+  const requests: AssistantRequest[] = [];
+  return {
+    requests,
+    stream(request) {
+      requests.push(JSON.parse(JSON.stringify(request)));
+      const call = calls.shift();
+      if (!call) throw new Error("sin más llamadas");
+      return {
+        async *[Symbol.asyncIterator]() {
+          for (const e of call.events) yield e;
+          if (call.error) {
+            call.before?.();
+            throw call.error;
+          }
+        },
+        finalMessage: async () => {
+          if (!call.final) throw new Error("sin respuesta");
+          return call.final;
+        },
+        abort: () => {},
+      };
+    },
+  };
+}
+
+const started = (input: number): StreamEvent => ({ type: "message_start", message: { model: "claude-opus-5-5", usage: { input_tokens: input, output_tokens: 1, cache_read_input_tokens: 500 } } });
+const delta = (text: string): StreamEvent => ({ type: "content_block_delta", index: 0, delta: { type: "text_delta", text } });
+const rpcCalls = (calls: FakeCall[], name: string) => calls.filter((c) => c.op === "rpc" && c.table === name);
+const usageRow = (calls: FakeCall[]) => calls.find((c) => c.table === "assistant_usage" && c.op === "insert")?.payload as Record<string, unknown> | undefined;
+const assistantRows = (calls: FakeCall[]) =>
+  calls.filter((c) => c.table === "assistant_messages" && c.op === "insert").map((c) => c.payload as { role: string; content: string; status: string }).filter((m) => m.role === "assistant");
+
+describe("consentimientos (en servidor)", () => {
+  it("403 sin la política de privacidad aceptada o sin el aviso del asistente reconocido; no consume cupo ni llama al modelo", async () => {
+    for (const profile of [{ ...CONSENTED, privacy_accepted_at: null }, { ...CONSENTED, assistant_notice_accepted_at: null }, null]) {
+      const { d, service, model } = deps({}, (c) => (c.table === "profiles" ? { data: profile } : { data: null }));
+      const res = await handleAssistantPost(post({ message: "hola" }), d);
+      expect(res.status).toBe(403);
+      const { error } = (await res.json()) as { error: string };
+      expect(error).toBe(profile?.privacy_accepted_at ? NOTICE_REQUIRED : PRIVACY_REQUIRED);
+      expect(model.calls).toBe(0);
+      expect(service.calls).toHaveLength(0);
+    }
+  });
+});
+
+describe("errores a mitad de turno y cupo", () => {
+  it("cancelación tras la primera llamada: NO devuelve el cupo, registra lo facturado y guarda lo parcial como truncado", async () => {
+    const ac = new AbortController();
+    const toolTurn: ApiMessage = {
+      id: "m1",
+      model: "claude-opus-5-5",
+      content: [{ type: "text", text: "Voy a calcularlo." }, { type: "tool_use", id: "t1", name: "calendario", input: { cuantos: 3 } }],
+      stop_reason: "tool_use",
+      usage: { input_tokens: 100, output_tokens: 40, cache_read_input_tokens: 7000 },
+    };
+    const abortErr = Object.assign(new Error("Request was aborted."), { name: "AbortError" });
+    const model = scripted([
+      { events: [started(100), delta("Voy a calcularlo.")], final: toolTurn },
+      { events: [started(300), delta("Según tus plazos")], error: abortErr, before: () => ac.abort() },
+    ]);
+    const { d, service } = deps({ modelClient: async () => model });
+    const evs = await events(await handleAssistantPost(post({ message: "¿Cuándo vence el 303?" }, {}, ac.signal), d));
+    expect(evs[evs.length - 1].type).toBe("error");
+    expect(rpcCalls(service.calls, "assistant_refund_message")).toHaveLength(0);
+    expect(usageRow(service.calls)).toMatchObject({ api_calls: 2, input_tokens: 400, status: "error", stop_reason: "aborted" });
+    const saved = assistantRows(service.calls);
+    expect(saved).toHaveLength(1);
+    expect(saved[0]).toMatchObject({ status: "truncated" });
+    expect(saved[0].content).toContain("Voy a calcularlo.");
+    expect(saved[0].content).toContain("Según tus plazos");
+  });
+
+  it("error del API después de empezar la llamada: tampoco devuelve el cupo (ya facturado)", async () => {
+    const model = scripted([{ events: [started(120)], error: Object.assign(new Error("overloaded"), { status: 529 }) }]);
+    const { d, service } = deps({ modelClient: async () => model });
+    const evs = await events(await handleAssistantPost(post({ message: "hola" }), d));
+    expect(evs[evs.length - 1]).toMatchObject({ type: "error" });
+    expect(rpcCalls(service.calls, "assistant_refund_message")).toHaveLength(0);
+    expect(usageRow(service.calls)).toMatchObject({ api_calls: 1, input_tokens: 120, stop_reason: "http_529", status: "error" });
+    expect(assistantRows(service.calls)).toHaveLength(0);
+  });
+
+  it("respuesta final vacía: se guarda un aviso (nunca una fila vacía) con estado error", async () => {
+    const empty: ApiMessage = { id: "m", model: "claude-opus-5-5", content: [{ type: "thinking", thinking: "" }], stop_reason: "end_turn", usage: { input_tokens: 10, output_tokens: 3 } };
+    const { d, service } = deps({ modelClient: async () => scripted([{ events: [started(10)], final: empty }]) });
+    const evs = await events(await handleAssistantPost(post({ message: "hola" }), d));
+    expect(evs[evs.length - 1]).toMatchObject({ type: "done", status: "error", text: EMPTY_REPLY });
+    expect(assistantRows(service.calls)).toEqual([expect.objectContaining({ content: EMPTY_REPLY, status: "error" })]);
+  });
+});
+
+describe("esfuerzo por conversación", () => {
+  const reply: ApiMessage = { id: "m", model: "claude-opus-5-5", content: [{ type: "text", text: "Vale." }], stop_reason: "end_turn", usage: { input_tokens: 1, output_tokens: 1 } };
+
+  it("una conversación nueva guarda el esfuerzo de su primer mensaje", async () => {
+    const model = scripted([{ events: [], final: reply }]);
+    const { d, service } = deps({ modelClient: async () => model });
+    await events(await handleAssistantPost(post({ message: "¿Cuánto pago de cuota si gano 2.000 € al mes?" }), d));
+    expect(service.calls.find((c) => c.table === "assistant_conversations" && c.op === "insert")?.payload).toMatchObject({ effort: "medium" });
+    expect(model.requests[0].output_config).toEqual({ effort: "medium" });
+  });
+
+  it("en una conversación existente se usa SIEMPRE el esfuerzo guardado (no cambia y no invalida la caché)", async () => {
+    const model = scripted([{ events: [], final: reply }]);
+    const { d } = deps({ modelClient: async () => model });
+    await events(await handleAssistantPost(post({ message: "¿Cuánto me sale el 303 con 6.000 €?", conversationId: CONV }), d));
+    expect(model.requests[0].output_config).toEqual({ effort: "low" });
   });
 });

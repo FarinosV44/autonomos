@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { redactPersonalData } from "@/lib/assistant/redact";
-import { HISTORY_MAX_MESSAGES } from "@/server/assistant/config";
+import { HISTORY_LAST_USER_MAX_CHARS, HISTORY_MAX_MESSAGES } from "@/server/assistant/config";
 import { SYSTEM_PROMPT, buildRequest, contextText, pickEffort, trimHistory, type AccountContext } from "@/server/assistant/prompt";
 
 const ctxA: AccountContext = { today: "2026-11-15", entityType: "autonomo", region: "valencia", irpfRegime: "directa", hasEmployees: false, rentsPremises: true, intraEu: false, flatRateActive: false, activityStartYear: 2024 };
@@ -21,8 +21,9 @@ describe("petición al modelo", () => {
     expect(req).not.toHaveProperty("thinking");
     expect(req).not.toHaveProperty("tool_choice");
     expect(req).not.toHaveProperty("temperature");
-    expect(req.max_tokens).toBe(4000);
-    expect(buildRequest({ history: [], userText: "x", context: ctxA, effort: "medium" }).max_tokens).toBe(8000);
+    // 16.000 con cualquier esfuerzo (siempre con streaming; el razonamiento cuenta dentro).
+    expect(req.max_tokens).toBe(16_000);
+    expect(buildRequest({ history: [], userText: "x", context: ctxA, effort: "medium" }).max_tokens).toBe(16_000);
   });
 
   it("punto de caché al final del system congelado; caché automática para el final de la conversación", () => {
@@ -72,6 +73,19 @@ describe("historial y esfuerzo", () => {
     expect(w[w.length - 1].content).toBe("m39");
     const huge = [{ role: "user" as const, content: "x".repeat(20_000) }, { role: "assistant" as const, content: "y".repeat(20_000) }, { role: "user" as const, content: "z" }];
     expect(trimHistory(huge).map((m) => m.content)).toEqual(["z"]);
+  });
+
+  it("siempre conserva el último mensaje del usuario, recortado, aunque supere el tope (nunca una petición vacía)", () => {
+    // Varias preguntas sin respuesta guardada (errores) se unen en un solo turno del usuario más largo que el tope.
+    const unanswered = Array.from({ length: 8 }, (_, i) => ({ role: "user" as const, content: `${i}`.repeat(4_000) }));
+    const w = trimHistory([...unanswered, { role: "user", content: "pregunta final" }]);
+    expect(w).toHaveLength(1);
+    expect(w[0].role).toBe("user");
+    expect(w[0].content.endsWith("pregunta final")).toBe(true);
+    expect(w[0].content.length).toBeLessThanOrEqual(HISTORY_LAST_USER_MAX_CHARS + 1);
+    const r = buildRequest({ history: unanswered, userText: "pregunta final", context: ctxA, effort: "low" });
+    expect(r.messages.map((m) => m.role)).toEqual(["user", "system"]);
+    expect(String(r.messages[0].content).endsWith("pregunta final")).toBe(true);
   });
 
   it("low para dudas conceptuales; medium si hay cifras, plazos, datos propios o un asesor", () => {

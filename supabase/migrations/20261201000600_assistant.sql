@@ -9,12 +9,17 @@
 --    queda sin titular (coste agregado, sin datos personales).
 -- 3. assistant_consume_message / assistant_refund_message: cupo mensual ATÓMICO en usage_counters (solo service_role).
 -- 4. Segundo factor: misma política restrictiva que el resto de tablas de cliente (20261201000300).
+-- 5. profiles.assistant_notice_accepted_at: el usuario reconoce en SERVIDOR el aviso de privacidad del asistente
+--    (Anthropic como encargado) con accept_assistant_notice(); /api/asistente lo exige. Sin GRANT de UPDATE sobre la
+--    columna: solo se fija con la función (hora del servidor, sesión aal2 si hay segundo factor).
+-- 6. assistant_conversations.effort: esfuerzo fijado al crear la conversación (no cambia: preserva la caché).
 -- =====================================================================
 
 create table public.assistant_conversations (
   id uuid primary key default gen_random_uuid(),
   owner_id uuid not null references public.profiles (id) on delete cascade,
   title text not null check (length(title) between 1 and 120),
+  effort text not null default 'medium' check (effort in ('low', 'medium')),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   unique (id, owner_id)
@@ -128,3 +133,26 @@ begin
 end $$;
 revoke all on function public.assistant_refund_message(uuid) from public, anon, authenticated;
 grant execute on function public.assistant_refund_message(uuid) to service_role;
+
+-- ---------------------------------------------------------------------
+-- Aviso de privacidad del asistente: reconocimiento guardado en servidor (no basta el almacenamiento del navegador)
+-- ---------------------------------------------------------------------
+alter table public.profiles add column assistant_notice_accepted_at timestamptz;
+
+create or replace function public.accept_assistant_notice() returns boolean
+language plpgsql volatile security definer set search_path = public, pg_temp as $$
+begin
+  if auth.uid() is null then
+    return false;
+  end if;
+  -- Con segundo factor activado, solo con sesión aal2 (igual que las políticas RLS de las tablas de cliente).
+  if not app_private.mfa_ok() then
+    return false;
+  end if;
+  update public.profiles
+     set assistant_notice_accepted_at = coalesce(assistant_notice_accepted_at, now())
+   where id = auth.uid();
+  return found;
+end $$;
+revoke all on function public.accept_assistant_notice() from public, anon;
+grant execute on function public.accept_assistant_notice() to authenticated;

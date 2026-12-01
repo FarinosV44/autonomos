@@ -1,6 +1,8 @@
 /**
  * Migración 20261201000600 (asistente fiscal): RLS por titular, altas solo con service_role, segundo factor exigido,
- * registro de consumo solo para administración y cupo mensual atómico. Sobre PGlite con las migraciones reales.
+ * registro de consumo solo para administración, cupo mensual atómico, aviso reconocido en servidor y esfuerzo por
+ * conversación. Migración 20261201000700: límite diario atómico de expedientes y alta con mensaje en una transacción.
+ * Sobre PGlite con las migraciones reales.
  */
 import { PGlite } from "@electric-sql/pglite";
 import { pgcrypto } from "@electric-sql/pglite/contrib/pgcrypto";
@@ -98,5 +100,81 @@ describe("cupo mensual", () => {
     await fails(as(A, `select public.assistant_consume_message($1, 1000)`, [A]));
     await fails(as(A, `select public.assistant_refund_message($1)`, [A]));
     await fails(as(null, `select public.assistant_consume_message($1, 1000)`, [A]));
+  });
+});
+
+describe("aviso del asistente (reconocimiento en servidor)", () => {
+  const notice = async (id: string) => (await asService<{ at: string | null }>(`select assistant_notice_accepted_at as at from public.profiles where id = $1`, [id]))[0].at;
+
+  it("solo con la función: el usuario no puede fijar la columna a mano y el anónimo no puede llamarla", async () => {
+    await fails(as(A, `update public.profiles set assistant_notice_accepted_at = now() where id = $1`, [A]));
+    await fails(as(null, `select public.accept_assistant_notice()`));
+    expect(await notice(A)).toBeNull();
+    expect((await as<{ ok: boolean }>(A, `select public.accept_assistant_notice() as ok`))[0].ok).toBe(true);
+    const first = await notice(A);
+    expect(first).not.toBeNull();
+    // Idempotente: no mueve la fecha del primer reconocimiento.
+    await as(A, `select public.accept_assistant_notice()`);
+    expect(await notice(A)).toEqual(first);
+    expect(await notice(B)).toBeNull();
+  });
+
+  it("con segundo factor verificado exige sesión aal2", async () => {
+    expect((await as<{ ok: boolean }>(M, `select public.accept_assistant_notice() as ok`))[0].ok).toBe(false);
+    expect(await notice(M)).toBeNull();
+    expect((await as<{ ok: boolean }>(M, `select public.accept_assistant_notice() as ok`, [], "aal2"))[0].ok).toBe(true);
+  });
+});
+
+describe("esfuerzo de la conversación", () => {
+  it("por defecto medium; solo low o medium", async () => {
+    const [c] = await asService<{ effort: string }>(`insert into public.assistant_conversations (owner_id, title) values ($1, $$x$$) returning effort`, [B]);
+    expect(c.effort).toBe("medium");
+    await fails(asService(`insert into public.assistant_conversations (owner_id, title, effort) values ($1, $$x$$, $$high$$)`, [B]));
+  });
+});
+
+describe("expedientes: límite diario atómico (20261201000700)", () => {
+  const C = "dddddddd-dddd-dddd-dddd-dddddddddddd";
+  const D = "eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee";
+  const open = (id: string, body = "Necesito ayuda con el 303 de este trimestre.") =>
+    as<{ id: string }>(id, `select public.open_client_case($$asistente-fiscal$$, $$Consulta$$, $1) as id`, [body]);
+  const count = async (id: string) => Number((await asService<{ n: string }>(`select count(*) as n from public.cases where client_id = $1`, [id]))[0].n);
+
+  beforeAll(async () => {
+    for (const id of [C, D]) await db.query(`insert into auth.users (id, email) values ($1, $2)`, [id, `${id}@example.test`]);
+  });
+
+  it("open_client_case crea expediente y primer mensaje del usuario de la sesión, juntos", async () => {
+    const [r] = await open(C);
+    const msgs = await asService<{ author_id: string; client_id: string }>(
+      `select m.author_id, c.client_id from public.case_messages m join public.cases c on c.id = m.case_id where c.id = $1`,
+      [r.id],
+    );
+    expect(msgs).toEqual([{ author_id: C, client_id: C }]);
+  });
+
+  it("si el mensaje no es válido no queda un expediente huérfano", async () => {
+    const before = await count(C);
+    await fails(open(C, ""));
+    expect(await count(C)).toBe(before);
+  });
+
+  it("tope de 3 en 24 horas por cliente, por cualquier camino (función o INSERT directo)", async () => {
+    await open(C);
+    await as(C, `insert into public.cases (client_id, service_id, title) values ($1, $$otro$$, $$Directo$$)`, [C]);
+    expect(await count(C)).toBe(3);
+    await expect(open(C)).rejects.toThrow(/case_daily_limit/);
+    await expect(as(C, `insert into public.cases (client_id, service_id, title) values ($1, $$otro$$, $$Directo$$)`, [C])).rejects.toThrow(/case_daily_limit/);
+    expect(await count(C)).toBe(3);
+    // Otro cliente no se ve afectado; el servidor (service_role) tampoco cuenta para el límite del cliente.
+    await open(D);
+    await asService(`insert into public.cases (client_id, service_id, title) values ($1, $$alta$$, $$Desde administración$$)`, [C]);
+    expect(await count(C)).toBe(4);
+  });
+
+  it("no se puede abrir un expediente a nombre de otro ni sin sesión", async () => {
+    await fails(as(D, `insert into public.cases (client_id, service_id, title) values ($1, $$x$$, $$x$$)`, [C]));
+    await fails(as(null, `select public.open_client_case($$x$$, $$x$$, $$x$$)`));
   });
 });

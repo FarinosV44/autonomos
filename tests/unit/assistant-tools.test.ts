@@ -121,27 +121,49 @@ describe("calendario", () => {
 describe("hablar_con_asesor", () => {
   const resumen = "Duda sobre si puede deducir el IVA de un portátil de uso mixto en el 303.";
 
-  it("abre el expediente a nombre del usuario de la sesión, con el resumen como primer mensaje", async () => {
-    const { client, calls } = fakeSupabase((c) => (c.table === "cases" && c.head ? { count: 0 } : c.table === "cases" && c.op === "insert" ? { data: { id: "abcdef12-0000-0000-0000-000000000000" } } : { data: null }));
+  it("abre expediente y primer mensaje en UNA llamada atómica con la sesión del usuario (open_client_case)", async () => {
+    const { client, calls } = fakeSupabase((c) => (c.op === "rpc" ? { data: "abcdef12-0000-0000-0000-000000000000" } : { data: null }));
     const out = await executeTool(ctx(client), "hablar_con_asesor", { resumen, motivo: "peticion_usuario" });
-    const body = JSON.parse(out.content);
-    expect(body).toMatchObject({ enviado: true, referencia: "ABCDEF12" });
-    const insert = calls.find((c) => c.table === "cases" && c.op === "insert")!;
-    expect(insert.payload).toMatchObject({ client_id: "user-A", service_id: CASE_SERVICE_ID });
-    const msg = calls.find((c) => c.table === "case_messages")!;
-    expect(msg.payload).toMatchObject({ author_id: "user-A" });
-    expect((msg.payload as { body: string }).body).toContain(resumen);
+    expect(JSON.parse(out.content)).toMatchObject({ enviado: true, referencia: "ABCDEF12" });
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toMatchObject({ op: "rpc", table: "open_client_case" });
+    const args = calls[0].payload as { p_service_id: string; p_title: string; p_body: string };
+    expect(args.p_service_id).toBe(CASE_SERVICE_ID);
+    expect(args.p_body).toContain(resumen);
+    // Ningún identificador de usuario viaja en la llamada: la función usa auth.uid() de la sesión.
+    expect(JSON.stringify(args)).not.toContain("user-A");
   });
 
-  it("como mucho unos pocos expedientes al día (contra abusos o una instrucción inyectada)", async () => {
-    const { client, calls } = fakeSupabase((c) => (c.table === "cases" && c.head ? { count: MAX_CASES_PER_DAY } : { data: null }));
-    const body = JSON.parse((await executeTool(ctx(client), "hablar_con_asesor", { resumen, motivo: "revision_profesional" })).content);
-    expect(body.enviado).toBe(false);
-    expect(calls.some((c) => c.op === "insert")).toBe(false);
+  it("límite diario aplicado por la base de datos: «case_daily_limit» se explica sin error de herramienta", async () => {
+    const { client } = fakeSupabase((c) => (c.op === "rpc" ? { error: { code: "P0001", message: "case_daily_limit" } } : { data: null }));
+    const out = await executeTool(ctx(client), "hablar_con_asesor", { resumen, motivo: "revision_profesional" });
+    expect(out.isError).toBe(false);
+    expect(JSON.parse(out.content).enviado).toBe(false);
+    const other = fakeSupabase((c) => (c.op === "rpc" ? { error: { code: "42501", message: "permission denied" } } : { data: null }));
+    expect((await executeTool(ctx(other.client), "hablar_con_asesor", { resumen, motivo: "revision_profesional" })).isError).toBe(true);
+    expect(MAX_CASES_PER_DAY).toBe(3);
   });
 
   it("valida el resumen y el motivo", async () => {
     expect((await executeTool(ctx(), "hablar_con_asesor", { resumen: "corto", motivo: "peticion_usuario" })).isError).toBe(true);
     expect((await executeTool(ctx(), "hablar_con_asesor", { resumen, motivo: "otro" })).isError).toBe(true);
+  });
+});
+
+describe("executeTool", () => {
+  it("solo nombres propios del registro: nada heredado del prototipo", async () => {
+    for (const name of ["toString", "__proto__", "constructor", "hasOwnProperty", "valueOf", "otra"]) {
+      const out = await executeTool(ctx(), name, {});
+      expect(out.isError).toBe(true);
+      expect(out.content).toContain("Herramienta desconocida");
+    }
+  });
+
+  it("nunca lanza: un fallo al validar o al ejecutar vuelve como resultado con error", async () => {
+    const hostile = new Proxy({}, { get: () => { throw new Error("boom"); }, ownKeys: () => { throw new Error("boom"); } });
+    const out = await executeTool(ctx(), "calendario", hostile);
+    expect(out.isError).toBe(true);
+    const broken = { from: () => { throw new Error("db"); } } as unknown as Parameters<typeof ctx>[0];
+    expect((await executeTool(ctx(broken), "calendario", { cuantos: 3 })).isError).toBe(true);
   });
 });
