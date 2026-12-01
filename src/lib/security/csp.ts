@@ -15,7 +15,7 @@
  */
 
 /** Prefijos (por segmento) que reciben la política estricta. */
-const STRICT_PREFIXES = ["/app", "/admin", "/acceso", "/registro", "/recuperar", "/precios"] as const;
+const STRICT_PREFIXES = ["/app", "/admin", "/acceso", "/registro", "/recuperar", "/precios", "/aceptar-condiciones"] as const;
 
 /** Variantes de la ruta que Next podría enrutar: tal cual, decodificada una vez (Next decodifica antes de enrutar), sin minúsculas y sin barras repetidas. */
 function pathVariants(pathname: string): string[] {
