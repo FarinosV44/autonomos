@@ -90,6 +90,149 @@ create policy overrides_select on public.user_plan_overrides for select to authe
 create policy mfa_required on public.user_plan_overrides as restrictive for all to authenticated using ((select app_private.mfa_ok())) with check ((select app_private.mfa_ok()));
 
 -- ---------------------------------------------------------------------
+-- Aplicación de los límites EN LA BASE DE DATOS (la web comprueba antes para dar un mensaje amable, pero la fuente de verdad
+-- es esta: un cliente que llame a la API de Supabase directamente no se salta el tope, y dos altas simultáneas no lo superan).
+-- Solo actúa con el interruptor billing_config.enforce_limits activado (lo activa el titular al abrir el cobro, junto con
+-- BILLING_ENABLED, desde /admin/planes/). Apagado, todo queda abierto como hasta ahora.
+-- ---------------------------------------------------------------------
+create table public.billing_config (
+  id boolean primary key default true check (id),
+  enforce_limits boolean not null default false,
+  updated_at timestamptz not null default now(),
+  updated_by uuid
+);
+insert into public.billing_config default values;
+alter table public.billing_config enable row level security;
+revoke all on public.billing_config from anon, authenticated;
+grant select on public.billing_config to service_role;
+
+-- Límites por defecto de cada plan. DUPLICAN los de src/content/pricing.ts: tests/unit/admin-plans-rls.test.ts compara ambos
+-- y falla si se desalinean.
+create or replace function app_private.plan_default_limits(p_plan text) returns jsonb
+language sql immutable as $$
+  select case p_plan
+    when 'free' then '{"aiDocumentsPerMonth":3,"assistantMessagesPerMonth":10,"mcpCallsPerDay":100,"storageMb":100,"savedSimulations":5,"manualOperationsPerMonth":20,"mcpPrivate":false}'::jsonb
+    when 'digital' then '{"aiDocumentsPerMonth":50,"assistantMessagesPerMonth":100,"mcpCallsPerDay":500,"storageMb":2048,"savedSimulations":100,"manualOperationsPerMonth":null,"mcpPrivate":false}'::jsonb
+    when 'pro' then '{"aiDocumentsPerMonth":250,"assistantMessagesPerMonth":500,"mcpCallsPerDay":2000,"storageMb":10240,"savedSimulations":100,"manualOperationsPerMonth":null,"mcpPrivate":true}'::jsonb
+    when 'profesional' then '{"aiDocumentsPerMonth":250,"assistantMessagesPerMonth":500,"mcpCallsPerDay":2000,"storageMb":10240,"savedSimulations":100,"manualOperationsPerMonth":null,"mcpPrivate":true}'::jsonb
+  end $$;
+
+-- Límites efectivos de un usuario: plan por defecto <- plan_config <- excepción. Plan efectivo = el más alto entre la suscripción
+-- al corriente y el concedido por una excepción que no haya caducado (igual que resolveEntitlements en TypeScript).
+create or replace function app_private.effective_limits(p_user uuid) returns jsonb
+language plpgsql stable security definer set search_path = public, pg_temp as $$
+declare
+  v_plan text := 'free';
+  v_order constant text[] := array['free', 'digital', 'pro', 'profesional'];
+  v_sub_plan text;
+  v_sub_status text;
+  v_ov_plan text;
+  v_ov_limits jsonb;
+  v_limits jsonb;
+begin
+  select s.plan, s.status into v_sub_plan, v_sub_status from public.subscriptions s where s.user_id = p_user;
+  if v_sub_plan is not null and v_sub_status in ('active', 'trialing') then
+    v_plan := v_sub_plan;
+  end if;
+  select o.plan_override, o.limits into v_ov_plan, v_ov_limits
+    from public.user_plan_overrides o where o.user_id = p_user and (o.expires_at is null or o.expires_at > now());
+  if v_ov_plan is not null and array_position(v_order, v_ov_plan) > array_position(v_order, v_plan) then
+    v_plan := v_ov_plan;
+  end if;
+  v_limits := app_private.plan_default_limits(v_plan)
+    || coalesce((select c.limits from public.plan_config c where c.plan_id = v_plan), '{}'::jsonb)
+    || coalesce(v_ov_limits, '{}'::jsonb);
+  return v_limits;
+end $$;
+
+create or replace function app_private.limit_of(p_limits jsonb, p_key text) returns bigint
+language sql immutable as $$ select case when jsonb_typeof(p_limits -> p_key) = 'number' then (p_limits ->> p_key)::bigint end $$;
+
+-- Operaciones al mes (mes natural en hora de Madrid). Bloqueo por usuario: dos altas a la vez no pasan del tope.
+create or replace function app_private.enforce_manual_operations() returns trigger
+language plpgsql security definer set search_path = public, pg_temp as $$
+declare
+  v_limit bigint;
+  v_n bigint;
+begin
+  if not (select b.enforce_limits from public.billing_config b) then
+    return new;
+  end if;
+  perform pg_advisory_xact_lock(hashtextextended('ops:' || new.owner_id::text, 0));
+  v_limit := app_private.limit_of(app_private.effective_limits(new.owner_id), 'manualOperationsPerMonth');
+  if v_limit is null then
+    return new;
+  end if;
+  select count(*) into v_n from public.invoices i
+   where i.owner_id = new.owner_id and i.created_at >= (date_trunc('month', now() at time zone 'Europe/Madrid') at time zone 'Europe/Madrid');
+  if v_n >= v_limit then
+    raise exception 'plan_limit:manual_operations' using errcode = '54000';
+  end if;
+  return new;
+end $$;
+create trigger invoices_plan_limit before insert on public.invoices for each row execute function app_private.enforce_manual_operations();
+
+create or replace function app_private.enforce_saved_simulations() returns trigger
+language plpgsql security definer set search_path = public, pg_temp as $$
+declare
+  v_limit bigint;
+  v_n bigint;
+begin
+  if not (select b.enforce_limits from public.billing_config b) then
+    return new;
+  end if;
+  perform pg_advisory_xact_lock(hashtextextended('sims:' || new.owner_id::text, 0));
+  v_limit := app_private.limit_of(app_private.effective_limits(new.owner_id), 'savedSimulations');
+  if v_limit is null then
+    return new;
+  end if;
+  select count(*) into v_n from public.simulations s where s.owner_id = new.owner_id;
+  if v_n >= v_limit then
+    raise exception 'plan_limit:simulations' using errcode = '54000';
+  end if;
+  return new;
+end $$;
+create trigger simulations_plan_limit before insert on public.simulations for each row execute function app_private.enforce_saved_simulations();
+
+-- Almacenamiento: suma de size_bytes del titular. size_bytes lo escribe el cliente en el alta, así que si el objeto ya está en
+-- storage.objects se toma SU tamaño real (metadata.size) y no el declarado; sin objeto no hay con qué contrastarlo.
+create or replace function app_private.enforce_storage() returns trigger
+language plpgsql security definer set search_path = public, storage, pg_temp as $$
+declare
+  v_real bigint;
+  v_limit bigint;
+  v_used bigint;
+begin
+  select (o.metadata ->> 'size')::bigint into v_real from storage.objects o where o.bucket_id = 'documents' and o.name = new.storage_path limit 1;
+  if v_real is not null and v_real > 0 then
+    new.size_bytes := least(v_real, 2147483647)::int;
+  end if;
+  if not (select b.enforce_limits from public.billing_config b) then
+    return new;
+  end if;
+  perform pg_advisory_xact_lock(hashtextextended('storage:' || new.owner_id::text, 0));
+  v_limit := app_private.limit_of(app_private.effective_limits(new.owner_id), 'storageMb');
+  if v_limit is null then
+    return new;
+  end if;
+  select coalesce(sum(d.size_bytes), 0) into v_used from public.documents d where d.owner_id = new.owner_id;
+  if v_used + new.size_bytes > v_limit * 1024 * 1024 then
+    raise exception 'plan_limit:storage' using errcode = '54000';
+  end if;
+  return new;
+end $$;
+create trigger documents_plan_limit before insert on public.documents for each row execute function app_private.enforce_storage();
+
+revoke all on function app_private.plan_default_limits(text) from public, anon, authenticated;
+revoke all on function app_private.effective_limits(uuid) from public, anon, authenticated;
+revoke all on function app_private.limit_of(jsonb, text) from public, anon, authenticated;
+revoke all on function app_private.enforce_manual_operations() from public, anon, authenticated;
+revoke all on function app_private.enforce_saved_simulations() from public, anon, authenticated;
+revoke all on function app_private.enforce_storage() from public, anon, authenticated;
+grant execute on function app_private.plan_default_limits(text) to service_role;
+grant execute on function app_private.effective_limits(uuid) to service_role;
+
+-- ---------------------------------------------------------------------
 -- Funciones del backoffice: solo service_role
 -- ---------------------------------------------------------------------
 create or replace function app_private.require_admin_user(p_admin uuid) returns void
@@ -207,9 +350,32 @@ begin
   return v_rows = 1;
 end $$;
 
+create or replace function public.admin_get_billing_enforcement() returns boolean
+language plpgsql stable security definer set search_path = public, pg_temp as $$
+begin
+  perform app_private.require_service_role();
+  return (select b.enforce_limits from public.billing_config b);
+end $$;
+
+create or replace function public.admin_set_billing_enforcement(p_admin uuid, p_admin_email text, p_enabled boolean) returns void
+language plpgsql volatile security definer set search_path = public, pg_temp as $$
+begin
+  perform app_private.require_admin_user(p_admin);
+  if p_enabled is null then
+    raise exception 'valor no válido';
+  end if;
+  update public.billing_config set enforce_limits = p_enabled, updated_by = p_admin where id;
+  insert into public.admin_audit_log (admin_id, admin_email, action, path, target_id, meta)
+  values (p_admin, left(p_admin_email, 320), 'plan.enforcement_set', '/admin/planes/', null, jsonb_build_object('enabled', p_enabled));
+end $$;
+revoke all on function public.admin_get_billing_enforcement() from public, anon, authenticated;
+revoke all on function public.admin_set_billing_enforcement(uuid, text, boolean) from public, anon, authenticated;
+grant execute on function public.admin_get_billing_enforcement() to service_role;
+grant execute on function public.admin_set_billing_enforcement(uuid, text, boolean) to service_role;
+
 revoke all on function app_private.require_admin_user(uuid) from public, anon, authenticated;
-revoke all on function app_private.valid_plan_limits(jsonb) from public, anon;
-grant execute on function app_private.valid_plan_limits(jsonb) to authenticated, service_role;
+revoke all on function app_private.valid_plan_limits(jsonb) from public, anon, authenticated;
+grant execute on function app_private.valid_plan_limits(jsonb) to service_role;
 revoke all on function public.admin_list_plan_config() from public, anon, authenticated;
 revoke all on function public.admin_set_plan_config(uuid, text, text, integer, integer, jsonb) from public, anon, authenticated;
 revoke all on function public.admin_reset_plan_config(uuid, text, text) from public, anon, authenticated;

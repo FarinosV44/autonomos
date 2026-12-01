@@ -7,7 +7,8 @@ import { requireSessionUser } from "@/server/session";
 import { billingEnabled } from "@/server/billing/stripe";
 import { createCheckout, createPortal } from "@/server/billing/checkout";
 import { SELF_SERVE_PLANS } from "@/server/billing/plans";
-import { CANCEL_REASONS, cancelAtPeriodEnd, reactivate } from "@/server/billing/subscription";
+import { PriceMismatchError } from "@/server/billing/checkout";
+import { CANCEL_REASONS, cancelAtPeriodEnd, loadSubscriptionRow, reactivate } from "@/server/billing/subscription";
 
 const Input = z.object({ plan: z.enum(["digital", "pro"]), interval: z.enum(["monthly", "yearly"]) });
 const PLAN = "/app/plan/";
@@ -16,18 +17,26 @@ async function user() {
   return (await requireSessionUser(PLAN)).user;
 }
 
+/** Suscripción de Stripe viva (activa, en prueba o con pago pendiente): no se abre otro Checkout encima. */
+async function hasLiveSubscription(): Promise<boolean> {
+  const { supabase, user: u } = await requireSessionUser(PLAN);
+  const row = await loadSubscriptionRow(supabase, u.id);
+  return Boolean(row?.stripe_subscription_id && ["active", "trialing", "past_due", "incomplete", "unpaid"].includes(row.status));
+}
+
 /** Abre el Checkout de Stripe. El plan efectivo solo cambia cuando llega el webhook. */
 export async function startCheckout(form: FormData): Promise<void> {
   const u = await user();
   if (!billingEnabled()) redirect("/precios/");
   const parsed = Input.safeParse(Object.fromEntries(form));
   if (!parsed.success || !SELF_SERVE_PLANS.includes(parsed.data.plan)) redirect("/precios/");
+  if (await hasLiveSubscription()) redirect(`${PLAN}?error=suscrito`);
   let url: string;
   try {
     url = await createCheckout(u.id, u.email, parsed.data.plan, parsed.data.interval);
   } catch (e) {
     console.error("[checkout]", e instanceof Error ? e.message : e);
-    redirect(`${PLAN}?error=1`);
+    redirect(`${PLAN}?error=${e instanceof PriceMismatchError ? "precio" : "1"}`);
   }
   redirect(url);
 }
@@ -47,13 +56,14 @@ export async function openPortal(): Promise<void> {
 /** Cambio de plan o de periodo de una suscripción viva: confirmación en el Portal de Stripe (prorrateo y fecha los calcula Stripe). */
 export async function changePlan(form: FormData): Promise<void> {
   const u = await user();
+  if (!billingEnabled() || !(await hasLiveSubscription())) redirect(PLAN);
   const parsed = Input.safeParse(Object.fromEntries(form));
   if (!parsed.success || !SELF_SERVE_PLANS.includes(parsed.data.plan)) redirect(PLAN);
   let url: string;
   try {
     url = await createPortal(u.id, { plan: parsed.data.plan, interval: parsed.data.interval });
-  } catch {
-    redirect(`${PLAN}?error=portal`);
+  } catch (e) {
+    redirect(`${PLAN}?error=${e instanceof PriceMismatchError ? "precio" : "portal"}`);
   }
   redirect(url);
 }

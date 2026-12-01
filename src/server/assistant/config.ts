@@ -45,10 +45,13 @@ export function assistantConfigured(env: Record<string, string | undefined> = pr
   return env.ASSISTANT_ENABLED === "true" && Boolean(env.ANTHROPIC_API_KEY && env.ANTHROPIC_API_KEY.trim());
 }
 
-/** Cupo mensual: el del plan con los cobros activos; si no, el prudente por defecto. */
-export function monthlyMessageLimit(plan: PlanId, enforced: boolean = PRICING_APPROVED): number {
+/**
+ * Cupo mensual: con los cobros activos, el efectivo del usuario (`limit`: plan + ajustes de /admin/planes/ + su excepción, de
+ * src/server/billing/entitlements.ts) y, si no se pasa, el del plan en el código; si no, el prudente por defecto.
+ */
+export function monthlyMessageLimit(plan: PlanId, enforced: boolean = PRICING_APPROVED, limit?: number): number {
   if (!enforced) return clampLimit(DEFAULT_MONTHLY_MESSAGES);
-  return clampLimit(getPlan(plan).limits.assistantMessagesPerMonth);
+  return clampLimit(limit ?? getPlan(plan).limits.assistantMessagesPerMonth);
 }
 
 function clampLimit(n: number): number {

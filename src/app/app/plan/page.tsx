@@ -9,7 +9,7 @@ import { formatDate, formatEur } from "@/lib/format";
 import { loadEntitlements, loadPlans, PLAN_ORDER } from "@/server/billing/entitlements";
 import { SELF_SERVE_PLANS } from "@/server/billing/plans";
 import { billingEnabled } from "@/server/billing/stripe";
-import { CANCEL_REASON_LABEL, CANCEL_REASONS, loadNextCharge, loadSubscriptionRow, loadUsage } from "@/server/billing/subscription";
+import { CANCEL_REASON_LABEL, CANCEL_REASONS, loadNextCharge, loadStripePrice, loadSubscriptionRow, loadUsage } from "@/server/billing/subscription";
 import { requireSessionUser } from "@/server/session";
 import { cancelSubscription, changePlan, openPortal, reactivateSubscription, startCheckout } from "../billing-actions";
 
@@ -24,6 +24,8 @@ const ERRORS: Record<string, string> = {
   cancelar: "No hemos podido cancelar la suscripción. Inténtalo de nuevo o escríbenos.",
   reactivar: "No hemos podido reactivar la suscripción. Inténtalo de nuevo o escríbenos.",
   motivo: "Elige un motivo para cancelar.",
+  suscrito: "Ya tienes una suscripción activa: para cambiar de plan o de periodo usa «Cambiar a…» en los planes de abajo.",
+  precio: "El precio de este plan se está actualizando y no podemos cobrarlo ahora. Inténtalo más tarde o escríbenos.",
 };
 
 function IntervalChoice({ plan }: { plan: Plan }) {
@@ -56,8 +58,15 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   // Los límites se muestran SIEMPRE con el plan real de la cuenta (con el cobro cerrado hoy se aplican a nadie, y se avisa).
   const [plans, ent, row] = await Promise.all([loadPlans(), loadEntitlements(supabase, user.id, true), loadSubscriptionRow(supabase, user.id)]);
   const plan = plans.find((p) => p.id === ent.plan)!;
-  const subPlan = row ? plans.find((p) => p.id === row.plan) : undefined;
-  const [meters, nextCharge] = await Promise.all([loadUsage(supabase, user.id, ent), loadNextCharge(row && ent.subscriptionPlan !== "free" ? row : null, subPlan)]);
+  const paidRow = row && ent.subscriptionPlan !== "free" ? row : null;
+  const stripePrice = await loadStripePrice(paidRow);
+  const [meters, nextCharge] = await Promise.all([loadUsage(supabase, user.id, ent), loadNextCharge(paidRow, stripePrice)]);
+  // La condición de fundador solo se promete si el Price real de su suscripción en Stripe es el precio fijado.
+  const founderHonoured = Boolean(
+    ent.founder &&
+      stripePrice &&
+      ((stripePrice.interval === "month" && ent.founder.lockedMonthly === stripePrice.unitAmount) || (stripePrice.interval === "year" && ent.founder.lockedYearly === stripePrice.unitAmount)),
+  );
 
   const liveSub = Boolean(row?.stripe_subscription_id && (row.status === "active" || row.status === "trialing" || row.status === "past_due"));
   const cancelling = Boolean(row?.cancel_at_period_end && liveSub);
@@ -97,7 +106,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
           <p className="flex flex-wrap items-center gap-2">
             <strong className="text-2xl font-[750]" data-testid="plan-name">{plan.name}</strong>
             {ent.granted && <Pill tone="info">Concedido por nosotros</Pill>}
-            {ent.founder && <Pill tone="ok">Cliente fundador</Pill>}
+            {founderHonoured && <Pill tone="ok">Cliente fundador</Pill>}
             {liveSub && row && <Pill tone={cancelling ? "warn" : "ok"}>{cancelling ? "Se cancela" : "Activo"}</Pill>}
           </p>
           <p className="mt-1 text-tinta-2">{plan.tagline}</p>
@@ -108,11 +117,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
             </p>
           )}
           {ent.granted && <p className="mt-3 text-tinta-2">Este acceso no es una suscripción de pago{ent.overrideExpiresAt ? `: vale hasta el ${day(ent.overrideExpiresAt)}` : ""}.</p>}
-          {ent.founder && (ent.founder.lockedMonthly !== null || ent.founder.lockedYearly !== null) && (
+          {founderHonoured && ent.founder && stripePrice && (
             <p className="mt-2 text-tinta-2" data-testid="founder-price">
-              Tu precio de fundador: {ent.founder.lockedMonthly !== null ? `${formatEur(ent.founder.lockedMonthly / 100)} al mes` : ""}
-              {ent.founder.lockedMonthly !== null && ent.founder.lockedYearly !== null ? " o " : ""}
-              {ent.founder.lockedYearly !== null ? `${formatEur(ent.founder.lockedYearly / 100)} al año` : ""} + IVA, mientras mantengas la suscripción.
+              Tu precio de fundador: {formatEur(stripePrice.unitAmount / 100)} {stripePrice.interval === "year" ? "al año" : "al mes"} + IVA, el que tiene tu suscripción en Stripe.
             </p>
           )}
           {liveSub && periodEnd && (

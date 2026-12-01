@@ -6,7 +6,7 @@ import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
 import { sameOriginRequest } from "@/server/admin/backup";
 import { requireAdmin } from "@/server/admin/guard";
-import { deleteOverride, resetPlanConfig, setOverride, setPlanConfig } from "@/server/admin/plans";
+import { deleteOverride, resetPlanConfig, setEnforcement, setOverride, setPlanConfig } from "@/server/admin/plans";
 import { parseEmail, parseEuroToCents, parseExpiry, parseLimitsForm } from "@/server/admin/plans-form";
 import { isUuid } from "@/server/admin/query";
 import { clearPlanConfigCache } from "@/server/billing/entitlements";
@@ -106,4 +106,15 @@ export async function deleteOverrideAction(form: FormData): Promise<void> {
   if (!res.ok) back("error", "#excepciones");
   refresh();
   back("excepcion-borrada", "#excepciones");
+}
+
+export async function enforcementAction(form: FormData): Promise<void> {
+  await assertSameOrigin();
+  const admin = await requireAdmin();
+  const v = String(form.get("enabled") ?? "");
+  if (v !== "on" && v !== "off") notFound();
+  const res = await setEnforcement(admin, v === "on");
+  if (!res.ok) back("error", "#limites");
+  refresh();
+  back(v === "on" ? "limites-on" : "limites-off");
 }

@@ -42,6 +42,9 @@ export const LIMIT_LABEL: Record<LimitKey, string> = {
   manualOperationsPerMonth: "Operaciones manuales por mes",
 };
 
+/** Límites que hoy NINGÚN código hace cumplir: se guardan pero no tienen efecto todavía (el admin lo avisa). */
+export const NOT_APPLIED_LIMITS: readonly LimitKey[] = ["mcpCallsPerDay", "aiDocumentsPerMonth"];
+
 /** Límites del formulario (campos `limit_<clave>` y `mcpPrivate`): solo los que se rellenan. */
 export function parseLimitsForm(form: FormData, opts: { mcpPrivate?: boolean } = {}): Parsed<{ limits: PartialLimits }> {
   const limits: Record<string, number | null | boolean> = {};

@@ -7,7 +7,7 @@ import { loadAccount } from "@/server/account";
 import { getPlan, type PlanId } from "@/content/pricing";
 import { formatDate } from "@/lib/format";
 import { billingEnabled } from "@/server/billing/stripe";
-import { effectivePlan } from "@/server/billing/plans";
+import { loadEntitlements } from "@/server/billing/entitlements";
 import { openPortal } from "../billing-actions";
 
 export const metadata: Metadata = { title: "Ajustes", robots: { index: false, follow: false } };
@@ -29,7 +29,7 @@ export default async function Page() {
     .select("plan,status,current_period_end,cancel_at_period_end,stripe_customer_id")
     .eq("user_id", data.user!.id)
     .maybeSingle<{ plan: PlanId; status: string; current_period_end: string | null; cancel_at_period_end: boolean; stripe_customer_id: string | null }>();
-  const plan = getPlan(effectivePlan(sub?.plan ?? "free", sub?.status ?? "active"));
+  const plan = getPlan((await loadEntitlements(supabase, data.user!.id, true)).plan);
   return (
     <div className="space-y-6">
       <PageHeader title="Ajustes" description="Tu situación fiscal, tu plan y la seguridad de tu cuenta. Cambiar tus datos recalcula tus impuestos al momento." />

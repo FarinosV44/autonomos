@@ -34,7 +34,7 @@ const faq = (digital: Plan): { q: string; a: string }[] => [
   },
   {
     q: "¿Qué es un cliente fundador?",
-    a: "Una condición que concedemos nosotros a los primeros clientes del lanzamiento: mantienen el precio de su plan mientras conserven la suscripción, aunque cambie la tarifa pública. No se contrata ni se pide; si la tienes, la ves en Plan y suscripción.",
+    a: "Es una condición que podemos asignar nosotros a clientes concretos del lanzamiento para mantenerles el precio de su suscripción. No es una oferta que se contrate ni se pida y no está garantizada con carácter general: si te la asignamos, lo verás en Plan y suscripción, con el precio de tu suscripción en Stripe. Para más detalles, consúltanos.",
   },
   {
     q: "¿Qué significa «Próximamente»?",
@@ -151,7 +151,7 @@ export default async function Page() {
       <section id="iva" aria-labelledby="h-iva" className="mt-20 max-w-3xl scroll-mt-24">
         <h2 id="h-iva" className="text-2xl font-[700]">Cómo se factura: IVA y total antes de pagar</h2>
         <p className="mt-2 text-tinta-2">
-          Los precios de arriba no incluyen IVA. En el pago verás el precio, el IVA del {IVA_PERCENT} % y el total, y recibirás factura de PRAETORIA TECNOLÓGICA SL con los datos fiscales que indiques. Si eres una empresa de la UE con NIF-IVA, podrás indicarlo en el pago.
+          Los precios de arriba no incluyen IVA. En el pago verás el precio, el IVA del {IVA_PERCENT} % y el total, y recibirás factura de PRAETORIA TECNOLÓGICA SL con los datos fiscales que indiques. El IVA del {IVA_PERCENT} % es el de la península y Baleares: si resides en Canarias, Ceuta o Melilla no se aplica igual, así que consúltanos antes de contratar.
         </p>
       </section>
 

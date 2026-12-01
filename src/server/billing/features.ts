@@ -54,9 +54,9 @@ export async function loadPlan(supabase: SupabaseClient, userId: string, enforce
 
 /** Acceso a una función del usuario: `allowed` y, si no, el plan que la incluye. */
 export async function featureAccess(supabase: SupabaseClient, userId: string, feature: FeatureId, enforced: boolean = PRICING_APPROVED) {
-  const plan = await loadPlan(supabase, userId, enforced);
-  const allowed = planAllows(plan, feature, enforced);
-  return { allowed, plan, requiredPlan: getPlan(FEATURE_MIN_PLAN[feature]).name, feature };
+  const ent = await loadEntitlements(supabase, userId, enforced);
+  const allowed = planAllows(ent.plan, feature, enforced);
+  return { allowed, plan: ent.plan, limits: ent.limits, requiredPlan: getPlan(FEATURE_MIN_PLAN[feature]).name, feature };
 }
 
 /** Todas las funciones de golpe (una sola consulta), para la pantalla principal. */

@@ -73,6 +73,17 @@ export async function resetPlanConfig(admin: AdminContext, plan: string): Promis
   return { ok: !error };
 }
 
+export async function getEnforcement(admin: AdminContext): Promise<boolean> {
+  const { data, error } = await admin.db.rpc("admin_get_billing_enforcement");
+  if (error) throw new Error("No se pudo leer el interruptor de límites");
+  return data === true;
+}
+
+export async function setEnforcement(admin: AdminContext, enabled: boolean): Promise<{ ok: boolean }> {
+  const { error } = await admin.db.rpc("admin_set_billing_enforcement", { p_admin: admin.user.id, p_admin_email: admin.user.email, p_enabled: enabled });
+  return { ok: !error };
+}
+
 export async function listOverrides(admin: AdminContext): Promise<OverrideView[]> {
   const { data, error } = await admin.db.rpc("admin_list_user_overrides", { p_limit: 200 });
   if (error) throw new Error("No se pudieron leer las excepciones");

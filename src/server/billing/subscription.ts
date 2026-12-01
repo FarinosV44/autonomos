@@ -2,7 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type Stripe from "stripe";
 import { IVA_PERCENT, priceBreakdown, type Plan, type PlanId } from "@/content/pricing";
-import { madridIso } from "@/lib/madrid-date";
+import { madridIso, madridMonthStartIso } from "@/lib/madrid-date";
 import { createServiceClient } from "@/lib/supabase/server";
 import { assistantConfigured } from "@/server/assistant/config";
 import { storageUsedBytes } from "./limits";
@@ -46,22 +46,40 @@ export interface NextCharge {
   interval: "month" | "year" | null;
 }
 
+export interface StripePriceInfo {
+  /** Céntimos, sin IVA (los Price de Stripe son con tax_behavior exclusive). */
+  unitAmount: number;
+  interval: "month" | "year" | null;
+}
+
+/** Precio y periodo REALES de la suscripción en Stripe. Sin Stripe o ante un fallo, null (no se inventa nada). */
+export async function loadStripePrice(row: SubscriptionRow | null): Promise<StripePriceInfo | null> {
+  const s = stripe();
+  if (!s || !row?.stripe_subscription_id) return null;
+  try {
+    const price = (await s.subscriptions.retrieve(row.stripe_subscription_id)).items.data[0]?.price;
+    if (!price || typeof price.unit_amount !== "number") return null;
+    const interval = price.recurring?.interval;
+    return { unitAmount: price.unit_amount, interval: interval === "month" ? "month" : interval === "year" ? "year" : null };
+  } catch (e) {
+    console.error("[stripe-price]", e instanceof Error ? e.message : e);
+    return null;
+  }
+}
+
 /**
- * Próximo cobro: la vista previa de la factura de Stripe (base, IVA y total reales). Si Stripe no responde o no está
- * configurado, una estimación con el precio del plan marcada como tal. Sin suscripción viva no hay próximo cobro.
+ * Próximo cobro: la vista previa de la factura de Stripe (base, IVA y total reales). Si la vista previa falla, una estimación con el
+ * PRECIO Y EL PERIODO de la suscripción en Stripe (nunca el del plan mensual), marcada como tal. Sin el precio de Stripe no se
+ * estima nada. Sin suscripción viva, tampoco hay próximo cobro.
  */
-export async function loadNextCharge(row: SubscriptionRow | null, plan: Plan | undefined): Promise<NextCharge | null> {
-  if (!row || row.cancel_at_period_end || !(row.status === "active" || row.status === "trialing") || !plan || plan.monthly === 0) return null;
+export async function loadNextCharge(row: SubscriptionRow | null, price: StripePriceInfo | null): Promise<NextCharge | null> {
+  if (!row || row.cancel_at_period_end || !(row.status === "active" || row.status === "trialing") || !price || price.unitAmount === 0) return null;
   const s = stripe();
   if (s && row.stripe_customer_id && row.stripe_subscription_id) {
     try {
-      const [preview, sub] = await Promise.all([
-        s.invoices.createPreview({ customer: row.stripe_customer_id, subscription: row.stripe_subscription_id }),
-        s.subscriptions.retrieve(row.stripe_subscription_id),
-      ]);
+      const preview = await s.invoices.createPreview({ customer: row.stripe_customer_id, subscription: row.stripe_subscription_id });
       const total = preview.total / 100;
       const base = (preview.total_excluding_tax ?? preview.total) / 100;
-      const interval = sub.items.data[0]?.price.recurring?.interval;
       return {
         at: row.current_period_end,
         base,
@@ -69,14 +87,14 @@ export async function loadNextCharge(row: SubscriptionRow | null, plan: Plan | u
         total,
         taxPercent: base > 0 && total > base ? Math.round(((total - base) / base) * 1000) / 10 : null,
         estimated: false,
-        interval: interval === "month" ? "month" : interval === "year" ? "year" : null,
+        interval: price.interval,
       };
     } catch (e) {
       console.error("[next-charge]", e instanceof Error ? e.message : e);
     }
   }
-  const b = priceBreakdown(plan.monthly);
-  return { at: row.current_period_end, base: b.net, tax: b.vat, total: b.total, taxPercent: IVA_PERCENT, estimated: true, interval: null };
+  const b = priceBreakdown(price.unitAmount / 100);
+  return { at: row.current_period_end, base: b.net, tax: b.vat, total: b.total, taxPercent: IVA_PERCENT, estimated: true, interval: price.interval };
 }
 
 export type MeterId = "assistant" | "storage" | "operations" | "simulations";
@@ -100,7 +118,7 @@ const mb = (bytes: number) => Math.round((bytes / (1024 * 1024)) * 10) / 10;
  */
 export async function loadUsage(supabase: SupabaseClient, userId: string, ent: UserEntitlements): Promise<UsageMeter[]> {
   const period = madridIso().slice(0, 7);
-  const monthStart = `${period}-01T00:00:00+01:00`;
+  const monthStart = madridMonthStartIso();
   const [assistantRes, storageBytes, opsRes, simsRes] = await Promise.all([
     assistantConfigured()
       ? supabase.from("usage_counters").select("value").eq("user_id", userId).eq("period", period).eq("metric", "assistant_messages").maybeSingle<{ value: number }>()

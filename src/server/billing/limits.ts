@@ -1,7 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getPlan, PRICING_APPROVED, type PlanId } from "@/content/pricing";
-import { madridIso } from "@/lib/madrid-date";
+import { madridMonthStartIso } from "@/lib/madrid-date";
 import { limitReached, loadEntitlements } from "./entitlements";
 
 /**
@@ -14,9 +14,17 @@ export type LimitCheck = { ok: true } | { ok: false; limit: number; used: number
 
 const OK: LimitCheck = { ok: true };
 
-/** Primer día del mes en curso (hora de Madrid) como fecha ISO. */
-function monthStart(): string {
-  return `${madridIso().slice(0, 7)}-01`;
+/**
+ * Estas comprobaciones dan un mensaje amable ANTES de intentar el alta; la que manda es la de la base de datos (disparadores de la
+ * migración 20261201001200, que cubren también la carrera entre dos altas a la vez y las llamadas directas a la API de Supabase).
+ * Si el alta falla con uno de ellos, `planLimitMessage` lo traduce.
+ */
+export function planLimitMessage(error: { message?: string } | null | undefined): string | null {
+  const m = error?.message ?? "";
+  if (m.includes("plan_limit:manual_operations")) return "Has llegado al límite de operaciones manuales de tu plan este mes. Pasa a Digital para registrar sin límite.";
+  if (m.includes("plan_limit:simulations")) return "Has llegado al límite de simulaciones guardadas de tu plan. Borra alguna o cambia de plan para guardar más.";
+  if (m.includes("plan_limit:storage")) return "Has llegado al almacenamiento de tu plan. Borra documentos o cambia de plan.";
+  return null;
 }
 
 export async function checkSavedSimulations(supabase: SupabaseClient, userId: string, enforced: boolean = PRICING_APPROVED): Promise<LimitCheck> {
@@ -36,7 +44,7 @@ export async function checkManualOperations(supabase: SupabaseClient, userId: st
   const ent = await loadEntitlements(supabase, userId, enforced);
   const limit = ent.limits.manualOperationsPerMonth;
   if (limit === null) return OK;
-  const { count, error } = await supabase.from("invoices").select("id", { count: "exact", head: true }).eq("owner_id", userId).gte("created_at", `${monthStart()}T00:00:00+01:00`);
+  const { count, error } = await supabase.from("invoices").select("id", { count: "exact", head: true }).eq("owner_id", userId).gte("created_at", madridMonthStartIso());
   if (error || count === null) return OK;
   if (!limitReached(limit, count)) return OK;
   return { ok: false, limit, used: count, plan: ent.plan, message: `Tu plan ${getPlan(ent.plan).name} permite ${limit} operaciones manuales al mes. Pasa a Digital para registrar sin límite.` };

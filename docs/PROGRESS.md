@@ -311,3 +311,11 @@ Documento vivo para retomar el trabajo tras una interrupción. Encargo completo 
 - **Pruebas:** `plan-matrix`, `entitlements` (incluye formularios), `admin-plans-rls` (PGlite) y `billing-features` ampliado (vitest); `precios.spec.ts` y `/admin/planes/` en `admin.spec.ts` (Playwright). Ajustes por cambio de requisito: asistente Digital 150→100 y `mfa-rls` 19→20 tablas.
 - **No verificado:** nada contra Stripe real (checkout, portal con `flow_data`, vista previa de factura, cancelar/reactivar: solo compilado y simulado); /app/plan/ y /admin/planes/ con sesión real de Supabase (el e2e solo comprueba la frontera); migración no aplicada a un proyecto.
 - **Pendiente:** el asistente sigue leyendo los límites del código (no los de /admin/planes/); términos reales de «fundador»; cuando la lectura de documentos se integre, abrir sus filas en la matriz y su medidor.
+
+### Correcciones de la revisión (misma rama)
+
+- **Límites en la base de datos:** disparadores en `invoices`, `simulations` y `documents` (migración `20261201001200`, aún sin aplicar), con interruptor `billing_config.enforce_limits` (admin, auditado), `app_private.effective_limits`, bloqueo por usuario y `size_bytes` tomado de `storage.objects`. Pruebas PGlite en `plan-limits-db.test.ts`. `valid_plan_limits` ya no es ejecutable por `authenticated`.
+- **Asistente:** cupo con el límite efectivo (`config.ts`, `handler.ts`, `featureAccess().limits`). En el admin, «Documentos leídos con IA» y «Llamadas MCP por día» salen «(no aplicado aún)».
+- **Precio mostrado = cobrado:** checkout y `createPortal(change)` rechazan si el Price de Stripe no coincide; fundador solo si su Price coincide; FAQ de fundadores sin promesa general. Próximo cobro estimado con precio y periodo de la suscripción (o sin estimación). Ajustes usa `loadEntitlements`; `changePlan` exige cobro abierto y suscripción viva; `startCheckout` rechaza si ya hay suscripción viva.
+- `/precios/`: fuera la frase del NIF-IVA intracomunitario; se avisa de que Canarias, Ceuta y Melilla no llevan el IVA peninsular («consúltanos»; sin lógica fiscal nueva). Mes de Madrid con desfase real (`madridMonthStartIso`).
+- **No verificado:** disparadores sobre una base Supabase real (solo PGlite con un `storage.objects` simulado: en Supabase la columna es `metadata->>'size'`); la subida a Storage sin fila en `documents` no se limita.

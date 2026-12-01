@@ -42,11 +42,19 @@ La matriz solo presenta como disponible lo que existe en el código. Cada fila d
 
 **Para abrir una fila:** construir la función, ponerla bajo su `FeatureId` en `features.ts` si es de pago, cambiar `built` a `true` con su prueba y ajustar el test. Filas hoy «Próximamente»: Escaneos mediante IA, Autocompletado documental (la lectura de documentos la construye otro agente; ábrase al integrarla), Amortizaciones, Importación documental masiva, Buzón de facturas, Conciliación bancaria, Predicción de tesorería y MCP privado. Servicio: Revisión profesional y Presentación tributaria.
 
-## Qué se hace cumplir en el servidor (solo con `BILLING_ENABLED=true`)
+## Qué se hace cumplir en el servidor (solo con el cobro abierto)
+
+**Dos interruptores, ambos al abrir el cobro:** `BILLING_ENABLED=true` en el entorno (funciones por plan y avisos en la web) y «Activar la aplicación de límites» en `/admin/planes/` (`billing_config.enforce_limits`, disparadores de la base de datos). Apagados, todo está abierto.
+
+- **En la base de datos (fuente de verdad):** disparadores `BEFORE INSERT` en `invoices` (operaciones manuales al mes natural de Madrid), `simulations` (simulaciones guardadas) y `documents` (almacenamiento: suma de `size_bytes`). Leen los límites efectivos con `app_private.effective_limits` (plan por defecto ← `plan_config` ← excepción vigente; plan efectivo = el más alto entre suscripción al corriente y excepción) y toman un bloqueo por usuario, así que dos altas simultáneas o una llamada directa a la API no superan el tope. `size_bytes` lo declara el cliente, pero si el objeto existe en `storage.objects` se usa SU tamaño real. Los defaults de SQL (`plan_default_limits`) duplican los de `pricing.ts`: `tests/unit/plan-limits-db.test.ts` falla si se desalinean. La web comprueba antes (`limits.ts`) para dar un mensaje amable y traduce el error `plan_limit:*` de la base de datos.
+- **No aplicados por ningún código todavía** (el admin los marca «no aplicado aún»): `aiDocumentsPerMonth` (la función no existe) y `mcpCallsPerDay`.
+- **Asistente:** su cupo mensual atómico usa ahora el límite efectivo del usuario (`featureAccess().limits`), con los ajustes de `/admin/planes/` y su excepción.
+- **Precio mostrado = precio cobrado:** el checkout y el cambio de plan por el Portal se niegan (`PriceMismatchError`) si el `unit_amount` del Price de Stripe no es el importe mostrado. La condición de fundador solo se muestra en «Plan y suscripción» si el Price de su suscripción en Stripe es el precio fijado.
+
+(Resumen previo:)
 
 - Funciones por plan (`features.ts`): libros e informes, hoja de presentación 303/130, panel/reserva, «¿Por qué esta cifra?», renta, importador, decisiones, avisos. Páginas, acciones y `/api/libros`, `/api/informes`.
 - Topes (`limits.ts`): simulaciones guardadas, operaciones manuales al mes (alta manual), almacenamiento (subida de justificantes).
-- Asistente: su cuota mensual atómica (`src/server/assistant`) lee los límites del CÓDIGO (`getPlan().limits`); **no** ve los ajustes de `/admin/planes/` ni las excepciones por usuario (pendiente, módulo ajeno).
 
 Con los cobros cerrados no se consulta nada y no se limita nada.
 
@@ -64,8 +72,8 @@ Tarjeta del plan (precio con IVA, fin de periodo, aviso de cancelación + «Reac
 
 ## Pendiente de decisión del titular
 
-1. Términos reales de «cliente fundador» (la pregunta frecuente de `/precios/` los describe de forma genérica: precio mantenido mientras dure la suscripción).
+1. Términos reales de «cliente fundador» (la pregunta frecuente de `/precios/` ya no promete nada general: es una condición que asignamos nosotros).
 2. Anual de los niveles Completo y Avanzado, y si «desde 439 €» debe seguir mostrándose.
 3. Topes de simulaciones de los planes de pago (hoy 100, el tope duro de la tabla).
-4. Pasar los límites de `/admin/planes/` al asistente (toca `src/server/assistant`).
+4. Cobrar el IVA correcto a quien resida en Canarias, Ceuta o Melilla (hoy solo se avisa «consúltanos»; no hay lógica fiscal nueva).
 5. Validación económica de todo lo anterior (`docs/MASTER-PROMPT.md` §16) antes de activar cobros.

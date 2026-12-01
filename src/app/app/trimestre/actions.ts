@@ -8,7 +8,7 @@ import { madridIso } from "@/lib/madrid-date";
 import { dayAfter, parseFiledOn, parseFilingReference, quarterRange, RECEIPT_MAX_BYTES, sniffReceipt } from "@/lib/quarter-close";
 import { createServiceClient } from "@/lib/supabase/server";
 import { loadAccount } from "@/server/account";
-import { checkStorage } from "@/server/billing/limits";
+import { checkStorage, planLimitMessage } from "@/server/billing/limits";
 import { requireSessionUser } from "@/server/session";
 import { limiters } from "@/server/http";
 import { buildQuarterClose, filingPeriod, isFilingModel, isSupportedYear, loadFilings, loadIssued } from "@/server/trimestre";
@@ -102,6 +102,8 @@ export async function markFiled(_prev: FilingState, form: FormData): Promise<Fil
         const winner = ins.error?.code === "23505" ? await findDoc(sha) : null;
         if (!winner) {
           if (uploadedHere) await supabase.storage.from("documents").remove([storagePath]);
+          const limit = planLimitMessage(ins.error);
+          if (limit) return fail(limit);
           return fail("No se ha podido registrar el justificante. Inténtalo de nuevo o guarda solo el CSV.");
         }
         documentId = winner.id;

@@ -8,7 +8,7 @@ import { formatDate } from "@/lib/format";
 import { madridIso } from "@/lib/madrid-date";
 import { createServiceClient, createSessionClient } from "@/lib/supabase/server";
 import { sessionMfaState } from "@/lib/supabase/mfa-session";
-import { checkSavedSimulations } from "@/server/billing/limits";
+import { checkSavedSimulations, planLimitMessage } from "@/server/billing/limits";
 import { limiters } from "@/server/http";
 
 export type SimulationState = { ok: boolean; message: string; needsLogin?: boolean };
@@ -75,6 +75,8 @@ export async function saveSimulation(slug: string, values: unknown, title?: stri
     title: parsedTitle.data || `${tool.title} · ${formatDate(madridIso())}`,
   });
   if (error) {
+    const limit = planLimitMessage(error);
+    if (limit) return { ok: false, message: limit };
     if (error.code === "54000") return { ok: false, message: `Has llegado al máximo de ${MAX_SIMULATIONS} simulaciones guardadas. Borra alguna para guardar otra.` };
     return { ok: false, message: "No se ha podido guardar. Inténtalo de nuevo." };
   }

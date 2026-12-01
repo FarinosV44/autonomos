@@ -6,17 +6,19 @@ import { logAdmin } from "@/server/admin/audit";
 import { getOverview } from "@/server/admin/data";
 import { fmtDate } from "@/server/admin/format";
 import { adminMetadata, requireAdmin } from "@/server/admin/guard";
-import { listOverrides, listPlanConfig, type OverrideView, type PlanConfigView } from "@/server/admin/plans";
-import { LIMIT_LABEL } from "@/server/admin/plans-form";
+import { getEnforcement, listOverrides, listPlanConfig, type OverrideView, type PlanConfigView } from "@/server/admin/plans";
+import { LIMIT_LABEL, NOT_APPLIED_LIMITS } from "@/server/admin/plans-form";
 import { estimateMrr } from "@/server/admin/query";
 import { applyPlanConfig } from "@/server/billing/entitlements";
 import { billingEnabled } from "@/server/billing/stripe";
-import { deleteOverrideAction, resetPlanAction, saveOverrideAction, savePlanAction } from "./actions";
+import { deleteOverrideAction, enforcementAction, resetPlanAction, saveOverrideAction, savePlanAction } from "./actions";
 
 export const dynamic = "force-dynamic";
 export const generateMetadata = adminMetadata("Planes y precios");
 
 const MESSAGES: Record<string, { tone: "info" | "warn" | "fail"; text: string }> = {
+  "limites-on": { tone: "info", text: "Límites activados en la base de datos." },
+  "limites-off": { tone: "info", text: "Límites apagados: nada se limita." },
   guardado: { tone: "info", text: "Plan guardado. Los precios mostrados y los límites ya se aplican." },
   restablecido: { tone: "info", text: "Plan restablecido a los valores del código." },
   excepcion: { tone: "info", text: "Excepción guardada." },
@@ -38,7 +40,7 @@ function LimitFields({ prefix, limits, defaults }: { prefix: string; limits: Par
   return (
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
       {LIMIT_KEYS.map((k) => (
-        <FilterField key={k} id={`${prefix}-${k}`} label={LIMIT_LABEL[k]}>
+        <FilterField key={k} id={`${prefix}-${k}`} label={LIMIT_LABEL[k] + (NOT_APPLIED_LIMITS.includes(k) ? " (no aplicado aún)" : "")}>
           <input
             id={`${prefix}-${k}`}
             name={`limit_${k}`}
@@ -125,7 +127,7 @@ export default async function AdminPlans({ searchParams }: { searchParams: Promi
   const admin = await requireAdmin();
   const sp = await searchParams;
   await logAdmin(admin, "plans.view", "/admin/planes/");
-  const [config, overrides, overview] = await Promise.all([listPlanConfig(admin), listOverrides(admin), getOverview(admin)]);
+  const [config, overrides, overview, enforced] = await Promise.all([listPlanConfig(admin), listOverrides(admin), getOverview(admin), getEnforcement(admin)]);
   const effective = applyPlanConfig(config);
   const configById = new Map(config.map((c) => [c.plan_id, c]));
   const mrr = estimateMrr(overview.subscriptions_by_status, effective);
@@ -167,6 +169,23 @@ export default async function AdminPlans({ searchParams }: { searchParams: Promi
           Ver el listado de suscripciones y cobros
         </SiteLink>
       </p>
+
+      <Section title="Aplicación de los límites en la base de datos" hint="Operaciones manuales, simulaciones guardadas y almacenamiento se hacen cumplir con disparadores de la base de datos, también ante llamadas directas a la API.">
+        <div className="rounded-lg border border-linea bg-blanco p-4">
+          <p className="text-sm">
+            Estado: {enforced ? <Badge tone="ok">Activado: los límites se aplican</Badge> : <Badge tone="muted">Apagado: nada se limita</Badge>}
+          </p>
+          <p className="mt-2 text-sm text-tinta-2">
+            Se activa al abrir el cobro, junto con <code>BILLING_ENABLED=true</code> en el entorno. Con los dos apagados todo el área privada está abierta. «Documentos leídos con IA» y «Llamadas MCP por día» no los aplica ningún código todavía.
+          </p>
+          <form action={enforcementAction} className="mt-3">
+            <input type="hidden" name="enabled" value={enforced ? "off" : "on"} />
+            <button type="submit" className="btn btn-secundario min-h-10 px-4 py-1.5 text-sm">
+              {enforced ? "Apagar la aplicación de límites" : "Activar la aplicación de límites"}
+            </button>
+          </form>
+        </div>
+      </Section>
 
       <Section title="Planes" hint="Un formulario por plan. El servicio «Con asesor» se contrata tras hablar con nosotros: su precio es de referencia y los niveles internos no se cobran en línea.">
         <div className="space-y-4">
