@@ -104,7 +104,7 @@ describe("PDF: falla cerrado y contenido activo o externo", () => {
   });
 
   it("acciones automáticas, enlaces, formularios, adjuntos y XFA: rechazados", async () => {
-    for (const k of ["/AA 4 0 R", "/OpenAction 3 0 R", "/URI 5 0 R", "/S /SubmitForm", "/EmbeddedFiles 6 0 R", "/XFA 7 0 R"]) {
+    for (const k of ["/AA 4 0 R", "/OpenAction 3 0 R", "/S /SubmitForm", "/EmbeddedFiles 6 0 R", "/XFA 7 0 R"]) {
       expect((await checkFile(pdf(pagesTree(1) + "\n9 0 obj << " + k + " >> endobj"), yes)).ok, k).toBe(false);
     }
   });

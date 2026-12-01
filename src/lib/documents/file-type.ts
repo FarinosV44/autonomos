@@ -47,7 +47,8 @@ const MAX_INFLATED_TOTAL = 24 * 1024 * 1024;
 const MAX_INFLATED_ONE = 6 * 1024 * 1024;
 
 /** Claves que delatan contenido activo o externo. Se buscan con los nombres ya decodificados (#xx). */
-const ACTIVE_KEYS = /\/(JavaScript|JS|AA|OpenAction|Launch|URI|SubmitForm|ImportData|EmbeddedFile|EmbeddedFiles|XFA|RichMedia|GoToR|GoToE)(?![A-Za-z0-9])/;
+// /URI (enlaces) se permite: muchas facturas legítimas los llevan y aquí nunca se abre ni se renderiza el PDF con contenido activo.
+const ACTIVE_KEYS = /\/(JavaScript|JS|AA|OpenAction|Launch|SubmitForm|ImportData|EmbeddedFile|EmbeddedFiles|XFA|RichMedia|GoToR|GoToE)(?![A-Za-z0-9])/;
 /** Filtros de imagen: su contenido no puede esconder objetos PDF y no hace falta descomprimirlos. */
 const IMAGE_FILTERS = new Set(["DCTDecode", "JPXDecode", "CCITTFaxDecode", "JBIG2Decode"]);
 const NAME_TOKEN = /\/[^\s/[\]<>(){}%]*/g;
