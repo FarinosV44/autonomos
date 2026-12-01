@@ -91,9 +91,11 @@ export default function Home() {
       <section aria-labelledby="hero" className="relative overflow-hidden bg-[radial-gradient(60rem_30rem_at_85%_-10%,var(--color-cuadra-claro),transparent_70%)]">
         <div className="mx-auto grid max-w-6xl items-center gap-14 px-4 pb-20 pt-10 sm:px-6 lg:grid-cols-[1.05fr_0.95fr] lg:gap-16 lg:pb-24 lg:pt-16">
           <div className="entrada">
-            <p className="kicker">Asesoría fiscal online para autónomos y pymes</p>
-            <h1 id="hero" className="mt-4 text-[2.7rem] font-[780] leading-[1.02] tracking-[-0.04em] sm:text-6xl lg:text-[4.25rem]">
-              Tus impuestos, bajo control.
+            {/* SEO: la keyword principal de la home («asesoría fiscal online para autónomos») va dentro del h1, con el mismo aspecto de antes. */}
+            <h1 id="hero">
+              <span className="kicker flex leading-[1.55] text-pretty">Asesoría fiscal online para autónomos y pymes</span>
+              <span className="sr-only">: </span>
+              <span className="mt-4 block text-[2.7rem] font-[780] leading-[1.02] tracking-[-0.04em] sm:text-6xl lg:text-[4.25rem]">Tus impuestos, bajo control.</span>
             </h1>
             <p className="mt-5 max-w-xl text-lg text-tinta-2 sm:text-xl">
               Calcula cuánto ganas de verdad, cuánto apartar para Hacienda y qué presentar cada trimestre. Una asesoría fiscal seria, con fuentes oficiales y a un precio al alcance de cualquier autónomo: <strong className="font-semibold text-tinta">calculadoras gratis y planes desde {PRICE_FROM} al mes</strong>.

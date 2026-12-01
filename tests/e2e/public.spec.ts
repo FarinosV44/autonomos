@@ -4,7 +4,7 @@ import { expect, test } from "@playwright/test";
 test.describe("Visitante que llega desde Google", () => {
   test("la home muestra el reparto de una factura y responde al cambio", async ({ page }) => {
     await page.goto("/");
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Tus impuestos, bajo control.");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Asesoría fiscal online para autónomos y pymes: Tus impuestos, bajo control.");
     const irpf = page.locator("dt", { hasText: "IRPF (Hacienda)" }).locator("xpath=following-sibling::dd");
     const before = await irpf.textContent();
     await page.getByRole("combobox", { name: "Comunidad autónoma" }).selectOption("cataluna");

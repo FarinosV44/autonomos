@@ -5,6 +5,7 @@
 import { getParams } from "@cuadra/tax-engine";
 import { CHECKLIST_GUIDE } from "./guides-checklist";
 import { HUB_GUIDES } from "./guides-hubs";
+import { SEO_GUIDES } from "./guides-seo";
 import type { ContentSection } from "./tools";
 
 export interface GuideDef {
@@ -88,7 +89,7 @@ const BASE_GUIDES: GuideDef[] = [
           "Date de alta en el RETA en Import@ss: comunica tu previsión de rendimientos, elige la base de cotización y la mutua colaboradora.",
           "Si cumples los requisitos, pide la cuota reducida (tarifa plana) en la misma solicitud de alta.",
           "Prepara tu facturación y tus libros registro de ingresos y gastos desde el primer día.",
-          "Apunta tus primeros plazos: el IVA (modelo 303) y el pago fraccionado del IRPF (modelo 130) cada trimestre.",
+          "Apunta tus primeros plazos: el IVA (modelo 303) y el pago fraccionado del IRPF (modelo 130) cada trimestre; los tienes en la [declaración trimestral de autónomos](/autonomos/declaracion-trimestral/).",
         ],
       },
       {
@@ -137,6 +138,8 @@ const BASE_GUIDES: GuideDef[] = [
       { href: "/modelos/modelo-131/", label: "Modelo 131: pago fraccionado en módulos" },
       { href: "/gastos-deducibles-autonomos/", label: "Gastos deducibles de un autónomo" },
       { href: "/autonomos/impuestos/", label: "Qué impuestos paga un autónomo" },
+      { href: "/autonomos/base-de-cotizacion/", label: "Base de cotización de autónomos" },
+      { href: "/autonomos/declaracion-trimestral/", label: "Declaración trimestral de autónomos" },
       { href: "/glosario/epigrafe-iae/", label: "Epígrafe del IAE" },
     ],
     serviceId: "alta-autonomo",
@@ -340,8 +343,8 @@ const BASE_GUIDES: GuideDef[] = [
   },
 ];
 
-/** Guías de alta y baja, más los pilares de gastos deducibles e impuestos (src/content/guides-hubs.ts). */
-export const GUIDES: GuideDef[] = [...BASE_GUIDES, ...HUB_GUIDES, CHECKLIST_GUIDE];
+/** Guías de alta y baja, pilares de gastos deducibles e impuestos (guides-hubs.ts) y satélites del mapa de keywords (guides-seo.ts). */
+export const GUIDES: GuideDef[] = [...BASE_GUIDES, ...HUB_GUIDES, CHECKLIST_GUIDE, ...SEO_GUIDES];
 
 export function getGuide(slug: string) {
   return GUIDES.find((g) => g.slug === slug);

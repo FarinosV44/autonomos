@@ -217,6 +217,7 @@ function pct(v: number): string {
 
 const IMPUESTOS: GuideDef = {
   slug: `autonomos/impuestos`,
+  parent: { href: `/autonomos/`, label: `Guías para autónomos` },
   title: `Qué impuestos paga un autónomo`,
   h1: `Qué impuestos paga un autónomo en España`,
   metaTitle: `Qué impuestos paga un autónomo en 2026: IRPF, IVA y cuota`,
@@ -254,7 +255,7 @@ const IMPUESTOS: GuideDef = {
         `Retención en factura. Si eres profesional (actividades de las secciones segunda y tercera del IAE), tus clientes te retienen el ${pct(WH)} % de la factura sin IVA, siempre que el cliente sea una empresa, una entidad u otro autónomo o profesional que te paga en el ejercicio de su actividad; un particular no retiene (art. 76.1 del Reglamento del IRPF). En el año de inicio de la actividad profesional y los dos siguientes el tipo es del ${pct(WH_NEW)} %, siempre que no ejercieras actividad profesional el año anterior y se lo comuniques por escrito al pagador (art. 95.1 del Reglamento del IRPF). Las actividades empresariales no llevan, en general, retención en factura. Mira el efecto en la [calculadora de factura con IVA e IRPF](/calculadora-factura/).`,
         `Pago fraccionado. En estimación directa presentas el [modelo 130](/modelos/modelo-130/) cada trimestre: el ${pct(M130)} % del rendimiento neto acumulado desde el 1 de enero, menos las retenciones soportadas y los pagos de los trimestres anteriores (art. 110.1.a y 110.3.a del Reglamento). Si eres profesional y en el año natural anterior al menos el 70 % de tus ingresos tuvo retención, no tienes que presentarlo (art. 109.2). En módulos presentas el [modelo 131](/modelos/modelo-131/) y el porcentaje es del 4 %, del 3 % con una persona asalariada y del 2 % sin personal.`,
         `Novedad para 2027: el art. 101.11.a de la Ley del IRPF, en la redacción del Real Decreto-ley 43/2026, fija el 19 % en lugar del 20 % si el importe neto de la cifra de negocios de tus actividades en estimación directa, sin contar las agrícolas, ganaderas, forestales y pesqueras, es inferior a 250.000 € en el último periodo cuyo plazo de declaración haya terminado antes de empezar el plazo del primer pago fraccionado del año; para los pagos de 2027, el de 2025. Es un real decreto-ley pendiente de convalidación y no afecta a los pagos de 2026.`,
-        `Renta anual. La declaración del IRPF, el modelo 100, suma todas tus rentas del año. Si en algún momento del periodo impositivo estuviste de alta en el RETA, estás obligado a presentarla sin que valgan los límites de ingresos que eximen a otros contribuyentes (art. 96.2 de la Ley del IRPF). El resultado sale a pagar o a devolver. Puedes estimarlo con el [simulador de IRPF](/simulador-irpf/) y anticipar cuánto apartar con [cuánto reservar para Hacienda](/cuanto-reservar-para-hacienda/).`,
+        `Renta anual. La declaración del IRPF, el modelo 100, suma todas tus rentas del año. Si en algún momento del periodo impositivo estuviste de alta en el RETA, estás obligado a presentarla sin que valgan los límites de ingresos que eximen a otros contribuyentes (art. 96.2 de la Ley del IRPF). El resultado sale a pagar o a devolver. Cómo se calcula, con los tramos y ejemplos, está en [IRPF de autónomos](/autonomos/irpf/). Puedes estimarlo con el [simulador de IRPF](/simulador-irpf/) y anticipar cuánto apartar con [cuánto reservar para Hacienda](/cuanto-reservar-para-hacienda/).`,
       ],
     },
     {
@@ -271,7 +272,7 @@ const IMPUESTOS: GuideDef = {
       heading: `La cuota de autónomos`,
       body: [
         `La cuota a la Seguridad Social no es un impuesto, pero es el otro gran pago fijo. Desde 2023 depende de tus rendimientos netos reales: eliges una base dentro del tramo que te corresponde y pagas el ${pct(RETA_RATE)} % en 2026. Ese tipo suma el 28,3 % de contingencias comunes, el 1,3 % de contingencias profesionales, el 0,9 % del mecanismo de equidad intergeneracional, el 0,9 % de cese de actividad y el 0,1 % de formación profesional (arts. 18 y 37 de la Orden PJC/297/2026). La base máxima es de ${n(MAX_BASE)} € al mes.`,
-        `La Seguridad Social regulariza la diferencia al año siguiente con los rendimientos que le comunica Hacienda. Calcula tu cuota con la [calculadora de cuota de autónomos](/cuota-autonomos/); la cuota reducida de los primeros meses está en la guía de [alta de autónomo](/alta-autonomo/) y puedes comprobar si te corresponde con el [comprobador de tarifa plana](/tarifa-plana-autonomos/). La cuota es gasto deducible, como se explica en [gastos deducibles de autónomos](/gastos-deducibles-autonomos/).`,
+        `La Seguridad Social regulariza la diferencia al año siguiente con los rendimientos que le comunica Hacienda; cómo elegir y cambiar la base está en [base de cotización de autónomos](/autonomos/base-de-cotizacion/). Calcula tu cuota con la [calculadora de cuota de autónomos](/cuota-autonomos/); la cuota reducida de los primeros meses está en la guía de [alta de autónomo](/alta-autonomo/) y puedes comprobar si te corresponde con el [comprobador de tarifa plana](/tarifa-plana-autonomos/). La cuota es gasto deducible, como se explica en [gastos deducibles de autónomos](/gastos-deducibles-autonomos/).`,
       ],
     },
     {
@@ -286,7 +287,7 @@ const IMPUESTOS: GuideDef = {
       body: [
         `Las personas físicas no pagan el Impuesto sobre Actividades Económicas (art. 82.1.c del Real Decreto Legislativo 2/2004), pero sí se dan de alta en el censo con su [epígrafe del IAE](/glosario/epigrafe-iae/), como se explica en la guía de [alta de autónomo](/alta-autonomo/).`,
         `Cómo calculas tu rendimiento depende del método: la [estimación directa simplificada](/glosario/estimacion-directa-simplificada/), que es la habitual hasta 600.000 € de cifra de negocios del año anterior (art. 30.1 de la Ley del IRPF), o el [régimen de módulos](/glosario/regimen-de-modulos/) en las actividades que lo permiten. El resultado se llama [rendimiento neto](/glosario/rendimiento-neto/).`,
-        `Esta guía describe el territorio común. En el País Vasco y Navarra el IRPF sigue su normativa foral; las normas del IVA son las del Estado y lo que cambia es la gestión y la recaudación, que corresponden a las haciendas forales (concierto y convenio). En Canarias, Ceuta y Melilla no se aplica el IVA (art. 3 de la Ley del IVA): rigen el IGIC en Canarias y el IPSI en Ceuta y Melilla, y no se presenta el modelo 303. Si tus beneficios crecen, compara en [autónomo o sociedad limitada](/autonomo-o-sociedad-limitada/).`,
+        `Esta guía describe el territorio común. En el País Vasco y Navarra el IRPF sigue su normativa foral; las normas del IVA son las del Estado y lo que cambia es la gestión y la recaudación, que corresponden a las haciendas forales (concierto y convenio). En Canarias, Ceuta y Melilla no se aplica el IVA (art. 3 de la Ley del IVA): rigen el IGIC en Canarias y el IPSI en Ceuta y Melilla, y no se presenta el modelo 303. Si tus beneficios crecen, compara en [autónomo o sociedad limitada](/autonomo-o-sociedad-limitada/) y mira [cómo pasar de autónomo a SL](/autonomos/pasar-a-sociedad-limitada/).`,
       ],
     },
   ],
@@ -318,6 +319,9 @@ const IMPUESTOS: GuideDef = {
   ],
   sources: [SRC.LIRPF, SRC.RIRPF, SRC.LIVA, SRC.RIVA, SRC.RGAT, SRC.TRLRHL, SRC.ORDEN_COT, SRC.RDL43],
   links: [
+    { href: `/autonomos/irpf/`, label: `IRPF de autónomos: tramos y retención` },
+    { href: `/autonomos/declaracion-trimestral/`, label: `Declaración trimestral de autónomos` },
+    { href: `/autonomos/base-de-cotizacion/`, label: `Base de cotización de autónomos` },
     { href: `/gastos-deducibles-autonomos/`, label: `Gastos deducibles de autónomos` },
     { href: `/modelos/modelo-130/`, label: `Modelo 130` },
     { href: `/modelos/modelo-303/`, label: `Modelo 303` },
@@ -329,6 +333,8 @@ const IMPUESTOS: GuideDef = {
     { href: `/modelos/modelo-036/`, label: `Modelo 036` },
     { href: `/tarifa-plana-autonomos/`, label: `Tarifa plana de autónomos` },
     { href: `/calendario-fiscal/`, label: `Calendario fiscal` },
+    { href: `/factura-electronica-obligatoria/`, label: `Factura electrónica obligatoria y VeriFactu` },
+    { href: `/gestoria-autonomos/`, label: `Gestoría online para autónomos: precios` },
     { href: `/glosario/`, label: `Glosario fiscal` },
   ],
   related: [`calculadora-autonomos`, `cuota-autonomos`, `simulador-irpf`, `cuanto-reservar-para-hacienda`],

@@ -290,7 +290,7 @@ export const TOOLS: ToolDef[] = [
       {
         heading: "Qué pasa si te equivocas de tramo",
         body: [
-          "Nada grave: puedes cambiar de base hasta seis veces al año desde Importass. Cuando la AEAT comunique tus rendimientos reales, la Seguridad Social regularizará la diferencia, a tu favor o en contra.",
+          "Nada grave: puedes cambiar de base hasta seis veces al año desde Importass. Cuando la AEAT comunique tus rendimientos reales, la Seguridad Social regularizará la diferencia, a tu favor o en contra. La tabla completa de bases y las fechas de efecto de cada cambio están en [base de cotización de autónomos](/autonomos/base-de-cotizacion/); si administras tu propia SL, mira [autónomo societario](/autonomos/autonomo-societario/).",
         ],
       },
     ],
@@ -769,6 +769,17 @@ export const TOOLS: ToolDef[] = [
         ],
       },
       {
+        heading: "Cómo presentar el modelo 390 paso a paso",
+        body: ["Se presenta solo por internet, en la Sede electrónica de la Agencia Tributaria (procedimiento G412), identificándote con certificado electrónico, DNI electrónico o Cl@ve. Así se hace con el formulario en línea:"],
+        steps: [
+          "Ten a mano tus cuatro modelos 303 del año y tus libros de facturas emitidas y recibidas.",
+          "Entra en la Sede de la Agencia Tributaria, en IVA, modelo 390, y elige la presentación del ejercicio. Si llevas los libros con un programa, puedes importar el fichero; si no, rellena el formulario en línea.",
+          "Revisa la identificación, el régimen y la actividad. Las bases y cuotas del año van por tipo de IVA: las mismas cifras que has sumado en tus 303.",
+          "Pasa al resultado. Debe coincidir con la suma de tus 303 antes de compensaciones; si no cuadra, busca la factura que falta antes de presentar.",
+          "Valida el formulario, corrige los avisos y firma el envío. Descarga el justificante con su código seguro de verificación.",
+        ],
+      },
+      {
         heading: "Cómo comprobar que cuadra con tus 303",
         body: [
           "La suma de los resultados de tus cuatro 303 (antes de compensaciones) debe coincidir con el resultado anual del 390. Si no cuadra, lo habitual es que falte una factura en algún trimestre o que haya que presentar una autoliquidación rectificativa.",
@@ -789,6 +800,7 @@ export const TOOLS: ToolDef[] = [
     faq: [
       { q: "¿Cuándo se presenta el modelo 390?", a: "Del 1 al 30 de enero del año siguiente, en el mismo plazo que el 303 del cuarto trimestre. Si el 30 de enero es inhábil, el plazo pasa al siguiente día hábil." },
       { q: "¿Se paga algo con el 390?", a: "No. Es una declaración informativa. El pago o la devolución del último trimestre se hacen con el 303 del cuarto trimestre." },
+      { q: "¿Dónde se presenta el modelo 390?", a: "En la Sede electrónica de la Agencia Tributaria, con certificado electrónico, DNI electrónico o Cl@ve: con el formulario en línea o importando un fichero. La AEAT ofrece también un simulador para prepararlo." },
       { q: "¿Qué pasa si no presento el 390?", a: "Es una declaración obligatoria para quien no está exonerado. Presentarla fuera de plazo sin requerimiento tiene una sanción reducida; con requerimiento, mayor." },
       { q: "¿Desaparece el 390 en 2027?", a: "El RDL 43/2026 crea un régimen de declaración anual del IVA para pequeños empresarios personas físicas desde 2027. Está pendiente de convalidación y no afecta al 390 del ejercicio 2026, que se presenta en enero de 2027." },
     ],
@@ -1503,6 +1515,7 @@ export const TOOLS: ToolDef[] = [
         body: [
           "El IRPF es progresivo y llega al 45-54 % en su tramo más alto, según comunidad. Una microempresa paga entre el 17 y el 22 % según ejercicio. Cuando ganas mucho, sacar parte del beneficio como dividendo (19-30 %) o dejarlo en la sociedad reduce la factura total.",
           "Con beneficios moderados, los costes fijos de la SL y la cuota más alta del autónomo societario se comen el ahorro.",
+          "Si las cifras salen a favor de la sociedad, los trámites para crearla están en [cómo pasar de autónomo a sociedad limitada](/autonomos/pasar-a-sociedad-limitada/), y lo que pagarás de cuota como administrador, en [autónomo societario](/autonomos/autonomo-societario/).",
         ],
       },
     ],
