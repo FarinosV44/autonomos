@@ -9,7 +9,6 @@ import type { SessionMfaState } from "@/lib/supabase/mfa-session";
 
 export interface ProfileProbe {
   onboarding_step: string | null;
-  privacy_accepted_at: string | null;
 }
 
 export interface CallbackSupabase {
@@ -24,10 +23,6 @@ export interface CallbackDeps {
   supabase: CallbackSupabase | null;
   /** Usuario y aal del JWT verificado (sessionMfaState). */
   sessionState(): Promise<Pick<SessionMfaState, "user" | "blocked"> | null>;
-  /** El navegador marcó la casilla de aceptación en /registro/ (cookie afd_pc). */
-  consentMarked: boolean;
-  /** Registra la aceptación de la política en el perfil (servidor, service role). Un fallo no corta el acceso. */
-  recordPrivacyConsent(userId: string): Promise<void>;
 }
 
 export interface CallbackParams {
@@ -41,11 +36,13 @@ export interface CallbackParams {
 export const DEFAULT_NEXT = "/app/";
 const ONBOARDING = "/app/bienvenida/";
 
-const isApp = (p: string) => p === "/app" || p.startsWith("/app/");
+/** Solo la entrada «normal» a la app se desvía a la bienvenida; cualquier otro destino (p. ej. /app/nueva-contrasena/ de una recuperación) se respeta. */
+const isAppHome = (p: string) => p === "/app" || p === DEFAULT_NEXT || p === ONBOARDING;
 
 export async function resolveAuthCallback(p: CallbackParams, deps: CallbackDeps): Promise<string> {
   const next = safeNext(p.next, DEFAULT_NEXT);
-  if (p.error) return /access_denied/i.test(`${p.error} ${p.errorCode ?? ""}`) ? "/acceso/?error=google_cancelado" : "/acceso/?error=google";
+  // «Cancelado» solo cuando el proveedor dice access_denied sin más código; cualquier otro error es un fallo.
+  if (p.error) return /^access_denied$/i.test(p.error) && !p.errorCode ? "/acceso/?error=google_cancelado" : "/acceso/?error=google";
   if (!p.code || !deps.supabase) return "/acceso/?error=enlace";
 
   let exchange: { error: { message: string } | null };
@@ -64,14 +61,8 @@ export async function resolveAuthCallback(p: CallbackParams, deps: CallbackDeps)
   // para leer el perfil, así que ni se consulta (quien tiene 2FA ya tiene cuenta; /app/ lo llevará a la bienvenida si falta).
   if (state.blocked) return mfaChallengeUrl(next);
 
+  if (!isAppHome(next)) return next;
   // Perfil: lo crea el trigger de alta (también para Google). Sin perfil o sin terminar la incorporación → bienvenida.
-  const { data: profile } = await deps.supabase.from("profiles").select("onboarding_step, privacy_accepted_at").eq("id", state.user.id).maybeSingle();
-  if (profile && !profile.privacy_accepted_at && deps.consentMarked) {
-    try {
-      await deps.recordPrivacyConsent(state.user.id);
-    } catch {
-      // No se bloquea el acceso; la aceptación queda sin registrar y se verá en el backoffice.
-    }
-  }
-  return isApp(next) && (!profile || profile.onboarding_step !== "done") ? ONBOARDING : next;
+  const { data: profile } = await deps.supabase.from("profiles").select("onboarding_step").eq("id", state.user.id).maybeSingle();
+  return !profile || profile.onboarding_step !== "done" ? ONBOARDING : next;
 }

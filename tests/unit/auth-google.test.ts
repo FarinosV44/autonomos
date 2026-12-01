@@ -6,7 +6,7 @@ import { GoogleButton, OrDivider } from "@/components/auth/GoogleButton";
 import { TermsAcceptance } from "@/components/auth/TermsAcceptance";
 import { VerifyEmailScreen, webmailUrl } from "@/components/auth/VerifyEmailScreen";
 import { SITE } from "@/content/site";
-import { AUTH_ERRORS, CONSENT_COOKIE, authErrorMessage, callbackUrl, consentCookie, googleAuthEnabled, hasConsentCookie, startGoogleSignIn } from "@/lib/auth/google";
+import { AUTH_ERRORS, authErrorMessage, callbackUrl, googleAuthEnabled, startGoogleSignIn } from "@/lib/auth/google";
 import { buildCsp } from "@/lib/security/csp";
 
 describe("bandera NEXT_PUBLIC_AUTH_GOOGLE_ENABLED", () => {
@@ -39,13 +39,10 @@ describe("inicio del flujo OAuth", () => {
   });
 });
 
-describe("marca de aceptación y mensajes de error", () => {
-  it("la cookie es de 10 min, SameSite=Lax y Secure solo en https", () => {
-    expect(consentCookie(true)).toBe(`${CONSENT_COOKIE}=1; Path=/; Max-Age=600; SameSite=Lax; Secure`);
-    expect(consentCookie(false)).not.toContain("Secure");
-    expect(hasConsentCookie(`a=b; ${CONSENT_COOKIE}=1; c=d`)).toBe(true);
-    expect(hasConsentCookie(`${CONSENT_COOKIE}=0`)).toBe(false);
-    expect(hasConsentCookie(null)).toBe(false);
+describe("mensajes de error", () => {
+  it("ya no hay cookie de aceptación: la aceptación la registra la RPC desde /aceptar-condiciones/", async () => {
+    const mod = await import("@/lib/auth/google");
+    expect(Object.keys(mod).filter((k) => /consent/i.test(k))).toEqual([]);
   });
 
   it("solo los códigos conocidos muestran mensaje (nada de texto arbitrario de la URL)", () => {

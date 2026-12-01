@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Logo } from "@/components/brand/Logo";
 import { InstallApp } from "@/components/pwa/InstallApp";
-import { requireSessionUser } from "@/server/session";
+import { requirePrivacyAccepted, requireSessionUser } from "@/server/session";
 import { signOut } from "./actions";
 
 export const metadata: Metadata = { title: "Tu cuenta", robots: { index: false, follow: false } };
@@ -22,7 +22,9 @@ const NAV = [
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   // Sesión y segundo factor (aal2 si hay factor verificado) comprobados en el servidor.
-  const { user } = await requireSessionUser("/app/");
+  const { supabase, user } = await requireSessionUser("/app/");
+  // Condiciones aceptadas (un alta con Google nace sin aceptación): si no constan, antes de nada a /aceptar-condiciones/.
+  await requirePrivacyAccepted(supabase, user.id);
 
   return (
     <div className="min-h-dvh lg:grid lg:grid-cols-[15rem_1fr]">

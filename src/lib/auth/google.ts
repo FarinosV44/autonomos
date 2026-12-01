@@ -9,21 +9,6 @@ export function googleAuthEnabled(env: NodeJS.ProcessEnv = process.env): boolean
   return env.NEXT_PUBLIC_AUTH_GOOGLE_ENABLED === "true";
 }
 
-/**
- * Cookie con la que el navegador avisa al callback de que, en /registro/, la persona marcó la casilla de aceptación
- * antes de pulsar «Continuar con Google». Solo es una marca de 10 min: el callback la usa para registrar la aceptación
- * de la política de privacidad en un perfil nuevo que todavía no la tiene (src/lib/auth/callback.ts).
- */
-export const CONSENT_COOKIE = "afd_pc";
-export const CONSENT_COOKIE_MAX_AGE_S = 600;
-
-export function consentCookie(secure: boolean): string {
-  return `${CONSENT_COOKIE}=1; Path=/; Max-Age=${CONSENT_COOKIE_MAX_AGE_S}; SameSite=Lax${secure ? "; Secure" : ""}`;
-}
-
-export function hasConsentCookie(cookieHeader: string | null | undefined): boolean {
-  return (cookieHeader ?? "").split(";").some((c) => c.trim() === `${CONSENT_COOKIE}=1`);
-}
 
 /** URL a la que Supabase devuelve al usuario. `next` ya validado con safeNext. Debe estar en las URL de redirección permitidas. */
 export function callbackUrl(origin: string, next: string): string {

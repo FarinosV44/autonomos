@@ -41,6 +41,27 @@ test.describe("/auth/callback/", () => {
   });
 });
 
+test.describe("/aceptar-condiciones/ sin sesión", () => {
+  test("pide sesión y no sale del sitio; lleva CSP estricta con nonce y noindex", async ({ request, page }) => {
+    const r = await request.get("/aceptar-condiciones/", { maxRedirects: 0 });
+    expect([307, 302, 200]).toContain(r.status());
+    expect(r.headers()["content-security-policy"] ?? "").toContain("'strict-dynamic'");
+    await page.goto("/aceptar-condiciones/");
+    await expect(page).toHaveURL(/\/acceso\/(\?next=%2Faceptar-condiciones%2F)?$/);
+  });
+
+  test("las rutas hijas dan 404 con CSP estricta", async ({ request }) => {
+    const r = await request.get("/aceptar-condiciones/x/", { maxRedirects: 0 });
+    expect(r.status()).toBe(404);
+    expect(r.headers()["content-security-policy"] ?? "").toContain("'strict-dynamic'");
+  });
+
+  test("/app/ sin sesión sigue yendo a /acceso/ (la puerta no se salta con la sesión ausente)", async ({ page }) => {
+    await page.goto("/app/");
+    await expect(page).toHaveURL(/\/acceso\/\?next=/);
+  });
+});
+
 async function watchCsp(page: Page) {
   const found: string[] = [];
   page.on("console", (m) => {
@@ -106,22 +127,26 @@ test.describe("Pantallas de acceso y registro", () => {
     });
   }
 
-  test("/registro/: Google sin aceptar los términos no sale del sitio, avisa y lleva el foco a la casilla", async ({ page }) => {
-    const calls = await mockGoTrue(page);
-    await page.goto(`${ON}/registro/`);
-    await page.getByRole("button", { name: "Continuar con Google" }).click();
-    await expect(page).toHaveURL(`${ON}/registro/`);
-    await expect(page.getByRole("alert").filter({ hasText: "Marca primero la casilla" })).toBeVisible();
-    await expect(page.getByRole("checkbox")).toBeFocused();
-    await expect(page.getByRole("checkbox")).toHaveAttribute("aria-invalid", "true");
-    expect(calls).toEqual([]);
-  });
+  for (const path of ["/acceso/", "/registro/"]) {
+    test(`${path}: el aviso RGPD de primera capa está junto al botón de Google (una sola vez) y anuncia la aceptación posterior`, async ({ page }) => {
+      await page.goto(`${ON}${path}`);
+      const notice = page.getByTestId("data-protection-notice");
+      await expect(notice).toHaveCount(1);
+      await expect(notice).toBeVisible();
+      for (const t of ["Responsable", "Finalidad", "Base jurídica", "Derechos"]) await expect(notice).toContainText(t);
+      await expect(page.getByRole("button", { name: "Continuar con Google" })).toHaveAccessibleDescription(/te pediremos que aceptes las condiciones/);
+      const box = async (l: ReturnType<Page["locator"]>) => (await l.boundingBox())!;
+      const b = await box(page.getByRole("button", { name: "Continuar con Google" }));
+      const n = await box(notice);
+      expect(n.y).toBeGreaterThan(b.y);
+      expect(n.y - (b.y + b.height)).toBeLessThan(160);
+    });
+  }
 
-  test("/registro/: con los términos aceptados, abre /authorize con PKCE y vuelve a /auth/callback/ (la CSP no lo bloquea)", async ({ page, context }) => {
+  test("/registro/: abre /authorize con PKCE y vuelve a /auth/callback/ (la CSP no lo bloquea)", async ({ page, context }) => {
     const found = await watchCsp(page);
     await mockGoTrue(page);
     await page.goto(`${ON}/registro/`);
-    await page.getByRole("checkbox").check();
     const authorize = page.waitForRequest((r) => new URL(r.url()).pathname === "/auth/v1/authorize");
     await page.getByRole("button", { name: "Continuar con Google" }).click();
     const u = new URL((await authorize).url());
@@ -131,10 +156,10 @@ test.describe("Pantallas de acceso y registro", () => {
     expect(u.searchParams.get("prompt")).toBe("select_account");
     expect(u.searchParams.get("redirect_to")).toBe(`${ON}/auth/callback/?next=%2Fapp%2Fbienvenida%2F`);
     await expect(page.getByRole("heading", { name: "Google (simulado)" })).toBeVisible();
-    // Marca de aceptación para el servidor (10 min, Lax) y verificador PKCE en cookie.
+    // Verificador PKCE en cookie; ya no hay cookie de aceptación (la pide /aceptar-condiciones/ tras entrar).
     const cookies = await context.cookies(ON);
-    expect(cookies.find((c) => c.name === "afd_pc")).toMatchObject({ value: "1", sameSite: "Lax" });
     expect(cookies.some((c) => /code-verifier/.test(c.name))).toBe(true);
+    expect(cookies.some((c) => c.name === "afd_pc")).toBe(false);
     expect(found).toEqual([]);
   });
 
@@ -149,7 +174,6 @@ test.describe("Pantallas de acceso y registro", () => {
       await page.getByRole("button", { name: "Continuar con Google" }).click();
       const u = new URL((await authorize).url());
       expect(u.searchParams.get("redirect_to"), next).toBe(`${ON}/auth/callback/?next=${expected}`);
-      expect((await page.context().cookies(ON)).some((c) => c.name === "afd_pc"), "en /acceso/ no se marca la aceptación").toBe(false);
     }
   });
 
@@ -161,7 +185,7 @@ test.describe("Pantallas de acceso y registro", () => {
     await expect(page.getByRole("alert").filter({ hasText: /\S/ })).toHaveCount(0);
   });
 
-  test("/registro/: aviso RGPD de primera capa y casilla de términos con enlaces legales", async ({ page }) => {
+  test("/registro/ (sin Google): aviso RGPD de primera capa y casilla de términos con enlaces legales", async ({ page }) => {
     await page.goto(`${OFF}/registro/`);
     const notice = page.getByTestId("data-protection-notice");
     for (const t of ["Responsable", "Finalidad", "Base jurídica", "Derechos"]) await expect(notice).toContainText(t);

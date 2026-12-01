@@ -78,7 +78,7 @@ describe("upgrade-insecure-requests", () => {
 
 describe("isStrictCspPath", () => {
   it.each([
-    "/app/", "/app", "/app/facturas/nueva/", "/admin/", "/admin/usuarios/", "/acceso/", "/registro/", "/recuperar/", "/precios/", "/precios",
+    "/app/", "/app", "/app/facturas/nueva/", "/admin/", "/admin/usuarios/", "/acceso/", "/registro/", "/recuperar/", "/precios/", "/precios", "/aceptar-condiciones/",
   ])("%s es estricta", (p) => expect(isStrictCspPath(p)).toBe(true));
 
   it.each([

@@ -6,7 +6,7 @@ import { expect, test, type APIResponse, type Page, type Response } from "@playw
  * Los navegadores ocultan el nonce a getAttribute: se comprueba en el HTML en bruto de la respuesta.
  */
 
-const STRICT_ROUTES = ["/acceso/", "/registro/", "/recuperar/", "/precios/"];
+const STRICT_ROUTES = ["/acceso/", "/registro/", "/recuperar/", "/precios/", "/aceptar-condiciones/"];
 const LAX_ROUTES = ["/", "/calculadora-autonomos/", "/alta-autonomo/", "/metodologia/", "/legal/privacidad/", "/ruta-que-no-existe/"];
 
 async function cspHeaders(res: Response | APIResponse): Promise<string[]> {

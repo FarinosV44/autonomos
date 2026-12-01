@@ -10,9 +10,9 @@ Hasta que la bandera esté a `true`, **el botón no se muestra** (ni en /acceso/
 3. `src/app/auth/callback/route.ts` (dinámica, `Cache-Control: no-store`): canjea el código (`exchangeCodeForSession`), valida `next` con `safeNext` (solo rutas internas), y decide el destino (`src/lib/auth/callback.ts`):
    - error o cancelación del proveedor, o código inválido → `/acceso/?error=google_cancelado | google | enlace` (mensaje en español);
    - factor TOTP verificado y sesión aal1 → `/acceso/mfa/?next=…`;
-   - perfil sin terminar la incorporación (cuenta nueva) y destino dentro de `/app/` → `/app/bienvenida/`;
+   - perfil sin terminar la incorporación (cuenta nueva) y destino `/app/` o `/app/bienvenida/` → `/app/bienvenida/`; cualquier otro destino se respeta tal cual (en especial `/app/nueva-contrasena/` de una recuperación);
    - resto → `next` (por defecto `/app/`).
-4. En /registro/ la casilla de aceptación es obligatoria **antes** de salir hacia Google. Al pulsar, el navegador deja la cookie `afd_pc=1` (10 min, SameSite=Lax) y el callback registra `privacy_accepted_at` y `privacy_policy_version` en el perfil nuevo (necesita `SUPABASE_SERVICE_ROLE_KEY` en el servidor; si falta, el acceso sigue y la aceptación queda sin registrar). En /acceso/ no se marca nada: si la cuenta no existe, se crea y se informa del tratamiento con un enlace a la política.
+4. **Aceptación de las condiciones**: el alta con Google nace sin aceptación (el perfil lo crea el trigger sin `privacy_accepted_at`). El aviso de protección de datos de primera capa se muestra junto al botón de Google en /acceso/ y /registro/. Al entrar, el layout de `/app` (`requirePrivacyAccepted`) redirige a `/aceptar-condiciones/` (CSP estricta, exige sesión) mientras el perfil no tenga aceptación; allí se marca la casilla única y se registra con la RPC `accept_privacy_policy(p_version)` (migración `20261201000500`: SECURITY DEFINER, solo `authenticated`, solo la versión vigente, solo si aún no consta, con aal2 si hay segundo factor). Si no se acepta: cerrar sesión o escribir para pedir la baja. No hay cookie ni escritura con clave de servicio en el callback.
 
 ## Qué configurar (lo hace el titular, no el código)
 
@@ -30,20 +30,23 @@ Hasta que la bandera esté a `true`, **el botón no se muestra** (ni en /acceso/
   - **Redirect URLs** (lista de permitidas):
     - `https://asesoriafiscaldigital.es/auth/callback`
     - `https://asesoriafiscaldigital.es/auth/callback/**`
-    - `http://localhost:3217/auth/callback`
-    - `http://localhost:3217/auth/callback/**`
-  
+
+  **No añadir `localhost` a esta lista en el proyecto de producción.** Para desarrollo, usar un proyecto de Supabase **separado** (con su propio cliente de Google, o con un segundo URI de redirección) cuya lista sea `http://localhost:3217/auth/callback` y `http://localhost:3217/auth/callback/**`.
+
   La app envía `redirectTo=<origen>/auth/callback/?next=<ruta>`; las variantes con `/**` cubren la barra final y el parámetro `next`. Si una URL no está en la lista, Supabase ignora `redirectTo` y vuelve a la Site URL (síntoma: el usuario aterriza en la portada con `?code=`). Hay que probarlo con un proyecto real: **no verificado**.
 - Authentication → Providers → Email: el enlace de confirmación del registro con correo usa el mismo `/auth/callback/`.
-- Vinculación de identidades: con la configuración por defecto, un acceso con Google cuyo correo coincide con una cuenta de correo+contraseña ya existente se vincula a ella (Supabase solo vincula si el correo está verificado). No desactivar la confirmación de correo.
+- **Authentication → Providers → Email → «Confirm email» debe estar ACTIVADO (obligatorio).** Sin confirmación, quien registra el correo de otra persona con una contraseña propia conserva acceso cuando la víctima entra después con Google (la identidad se vincula a esa cuenta). Con la confirmación, la cuenta del atacante queda sin verificar y Supabase, al vincular Google, la confirma y sustituye el metadato; el trigger `on_auth_user_identity_change` borra entonces la aceptación del perfil para que la persona que ahora controla la cuenta tenga que aceptar ella.
+- **Límites de correo conservadores**: Authentication → Rate Limits. Mantener los valores bajos por defecto (correos por hora, intentos de OTP y de inicio de sesión por IP) y no subirlos «para probar»; el reenvío de «Revisa tu correo» ya tiene espera de 60 s en el cliente, pero el límite real es el de Supabase.
+- **CAPTCHA (recomendado, no implementado ahora)**: activar Authentication → Attack Protection → CAPTCHA (Cloudflare Turnstile o hCaptcha) para registro, inicio de sesión y recuperación. Exige pasar el token en `signUp`, `signInWithPassword` y `resetPasswordForEmail` y permitir su dominio en la CSP (`script-src`, `frame-src`, `connect-src`): trabajo aparte.
+- **Vinculación automática de identidades (riesgo conocido)**: Supabase vincula por correo verificado. Con Gmail el correo es del propietario de la cuenta de Google, pero en dominios que no son de Gmail (Google Workspace, correos propios) quien controla el dominio puede obtener una identidad de Google con ese correo, y la cuenta existente se vincularía a ella. Recomendación: que quien guarde datos sensibles active el segundo factor (disponible en /app/ajustes/seguridad/ y que se exige también tras entrar con Google); valorar a futuro limitar Google a cuentas nuevas o pedir la contraseña antes de vincular.
 
 ### 3. Variable de entorno (Hostinger / `.env` local)
 ```
 NEXT_PUBLIC_AUTH_GOOGLE_ENABLED=true
 ```
 - Cualquier otro valor (o ausente) oculta el botón. Se lee en el servidor en cada petición de /acceso/ y /registro/ (páginas dinámicas), así que basta definirla en el entorno de ejecución y reiniciar; no hace falta recompilar.
-- Siguen haciendo falta `NEXT_PUBLIC_SUPABASE_URL` y `NEXT_PUBLIC_SUPABASE_ANON_KEY` (estas sí van incrustadas en la compilación) y, para registrar la aceptación de la política, `SUPABASE_SERVICE_ROLE_KEY` solo en el servidor.
-- Orden recomendado: configurar Google y Supabase → probar en local (`http://localhost:3217`) → activar la bandera en producción.
+- Siguen haciendo falta `NEXT_PUBLIC_SUPABASE_URL` y `NEXT_PUBLIC_SUPABASE_ANON_KEY` (estas sí van incrustadas en la compilación) (el acceso con Google no necesita `SUPABASE_SERVICE_ROLE_KEY`).
+- Orden recomendado: configurar Google y Supabase → probar en el proyecto de desarrollo (`http://localhost:3217`) → activar la bandera en producción.
 
 ## Seguridad
 - Sin redirección abierta: `next` pasa por `safeNext` en el callback (pruebas con `https://…`, `//…`, `/\…`, `javascript:`).

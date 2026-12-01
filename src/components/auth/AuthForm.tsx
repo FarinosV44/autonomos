@@ -9,7 +9,7 @@ import { VerifyEmailScreen } from "@/components/auth/VerifyEmailScreen";
 import { FormAlert, SubmitButton, TextField } from "@/components/ui/Form";
 import { Icon } from "@/components/ui/Icon";
 import { PRIVACY_POLICY_VERSION } from "@/content/site";
-import { authErrorMessage, consentCookie, startGoogleSignIn } from "@/lib/auth/google";
+import { authErrorMessage, startGoogleSignIn } from "@/lib/auth/google";
 import { PASSWORD_MIN, validateCurrentPassword, validateEmail, validateNewPassword } from "@/lib/form-validation";
 import { needsMfaChallenge } from "@/lib/mfa";
 import { safeNext } from "@/lib/safe-next";
@@ -55,17 +55,9 @@ export function AuthForm({ mode, googleEnabled = false }: { mode: "signin" | "si
 
   async function withGoogle() {
     if (google.busy) return;
-    // Crear cuenta exige la casilla ANTES de salir hacia Google: es la misma aceptación que con el correo.
-    if (mode === "signup" && !consent) {
-      setErrors((prev) => ({ ...prev, consent: CONSENT_ERROR }));
-      setGoogle({ busy: false, error: "Marca primero la casilla de aceptación para continuar con Google." });
-      return consentEl.current?.focus();
-    }
     const supabase = createBrowserSupabase();
     if (!supabase) return setGoogle({ busy: false, error: "El acceso no está disponible en este entorno." });
     setGoogle({ busy: true, error: null });
-    // Marca de 10 min para que el servidor registre la aceptación en el perfil nuevo (solo si se marcó la casilla).
-    if (mode === "signup") document.cookie = consentCookie(window.location.protocol === "https:");
     const dest = mode === "signup" ? "/app/bienvenida/" : safeNext(params.get("next"));
     const error = await startGoogleSignIn(supabase.auth, window.location.origin, dest);
     // Si todo va bien el navegador ya está yendo a Google; solo se llega aquí con error.
@@ -122,17 +114,13 @@ export function AuthForm({ mode, googleEnabled = false }: { mode: "signin" | "si
       {googleEnabled && (
         <>
           <div>
-            <GoogleButton onClick={withGoogle} busy={google.busy} describedBy={mode === "signin" ? "google-nota" : undefined} />
-            {mode === "signin" && (
-              <p id="google-nota" className="mt-2 text-center text-sm text-tinta-2">
-                Si aún no tienes cuenta, se creará al continuar. Consulta la{" "}
-                <a className="text-cuadra underline underline-offset-2" href="/legal/privacidad/" target="_blank" rel="noopener noreferrer">
-                  política de privacidad
-                  <span className="sr-only"> (se abre en una pestaña nueva)</span>
-                </a>
-                .
-              </p>
-            )}
+            <GoogleButton onClick={withGoogle} busy={google.busy} describedBy="google-nota" />
+            <p id="google-nota" className="mt-2 text-center text-sm text-tinta-2">
+              {mode === "signin" ? "Si aún no tienes cuenta, se creará al continuar. " : ""}Antes de entrar te pediremos que aceptes las condiciones.
+            </p>
+            <div className="mt-3">
+              <DataProtectionNotice />
+            </div>
             {google.error && (
               <div className="mt-3">
                 <FormAlert>{google.error}</FormAlert>
@@ -165,15 +153,12 @@ export function AuthForm({ mode, googleEnabled = false }: { mode: "signin" | "si
         />
         {mode === "signup" && (
           <>
-            <DataProtectionNotice />
+            {!googleEnabled && <DataProtectionNotice />}
             <TermsAcceptance
               checked={consent}
               onChange={(v) => {
                 setConsent(v);
-                if (v) {
-                  setErrors((prev) => ({ ...prev, consent: null }));
-                  setGoogle((g) => (g.error && !g.busy ? { ...g, error: null } : g));
-                }
+                if (v) setErrors((prev) => ({ ...prev, consent: null }));
               }}
               error={errors.consent}
               inputRef={(el) => (consentEl.current = el)}

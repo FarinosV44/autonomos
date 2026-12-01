@@ -4,24 +4,21 @@ import { resolveAuthCallback, type CallbackDeps, type CallbackParams, type Callb
 const params = (over: Partial<CallbackParams> = {}): CallbackParams => ({ code: "abc", next: null, error: null, errorCode: null, ...over });
 
 /** Doble de Supabase: canje del código y lectura del perfil. */
-function fake(opts: { exchangeError?: boolean; throws?: boolean; profile?: ProfileProbe | null; blocked?: boolean; noUser?: boolean; consentMarked?: boolean } = {}) {
+function fake(opts: { exchangeError?: boolean; throws?: boolean; profile?: ProfileProbe | null; blocked?: boolean; noUser?: boolean } = {}) {
   const exchange = vi.fn(async () => {
     if (opts.throws) throw new Error("red");
     return { error: opts.exchangeError ? { message: "invalid flow state" } : null };
   });
   const profileQuery = vi.fn(() => ({ eq: () => ({ maybeSingle: async () => ({ data: opts.profile ?? null }) }) }));
   const supabase = { auth: { exchangeCodeForSession: exchange }, from: vi.fn(() => ({ select: profileQuery })) } as unknown as CallbackSupabase;
-  const recordPrivacyConsent = vi.fn(async () => {});
   const deps: CallbackDeps = {
     supabase,
     sessionState: async () => (opts.noUser ? null : ({ user: { id: "u1" }, blocked: !!opts.blocked } as never)),
-    consentMarked: !!opts.consentMarked,
-    recordPrivacyConsent,
   };
-  return { deps, exchange, profileQuery, recordPrivacyConsent };
+  return { deps, exchange, profileQuery };
 }
-const DONE: ProfileProbe = { onboarding_step: "done", privacy_accepted_at: "2026-12-01T00:00:00Z" };
-const NEW: ProfileProbe = { onboarding_step: "start", privacy_accepted_at: null };
+const DONE: ProfileProbe = { onboarding_step: "done" };
+const NEW: ProfileProbe = { onboarding_step: "start" };
 
 describe("/auth/callback: canje del código", () => {
   it("canjea el código y lleva a /app/ a un usuario ya incorporado", async () => {
@@ -46,12 +43,21 @@ describe("/auth/callback: canje del código", () => {
     expect(await resolveAuthCallback(params(), fake({ noUser: true }).deps)).toBe("/acceso/?error=enlace");
   });
 
-  it("errores del proveedor: cancelado por el usuario y fallo genérico, sin intentar canjear", async () => {
+  it("errores del proveedor, sin intentar canjear", async () => {
     const f = fake();
-    expect(await resolveAuthCallback(params({ code: null, error: "access_denied", errorCode: null }), f.deps)).toBe("/acceso/?error=google_cancelado");
     expect(await resolveAuthCallback(params({ code: null, error: "server_error", errorCode: "unexpected_failure" }), f.deps)).toBe("/acceso/?error=google");
     expect(await resolveAuthCallback(params({ error: "invalid_request", errorCode: "bad_oauth_callback" }), f.deps)).toBe("/acceso/?error=google");
     expect(f.exchange).not.toHaveBeenCalled();
+  });
+
+  it("«cancelado» solo con access_denied y sin error_code; con cualquier código es un fallo", async () => {
+    const f = fake();
+    for (const errorCode of [null, ""]) expect(await resolveAuthCallback(params({ code: null, error: "access_denied", errorCode }), f.deps)).toBe("/acceso/?error=google_cancelado");
+    for (const errorCode of ["server_error", "provider_email_needs_verification", "access_denied"]) {
+      expect(await resolveAuthCallback(params({ code: null, error: "access_denied", errorCode }), f.deps), errorCode).toBe("/acceso/?error=google");
+    }
+    // Otro error con error_code vacío tampoco es una cancelación.
+    expect(await resolveAuthCallback(params({ code: null, error: "server_error", errorCode: null }), f.deps)).toBe("/acceso/?error=google");
   });
 });
 
@@ -76,9 +82,8 @@ describe("/auth/callback: segundo factor", () => {
   it("con factor TOTP verificado y sesión aal1 → desafío con el destino codificado", async () => {
     const f = fake({ blocked: true });
     expect(await resolveAuthCallback(params({ next: "/app/libros/?a=1&b=2" }), f.deps)).toBe("/acceso/mfa/?next=%2Fapp%2Flibros%2F%3Fa%3D1%26b%3D2");
-    // La RLS exige aal2 para leer el perfil: ni se consulta ni se registra consentimiento.
+    // La RLS exige aal2 para leer el perfil: ni se consulta.
     expect(f.profileQuery).not.toHaveBeenCalled();
-    expect(f.recordPrivacyConsent).not.toHaveBeenCalled();
   });
 
   it("sin factor (o ya aal2) va directa al destino", async () => {
@@ -86,37 +91,30 @@ describe("/auth/callback: segundo factor", () => {
   });
 });
 
-describe("/auth/callback: alta nueva", () => {
-  it("perfil sin terminar la incorporación → /app/bienvenida/", async () => {
+describe("/auth/callback: alta nueva y bienvenida", () => {
+  it("perfil sin terminar la incorporación, entrando por /app/ (o sin next) → /app/bienvenida/", async () => {
     expect(await resolveAuthCallback(params(), fake({ profile: NEW }).deps)).toBe("/app/bienvenida/");
-    expect(await resolveAuthCallback(params({ next: "/app/libros/" }), fake({ profile: NEW }).deps)).toBe("/app/bienvenida/");
+    expect(await resolveAuthCallback(params({ next: "/app/" }), fake({ profile: NEW }).deps)).toBe("/app/bienvenida/");
+    expect(await resolveAuthCallback(params({ next: "/app/bienvenida/" }), fake({ profile: NEW }).deps)).toBe("/app/bienvenida/");
   });
 
   it("sin fila de perfil (todavía) → /app/bienvenida/", async () => {
     expect(await resolveAuthCallback(params(), fake({ profile: null }).deps)).toBe("/app/bienvenida/");
   });
 
-  it("un destino fuera de /app/ no se desvía a la bienvenida", async () => {
-    expect(await resolveAuthCallback(params({ next: "/precios/" }), fake({ profile: NEW }).deps)).toBe("/precios/");
+  it("un destino concreto (incluida la recuperación de contraseña) nunca se pisa con la bienvenida", async () => {
+    for (const next of ["/app/nueva-contrasena/", "/app/libros/", "/app/ajustes/seguridad/", "/precios/"]) {
+      const f = fake({ profile: NEW });
+      expect(await resolveAuthCallback(params({ next }), f.deps), next).toBe(next);
+      expect(f.profileQuery, next).not.toHaveBeenCalled();
+    }
+    expect(await resolveAuthCallback(params({ next: "/app/nueva-contrasena/" }), fake({ profile: null }).deps)).toBe("/app/nueva-contrasena/");
   });
 
-  it("registra la aceptación solo si la marca de /registro/ viene y el perfil aún no la tiene", async () => {
-    const marked = fake({ profile: NEW, consentMarked: true });
-    await resolveAuthCallback(params(), marked.deps);
-    expect(marked.recordPrivacyConsent).toHaveBeenCalledWith("u1");
-
-    const notMarked = fake({ profile: NEW, consentMarked: false });
-    await resolveAuthCallback(params(), notMarked.deps);
-    expect(notMarked.recordPrivacyConsent).not.toHaveBeenCalled();
-
-    const already = fake({ profile: DONE, consentMarked: true });
-    await resolveAuthCallback(params(), already.deps);
-    expect(already.recordPrivacyConsent).not.toHaveBeenCalled();
-  });
-
-  it("si falla el registro de la aceptación, el acceso sigue", async () => {
-    const f = fake({ profile: NEW, consentMarked: true });
-    f.recordPrivacyConsent.mockRejectedValueOnce(new Error("sin service role"));
-    expect(await resolveAuthCallback(params(), f.deps)).toBe("/app/bienvenida/");
+  it("la aceptación de condiciones ya no se toca aquí: ni se lee ni se escribe", async () => {
+    const f = fake({ profile: NEW });
+    await resolveAuthCallback(params(), f.deps);
+    expect(f.profileQuery).toHaveBeenCalledWith("onboarding_step");
+    expect(Object.keys(f.deps).sort()).toEqual(["sessionState", "supabase"]);
   });
 });
