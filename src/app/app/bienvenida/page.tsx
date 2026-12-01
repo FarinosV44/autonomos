@@ -10,9 +10,9 @@ export default async function Page() {
   const { profile } = await loadAccount(supabase, data.user!.id);
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow="Bienvenida" title="Cuéntanos lo básico" description="Con unas pocas respuestas calculamos tus impuestos y tu calendario. Podrás cambiarlas cuando quieras en Ajustes." />
+      <PageHeader eyebrow="Bienvenida" title="Prepara tu año fiscal" description="Con unas pocas respuestas te decimos qué modelos te tocan, por qué y cuándo. Podrás cambiarlas cuando quieras en Ajustes." />
       <Card>
-        <ProfileForm profile={profile ?? {}} submitLabel="Guardar y continuar" />
+        <ProfileForm profile={profile ?? {}} submitLabel="Guardar y ver mi año fiscal" showYear />
       </Card>
       <p className="text-sm">
         <AppLink href="/app/" className="text-tinta-2 underline underline-offset-2 hover:text-tinta">Prefiero ir directamente al resumen</AppLink>

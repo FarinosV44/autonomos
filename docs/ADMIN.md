@@ -12,13 +12,18 @@ ruta inexistente.
 | `/admin/` | Resumen: usuarios totales, altas 7 y 30 días, usuarios por plan, suscripciones activas, MRR estimado (de `src/content/pricing.ts`), facturas registradas, altas recientes |
 | `/admin/usuarios/` | Tabla con búsqueda (correo, nombre o uuid), filtro por plan, paginación por clave (sin OFFSET) y exportación CSV |
 | `/admin/usuarios/<uuid>/` | Ficha: cuenta, plan y suscripción, contadores de actividad, consentimientos. Sin NIF, importes ni contrapartes |
+| `/admin/consultas/` | Consultas de soporte (tabla `cases`) abiertas por el cliente o por el asistente fiscal: listado con filtro por estado y búsqueda, ficha con la conversación y respuesta del admin. El correo **no se envía**: la respuesta queda como `case_message` con estado «pendiente de enviar por correo» y el cliente la ve en su área privada; el admin puede marcarla como enviada tras escribirle él |
 | `/admin/suscripciones/` | Tabla `subscriptions` con filtros; avisa de que el cobro está desactivado mientras `BILLING_ENABLED` no sea `true` |
 | `/admin/contenido/` | Páginas públicas, guías, glosario y calculadoras del catálogo (el mismo del sitemap), con avisos de longitud de título y descripción |
 | `/admin/sistema/` | `ENGINE_VERSION`, `CALENDAR_VERSION`, versiones de parámetros, entorno y variables (solo si están definidas, nunca su valor) |
 | `/admin/auditoria/` | Registro de accesos del propio backoffice |
 
-Versión 1 sin acciones de escritura (no se editan datos de usuarios ni se cambian planes): menos superficie y nada que auditar
-más allá de las lecturas. La nota interna queda para una segunda versión.
+Sin acciones de escritura sobre usuarios, planes ni datos fiscales. **Única excepción: responder una consulta** (y marcarla como enviada por correo), con estas garantías:
+- Server action con comprobación de `Origin`, `requireAdmin()` en el servidor y validación (id uuid, texto 1–10.000 caracteres, estado entre `waiting_client`, `in_progress` y `closed`).
+- La escritura es la función SQL `admin_reply_case` (solo `service_role`, `EXECUTE` revocado a `anon`/`authenticated`): comprueba que quien responde es `staff` admin activo, que el expediente no está cerrado y guarda el mensaje con `email_status = pending`. Un cliente no tiene `INSERT` sobre `email_status`, así que no puede falsearlo.
+- Auditoría en `admin_audit_log`: `cases.list`, `case.view`, `case.reply` (solo nº de caracteres y estado, nunca el texto; lo inserta la propia función SQL `admin_reply_case` en la misma transacción que el mensaje: o quedan las dos filas o ninguna) y `case.email_marked`. Si no se puede escribir el registro, la acción falla.
+- Migración `20261201001000_admin_cases.sql` (columnas `case_messages.email_status` y `emailed_at`, y las funciones `admin_list_cases`, `admin_case_detail`, `admin_reply_case`, `admin_mark_message_emailed`).
+- El envío por correo queda para una fase posterior (requiere proveedor de correo y decisión del titular).
 
 ## Cómo se concede el acceso
 
@@ -126,6 +131,7 @@ Como la «contraseña de respaldo» de DECA profesional: una vía fuera de banda
   cerrado y `service_role` solo se crea tras la comprobación).
 - `tests/unit/admin-rls.test.ts`: la migración sobre PGlite (nadie lee el registro, nadie se concede el rol, las funciones solo
   las ejecuta `service_role`, paginación por clave, sin datos fiscales).
+- `tests/unit/admin-cases-rls.test.ts` y `tests/unit/admin-cases.test.ts`: funciones de Consultas solo ejecutables por `service_role`, respuesta con correo pendiente, el cliente no falsea el estado del correo, orden de comprobaciones y auditoría de las acciones.
 - `tests/unit/admin-helpers.test.ts`: parámetros, cursor, MRR, menú, inventario de contenido, CSV, estado del sistema.
 - `tests/unit/mfa.test.ts` y `tests/e2e/mfa.spec.ts`: inscripción, desafío y destinos sin redirección abierta.
 - `tests/e2e/admin.spec.ts`: sin sesión, todas las rutas dan 404 sin redirigir, con nonce, `noindex` y sin pistas.

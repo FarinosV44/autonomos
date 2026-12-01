@@ -83,7 +83,7 @@ const SubscriptionRow = z.object({
 });
 export type SubscriptionRow = z.infer<typeof SubscriptionRow>;
 
-function fail(what: string): never {
+export function fail(what: string): never {
   throw new Error(`No se pudo leer ${what}`);
 }
 
@@ -100,7 +100,7 @@ export interface PageOf<T> {
 }
 
 /** Pagina pidiendo una fila de más para saber si hay página siguiente sin contar. */
-function paginate<T>(all: T[], limit: number, cursorOf: (row: T) => KeyCursor): PageOf<T> {
+export function paginate<T>(all: T[], limit: number, cursorOf: (row: T) => KeyCursor): PageOf<T> {
   const more = all.length > limit;
   const rows = more ? all.slice(0, limit) : all;
   return { rows, next: more ? cursorOf(rows[rows.length - 1]) : null };

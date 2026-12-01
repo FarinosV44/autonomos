@@ -1498,6 +1498,7 @@ export const TOOLS: ToolDef[] = [
       ] },
       { name: "dividendPayout", label: "Beneficio de la SL que repartes como dividendos", type: "number", default: 100, min: 0, max: 100, suffix: "%" },
       { name: "extraCompanyCosts", label: "Costes extra de la SL al año", type: "money", default: 1500, help: "Gestoría, depósito de cuentas, registro mercantil…" },
+      { name: "includeDividendsInRetaBase", label: "Computar los dividendos en mi base de cotización de autónomo societario", type: "boolean", default: true, help: "Art. 308 LGSS: la base del socio con control efectivo suma sueldo y dividendos repartidos. Desmárcalo solo para ver el escenario antiguo, solo con sueldo." },
       CHILDREN_FIELD,
       YEAR_FIELD,
     ],
@@ -1526,6 +1527,7 @@ export const TOOLS: ToolDef[] = [
     methodology: [
       "IS: Ley 27/2014 y tipos de la Ley 7/2024 (microempresas 21/22 % en 2025 y 19/21 % en 2026). IRPF del sueldo como rendimiento del trabajo y dividendos en la base del ahorro.",
       "Autónomo societario: base mínima de 1.000 €/mes y deducción genérica del 3 % (art. 305.2 LGSS).",
+      "Base de cotización del administrador: sueldo más los dividendos repartidos en el año (art. 308.1.c regla 1.ª LGSS, rendimientos íntegros derivados de la participación en los fondos propios). El beneficio que se queda en la sociedad no computa hasta repartirse; por eso el sueldo óptimo cambia respecto a un cálculo solo con sueldo.",
     ],
     faq: [
       { q: "¿Solo importa el ahorro fiscal?", a: "No. La SL limita tu responsabilidad, pero exige contabilidad, cuentas anuales y separar patrimonio. Revisa también los costes de constitución y la operativa." },

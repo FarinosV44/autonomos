@@ -32,7 +32,7 @@ export async function GET() {
   const rate = limiters.api.check(`ics:${data.user.id}`);
   if (!rate.ok) return fail(429, "Demasiadas descargas seguidas; espera un minuto", rateLimitHeaders(rate));
 
-  const { data: profile } = await supabase.from("profiles").select("entity_type,irpf_regime,has_employees,rents_premises,intra_eu").eq("id", data.user.id).single<ProfileRow>();
+  const { data: profile } = await supabase.from("profiles").select("entity_type,irpf_regime,has_employees,rents_premises,intra_eu,vat_regime").eq("id", data.user.id).single<ProfileRow>();
   if (!profile) return fail(404, "Completa tu perfil para generar el calendario");
   const alerts = await loadAlerts(supabase, data.user.id);
   const today = madridIso();

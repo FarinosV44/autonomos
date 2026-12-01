@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { findEpigrafe } from "@/content/iae-epigrafes";
 import { parseEsNumber } from "@/lib/es-number";
 import { retaBaseRange } from "@cuadra/tax-engine";
 import { buildInvoiceRow, toCents } from "@/lib/invoice-row";
@@ -77,7 +78,29 @@ const Onboarding = z.object({
   region: z.enum(["madrid", "cataluna", "valencia", "andalucia", "otra"]),
   entity_type: z.enum(["autonomo", "sociedad", "particular"]),
   activity_description: z.string().trim().max(300).optional(),
-  irpf_regime: z.enum(["directa", "modulos", "exento_130"]),
+  /** Método de estimación; de él y de «más del 70 % con retención» se deriva `irpf_regime` (lo que lee el calendario). */
+  estimation_mode: z.enum(["directa_simplificada", "directa_normal", "modulos"]).default("directa_simplificada"),
+  vat_regime: z.enum(["general", "recargo_equivalencia", "exento", "criterio_caja"]).default("general"),
+  /** Epígrafe del IAE de la lista orientativa («2-763»); vacío = sin indicar. */
+  iae_code: z
+    .string()
+    .refine((v) => findEpigrafe(v) !== undefined, "Epígrafe no válido")
+    .optional(),
+  bills_companies: z.literal("on").optional(),
+  retained_over_70: z.literal("on").optional(),
+  expected_net_monthly: z
+    .string()
+    .transform((v, ctx) => {
+      const n = parseEsNumber(v);
+      if (n === null || n < 0 || n > 1_000_000 || Math.abs(n * 100 - Math.round(n * 100)) > 1e-6) {
+        ctx.addIssue({ code: "custom", message: "Indica un rendimiento mensual entre 0 y 1.000.000 €." });
+        return z.NEVER;
+      }
+      return n;
+    })
+    .optional(),
+  /** Tras guardar en la bienvenida se muestra «Tu año fiscal». Solo se admite este valor. */
+  then: z.literal("ano-fiscal").optional(),
   has_employees: z.literal("on").optional(),
   rents_premises: z.literal("on").optional(),
   intra_eu: z.literal("on").optional(),
@@ -103,10 +126,18 @@ export async function saveProfile(_prev: ActionState, form: FormData): Promise<A
   const { supabase, user } = await requireUser();
   const parsed = Onboarding.safeParse(Object.fromEntries([...form.entries()].filter(([, v]) => v !== "")));
   if (!parsed.success) {
-    const base = parsed.error.issues.find((i) => i.path[0] === "reta_base_monthly");
-    return { ok: false, message: base ? base.message : "Revisa los datos." };
+    const specific = parsed.error.issues.find((i) => i.path[0] === "reta_base_monthly" || i.path[0] === "expected_net_monthly");
+    return { ok: false, message: specific ? specific.message : "Revisa los datos." };
   }
   const v = parsed.data;
+  const billsCompanies = Boolean(v.bills_companies);
+  // Más del 70 % con retención: solo actividades profesionales (epígrafe de la sección 2.ª), si facturas a empresas y no estás en módulos (art. 109.2 RIRPF).
+  const professional = findEpigrafe(v.iae_code)?.kind === "profesional";
+  // No se descarta en silencio una exoneración que la persona ha marcado: se le dice qué falta.
+  if (v.retained_over_70 && v.estimation_mode !== "modulos" && !(billsCompanies && professional)) {
+    return { ok: false, message: "«Más del 70 % con retención» solo vale si facturas a empresas y tu epígrafe del IAE es profesional (sección 2.ª). Elige tu epígrafe o desmarca la casilla." };
+  }
+  const irpfRegime = v.estimation_mode === "modulos" ? "modulos" : billsCompanies && v.retained_over_70 && professional ? "exento_130" : "directa";
   const { error } = await supabase
     .from("profiles")
     .update({
@@ -114,7 +145,12 @@ export async function saveProfile(_prev: ActionState, form: FormData): Promise<A
       region: v.region,
       entity_type: v.entity_type,
       activity_description: v.activity_description ?? null,
-      irpf_regime: v.irpf_regime,
+      irpf_regime: irpfRegime,
+      estimation_mode: v.estimation_mode,
+      vat_regime: v.vat_regime,
+      iae_code: v.iae_code ?? null,
+      bills_companies: billsCompanies,
+      expected_net_monthly: v.expected_net_monthly ?? null,
       has_employees: Boolean(v.has_employees),
       rents_premises: Boolean(v.rents_premises),
       intra_eu: Boolean(v.intra_eu),
@@ -127,5 +163,8 @@ export async function saveProfile(_prev: ActionState, form: FormData): Promise<A
     .eq("id", user.id);
   if (error) return { ok: false, message: "No se ha podido guardar." };
   revalidatePath("/app/");
-  return { ok: true, message: "Datos guardados." };
+  revalidatePath("/app/ano-fiscal/");
+  revalidatePath("/app/trimestre/");
+  if (v.then === "ano-fiscal") redirect("/app/ano-fiscal/");
+  return { ok: true, message: "Datos guardados. Tu año fiscal se ha recalculado." };
 }

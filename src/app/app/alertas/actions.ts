@@ -25,7 +25,7 @@ export async function saveAlerts(_prev: AlertsState, form: FormData): Promise<Al
   const userId = data.user.id;
   if (!(await featureAccess(supabase, userId, "alertas")).allowed) return { ok: false, message: "Los avisos no están incluidos en tu plan." };
 
-  const { data: profile } = await supabase.from("profiles").select("entity_type,irpf_regime,has_employees,rents_premises,intra_eu").eq("id", userId).single<ProfileRow>();
+  const { data: profile } = await supabase.from("profiles").select("entity_type,irpf_regime,has_employees,rents_premises,intra_eu,vat_regime").eq("id", userId).single<ProfileRow>();
   if (!profile) return { ok: false, message: "No se ha podido cargar tu perfil." };
   const allowed = new Set(relevantDeadlines(profile, madridIso()).map((d) => d.model).filter((m) => /^\d{3}$/.test(m)));
 
