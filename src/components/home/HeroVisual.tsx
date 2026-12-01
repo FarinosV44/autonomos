@@ -12,7 +12,7 @@ export function HeroVisual({ netMonthly, example, nextModel, nextDate }: { netMo
       <div className="relative aspect-[4/4.2] overflow-hidden rounded-[1.75rem] border border-white shadow-[var(--shadow-pop)] sm:aspect-[4/3.6] lg:aspect-[4/4.6]">
         <Image
           src="/images/autonoma-negocio.webp"
-          alt="Una autónoma con delantal y una libreta en la mano, en su propio local"
+          alt="Una autónoma sonriente con delantal y los brazos cruzados en su cafetería, luminosa y con barra de madera"
           fill
           priority
           fetchPriority="high"
