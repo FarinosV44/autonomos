@@ -6,6 +6,11 @@ export function formatEur(v: number, round = false): string {
   return (round ? eurRound : eurFmt).format(v);
 }
 
+/** Euros con separador de miles siempre («2.434 €»; Intl en es-ES no agrupa los números de cuatro cifras). */
+export function formatEurGrouped(v: number, round = false): string {
+  return new Intl.NumberFormat("es-ES", { style: "currency", currency: "EUR", minimumFractionDigits: round ? 0 : 2, maximumFractionDigits: round ? 0 : 2, useGrouping: "always" }).format(v);
+}
+
 export function formatPct(v: number): string {
   return `${numFmt.format(v)} %`;
 }

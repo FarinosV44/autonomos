@@ -19,6 +19,9 @@ export interface Plan {
   features: string[];
   /** Anunciado pero aún no disponible: se muestra como «Próximamente» y no se vende como incluido. */
   upcoming?: string[];
+  /** Servicio profesional (personas): se muestra aparte de las herramientas, bajo encargo y sin prometerlo como disponible. */
+  advisory?: string[];
+  advisoryNote?: string;
   limits: { ocrDocsPerMonth: number; assistantMessagesPerMonth: number; mcpCallsPerDay: number };
   stripeLookupKey?: { monthly: string; yearly: string };
   highlighted?: boolean;
@@ -81,8 +84,11 @@ export const PLANS: Plan[] = [
     monthly: 39.9,
     yearly: 399,
     fromPrice: true,
-    description: "Un profesional revisa y presenta tus trimestrales.",
-    features: ["Todo lo de Pro", "Revisión profesional de cada trimestre", "Presentación de 303 y 130 con tu autorización", "Soporte prioritario con respuesta humana"],
+    description: "Todo lo de Pro, más un profesional para tus trimestrales, bajo encargo.",
+    features: ["Todo lo de Pro"],
+    // Servicio profesional, aparte de las herramientas: ningún servicio de src/content/services.ts está activo todavía.
+    advisory: ["Revisión profesional de cada trimestre", "Presentación del 303 y del 130 con tu autorización", "Soporte prioritario con respuesta humana"],
+    advisoryNote: "Se contrata tras hablar con nosotros, con hoja de encargo. Aún no está abierto.",
     // Se contrata tras hablar con nosotros (hoja de encargo), no en el checkout en línea.
     limits: { ocrDocsPerMonth: 300, assistantMessagesPerMonth: 1000, mcpCallsPerDay: 2000 },
     stripeLookupKey: { monthly: "profesional_monthly", yearly: "profesional_yearly" },

@@ -114,9 +114,6 @@
     background: var(--color-cuadra);
     color: white;
   }
-  .btn-primario.btn-lg {
-    box-shadow: 0 1px 0 rgba(255, 255, 255, 0.18) inset, 0 8px 18px -10px rgba(31, 111, 92, 0.7);
-  }
   .btn-primario:hover:not(:disabled) {
     background: var(--color-cuadra-oscuro);
     transform: translateY(-1px);
@@ -235,8 +232,8 @@
   .etiqueta-estado {
     display: inline-flex;
     align-items: center;
-    border-radius: 999px;
-    padding: 0.125rem 0.625rem;
+    border-radius: 4px;
+    padding: 0.125rem 0.5rem;
     font-size: 0.75rem;
     font-weight: 650;
     background: var(--color-cuadra-claro);

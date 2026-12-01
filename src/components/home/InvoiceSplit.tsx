@@ -3,7 +3,7 @@
 import { calculateAutonomoNetIncome, type Region } from "@cuadra/tax-engine";
 import Link from "next/link";
 import { useId, useMemo, useState } from "react";
-import { formatEur } from "@/lib/format";
+import { formatEurGrouped } from "@/lib/format";
 
 /**
  * Pieza central de la home: de lo que cobras cada mes, qué parte es de Hacienda,
@@ -37,14 +37,14 @@ export function InvoiceSplit() {
   }, [monthly, region]);
 
   return (
-    <div className="rounded-lg border border-linea bg-blanco p-5 shadow-[0_1px_0_rgba(20,35,31,0.04),0_12px_32px_-16px_rgba(20,35,31,0.18)] sm:p-7">
+    <div className="rounded-md border border-linea bg-blanco p-5 sm:p-7">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0 flex-1">
           <label htmlFor={`${id}-m`} className="text-sm text-tinta-2">
             Si facturas al mes, sin IVA
           </label>
           <p className="cifra text-4xl font-[750] tracking-[-0.03em] sm:text-5xl" aria-hidden>
-            {formatEur(monthly, true)}
+            {formatEurGrouped(monthly, true)}
           </p>
         </div>
         <div>
@@ -69,13 +69,13 @@ export function InvoiceSplit() {
         value={monthly}
         onChange={(e) => setMonthly(Number(e.target.value))}
         className="mt-4 w-full accent-[var(--color-cuadra)]"
-        aria-valuetext={`${formatEur(monthly, true)} al mes`}
+        aria-valuetext={`${formatEurGrouped(monthly, true)} al mes`}
       />
 
       <p className="mt-5 text-sm text-tinta-2">
-        Cobras <span className="cifra font-semibold text-tinta">{formatEur(split.collected, true)}</span> con IVA. Así se reparte:
+        Cobras <span className="cifra font-semibold text-tinta">{formatEurGrouped(split.collected, true)}</span> con IVA. Así se reparte:
       </p>
-      <div className="mt-2 flex h-12 w-full overflow-hidden rounded-md" role="img" aria-label={split.parts.map((p) => `${p.label}: ${formatEur(p.amount, true)}`).join(", ")}>
+      <div className="mt-2 flex h-12 w-full overflow-hidden rounded-md" role="img" aria-label={split.parts.map((p) => `${p.label}: ${formatEurGrouped(p.amount, true)}`).join(", ")}>
         {split.parts.map((p) => (
           <div key={p.key} className={`${p.className} h-full transition-[width] duration-300 ease-out`} style={{ width: `${(p.amount / split.collected) * 100}%` }} />
         ))}
@@ -87,7 +87,7 @@ export function InvoiceSplit() {
               <span aria-hidden className={`size-2.5 rounded-sm ${p.className}`} />
               {p.label}
             </dt>
-            <dd className={`cifra font-semibold ${p.key === "tuyo" ? "text-2xl" : "text-lg"} ${p.text}`}>{formatEur(p.amount, true)}</dd>
+            <dd className={`cifra font-semibold ${p.key === "tuyo" ? "text-2xl" : "text-lg"} ${p.text}`}>{formatEurGrouped(p.amount, true)}</dd>
           </div>
         ))}
       </dl>

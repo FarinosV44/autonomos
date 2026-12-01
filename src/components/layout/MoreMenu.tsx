@@ -53,16 +53,16 @@ export function MoreMenu({ label, items }: { label: string; items: MoreItem[] })
         aria-expanded={open}
         aria-controls={panel}
         onClick={() => setOpen((v) => !v)}
-        className="inline-flex min-h-[44px] items-center gap-1 whitespace-nowrap rounded-md px-2.5 text-tinta-2 transition-colors hover:bg-cuadra-claro hover:text-cuadra-oscuro xl:px-3 aria-expanded:bg-cuadra-claro aria-expanded:text-cuadra-oscuro"
+        className="inline-flex min-h-[44px] items-center gap-1 whitespace-nowrap rounded-md px-2 text-tinta-2 transition-colors hover:bg-cuadra-claro hover:text-cuadra-oscuro xl:px-3 aria-expanded:bg-cuadra-claro aria-expanded:text-cuadra-oscuro"
       >
         {label}
         <Icon name="chevronDown" className={`size-4 transition-transform ${open ? "rotate-180" : ""}`} />
       </button>
-      <div id={panel} hidden={!open} className="absolute right-0 top-full z-50 mt-2 w-[22rem] max-w-[calc(100vw-2rem)] rounded-xl border border-linea bg-blanco p-2 shadow-[var(--shadow-pop)]">
+      <div id={panel} hidden={!open} className="absolute right-0 top-full z-50 mt-2 w-[22rem] max-w-[calc(100vw-2rem)] rounded-md border border-linea bg-blanco p-2 shadow-[0_8px_24px_-14px_rgba(12,28,61,0.3)]">
         <ul>
           {items.map((it) => (
             <li key={it.href}>
-              <SiteLink href={it.href} onClick={() => setOpen(false)} className="group block rounded-lg px-3 py-2.5 hover:bg-cuadra-claro">
+              <SiteLink href={it.href} onClick={() => setOpen(false)} className="group block rounded-md px-3 py-2.5 hover:bg-cuadra-claro">
                 <span className="block font-semibold text-tinta">{it.label}</span>
                 <span className="block text-sm text-tinta-2">{it.hint}</span>
               </SiteLink>
