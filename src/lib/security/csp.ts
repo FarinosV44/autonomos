@@ -49,6 +49,17 @@ export function isAdminAreaPath(pathname: string): boolean {
   return pathVariants(pathname).some((v) => v === "/admin" || v.startsWith("/admin/"));
 }
 
+/**
+ * Rutas donde NO se carga Google Tag Manager ni se muestra el aviso de cookies: área privada con datos
+ * financieros y flujos de autenticación (las URL y los identificadores no deben llegar a terceros).
+ * Mismas variantes que isStrictCspPath (falla cerrado). Las usan el cliente (CookieConsent) y el proxy (CSP).
+ */
+const ANALYTICS_EXCLUDED_PREFIXES = ["/app", "/admin", "/acceso", "/registro", "/recuperar", "/aceptar-condiciones", "/auth"] as const;
+
+export function isAnalyticsExcludedPath(pathname: string): boolean {
+  return pathVariants(pathname).some((v) => ANALYTICS_EXCLUDED_PREFIXES.some((p) => v === p || v.startsWith(`${p}/`)));
+}
+
 /** Nonce de 128 bits, aleatorio por petición, en base64 (Web Crypto: válido en Node y en Edge). */
 export function createNonce(): string {
   const bytes = new Uint8Array(16);
@@ -67,27 +78,48 @@ export interface CspOptions {
   production: boolean;
   /** Origen de Supabase para connect-src. Por defecto, NEXT_PUBLIC_SUPABASE_URL. */
   supabaseUrl?: string;
+  /**
+   * Permite los orígenes de Google Tag Manager / Analytics (el consentimiento previo lo exige el cliente,
+   * ver src/lib/consent). Por defecto no: las rutas excluidas (isAnalyticsExcludedPath) nunca los llevan.
+   */
+  analytics?: boolean;
 }
+
+/** Orígenes de GTM y Google Analytics. Sin iframe noscript de GTM (cargaría sin consentimiento): no hay frame-src. */
+const GTM_SCRIPT = "https://www.googletagmanager.com";
+const GTM_CONNECT = "https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com";
+const GTM_IMG = "https://www.googletagmanager.com https://*.google-analytics.com";
 
 /** Destinos permitidos para formularios: Stripe Checkout y portal de facturación. */
 const FORM_ACTION = "'self' https://checkout.stripe.com https://billing.stripe.com";
 
-export function buildCsp({ nonce, dev, production, supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "" }: CspOptions): string {
+export function buildCsp({
+  nonce,
+  dev,
+  production,
+  supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "",
+  analytics = false,
+}: CspOptions): string {
   if (nonce !== undefined && !/^[A-Za-z0-9+/]+={0,2}$/.test(nonce)) {
     // Un nonce con comillas o espacios permitiría inyectar fuentes en la cabecera.
     throw new Error("Nonce de CSP no válido");
   }
   const evalSrc = dev ? " 'unsafe-eval'" : "";
+  // Con 'strict-dynamic' el navegador ignora los orígenes: el script de GTM lo crea nuestro módulo con nonce.
+  // El origen solo sirve a navegadores antiguos y es inocuo (el módulo no carga nada sin consentimiento).
+  const gtmScript = analytics ? ` ${GTM_SCRIPT}` : "";
   const script =
-    nonce !== undefined ? `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${evalSrc}` : `script-src 'self' 'unsafe-inline'${evalSrc}`;
+    nonce !== undefined
+      ? `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${gtmScript}${evalSrc}`
+      : `script-src 'self' 'unsafe-inline'${gtmScript}${evalSrc}`;
   const directives = [
     "default-src 'self'",
     script,
     "script-src-attr 'none'",
     "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data: blob:",
+    `img-src 'self' data: blob:${analytics ? ` ${GTM_IMG}` : ""}`,
     "font-src 'self' data:",
-    `connect-src 'self' ${supabaseUrl}`.trim(),
+    `connect-src 'self' ${supabaseUrl}${analytics ? ` ${GTM_CONNECT}` : ""}`.trim(),
     "frame-ancestors 'none'",
     "base-uri 'none'",
     `form-action ${FORM_ACTION}`,

@@ -1,4 +1,5 @@
 import { LogoMark } from "@/components/brand/Logo";
+import { CookieSettingsButton } from "@/components/consent/CookieSettingsButton";
 import { InstallApp } from "@/components/pwa/InstallApp";
 import { Icon } from "@/components/ui/Icon";
 import { SiteLink } from "./SiteLink";
@@ -66,9 +67,12 @@ export function SiteFooter() {
         />
       </div>
       <div className="border-t border-marino-linea">
-        <p className="mx-auto max-w-6xl px-4 py-5 text-sm text-white/70 sm:px-6">
-          Los resultados de las calculadoras son estimaciones orientativas basadas en la normativa indicada en cada una. No sustituyen el asesoramiento profesional sobre tu caso concreto.
-        </p>
+        <div className="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-5 text-sm text-white/70 sm:px-6 md:flex-row md:items-center md:justify-between">
+          <p>
+            Los resultados de las calculadoras son estimaciones orientativas basadas en la normativa indicada en cada una. No sustituyen el asesoramiento profesional sobre tu caso concreto.
+          </p>
+          <CookieSettingsButton className="min-h-11 shrink-0 self-start px-1 text-white/85 underline underline-offset-4 hover:text-white md:self-auto" />
+        </div>
       </div>
     </footer>
   );

@@ -6,8 +6,9 @@ const isProduction = (process.env.SITE_ENV ?? "staging") === "production";
 /**
  * CSP base (laxa) para todo el sitio. Las rutas con sesión (isStrictCspPath) reciben desde
  * src/proxy.ts una política estricta con nonce que SUSTITUYE a esta cabecera.
+ * `analytics: true` permite los orígenes de Google Tag Manager (solo se cargan tras el consentimiento).
  */
-const csp = buildCsp({ dev: process.env.NODE_ENV === "development", production: isProduction });
+const csp = buildCsp({ dev: process.env.NODE_ENV === "development", production: isProduction, analytics: true });
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
