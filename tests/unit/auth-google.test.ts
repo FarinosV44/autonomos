@@ -85,7 +85,7 @@ describe("componentes de la pantalla de acceso", () => {
 
   it("casilla de aceptación: enlaces a páginas legales que existen y aria-invalid con error", () => {
     const html = renderToStaticMarkup(createElement(TermsAcceptance, { checked: false, onChange: () => {}, error: "Falta aceptar" }));
-    for (const href of ["/legal/condiciones/", "/legal/aviso-legal/", "/legal/privacidad/"]) expect(html).toContain(`href="${href}"`);
+    for (const href of ["/legal/condiciones/", "/legal/privacidad/"]) expect(html).toContain(`href="${href}"`);
     expect(html).toContain('aria-invalid="true"');
     expect(html).toContain("Falta aceptar");
   });

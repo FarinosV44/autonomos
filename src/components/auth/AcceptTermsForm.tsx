@@ -20,7 +20,6 @@ export function AcceptTermsForm({ email, contactEmail }: { email: string | null;
   return (
     <div className="space-y-5">
       {email && <p className="text-sm text-tinta-2">Has entrado como <strong className="break-all text-tinta">{email}</strong>.</p>}
-      <DataProtectionNotice />
       <form
         action={action}
         noValidate
@@ -43,6 +42,7 @@ export function AcceptTermsForm({ email, contactEmail }: { email: string | null;
           error={error}
           inputRef={(el) => (checkEl.current = el)}
         />
+        <DataProtectionNotice />
         {state.error === "rejected" && (
           <FormAlert>No hemos podido registrar tu aceptación. Inténtalo de nuevo; si sigue fallando, cierra la sesión y vuelve a entrar.</FormAlert>
         )}

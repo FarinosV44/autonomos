@@ -23,7 +23,7 @@ export function TermsAcceptance({ checked, onChange, error, inputRef }: { checke
       inputRef={inputRef}
       label={
         <>
-          Acepto las {ext("/legal/condiciones/", "condiciones de contratación")} y el {ext("/legal/aviso-legal/", "aviso legal")}, y he leído la {ext("/legal/privacidad/", "política de privacidad")}.
+          Acepto los {ext("/legal/condiciones/", "términos y condiciones")} y la {ext("/legal/privacidad/", "política de privacidad")}.
         </>
       }
     />

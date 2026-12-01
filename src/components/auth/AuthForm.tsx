@@ -118,9 +118,11 @@ export function AuthForm({ mode, googleEnabled = false }: { mode: "signin" | "si
             <p id="google-nota" className="mt-2 text-center text-sm text-tinta-2">
               {mode === "signin" ? "Si aún no tienes cuenta, se creará al continuar. " : ""}Antes de entrar te pediremos que aceptes las condiciones.
             </p>
-            <div className="mt-3">
-              <DataProtectionNotice />
-            </div>
+            {mode === "signin" && (
+              <div className="mt-3">
+                <DataProtectionNotice />
+              </div>
+            )}
             {google.error && (
               <div className="mt-3">
                 <FormAlert>{google.error}</FormAlert>
@@ -153,7 +155,6 @@ export function AuthForm({ mode, googleEnabled = false }: { mode: "signin" | "si
         />
         {mode === "signup" && (
           <>
-            {!googleEnabled && <DataProtectionNotice />}
             <TermsAcceptance
               checked={consent}
               onChange={(v) => {
@@ -163,6 +164,7 @@ export function AuthForm({ mode, googleEnabled = false }: { mode: "signin" | "si
               error={errors.consent}
               inputRef={(el) => (consentEl.current = el)}
             />
+            <DataProtectionNotice />
           </>
         )}
         {state.kind === "error" && <FormAlert>{state.message}</FormAlert>}
