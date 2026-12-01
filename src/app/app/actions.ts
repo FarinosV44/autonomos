@@ -10,6 +10,7 @@ import { retaBaseRange } from "@cuadra/tax-engine";
 import { buildInvoiceRow, toCents } from "@/lib/invoice-row";
 import { createSessionClient } from "@/lib/supabase/server";
 import { resolveFiscalYear } from "@/server/account";
+import { checkManualOperations } from "@/server/billing/limits";
 import { requireSessionUser } from "@/server/session";
 
 // Sesión + segundo factor comprobados en el servidor (una acción puede llamarse sin pasar por el proxy ni el layout).
@@ -31,6 +32,9 @@ export async function createInvoice(_prev: ActionState, form: FormData): Promise
     return { ok: false, message: "Revisa los campos marcados.", errors: fieldErrors(parsed.error) };
   }
   const v = parsed.data;
+  // Tope mensual de operaciones manuales del plan (solo con los cobros abiertos): 20 al mes en el plan gratuito.
+  const quota = await checkManualOperations(supabase, user.id);
+  if (!quota.ok) return { ok: false, message: quota.message };
   const { error } = await supabase.from("invoices").insert(
     buildInvoiceRow(user.id, {
       ...v,

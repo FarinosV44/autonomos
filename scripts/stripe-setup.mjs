@@ -3,7 +3,7 @@
  * Crea (o reutiliza) en Stripe todo lo que necesita la app. Idempotente: se puede repetir.
  *   STRIPE_SECRET_KEY=sk_live_... node scripts/stripe-setup.mjs
  *
- * - Un producto por plan (Digital, Pro, Con asesor) con precios mensual y anual en EUR,
+ * - Un producto por plan (Digital, Pro, Con asesor) con precios mensual y anual en EUR (importes = los de src/content/pricing.ts: cámbialos aquí a la vez),
  *   IVA aparte (tax_behavior: exclusive) y lookup_key = la de src/content/pricing.ts.
  * - Tipo impositivo IVA 21 % (España) para las suscripciones.
  * - Configuración del portal del cliente (cancelar al final del periodo, cambiar de plan,
@@ -29,7 +29,7 @@ console.log(`Modo: ${live ? "PRODUCCIÓN" : "prueba"} · sitio ${SITE}`);
 const PLANS = [
   { id: "digital", name: "Asesoría Fiscal Digital · Plan Digital", desc: "Gestión fiscal para autónomos: ingresos y gastos, cifras del 303 y del 130 y reserva fiscal.", monthly: 990, yearly: 9900 },
   { id: "pro", name: "Asesoría Fiscal Digital · Plan Pro", desc: "Todo lo del plan Digital con más volumen y prioridad en las nuevas funciones.", monthly: 1990, yearly: 19900 },
-  { id: "profesional", name: "Asesoría Fiscal Digital · Plan Con asesor", desc: "Revisión y presentación profesional de tus trimestrales con tu autorización.", monthly: 3990, yearly: 39900 },
+  { id: "profesional", name: "Asesoría Fiscal Digital · Plan Con asesor", desc: "Revisión y presentación profesional de tus trimestrales con tu autorización.", monthly: 3990, yearly: 43900 },
 ];
 
 async function product(p) {

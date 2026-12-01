@@ -2,7 +2,7 @@
  * Utilidades PURAS del backoffice: lectura segura de los parámetros de la URL, cursores de paginación
  * por clave y cálculo del MRR estimado. Sin Next ni Supabase (se prueban con vitest).
  */
-import { PLANS, type PlanId } from "@/content/pricing";
+import { PLANS, type Plan, type PlanId } from "@/content/pricing";
 
 export const PLAN_IDS: readonly PlanId[] = PLANS.map((p) => p.id);
 export const SUBSCRIPTION_STATUSES = ["active", "trialing", "past_due", "canceled", "incomplete", "unpaid"] as const;
@@ -81,8 +81,8 @@ export interface SubscriptionCount {
  * Es una cota orientativa: la tabla no guarda el intervalo de facturación (un plan anual se cuenta a su
  * precio mensual), no descuenta cupones ni cuenta las que están en prueba o con pago pendiente.
  */
-export function estimateMrr(counts: readonly SubscriptionCount[]): { mrr: number; byPlan: { plan: PlanId; n: number; mrr: number }[] } {
-  const byPlan = PLANS.filter((p) => p.monthly > 0).map((p) => {
+export function estimateMrr(counts: readonly SubscriptionCount[], plans: readonly Plan[] = PLANS): { mrr: number; byPlan: { plan: PlanId; n: number; mrr: number }[] } {
+  const byPlan = plans.filter((p) => p.monthly > 0).map((p) => {
     const n = counts.filter((c) => c.plan === p.id && c.status === "active").reduce((a, c) => a + c.n, 0);
     return { plan: p.id, n, mrr: Math.round(n * p.monthly * 100) / 100 };
   });

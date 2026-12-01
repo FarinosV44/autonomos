@@ -8,6 +8,7 @@ import { madridIso } from "@/lib/madrid-date";
 import { dayAfter, parseFiledOn, parseFilingReference, quarterRange, RECEIPT_MAX_BYTES, sniffReceipt } from "@/lib/quarter-close";
 import { createServiceClient } from "@/lib/supabase/server";
 import { loadAccount } from "@/server/account";
+import { checkStorage } from "@/server/billing/limits";
 import { requireSessionUser } from "@/server/session";
 import { limiters } from "@/server/http";
 import { buildQuarterClose, filingPeriod, isFilingModel, isSupportedYear, loadFilings, loadIssued } from "@/server/trimestre";
@@ -85,6 +86,9 @@ export async function markFiled(_prev: FilingState, form: FormData): Promise<Fil
     if (existing) {
       documentId = existing.id;
     } else {
+      // Almacenamiento del plan (solo con los cobros abiertos).
+      const quota = await checkStorage(supabase, user.id, receipt.bytes.length);
+      if (!quota.ok) return fail(quota.message);
       const up = await supabase.storage.from("documents").upload(storagePath, receipt.bytes, { contentType: receipt.mime, upsert: false });
       if (up.error && !/exists|duplicate/i.test(up.error.message)) return fail("No se ha podido subir el justificante. Inténtalo de nuevo o guarda solo el CSV.");
       uploadedHere = !up.error;

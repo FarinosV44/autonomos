@@ -53,25 +53,51 @@ export async function createCheckout(userId: string, email: string | undefined, 
         message: "Al suscribirte aceptas las condiciones de contratación. Puedes cancelar cuando quieras desde tu cuenta; el plan sigue activo hasta el final del periodo pagado.",
       },
     },
-    success_url: `${SITE.url}/app/ajustes/?pago=ok`,
-    cancel_url: `${SITE.url}/precios/?pago=cancelado`,
+    success_url: `${SITE.url}/app/plan/?pago=ok`,
+    cancel_url: `${SITE.url}/app/plan/?pago=cancelado`,
   } as Parameters<typeof s.checkout.sessions.create>[0]);
   if (!session.url) throw new Error("Stripe no devolvió la URL de pago");
   return session.url;
 }
 
-export async function createPortal(userId: string): Promise<string> {
+/**
+ * Portal del cliente de Stripe. Con `change`, abre directamente la confirmación del cambio a ese plan (flujo
+ * subscription_update_confirm); si Stripe no lo admite con la configuración del portal, cae al portal normal.
+ */
+export async function createPortal(userId: string, change?: { plan: PlanId; interval: Interval }): Promise<string> {
   const s = stripe();
   const db = createServiceClient();
   if (!s || !db) throw new Error("Pagos no configurados");
-  const { data: row } = await db.from("subscriptions").select("stripe_customer_id").eq("user_id", userId).maybeSingle();
+  const { data: row } = await db.from("subscriptions").select("stripe_customer_id,stripe_subscription_id").eq("user_id", userId).maybeSingle();
   if (!row?.stripe_customer_id) throw new Error("Sin suscripción");
   const configuration = process.env.STRIPE_PORTAL_CONFIGURATION;
-  const portal = await s.billingPortal.sessions.create({
-    customer: row.stripe_customer_id,
-    return_url: `${SITE.url}/app/ajustes/`,
-    locale: "es",
+  const base = {
+    customer: row.stripe_customer_id as string,
+    return_url: `${SITE.url}/app/plan/`,
+    locale: "es" as const,
     ...(configuration ? { configuration } : {}),
-  });
+  };
+  if (change && row.stripe_subscription_id) {
+    try {
+      const lookupKey = lookupKeyFor(change.plan, change.interval);
+      const price = lookupKey ? (await s.prices.list({ lookup_keys: [lookupKey], active: true, limit: 1 })).data[0] : undefined;
+      const sub = await s.subscriptions.retrieve(row.stripe_subscription_id as string);
+      const item = sub.items.data[0];
+      if (price && item) {
+        const portal = await s.billingPortal.sessions.create({
+          ...base,
+          flow_data: {
+            type: "subscription_update_confirm",
+            subscription_update_confirm: { subscription: sub.id, items: [{ id: item.id, price: price.id, quantity: 1 }] },
+            after_completion: { type: "redirect", redirect: { return_url: `${SITE.url}/app/plan/?cambio=ok` } },
+          },
+        });
+        return portal.url;
+      }
+    } catch (e) {
+      console.error("[portal-change]", e instanceof Error ? e.message : e);
+    }
+  }
+  const portal = await s.billingPortal.sessions.create(base);
   return portal.url;
 }

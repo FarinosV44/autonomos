@@ -8,6 +8,7 @@ import { formatDate } from "@/lib/format";
 import { madridIso } from "@/lib/madrid-date";
 import { createServiceClient, createSessionClient } from "@/lib/supabase/server";
 import { sessionMfaState } from "@/lib/supabase/mfa-session";
+import { checkSavedSimulations } from "@/server/billing/limits";
 import { limiters } from "@/server/http";
 
 export type SimulationState = { ok: boolean; message: string; needsLogin?: boolean };
@@ -48,6 +49,10 @@ export async function saveSimulation(slug: string, values: unknown, title?: stri
 
   const rate = limiters.api.check(`sim:${data.user.id}`);
   if (!rate.ok) return { ok: false, message: "Demasiadas acciones seguidas; espera un minuto." };
+
+  // Tope del plan (solo con los cobros abiertos): 5 en el plan gratuito.
+  const quota = await checkSavedSimulations(supabase, data.user.id);
+  if (!quota.ok) return { ok: false, message: quota.message };
 
   let result: CalculationResult<unknown>;
   try {
