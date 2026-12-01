@@ -13,6 +13,8 @@ import {
   calculateDividendTax,
   compareAutonomoVsSl,
 } from "./modules/company";
+import { Decisions2027InputSchema, calculateDecisions2027 } from "./modules/decisiones";
+import { RentaAutonomoInputSchema, calculateRentaAutonomo } from "./modules/renta";
 import { EmployeeCostInputSchema, SalaryInputSchema, calculateEmployeeCost, calculateSalaryNet } from "./modules/employment";
 import { IrpfInputSchema, calculateIrpf } from "./modules/irpf";
 import { InvoiceInputSchema, VatInputSchema, calculateInvoice, calculateVat } from "./modules/invoice";
@@ -48,6 +50,7 @@ export { SOURCES } from "./sources";
 export * from "./modules/autonomo";
 export * from "./modules/calendar";
 export * from "./modules/company";
+export * from "./modules/decisiones";
 export * from "./modules/employment";
 export * from "./modules/irpf";
 export * from "./modules/lapalma";
@@ -58,6 +61,7 @@ export * from "./modules/panel";
 export * from "./modules/invoice";
 export * from "./modules/ledger";
 export * from "./modules/personal";
+export * from "./modules/renta";
 export * from "./modules/reta";
 export * from "./modules/retenciones";
 export * from "./modules/tarifaplana";
@@ -267,6 +271,24 @@ export const CALCULATORS: CalculatorDefinition[] = [
     description: "Calcula el IRPF del ahorro sobre la ganancia obtenida al vender acciones, fondos, criptomonedas u otros bienes.",
     inputSchema: CapitalGainsInputSchema,
     run: calculateCapitalGainsTax,
+  }),
+  def({
+    id: "decisiones-2027",
+    mcpName: "compare_decisions_2027",
+    title: "Asistente de decisiones 2027 (RDL 43/2026)",
+    description:
+      "Compara las decisiones fiscales de 2027 de un autónomo con sus cifras: régimen anual del IVA (hasta 85.000 €) frente a trimestral, pagos fraccionados del IRPF (19 %, exención, método de cuota), módulos frente a directa simplificada y autónomo frente a SL, con plazos y fuentes. Real Decreto-ley 43/2026 pendiente de convalidación.",
+    inputSchema: Decisions2027InputSchema,
+    run: calculateDecisions2027,
+  }),
+  def({
+    id: "renta-autonomo",
+    mcpName: "estimate_renta_autonomo",
+    title: "Renta del autónomo (estimación del modelo 100)",
+    description:
+      "Estima la declaración anual del IRPF de un autónomo en estimación directa: rendimiento neto con gastos de difícil justificación, cuota, retenciones y pagos fraccionados ya hechos, y resultado a pagar o a devolver. En 2026 aplica la DA 67.ª LIRPF (RDL 43/2026, pendiente de convalidación) y da también el resultado sin ella. Sin deducciones autonómicas; planes de pensiones con el límite del art. 52 LIRPF.",
+    inputSchema: RentaAutonomoInputSchema,
+    run: calculateRentaAutonomo,
   }),
   def({
     id: "tax-calendar",

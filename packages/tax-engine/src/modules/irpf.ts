@@ -23,7 +23,12 @@ export const IrpfInputSchema = z.object({
   otherGeneralIncome: z.number().min(-10_000_000).max(100_000_000).default(0),
   /** Base del ahorro: dividendos, intereses, ganancias patrimoniales netas. */
   savingsIncome: MoneySchema.default(0),
+  /** Aportaciones propias a planes de pensiones individuales (límite general del art. 52.1.b LIRPF). */
   pensionPlanContributions: MoneySchema.default(0),
+  /** Aportaciones propias a planes de empleo de autónomos o sectoriales (incremento del art. 52.1.b.2.º). */
+  pensionPlanSelfEmployedContributions: MoneySchema.default(0),
+  /** Contribuciones empresariales (incremento del art. 52.1.b.1.º). */
+  pensionPlanEmployerContributions: MoneySchema.default(0),
   /** Retenciones e ingresos a cuenta ya soportados (nómina, facturas, modelo 130...). */
   withholdingsAndPayments: MoneySchema.default(0),
 });
@@ -115,8 +120,15 @@ export function computeIrpf(raw: IrpfInput, trace = new Trace()) {
   // 3. Base imponible general y reducciones
   const generalBase = workNet.plus(activityNet).plus(i.otherGeneralIncome);
   trace.add("IRPF.BASE_GENERAL", "Base imponible general", generalBase);
-  const pensionLimit = min(p.irpf.pensionPlanLimit, clampZero(workNet.plus(activityNet)).times(pct(p.irpf.pensionPlanIncomeRate)));
-  const pension = min(i.pensionPlanContributions, pensionLimit);
+  // Art. 52.1 LIRPF: el menor de (a) el 30 % de los rendimientos netos del trabajo y de actividades y (b) 1.500 € más los
+  // incrementos por contribuciones empresariales (8.500 €) y por planes de empleo de autónomos y sectoriales (4.250 €), con un
+  // máximo conjunto de los incrementos de 8.500 €.
+  const employerExtra = min(i.pensionPlanEmployerContributions, p.irpf.pensionPlanEmployerExtra);
+  const selfEmployedExtra = min(i.pensionPlanSelfEmployedContributions, p.irpf.pensionPlanSelfEmployedExtra);
+  const extras = min(employerExtra.plus(selfEmployedExtra), p.irpf.pensionPlanExtraMax);
+  const pensionLimit = min(clampZero(workNet.plus(activityNet)).times(pct(p.irpf.pensionPlanIncomeRate)), extras.plus(p.irpf.pensionPlanLimit));
+  const pensionContributed = d(i.pensionPlanContributions).plus(i.pensionPlanSelfEmployedContributions).plus(i.pensionPlanEmployerContributions);
+  const pension = min(pensionContributed, pensionLimit);
   if (pension.gt(0)) trace.add("IRPF.PLAN_PENSIONES", "Reducción por aportaciones a planes de pensiones", pension.neg());
   const generalTaxable = clampZero(generalBase.minus(pension));
   const savingsTaxable = d(i.savingsIncome);
@@ -151,7 +163,7 @@ export function computeIrpf(raw: IrpfInput, trace = new Trace()) {
     input: i,
     params: p,
     trace,
-    values: { workNet, activityNet, generalTaxable, savingsTaxable, mpf, stateQuota, regionalQuota, savingsQuota, totalQuota, paid, result, totalIncome, marginal },
+    values: { pension, pensionContributed, pensionLimit, workNet, activityNet, generalTaxable, savingsTaxable, mpf, stateQuota, regionalQuota, savingsQuota, totalQuota, paid, result, totalIncome, marginal },
   };
 }
 

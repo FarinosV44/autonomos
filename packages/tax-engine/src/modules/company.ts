@@ -124,6 +124,10 @@ export const AutonomoVsSlInputSchema = z.object({
   extraCompanyCosts: MoneySchema.default(1500),
   /** Sueldo de administrador. Si se omite, se busca el sueldo que maximiza el neto. */
   adminSalary: MoneySchema.optional(),
+  /** Sustituye el % de gastos de difícil justificación del autónomo (p. ej. 5 % en 2027). */
+  hardToJustifyRate: z.number().min(0).max(100).optional(),
+  /** Sustituye el tope anual de gastos de difícil justificación del autónomo. */
+  hardToJustifyCap: MoneySchema.optional(),
 });
 export type AutonomoVsSlInput = z.input<typeof AutonomoVsSlInputSchema>;
 
@@ -178,7 +182,7 @@ export function compareAutonomoVsSl(raw: AutonomoVsSlInput): CalculationResult<A
   const t = new Trace();
 
   const aut = computeAutonomo(
-    { fiscalYear: i.fiscalYear, region: i.region, annualRevenue: i.annualProfit, annualExpenses: 0, age: i.age, descendantsAges: i.descendantsAges },
+    { fiscalYear: i.fiscalYear, region: i.region, annualRevenue: i.annualProfit, annualExpenses: 0, age: i.age, descendantsAges: i.descendantsAges, hardToJustifyRate: i.hardToJustifyRate, hardToJustifyCap: i.hardToJustifyCap },
     new Trace(),
   ).values;
   t.add("CMP.AUT.CUOTA", "Autónomo · Cuota de autónomos anual", aut.ssAnnual);

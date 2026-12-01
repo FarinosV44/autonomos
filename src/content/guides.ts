@@ -5,6 +5,7 @@
 import { getParams } from "@cuadra/tax-engine";
 import { CHECKLIST_GUIDE } from "./guides-checklist";
 import { HUB_GUIDES } from "./guides-hubs";
+import { RENTA_GUIDE } from "./guides-renta";
 import type { ContentSection } from "./tools";
 
 export interface GuideDef {
@@ -341,7 +342,7 @@ const BASE_GUIDES: GuideDef[] = [
 ];
 
 /** Guías de alta y baja, más los pilares de gastos deducibles e impuestos (src/content/guides-hubs.ts). */
-export const GUIDES: GuideDef[] = [...BASE_GUIDES, ...HUB_GUIDES, CHECKLIST_GUIDE];
+export const GUIDES: GuideDef[] = [...BASE_GUIDES, ...HUB_GUIDES, CHECKLIST_GUIDE, RENTA_GUIDE];
 
 export function getGuide(slug: string) {
   return GUIDES.find((g) => g.slug === slug);

@@ -8,7 +8,7 @@ import type { TaxParameters } from "./types";
  */
 export const PARAMS_2025: TaxParameters = {
   year: 2025,
-  version: "2025.1.6",
+  version: "2025.1.7",
   status: "verified",
   updatedAt: "2026-11-30",
   notes: [
@@ -106,6 +106,9 @@ export const PARAMS_2025: TaxParameters = {
     // Art. 52 LIRPF
     pensionPlanLimit: 1500,
     pensionPlanIncomeRate: 30,
+    pensionPlanEmployerExtra: 8500,
+    pensionPlanSelfEmployedExtra: 4250,
+    pensionPlanExtraMax: 8500,
     // Art. 101.5 LIRPF y art. 95 RIRPF
     professionalWithholdingRate: 15,
     professionalWithholdingNewRate: 7,

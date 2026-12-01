@@ -199,6 +199,8 @@ const GASTOS: GuideDef = {
   links: [
     { href: `/autonomos/impuestos/`, label: `Qué impuestos paga un autónomo` },
     { href: `/modelos/modelo-130/`, label: `Modelo 130: pago fraccionado del IRPF` },
+    { href: `/renta-autonomo/`, label: `La renta del autónomo` },
+    { href: `/decisiones-autonomo-2027/`, label: `Decisiones fiscales de 2027` },
     { href: `/modelos/modelo-131/`, label: `Modelo 131: pago fraccionado en módulos` },
     { href: `/modelos/modelo-303/`, label: `Modelo 303: IVA trimestral` },
     { href: `/modelos/modelo-036/`, label: `Modelo 036: alta, modificación y baja censal` },
@@ -320,6 +322,8 @@ const IMPUESTOS: GuideDef = {
   links: [
     { href: `/gastos-deducibles-autonomos/`, label: `Gastos deducibles de autónomos` },
     { href: `/modelos/modelo-130/`, label: `Modelo 130` },
+    { href: `/renta-autonomo/`, label: `La renta del autónomo` },
+    { href: `/decisiones-autonomo-2027/`, label: `Decisiones fiscales de 2027` },
     { href: `/modelos/modelo-303/`, label: `Modelo 303` },
     { href: `/modelos/modelo-390/`, label: `Modelo 390` },
     { href: `/modelos/modelo-347/`, label: `Modelo 347` },

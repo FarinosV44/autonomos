@@ -44,6 +44,8 @@ export function SiteFooter() {
             { href: "/baja-autonomo/", label: "Baja de autónomo" },
             { href: "/gastos-deducibles-autonomos/", label: "Gastos deducibles de autónomos" },
             { href: "/autonomos/impuestos/", label: "Qué impuestos paga un autónomo" },
+            { href: "/decisiones-autonomo-2027/", label: "Decisiones fiscales de 2027" },
+            { href: "/renta-autonomo/", label: "La renta del autónomo" },
             { href: "/glosario/", label: "Glosario fiscal" },
             { href: "/mcp/", label: "Servidor MCP" },
             { href: "/developers/", label: "API para desarrolladores" },

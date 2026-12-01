@@ -2,6 +2,7 @@ import { getCalculator } from "@cuadra/tax-engine";
 import { type CatalogEntry, catalog, catalogEntry } from "@/content/catalog";
 import { absolutizeInlineLinks } from "@/lib/inline-links";
 import { GLOSSARY_CONSULTED, GLOSSARY_NAME, type GlossaryEntry, getGlossaryEntry, glossaryEntryPath, sortedGlossary } from "@/content/glossary";
+import { DECISIONES_CONSULTED, DECISIONES_FAQ, DECISIONES_PAGE, DECISIONES_PATH, DECISIONES_SECTIONS, DECISIONES_SOURCES, DECISIONES_UPDATED } from "@/content/decisiones-2027";
 import { GUIDES, type GuideDef, getGuide } from "@/content/guides";
 import { SERVICES } from "@/content/services";
 import { SITE } from "@/content/site";
@@ -83,6 +84,16 @@ export function guideMarkdown(g: GuideDef): string {
   return out.join("\n");
 }
 
+/** Markdown del asistente de decisiones 2027 (página con calculadora propia, sin ToolDef). */
+function decisionesMarkdown(): string {
+  const out = [`# ${DECISIONES_PAGE.h1}`, "", `> ${DECISIONES_PAGE.lead}`, ""];
+  out.push(`Asistente gratuito y sin registro: ${abs(DECISIONES_PATH)}`, `API: \`POST ${SITE.apiUrl}/tools/decisiones-2027\` · MCP: herramienta \`compare_decisions_2027\` en ${SITE.mcpUrl}`, `Actualizado el ${formatDate(DECISIONES_UPDATED)}.`, "");
+  out.push(...sectionsMd(DECISIONES_SECTIONS), ...faqMd(DECISIONES_FAQ));
+  out.push("## Fuentes oficiales", "", `Consultadas el ${formatDate(DECISIONES_CONSULTED)}.`, "", ...DECISIONES_SOURCES.map((s) => `- [${s.title}](${s.url})`), "");
+  out.push(...FOOTER, `URL: ${abs(DECISIONES_PATH)}`, "");
+  return out.join("\n");
+}
+
 function listMd(title: string, lead: string, entries: CatalogEntry[], path: string): string {
   return [`# ${title}`, "", `> ${lead}`, "", ...entries.map((e) => `- [${e.title}](${abs(e.path)}): ${e.description}`), "", ...FOOTER, `URL: ${abs(path)}`, ""].join("\n");
 }
@@ -111,6 +122,8 @@ export function pageMarkdown(rawPath: string): string | null {
       return listMd("Modelos de Hacienda para autónomos", entry.description, all.filter((e) => e.kind === "modelo"), entry.path);
     case `/glosario/`:
       return listMd(GLOSSARY_NAME, entry.description, all.filter((e) => e.kind === `glosario`), entry.path);
+    case DECISIONES_PATH:
+      return decisionesMarkdown();
     default:
       return [`# ${entry.title}`, "", `> ${entry.description}`, "", `Página completa: ${abs(entry.path)}`, "", ...FOOTER, ""].join("\n");
   }
@@ -169,6 +182,7 @@ export function llmsFullTxt(): string {
     llmsTxt(),
     ...ROOT_TOOLS().map(toolMarkdown),
     ...MODEL_TOOLS().map(toolMarkdown),
+    decisionesMarkdown(),
     ...GUIDES.map(guideMarkdown),
     ...sortedGlossary().map(glossaryMarkdown),
   ];

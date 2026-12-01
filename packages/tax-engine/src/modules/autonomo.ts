@@ -23,6 +23,10 @@ export const AutonomoInputSchema = z.object({
   newProfessional: z.boolean().default(false),
   /** Estimación directa simplificada (aplica gastos de difícil justificación). */
   simplifiedDirectEstimation: z.boolean().default(true),
+  /** Sustituye el porcentaje (%) de gastos de difícil justificación del ejercicio (p. ej. 5 % en 2027, sin la DA 67.ª). */
+  hardToJustifyRate: z.number().min(0).max(100).optional(),
+  /** Sustituye el tope anual de gastos de difícil justificación del ejercicio. */
+  hardToJustifyCap: MoneySchema.optional(),
 });
 export type AutonomoInput = z.input<typeof AutonomoInputSchema>;
 
@@ -44,6 +48,15 @@ export interface AutonomoResult {
   marginalRate: number;
 }
 
+/**
+ * Provisiones y gastos de difícil justificación en estimación directa simplificada: porcentaje del
+ * rendimiento neto previo positivo (art. 30.2.4.ª RIRPF), con tope anual. Lo comparten el cálculo
+ * del autónomo, la renta anual y el asistente de decisiones 2027 (que usa el porcentaje sin la DA 67.ª).
+ */
+export function hardToJustifyExpenses(preliminary: Dec, rate: number, cap: number): Dec {
+  return preliminary.gt(0) ? min(preliminary.times(pct(rate)), cap) : ZERO;
+}
+
 export function computeAutonomo(raw: AutonomoInput, trace = new Trace()) {
   const i = AutonomoInputSchema.parse(raw);
   const revenue = d(i.annualRevenue);
@@ -63,8 +76,10 @@ export function computeAutonomo(raw: AutonomoInput, trace = new Trace()) {
   let hardToJustify: Dec = ZERO;
   const p = reta.params;
   if (i.simplifiedDirectEstimation && preliminary.gt(0)) {
-    hardToJustify = min(preliminary.times(pct(p.irpf.edsHardToJustifyRate)), p.irpf.edsHardToJustifyCap);
-    trace.add("AUT.DIFICIL_JUSTIFICACION", `Gastos de difícil justificación (${p.irpf.edsHardToJustifyRate} %, máx. ${p.irpf.edsHardToJustifyCap} €)`, hardToJustify.neg());
+    const hardRate = i.hardToJustifyRate ?? p.irpf.edsHardToJustifyRate;
+    const hardCap = i.hardToJustifyCap ?? p.irpf.edsHardToJustifyCap;
+    hardToJustify = hardToJustifyExpenses(preliminary, hardRate, hardCap);
+    trace.add("AUT.DIFICIL_JUSTIFICACION", `Gastos de difícil justificación (${hardRate} %, máx. ${hardCap} €)`, hardToJustify.neg());
   }
   const activityNet = preliminary.minus(hardToJustify);
   trace.add("AUT.RENDIMIENTO_NETO", "Rendimiento neto de la actividad", activityNet);
