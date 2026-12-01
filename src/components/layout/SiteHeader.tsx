@@ -9,7 +9,7 @@ const NAV = [
   { href: "/herramientas/", label: "Calculadoras" },
   { href: "/calendario-fiscal/", label: "Calendario" },
   { href: "/precios/", label: "Precios" },
-  { href: "/mcp/", label: "Para tu IA" },
+  { href: "/mcp/", label: "Integraciones IA" },
 ];
 
 // Solo escritorio (desplegable «Más»). Solo páginas que existen.
@@ -66,7 +66,7 @@ export function SiteHeader() {
           </ul>
         </div>
       </div>
-      <header className="sticky top-0 z-40 border-b border-linea bg-papel/90 backdrop-blur supports-[backdrop-filter]:bg-papel/75 lg:shadow-[0_8px_24px_-20px_rgba(12,28,61,0.45)]">
+      <header className="sticky top-0 z-40 border-b border-linea bg-papel/90 backdrop-blur supports-[backdrop-filter]:bg-papel/75">
         <a href="#contenido" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-3 focus:rounded-md focus:bg-blanco focus:px-3 focus:py-2">
           Saltar al contenido
         </a>
@@ -78,7 +78,7 @@ export function SiteHeader() {
             <ul className="flex items-center gap-1">
               {NAV.map((n) => (
                 <li key={n.href}>
-                  <SiteLink href={n.href} className="inline-flex min-h-[44px] items-center whitespace-nowrap rounded-md px-2.5 text-tinta-2 transition-colors hover:bg-cuadra-claro xl:px-3 hover:text-cuadra-oscuro">
+                  <SiteLink href={n.href} className="inline-flex min-h-[44px] items-center whitespace-nowrap rounded-md px-2 text-tinta-2 transition-colors hover:bg-cuadra-claro xl:px-3 hover:text-cuadra-oscuro">
                     {n.label}
                   </SiteLink>
                 </li>
@@ -99,10 +99,10 @@ export function SiteHeader() {
           </div>
         </div>
         <nav aria-label="Principal móvil" className="border-t border-linea-suave lg:hidden">
-          <ul className="mx-auto flex max-w-6xl gap-1 overflow-x-auto px-2">
+          <ul className="mx-auto flex max-w-6xl justify-between gap-0.5 overflow-x-auto px-2">
             {NAV.map((n) => (
               <li key={n.href} className="shrink-0">
-                <SiteLink href={n.href} className="inline-block px-3 py-2.5 text-sm text-tinta-2">
+                <SiteLink href={n.href} className="inline-block px-2 py-2.5 text-[0.8125rem] text-tinta-2 min-[420px]:px-2.5 min-[420px]:text-sm">
                   {n.label}
                 </SiteLink>
               </li>

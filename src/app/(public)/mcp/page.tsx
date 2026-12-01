@@ -21,6 +21,27 @@ export default function Page() {
       lead="Nuestro servidor MCP da a Claude, ChatGPT, Cursor y otros asistentes acceso a calculadoras fiscales reales. Tu IA conversa; nosotros ponemos los números, con fuentes y desglose."
       crumbs={[{ href: "/mcp/", label: "Servidor MCP" }]}
     >
+      <h2>Qué te permite hacer</h2>
+      <p>
+        MCP es la forma estándar de que un asistente de IA (Claude, ChatGPT, Cursor…) use herramientas externas. Conectas nuestro servidor una vez y, desde tu conversación habitual, puedes preguntar cosas como:
+      </p>
+      <ul>
+        <li>«Facturo 45.000 € al año en Valencia y gasto 3.000 €: ¿cuánto me queda al mes?»</li>
+        <li>«¿Cuánto me toca ingresar en el modelo 130 de este trimestre?»</li>
+        <li>«¿Cuándo vence mi próximo 303?»</li>
+      </ul>
+      <p>
+        El asistente no se inventa la cifra: llama a nuestro motor fiscal, que es determinista y está versionado, y te responde con el desglose, la versión de las reglas y las fuentes oficiales. Con los mismos datos, el resultado es el mismo en esta web, en la <Link href="/developers/">API</Link> y en tu IA.
+      </p>
+
+      <h2>Qué hace diferente a este servidor</h2>
+      <ul>
+        <li><strong>Cálculo con fuentes, no texto improvisado.</strong> Cada resultado incluye el desglose, las hipótesis, las limitaciones y las normas de las que sale.</li>
+        <li><strong>Motor versionado y reproducible.</strong> Cada cálculo lleva la versión del motor y un identificador para repetirlo.</li>
+        <li><strong>Solo lectura y sin cuenta.</strong> Las herramientas públicas no piden registro, no reciben tus datos personales y no pueden cambiar nada.</li>
+        <li><strong>Tu cuenta, solo con tu permiso.</strong> El acceso de tu IA a tu cuenta con permisos que concedes y revocas está en preparación (ver más abajo). Hoy el servidor no puede leer tu cuenta.</li>
+      </ul>
+
       <h2>Por qué conectarlo</h2>
       <p>
         Los modelos de lenguaje se equivocan con los tipos impositivos, los tramos y los plazos. Con este servidor, cuando preguntas «¿cuánto pagaré de autónomos si gano 2.500 € al mes?», el asistente llama a nuestro motor fiscal y te responde con la misma cifra que verías en esta web, citando la norma.

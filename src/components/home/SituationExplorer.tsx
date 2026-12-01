@@ -25,8 +25,8 @@ export function SituationExplorer() {
             return (
               <label
                 key={s.id}
-                className={`group relative flex cursor-pointer flex-col rounded-xl border p-4 transition-all has-[:focus-visible]:outline has-[:focus-visible]:outline-[3px] has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-cuadra ${
-                  checked ? "border-cuadra bg-cuadra-claro shadow-[0_10px_28px_-16px_rgba(31,111,92,0.6)]" : "border-linea bg-blanco hover:border-tinta-3"
+                className={`group relative flex cursor-pointer flex-col rounded-md border p-4 transition-colors has-[:focus-visible]:outline has-[:focus-visible]:outline-[3px] has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-cuadra ${
+                  checked ? "border-cuadra bg-cuadra-claro" : "border-linea bg-blanco hover:border-tinta-3"
                 }`}
               >
                 <input type="radio" name={group} value={s.id} checked={checked} onChange={() => setSelected(s.id)} className="sr-only" aria-describedby={`${group}-${s.id}-d`} />
@@ -50,7 +50,7 @@ export function SituationExplorer() {
       </p>
       <div className="mt-6">
         {SITUATIONS.map((s) => (
-          <section key={s.id} hidden={selected !== s.id} aria-label={s.label} className="tarjeta overflow-hidden">
+          <section key={s.id} hidden={selected !== s.id} aria-label={s.label} className="overflow-hidden rounded-md border border-linea bg-blanco">
             <div className="border-b border-linea-suave bg-marino px-5 py-5 text-white sm:px-8">
               <p className="kicker kicker-claro">{s.label}</p>
               <h3 className="mt-2 max-w-3xl text-xl font-[750] leading-snug sm:text-2xl">{s.headline}</h3>
@@ -89,7 +89,7 @@ export function SituationExplorer() {
                     if (!t) return null;
                     return (
                       <li key={slug}>
-                        <SiteLink href={toolPath(slug)} className="group flex items-center justify-between gap-3 rounded-lg border border-linea bg-papel px-4 py-3 font-semibold transition-colors hover:border-cuadra hover:bg-cuadra-claro">
+                        <SiteLink href={toolPath(slug)} className="group flex items-center justify-between gap-3 rounded-md border border-linea bg-papel px-4 py-3 font-semibold transition-colors hover:border-cuadra hover:bg-cuadra-claro">
                           {t.title}
                           <Icon name="arrowRight" className="size-4 shrink-0 text-cuadra transition-transform group-hover:translate-x-0.5" />
                         </SiteLink>

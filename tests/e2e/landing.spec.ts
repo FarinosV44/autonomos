@@ -128,7 +128,7 @@ test.describe("Cabecera", () => {
     test.skip(!isMobile, "solo móvil");
     await page.goto("/");
     const nav = page.getByRole("navigation", { name: "Principal móvil" });
-    await expect(nav.getByRole("link")).toHaveText(["Calculadoras", "Calendario", "Precios", "Para tu IA"]);
+    await expect(nav.getByRole("link")).toHaveText(["Calculadoras", "Calendario", "Precios", "Integraciones IA"]);
     await expect(page.getByRole("link", { name: /^WhatsApp/ }).first()).toBeHidden();
   });
 
