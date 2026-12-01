@@ -3,6 +3,8 @@
 import { useActionState } from "react";
 import { saveAlerts, type AlertsState } from "@/app/app/alertas/actions";
 import { ALERT_CHOICES } from "@/lib/alerts";
+import { Alert } from "./ui/Alert";
+import { PremiumSelect } from "./ui/PremiumSelect";
 
 export interface AlertRow {
   model: string;
@@ -14,37 +16,28 @@ export interface AlertRow {
 }
 
 const label = (n: number) => (n === 0 ? "El mismo día" : n === 1 ? "1 día antes" : `${n} días antes`);
+const OPTIONS = [{ value: "", label: "Sin aviso" }, ...ALERT_CHOICES.map((n) => ({ value: String(n), label: label(n) }))];
 
 export function AlertsForm({ rows }: { rows: AlertRow[] }) {
   const [state, action, pending] = useActionState<AlertsState, FormData>(saveAlerts, { ok: false });
   return (
-    <form action={action} className="max-w-2xl">
-      <ul className="divide-y divide-linea-suave rounded-lg border border-linea bg-blanco">
+    <form action={action} className="space-y-5">
+      <ul className="divide-y divide-linea-suave rounded-2xl border border-linea bg-blanco shadow-[0_1px_2px_rgba(20,35,31,0.05)]">
         {rows.map((r) => (
-          <li key={r.model} className="grid gap-2 p-4 sm:grid-cols-[1fr_12rem] sm:items-center">
-            <div>
-              <label htmlFor={`alert_${r.model}`} className="font-medium">
-                Modelo {r.model} · {r.title}
-              </label>
-              <p className="text-sm text-tinta-3">Próximo plazo: {r.next}</p>
+          <li key={r.model} className="grid gap-3 p-4 sm:grid-cols-[minmax(0,1fr)_15rem] sm:items-center sm:px-6">
+            <div className="flex min-w-0 items-start gap-3">
+              <span aria-hidden className="grid size-11 shrink-0 place-items-center rounded-xl bg-hacienda-claro text-sm font-bold text-hacienda-fuerte">{r.model}</span>
+              <div className="min-w-0">
+                <p className="font-semibold">Modelo {r.model} · {r.title}</p>
+                <p className="text-sm text-tinta-3">Próximo plazo: {r.next}</p>
+              </div>
             </div>
-            <select id={`alert_${r.model}`} name={`alert_${r.model}`} className="campo" defaultValue={r.days === null ? "" : String(r.days)}>
-              <option value="">Sin aviso</option>
-              {ALERT_CHOICES.map((n) => (
-                <option key={n} value={n}>
-                  {label(n)}
-                </option>
-              ))}
-            </select>
+            <PremiumSelect name={`alert_${r.model}`} label={`Aviso para el modelo ${r.model}`} hideLabel compact defaultValue={r.days === null ? "" : String(r.days)} options={OPTIONS} />
           </li>
         ))}
       </ul>
-      {state.message && (
-        <p role="status" className={`mt-4 ${state.ok ? "text-cuadra" : "text-aviso"}`}>
-          {state.message}
-        </p>
-      )}
-      <button className="btn btn-primario mt-4" disabled={pending}>
+      {state.message && <Alert tone={state.ok ? "success" : "error"}>{state.message}</Alert>}
+      <button className="btn btn-primario w-full sm:w-auto" disabled={pending} aria-busy={pending}>
         {pending ? "Guardando…" : "Guardar avisos"}
       </button>
     </form>

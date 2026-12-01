@@ -1,15 +1,17 @@
 import { Fragment } from "react";
 import type { CalculationResult, StepExplanation, TraceStep } from "@cuadra/tax-engine";
 import { formatValue } from "@/lib/format";
+import { formatMoney } from "@/components/app/ui/money";
 
-const stepValue = (s: Pick<TraceStep, "value" | "unit">) => (s.unit === "texto" ? s.value : s.unit === "%" ? `${s.value} %` : formatValue(s.value as number));
+/** `grouped`: importes con separador de miles también en cuatro cifras (área privada). */
+const stepValue = (s: Pick<TraceStep, "value" | "unit">, grouped = false) => (s.unit === "texto" ? s.value : s.unit === "%" ? `${s.value} %` : grouped ? formatMoney(s.value as number) : formatValue(s.value as number));
 
 /**
  * «¿Por qué esta cifra?»: qué es, fórmula, cifras de las que depende y precepto que la ampara.
  * Desplegable nativo (details/summary): accesible con teclado y lector de pantalla, sin scripts.
  * El texto sale del motor (`explainStep`), redactado una vez y versionado con él.
  */
-export function WhyFigure({ explanation, className = "" }: { explanation: StepExplanation; className?: string }) {
+export function WhyFigure({ explanation, className = "", grouped = false }: { explanation: StepExplanation; className?: string; grouped?: boolean }) {
   return (
     <details className={`why-figure text-sm ${className}`}>
       <summary className="cursor-pointer text-cuadra-oscuro underline underline-offset-2">
@@ -28,7 +30,7 @@ export function WhyFigure({ explanation, className = "" }: { explanation: StepEx
               {explanation.inputs.map((s) => (
                 <li key={s.ruleId} className="flex justify-between gap-3">
                   <span>{s.label}</span>
-                  <span className="cifra whitespace-nowrap text-tinta">{stepValue(s)}</span>
+                  <span className="cifra whitespace-nowrap text-tinta">{stepValue(s, grouped)}</span>
                 </li>
               ))}
             </ul>
@@ -56,7 +58,7 @@ export function WhyFigure({ explanation, className = "" }: { explanation: StepEx
  * "¿De dónde sale esta cifra?": desglose paso a paso, fuentes e hipótesis.
  * Con `explanations` (una por paso, de `explainResult`) cada cifra lleva su desplegable «¿Por qué esta cifra?».
  */
-export function ResultDetails({ result, explanations }: { result: CalculationResult<unknown>; explanations?: Array<StepExplanation | null> }) {
+export function ResultDetails({ result, explanations, grouped = false }: { result: CalculationResult<unknown>; explanations?: Array<StepExplanation | null>; grouped?: boolean }) {
   return (
     <div className="divide-y divide-linea-suave text-[0.95rem]">
       {result.warnings.length > 0 && (
@@ -89,14 +91,14 @@ export function ResultDetails({ result, explanations }: { result: CalculationRes
                       {s.detail && <span className="block text-sm text-tinta-3">{s.detail}</span>}
                     </th>
                     <td className="cifra whitespace-nowrap py-1.5 text-right">
-                      {stepValue(s)}
+                      {stepValue(s, grouped)}
                       {s.unit === "EUR/mes" && <span className="text-sm text-tinta-3"> /mes</span>}
                     </td>
                   </tr>
                   {why && (
                     <tr>
                       <td colSpan={2} className="pb-2">
-                        <WhyFigure explanation={why} />
+                        <WhyFigure explanation={why} grouped={grouped} />
                       </td>
                     </tr>
                   )}

@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { ENGINE_VERSION, explainResult, type CalculationResult } from "@cuadra/tax-engine";
 import { ResultDetails } from "@/components/tools/ResultDetails";
+import { Alert, AppIcon, EmptyState, LIBROS_TABS, PageHeader, Pill, RouteTabs } from "@/components/app/ui";
+import { AppLink } from "@/components/app/ui/AppLink";
 import { getTool, toolPath } from "@/content/tools";
 import { formatDate, formatValue, getPath } from "@/lib/format";
 import { createSessionClient } from "@/lib/supabase/server";
@@ -31,49 +32,65 @@ export default async function Page() {
     .returns<Row[]>();
   const rows = data ?? [];
   return (
-    <div>
-      <h1 className="text-3xl font-[750]">Simulaciones guardadas</h1>
-      <p className="mt-1 max-w-2xl text-tinta-2">
-        Las simulaciones que guardas desde cualquier calculadora. Se guarda el resultado tal como salió, con la versión del motor fiscal que lo calculó.
-      </p>
-      {error && <p role="alert" className="mt-4 rounded-md border border-aviso bg-aviso-claro p-3 text-aviso">No se han podido cargar tus simulaciones.</p>}
+    <div className="space-y-6">
+      <PageHeader
+        title="Libros e informes"
+        description="Las simulaciones que guardas desde cualquier calculadora, tal como salieron y con la versión del motor fiscal que las calculó."
+        actions={
+          <AppLink href="/herramientas/" className="btn btn-secundario">
+            <AppIcon name="calculator" className="size-5" />
+            Ver calculadoras
+          </AppLink>
+        }
+      />
+      <RouteTabs label="Libros e informes" items={LIBROS_TABS} current="simulaciones" />
+      {error && <Alert tone="error">No hemos podido cargar tus simulaciones. Inténtalo de nuevo en unos minutos.</Alert>}
       {!error && rows.length === 0 && (
-        <div className="mt-6 rounded-lg border border-linea bg-blanco p-5">
-          <p className="font-semibold">Todavía no has guardado ninguna</p>
-          <p className="mt-1 text-tinta-2">Haz una simulación en cualquier calculadora y pulsa «Guardar esta simulación».</p>
-          <Link href="/herramientas/" className="btn btn-primario mt-4">Ver calculadoras</Link>
+        <div className="rounded-2xl border border-linea bg-blanco">
+          <EmptyState icon="calculator" title="Todavía no has guardado ninguna simulación" action={<AppLink href="/herramientas/" className="btn btn-primario">Ir a las calculadoras</AppLink>}>
+            Haz una simulación en cualquier calculadora y pulsa «Guardar esta simulación» para encontrarla aquí.
+          </EmptyState>
         </div>
       )}
-      <ul className="mt-6 space-y-4">
+      <ul className="space-y-4">
         {rows.map((r) => {
           const tool = getTool(r.tool_id);
           const primary = tool?.highlights.find((h) => h.primary) ?? tool?.highlights[0];
           const stale = r.result?.engineVersion !== ENGINE_VERSION;
+          const name = r.title ?? tool?.title ?? "Simulación";
           return (
-            <li key={r.id} className="rounded-lg border border-linea bg-blanco" data-testid="saved-simulation">
-              <div className="flex flex-wrap items-start justify-between gap-3 p-4 sm:px-6">
-                <div>
-                  <h2 className="font-semibold">{r.title ?? tool?.title ?? "Simulación"}</h2>
-                  <p className="text-sm text-tinta-3">
+            <li key={r.id} className="overflow-hidden rounded-2xl border border-linea bg-blanco shadow-[0_1px_2px_rgba(20,35,31,0.05)]" data-testid="saved-simulation">
+              <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3 p-5 sm:p-6">
+                <div className="min-w-0">
+                  <h2 className="romper text-lg font-[700]">{name}</h2>
+                  <p className="mt-0.5 flex flex-wrap items-center gap-2 text-sm text-tinta-3">
                     Guardada el {formatDate(r.created_at.slice(0, 10))}
-                    {stale && ` · motor fiscal ${r.result?.engineVersion}, hoy ${ENGINE_VERSION}: vuelve a simular para ver la cifra actual`}
+                    {stale && <Pill tone="warn">Motor fiscal {r.result?.engineVersion}, hoy {ENGINE_VERSION}: vuelve a simular</Pill>}
                   </p>
                   {tool && primary && r.result?.result && (
-                    <p className="mt-1">
-                      {primary.label}: <strong className="cifra">{formatValue(getPath(r.result.result, primary.path), primary.format)}</strong>
+                    <p className="mt-2 text-tinta-2">
+                      {primary.label}: <strong className="cifra text-tinta">{formatValue(getPath(r.result.result, primary.path), primary.format)}</strong>
                     </p>
                   )}
-                  {tool && <Link href={toolPath(tool.slug)} className="mt-1 inline-block text-sm underline underline-offset-2">Abrir la calculadora</Link>}
+                  {tool && (
+                    <AppLink href={toolPath(tool.slug)} className="mt-2 inline-flex items-center gap-1 text-sm font-medium text-cuadra underline underline-offset-2">
+                      Abrir la calculadora
+                      <AppIcon name="arrowRight" className="size-4" />
+                    </AppLink>
+                  )}
                 </div>
                 <form action={deleteSimulation}>
                   <input type="hidden" name="id" value={r.id} />
-                  <button className="btn btn-secundario min-h-[40px] px-3 py-1 text-sm" aria-label={`Borrar la simulación ${r.title ?? tool?.title ?? ""}`}>Borrar</button>
+                  <button className="btn btn-secundario min-h-11 px-3 text-sm" aria-label={`Borrar la simulación ${name}`}>Borrar</button>
                 </form>
               </div>
               {r.result?.breakdown && (
-                <details className="border-t border-linea-suave">
-                  <summary className="cursor-pointer p-4 font-semibold sm:px-6">Ver el desglose y las fuentes</summary>
-                  <ResultDetails result={r.result} explanations={why ? explainResult(r.result) : undefined} />
+                <details className="group border-t border-linea-suave">
+                  <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-5 py-3 font-semibold sm:px-6 [&::-webkit-details-marker]:hidden">
+                    Ver el desglose y las fuentes
+                    <AppIcon name="chevronDown" className="size-5 text-tinta-3 transition-transform group-open:rotate-180 motion-reduce:transition-none" />
+                  </summary>
+                  <ResultDetails grouped result={r.result} explanations={why ? explainResult(r.result) : undefined} />
                 </details>
               )}
             </li>

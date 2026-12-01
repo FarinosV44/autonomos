@@ -1,18 +1,47 @@
 "use client";
 
-import Link from "next/link";
 import { useId, useState, useTransition } from "react";
 import { commitImport, previewImport, type CommitResult, type PreviewResult } from "@/app/app/importar/actions";
+import { AppLink } from "@/components/app/ui/AppLink";
 import { FIELD_LABEL, getPreset, IMPORT_FIELDS, IMPORT_PRESETS, type ImportField, type ImportMapping } from "@/lib/import/presets";
-import { formatEur } from "@/lib/format";
+import { Alert } from "./ui/Alert";
+import { Card } from "./ui/Card";
+import { DataTable, type Column } from "./ui/DataTable";
+import { AppIcon } from "./ui/icons";
+import { formatMoney } from "./ui/money";
+import { Pill, type PillTone } from "./ui/Pill";
+import { PremiumSelect } from "./ui/PremiumSelect";
 
 type Preview = Extract<PreviewResult, { ok: true }>;
+type PreviewRow = Preview["rows"][number];
 
-const STATUS: Record<"ok" | "duplicate" | "error", { label: string; cls: string }> = {
-  ok: { label: "Lista", cls: "text-cuadra" },
-  duplicate: { label: "Duplicada", cls: "text-hacienda-fuerte" },
-  error: { label: "Con errores", cls: "text-aviso" },
+const STATUS: Record<PreviewRow["status"], { label: string; tone: PillTone }> = {
+  ok: { label: "Lista", tone: "ok" },
+  duplicate: { label: "Duplicada", tone: "warn" },
+  error: { label: "Con errores", tone: "stop" },
 };
+
+function Steps({ current }: { current: 1 | 2 | 3 }) {
+  const steps = ["Elegir el archivo", "Revisar la vista previa", "Importar"];
+  return (
+    <ol className="flex flex-wrap gap-x-6 gap-y-2" aria-label="Pasos de la importación">
+      {steps.map((label, i) => {
+        const n = i + 1;
+        const done = n < current;
+        const here = n === current;
+        return (
+          <li key={label} aria-current={here ? "step" : undefined} className={`flex items-center gap-2 text-[0.95rem] ${here ? "font-semibold text-tinta" : done ? "text-cuadra-oscuro" : "text-tinta-3"}`}>
+            <span aria-hidden className={`grid size-7 place-items-center rounded-full text-sm font-bold ${here ? "bg-cuadra text-white" : done ? "bg-cuadra-claro text-cuadra-oscuro" : "bg-linea-suave text-tinta-3"}`}>
+              {done ? <AppIcon name="check" className="size-4" strokeWidth={2.6} /> : n}
+            </span>
+            {label}
+            {done && <span className="sr-only"> (hecho)</span>}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
 
 export function ImportWizard({ maxKb, maxRows }: { maxKb: number; maxRows: number }) {
   const id = useId();
@@ -75,131 +104,136 @@ export function ImportWizard({ maxKb, maxRows }: { maxKb: number; maxRows: numbe
   };
 
   const presetInfo = getPreset(preset);
+  const step: 1 | 2 | 3 = done ? 3 : preview ? 2 : 1;
+
+  const columns: Column<PreviewRow>[] = [
+    { key: "fila", header: "Fila", primary: true, rowHeader: true, className: "whitespace-nowrap", cell: (r) => <>Fila {r.line}</> },
+    { key: "estado", header: "Estado", className: "whitespace-nowrap", cell: (r) => <Pill tone={STATUS[r.status].tone}>{STATUS[r.status].label}</Pill> },
+    { key: "fecha", header: "Fecha", className: "whitespace-nowrap cifra-tab", cell: (r) => r.preview.date },
+    { key: "numero", header: "Número", cell: (r) => r.preview.number || "—" },
+    { key: "parte", header: "Cliente o proveedor", className: "min-w-[12rem] max-w-[18rem]", cell: (r) => r.preview.counterparty || "—" },
+    { key: "base", header: "Base", align: "right", cell: (r) => (r.preview.baseCents === null ? "—" : formatMoney(r.preview.baseCents / 100)) },
+    { key: "iva", header: "IVA", align: "right", cell: (r) => (r.preview.vatRate === null ? "—" : `${r.preview.vatRate} %`) },
+    { key: "total", header: "Total", align: "right", cell: (r) => (r.preview.totalCents === null ? "—" : formatMoney(r.preview.totalCents / 100)) },
+    {
+      key: "avisos",
+      header: "Avisos y errores",
+      className: "min-w-[14rem]",
+      cell: (r) =>
+        r.status === "ok" && r.errors.length === 0 && r.warnings.length === 0 ? (
+          <span className="text-tinta-3">—</span>
+        ) : (
+          <ul className="space-y-0.5 text-sm">
+            {r.status === "duplicate" && <li>Es un duplicado de {r.duplicateOf}: no se importará.</li>}
+            {r.errors.map((e) => <li key={e} className="font-medium text-aviso">{e}</li>)}
+            {r.warnings.map((w) => <li key={w} className="text-tinta-2">{w}</li>)}
+          </ul>
+        ),
+    },
+  ];
 
   return (
-    <div className="space-y-8">
-      <form
-        className="formulario-tarjeta max-w-2xl space-y-5 p-5 sm:p-6"
-        onSubmit={(e) => {
-          e.preventDefault();
-          setMapping(null);
-          run(null);
-        }}
-        aria-label="Archivo que importar"
-      >
-        <div>
-          <label htmlFor={`${id}-preset`} className="campo-etiqueta">¿De dónde viene el archivo?</label>
-          <select id={`${id}-preset`} className="campo" value={preset} onChange={(e) => setPreset(e.target.value)} aria-describedby={`${id}-preset-note`}>
-            {IMPORT_PRESETS.map((p) => (
-              <option key={p.id} value={p.id}>{p.name}</option>
-            ))}
-          </select>
-          <p id={`${id}-preset-note`} className="campo-ayuda">{presetInfo?.note}</p>
-        </div>
-        <div>
-          <label htmlFor={`${id}-dir`} className="campo-etiqueta">¿Qué contiene?</label>
-          <select id={`${id}-dir`} className="campo" value={direction} onChange={(e) => setDirection(e.target.value as typeof direction)}>
-            <option value="issued">Ingresos (facturas que he emitido)</option>
-            <option value="received">Gastos (facturas que he recibido)</option>
-            {presetInfo?.detectsDirection && <option value="auto">Detectarlo por las columnas</option>}
-          </select>
-        </div>
-        <div>
-          <label htmlFor={`${id}-file`} className="campo-etiqueta">Archivo CSV</label>
-          <input id={`${id}-file`} type="file" accept=".csv,.txt,text/csv,text/plain" className="campo" onChange={(e) => setFile(e.target.files?.[0] ?? null)} aria-describedby={`${id}-file-help`} />
-          <p id={`${id}-file-help`} className="campo-ayuda">Hasta {maxKb} KB y {maxRows.toLocaleString("es-ES")} filas por archivo. Si tu programa exporta a Excel, guárdalo como CSV.</p>
-        </div>
-        <button className="btn btn-primario" disabled={!file || pending}>{pending && !preview ? "Leyendo…" : "Ver vista previa"}</button>
-      </form>
+    <div className="space-y-6">
+      <Steps current={step} />
 
-      <div aria-live="polite">
-        {error && <p role="alert" className="max-w-2xl rounded-md border border-aviso bg-aviso-claro p-3 text-aviso">{error}</p>}
+      <Card title="¿Qué archivo quieres importar?" description={`CSV de hasta ${maxKb} KB y ${maxRows.toLocaleString("es-ES")} filas. Si tu programa exporta a Excel, guárdalo antes como CSV.`}>
+        <form
+          className="grid max-w-3xl gap-x-5 gap-y-4 sm:grid-cols-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            setMapping(null);
+            run(null);
+          }}
+          aria-label="Archivo que importar"
+        >
+          <PremiumSelect label="¿De dónde viene?" value={preset} onChange={setPreset} options={IMPORT_PRESETS.map((p) => ({ value: p.id, label: p.name }))} hint={presetInfo?.note} />
+          <PremiumSelect
+            label="¿Qué contiene?"
+            value={direction}
+            onChange={(v) => setDirection(v as typeof direction)}
+            options={[
+              { value: "issued", label: "Ingresos (facturas que he emitido)" },
+              { value: "received", label: "Gastos (facturas que he recibido)" },
+              ...(presetInfo?.detectsDirection ? [{ value: "auto", label: "Detectarlo por las columnas" }] : []),
+            ]}
+          />
+          <div className="sm:col-span-2">
+            <label htmlFor={`${id}-file`} className="campo-etiqueta">Archivo CSV</label>
+            <input
+              id={`${id}-file`}
+              type="file"
+              accept=".csv,.txt,text/csv,text/plain"
+              className="campo cursor-pointer py-2.5 file:mr-3 file:cursor-pointer file:rounded-lg file:border-0 file:bg-cuadra-claro file:px-3.5 file:py-2 file:font-semibold file:text-cuadra-oscuro"
+              onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+            />
+          </div>
+          <div className="sm:col-span-2">
+            <button className="btn btn-primario w-full sm:w-auto" disabled={!file || pending} aria-busy={pending && !preview}>
+              {pending && !preview ? "Leyendo el archivo…" : "Ver vista previa"}
+            </button>
+          </div>
+        </form>
+        <ul className="mt-5 max-w-3xl space-y-1.5 border-t border-linea-suave pt-4 text-[0.95rem] text-tinta-2">
+          <li className="flex gap-2"><AppIcon name="check" className="mt-1 size-4 text-cuadra" />Necesitamos al menos la fecha, la base imponible (o el total) y el tipo de IVA (o la cuota).</li>
+          <li className="flex gap-2"><AppIcon name="check" className="mt-1 size-4 text-cuadra" />Importas ingresos o gastos en cada archivo. Los gastos quedan por revisar hasta que los confirmes.</li>
+          <li className="flex gap-2"><AppIcon name="shield" className="mt-1 size-4 text-cuadra" />Leemos el archivo en nuestro servidor y no lo guardamos: solo se registran las facturas que confirmes.</li>
+        </ul>
+      </Card>
+
+      <div aria-live="polite" className="space-y-4">
+        {error && <Alert tone="error">{error}</Alert>}
         {done && (
-          <div className="max-w-2xl rounded-lg border border-cuadra/30 bg-cuadra-claro p-5" data-testid="import-done">
-            <p className="font-semibold">Importación terminada</p>
-            <p className="mt-1">
-              Se han guardado {done.inserted} factura{done.inserted === 1 ? "" : "s"}.
+          <Card surface="tint" testId="import-done" title="Importación terminada">
+            <p className="text-tinta-2">
+              Hemos guardado {done.inserted} factura{done.inserted === 1 ? "" : "s"}.
               {done.duplicates > 0 && ` ${done.duplicates} ya estaban registradas y se han omitido.`}
               {done.skippedErrors > 0 && ` ${done.skippedErrors} tenían errores y no se han importado.`}
             </p>
-            <p className="mt-2 text-sm text-tinta-2">Los gastos importados quedan «pendientes de revisar»: no cuentan como deducibles hasta que los confirmes.</p>
-            <div className="mt-3 flex flex-wrap gap-3">
-              <Link href="/app/facturas/" className="btn btn-primario">Ver ingresos y gastos</Link>
-              <Link href="/app/impuestos/" className="btn btn-secundario">Ver impuestos</Link>
+            <p className="mt-2 text-sm text-tinta-2">Los gastos importados quedan «por revisar»: no cuentan como deducibles hasta que los confirmes.</p>
+            <div className="mt-4 flex flex-wrap gap-3">
+              <AppLink href="/app/facturas/?filtro=revisar" className="btn btn-primario">Revisar los gastos</AppLink>
+              <AppLink href="/app/facturas/" className="btn btn-secundario">Ver ingresos y gastos</AppLink>
+              <AppLink href="/app/impuestos/" className="btn btn-secundario">Ver impuestos</AppLink>
             </div>
-          </div>
+          </Card>
         )}
       </div>
 
       {preview && mapping && (
-        <section aria-labelledby={`${id}-prev`} data-testid="import-preview">
-          <h2 id={`${id}-prev`} className="text-xl font-semibold">Vista previa</h2>
-          {!preview.verified && <p className="mt-2 max-w-3xl rounded-md border border-hacienda bg-hacienda-claro p-3">{preview.presetNote}</p>}
-          <p role="status" className="mt-3">
-            <strong>{preview.counts.rows}</strong> filas: <strong className="text-cuadra">{preview.counts.ok} listas</strong>
+        <section aria-labelledby={`${id}-prev`} data-testid="import-preview" className="space-y-5">
+          <h2 id={`${id}-prev`} className="text-xl font-[700]">Vista previa</h2>
+          {!preview.verified && <Alert tone="warn">{preview.presetNote}</Alert>}
+          <p role="status" className="text-tinta-2">
+            <strong className="text-tinta">{preview.counts.rows}</strong> filas: <strong className="text-cuadra-oscuro">{preview.counts.ok} listas</strong>
             {preview.counts.withWarnings > 0 && ` (${preview.counts.withWarnings} con avisos)`}, <strong className="text-hacienda-fuerte">{preview.counts.duplicates} duplicadas</strong> y <strong className="text-aviso">{preview.counts.errors} con errores</strong>.
-            Se importarán como {preview.direction === "issued" ? "ingresos" : "gastos"}.
+            {" "}Se importarán como {preview.direction === "issued" ? "ingresos" : "gastos"}.
           </p>
 
-          <fieldset className="mt-4 max-w-3xl">
-            <legend className="font-medium">Columnas del archivo</legend>
-            <p className="text-sm text-tinta-3">Comprueba que cada dato apunta a la columna correcta. Al cambiarlo se recalcula la vista previa.</p>
-            <div className="mt-3 grid gap-3 sm:grid-cols-2">
+          <Card title="Columnas del archivo" description="Comprueba que cada dato apunta a la columna correcta. Al cambiarlo, la vista previa se recalcula." headingLevel={3}>
+            <fieldset className="grid gap-x-5 gap-y-4 sm:grid-cols-2 lg:grid-cols-3" disabled={pending}>
+              <legend className="sr-only">Columnas del archivo</legend>
               {IMPORT_FIELDS.map((f) => (
-                <div key={f}>
-                  <label htmlFor={`${id}-m-${f}`} className="text-sm font-medium">{FIELD_LABEL[f]}</label>
-                  <select id={`${id}-m-${f}`} className="campo" value={mapping[f] === null ? "" : String(mapping[f])} onChange={(e) => changeMapping(f, e.target.value)} disabled={pending}>
-                    <option value="">No importar</option>
-                    {preview.headers.map((h, i) => (
-                      <option key={i} value={i}>{`${i + 1}. ${h || "(sin nombre)"}`}</option>
-                    ))}
-                  </select>
-                </div>
+                <PremiumSelect
+                  key={f}
+                  label={FIELD_LABEL[f]}
+                  compact
+                  value={mapping[f] === null ? "" : String(mapping[f])}
+                  onChange={(v) => changeMapping(f, v)}
+                  searchPlaceholder="Buscar columna…"
+                  options={[{ value: "", label: "No importar" }, ...preview.headers.map((h, i) => ({ value: String(i), label: `${i + 1}. ${h || "(sin nombre)"}` }))]}
+                />
               ))}
-            </div>
-          </fieldset>
+            </fieldset>
+          </Card>
 
-          <div className="mt-6 overflow-x-auto">
-            <table className="w-full min-w-[52rem] border-collapse text-sm">
-              <caption className="sr-only">Vista previa de las filas del archivo</caption>
-              <thead>
-                <tr className="border-b border-linea text-left text-tinta-2">
-                  {["Fila", "Estado", "Fecha", "Número", "Cliente o proveedor", "Base", "IVA", "Total", "Avisos y errores"].map((h) => (
-                    <th key={h} scope="col" className="px-2 py-2 font-medium">{h}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {preview.rows.map((r) => (
-                  <tr key={r.line} className="border-b border-linea-suave align-top">
-                    <th scope="row" className="px-2 py-2 text-left font-normal">{r.line}</th>
-                    <td className={`px-2 py-2 font-medium ${STATUS[r.status].cls}`}>{STATUS[r.status].label}</td>
-                    <td className="cifra whitespace-nowrap px-2 py-2">{r.preview.date}</td>
-                    <td className="px-2 py-2">{r.preview.number}</td>
-                    <td className="px-2 py-2">{r.preview.counterparty}</td>
-                    <td className="cifra whitespace-nowrap px-2 py-2 text-right">{r.preview.baseCents === null ? "—" : formatEur(r.preview.baseCents / 100)}</td>
-                    <td className="cifra px-2 py-2 text-right">{r.preview.vatRate === null ? "—" : `${r.preview.vatRate} %`}</td>
-                    <td className="cifra whitespace-nowrap px-2 py-2 text-right">{r.preview.totalCents === null ? "—" : formatEur(r.preview.totalCents / 100)}</td>
-                    <td className="px-2 py-2">
-                      <ul className="space-y-0.5">
-                        {r.status === "duplicate" && <li>Es un duplicado de {r.duplicateOf}: no se importará.</li>}
-                        {r.errors.map((e) => <li key={e} className="text-aviso">{e}</li>)}
-                        {r.warnings.map((w) => <li key={w} className="text-tinta-2">{w}</li>)}
-                      </ul>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          {preview.truncated && <p className="mt-2 text-sm text-tinta-3">Se muestran las primeras {preview.rows.length} filas; la importación incluye todas las listas del archivo.</p>}
+          <DataTable caption="Vista previa de las filas del archivo" columns={columns} rows={preview.rows} rowKey={(r) => String(r.line)} minWidth="min-w-[56rem]" cardsBelow="lg" />
+          {preview.truncated && <p className="text-sm text-tinta-3">Se muestran las primeras {preview.rows.length} filas; la importación incluye todas las listas del archivo.</p>}
 
-          <div className="mt-6 max-w-2xl">
-            <p className="text-tinta-2">Se guardarán como facturas confirmadas, con el IVA, la retención y el total calculados igual que si las escribieras a mano. Las duplicadas y las que tienen errores no se importan.</p>
-            <button type="button" className="btn btn-primario mt-3" disabled={pending || preview.counts.ok === 0} onClick={commit}>
+          <Card surface="muted" title={`Importar ${preview.counts.ok} factura${preview.counts.ok === 1 ? "" : "s"}`} description="Se guardan como facturas confirmadas, con el IVA, la retención y el total calculados igual que si las escribieras a mano. Las duplicadas y las que tienen errores no se importan." headingLevel={3}>
+            <button type="button" className="btn btn-primario w-full sm:w-auto" disabled={pending || preview.counts.ok === 0} aria-busy={pending} onClick={commit}>
               {pending ? "Importando…" : `Importar ${preview.counts.ok} factura${preview.counts.ok === 1 ? "" : "s"}`}
             </button>
-          </div>
+          </Card>
         </section>
       )}
     </div>

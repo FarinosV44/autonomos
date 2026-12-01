@@ -2,18 +2,18 @@ import type { Metadata } from "next";
 import { SUPPORTED_YEARS, ENGINE_VERSION, type FiscalYear } from "@cuadra/tax-engine";
 import { AccountWarnings } from "@/components/app/AccountWarnings";
 import { PrintButton } from "@/components/app/PrintButton";
-import { formatDate, formatEur } from "@/lib/format";
+import { UpgradeNotice } from "@/components/app/UpgradeNotice";
+import { Alert, AppIcon, DataTable, FilterBar, LIBROS_TABS, PageHeader, PremiumSelect, RouteTabs, StatCard, StatGrid, formatCents, type Column } from "@/components/app/ui";
+import { formatDate } from "@/lib/format";
 import { madridIso } from "@/lib/madrid-date";
 import { buildReport, parseReportQuery, type ReportRow } from "@/lib/report";
 import { createSessionClient } from "@/lib/supabase/server";
-import { UpgradeNotice } from "@/components/app/UpgradeNotice";
 import { loadAccount, resolveFiscalYear, summarize } from "@/server/account";
 import { FEATURE_NAME, featureAccess } from "@/server/billing/features";
 
 export const metadata: Metadata = { title: "Informes", robots: { index: false, follow: false } };
 
 const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
-const eur = (cents: number | null) => (cents === null ? "—" : formatEur(cents / 100));
 
 export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const sp = await searchParams;
@@ -24,7 +24,15 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const supabase = (await createSessionClient())!;
   const { data } = await supabase.auth.getUser();
   const access = await featureAccess(supabase, data.user!.id, "informes");
-  if (!access.allowed) return (<div><h1 className="text-3xl font-[750]">Informes</h1><div className="mt-6 max-w-2xl"><UpgradeNotice name={FEATURE_NAME.informes} plan={access.requiredPlan} /></div></div>);
+  if (!access.allowed) {
+    return (
+      <div className="space-y-6">
+        <PageHeader title="Libros e informes" />
+        <RouteTabs label="Libros e informes" items={LIBROS_TABS} current="informes" />
+        <UpgradeNotice name={FEATURE_NAME.informes} plan={access.requiredPlan} />
+      </div>
+    );
+  }
   const { profile, invoices, warnings: loadWarnings } = await loadAccount(supabase, data.user!.id);
   const s = summarize(profile!, invoices, year as FiscalYear);
   const report = buildReport(s);
@@ -33,93 +41,91 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const scope = quarter ? `${quarter}.º trimestre de ${year}` : `ejercicio ${year}`;
   const started = quarter === null || shown.vat303Cents !== null;
   const generated = formatDate(madridIso());
+  const has130 = profile?.irpf_regime === "directa" || !profile?.irpf_regime;
+
+  const cols: Column<ReportRow>[] = [
+    { key: "periodo", header: "Periodo", primary: true, rowHeader: true, className: "whitespace-nowrap font-medium", cell: (r) => r.label },
+    ...(
+      [
+        ["ingresos", "Ingresos", (r: ReportRow) => r.incomeCents],
+        ["gastos", "Gastos", (r: ReportRow) => r.expenseCents],
+        ["beneficio", "Beneficio", (r: ReportRow) => r.profitCents],
+        ["ivaRep", "IVA repercutido", (r: ReportRow) => r.vatOutCents],
+        ["ivaSop", "IVA soportado", (r: ReportRow) => r.vatInCents],
+        ["m303", "Modelo 303", (r: ReportRow) => r.vat303Cents],
+        ["ret", "Retenciones", (r: ReportRow) => r.withholdingCents],
+        ["m130", "Modelo 130", (r: ReportRow) => r.irpf130Cents],
+      ] as const
+    ).map(([key, header, get]) => ({ key, header, align: "right" as const, cell: (r: ReportRow) => formatCents(get(r)) })),
+  ];
 
   return (
-    <div>
-      <div className="no-print">
-        <h1 className="text-3xl font-[750]">Informes</h1>
-        <p className="mt-1 max-w-3xl text-tinta-2">Resumen trimestral y anual de tu actividad con las cifras de tu libro registro, listo para imprimir, guardar en PDF o abrir en una hoja de cálculo.</p>
-        {parsed === null && <p role="alert" className="mt-4 rounded-md border border-aviso bg-aviso-claro p-3 text-aviso">El ejercicio o el trimestre indicados no son válidos; se muestra el ejercicio en curso.</p>}
-        <form method="get" className="mt-6 flex flex-wrap items-end gap-4" aria-label="Elegir periodo">
-          <div>
-            <label htmlFor="year" className="mb-1 block font-medium">Ejercicio</label>
-            <select id="year" name="year" className="campo" defaultValue={String(year)}>
-              {[...SUPPORTED_YEARS].sort((a, b) => b - a).map((y) => <option key={y} value={y}>{y}</option>)}
-            </select>
-          </div>
-          <div>
-            <label htmlFor="quarter" className="mb-1 block font-medium">Periodo</label>
-            <select id="quarter" name="quarter" className="campo" defaultValue={quarter ? String(quarter) : "all"}>
-              <option value="all">Todo el ejercicio</option>
-              {[1, 2, 3, 4].map((q) => <option key={q} value={q}>{q}.º trimestre</option>)}
-            </select>
-          </div>
-          <button className="btn btn-primario">Ver informe</button>
-        </form>
-        <div className="mt-4 flex flex-wrap gap-3">
+    <div className="space-y-6">
+      <div className="no-print space-y-6">
+        <PageHeader
+          title="Libros e informes"
+          description="Resumen trimestral y anual de tu actividad con las cifras de tu libro registro, listo para imprimir, guardar en PDF o abrir en una hoja de cálculo."
+        />
+        <RouteTabs label="Libros e informes" items={LIBROS_TABS} current="informes" />
+        {parsed === null && <Alert tone="error">El ejercicio o el trimestre indicados no son válidos; mostramos el ejercicio en curso.</Alert>}
+        <FilterBar action="/app/informes/" label="Elegir periodo" submitLabel="Ver informe">
+          <PremiumSelect name="year" label="Ejercicio" compact submitOnChange defaultValue={String(year)} className="lg:w-40" options={[...SUPPORTED_YEARS].sort((a, b) => b - a).map((y) => ({ value: String(y), label: String(y) }))} />
+          <PremiumSelect
+            name="quarter"
+            label="Periodo"
+            compact
+            submitOnChange
+            defaultValue={quarter ? String(quarter) : "all"}
+            className="lg:w-64"
+            options={[{ value: "all", label: "Todo el ejercicio" }, ...[1, 2, 3, 4].map((q) => ({ value: String(q), label: `${q}.º trimestre` }))]}
+          />
+        </FilterBar>
+        <div className="flex flex-wrap gap-3">
           <PrintButton />
-          <a className="btn btn-secundario" href={`/api/informes/resumen?${qs}`} download>Descargar CSV del resumen</a>
+          <a className="btn btn-secundario" href={`/api/informes/resumen?${qs}`} download>
+            <AppIcon name="download" className="size-4" />
+            Descargar CSV del resumen
+          </a>
         </div>
         <AccountWarnings warnings={[...loadWarnings, ...s.warnings]} />
       </div>
 
-      <article className="mt-8" aria-labelledby="informe-h">
-        <header className="print-block">
-          <h2 id="informe-h" className="text-2xl font-[750]">Informe de {scope}</h2>
-          <p className="text-tinta-2">
+      <article aria-labelledby="informe-h" className="space-y-6">
+        <div className="print-block">
+          <h2 id="informe-h" className="text-2xl font-[750]">Informe del {scope}</h2>
+          <p className="mt-1 text-tinta-2">
             {profile?.full_name ? `${profile.full_name} · ` : ""}Generado el {generated} · Motor fiscal {ENGINE_VERSION} · Cifras estimadas con tus facturas confirmadas
           </p>
-        </header>
-
-        <dl className="print-block mt-6 grid gap-px overflow-hidden rounded-lg border border-linea bg-linea sm:grid-cols-2 lg:grid-cols-4">
-          <Card label="Ingresos (base)" value={eur(shown.incomeCents)} />
-          <Card label="Gastos deducibles (base)" value={eur(shown.expenseCents)} />
-          <Card label="Beneficio" value={eur(shown.profitCents)} strong />
-          <Card label="Facturas confirmadas" value={String(shown.invoiceCount)} />
-          <Card label="IVA repercutido" value={eur(shown.vatOutCents)} />
-          <Card label="IVA soportado deducible" value={eur(shown.vatInCents)} />
-          <Card label={quarter ? "Resultado del modelo 303" : "Suma de los 303 del año"} value={started ? eur(shown.vat303Cents) : "Trimestre sin empezar"} hint="Positivo: a ingresar. Negativo: a compensar." />
-          <Card label={quarter ? "Pago fraccionado (modelo 130)" : "Suma de los 130 del año"} value={started ? (profile?.irpf_regime === "directa" || !profile?.irpf_regime ? eur(shown.irpf130Cents) : "No presentas 130") : "Trimestre sin empezar"} />
-        </dl>
-
-        <h3 className="mt-8 text-lg font-semibold">Por trimestres</h3>
-        <div className="mt-3 overflow-x-auto">
-          <table className="w-full min-w-[44rem] border-collapse text-sm">
-            <caption className="sr-only">Cifras por trimestre y total del ejercicio {year}</caption>
-            <thead>
-              <tr className="border-b border-linea text-left text-tinta-2">
-                <th scope="col" className="py-2 pr-3 font-medium">Periodo</th>
-                {["Ingresos", "Gastos", "Beneficio", "IVA repercutido", "IVA soportado", "Modelo 303", "Retenciones", "Modelo 130"].map((h) => (
-                  <th key={h} scope="col" className="px-2 py-2 text-right font-medium">{h}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {[...report.rows, report.total].map((r) => (
-                <tr key={r.label} className={`border-b border-linea-suave ${r.quarter === null ? "font-semibold" : ""} ${r.quarter === quarter && quarter !== null ? "bg-cuadra-claro" : ""}`}>
-                  <th scope="row" className="py-2 pr-3 text-left font-normal">{r.label}{r.quarter === null && <span className="font-semibold"></span>}</th>
-                  {[r.incomeCents, r.expenseCents, r.profitCents, r.vatOutCents, r.vatInCents, r.vat303Cents, r.withholdingCents, r.irpf130Cents].map((v, i) => (
-                    <td key={i} className="cifra whitespace-nowrap px-2 py-2 text-right">{eur(v)}</td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
         </div>
-        <p className="mt-4 max-w-3xl text-sm text-tinta-3">
+
+        <div className="print-block">
+          <StatGrid label={`Cifras del ${scope}`}>
+            <StatCard label="Ingresos (base)" value={formatCents(shown.incomeCents)} />
+            <StatCard label="Gastos deducibles (base)" value={formatCents(shown.expenseCents)} />
+            <StatCard label="Beneficio" value={formatCents(shown.profitCents)} tone="cuadra" />
+            <StatCard label="Facturas confirmadas" value={String(shown.invoiceCount)} />
+            <StatCard label="IVA repercutido" value={formatCents(shown.vatOutCents)} />
+            <StatCard label="IVA soportado deducible" value={formatCents(shown.vatInCents)} />
+            <StatCard label={quarter ? "Resultado del modelo 303" : "Suma de los 303 del año"} value={started ? formatCents(shown.vat303Cents) : "Sin empezar"} hint={started ? "Positivo: a ingresar. Negativo: a compensar." : "Este trimestre aún no ha empezado."} tone="hacienda" />
+            <StatCard label={quarter ? "Pago fraccionado (modelo 130)" : "Suma de los 130 del año"} value={started ? (has130 ? formatCents(shown.irpf130Cents) : "No presentas 130") : "Sin empezar"} hint={started ? undefined : "Este trimestre aún no ha empezado."} tone="hacienda" />
+          </StatGrid>
+        </div>
+
+        <section aria-labelledby="trimestres" className="print-block space-y-3">
+          <h3 id="trimestres" className="text-lg font-[700]">Por trimestres</h3>
+          <DataTable
+            caption={`Cifras por trimestre y total del ejercicio ${year}`}
+            columns={cols}
+            rows={[...report.rows, report.total]}
+            rowKey={(r) => r.label}
+            minWidth="min-w-[48rem]"
+            rowClassName={(r) => `${r.quarter === null ? "font-semibold" : ""} ${r.quarter === quarter && quarter !== null ? "bg-cuadra-claro/60" : ""}`}
+          />
+        </section>
+        <p className="max-w-3xl text-sm text-tinta-3">
           Informe orientativo calculado con el motor fiscal a partir de tus facturas confirmadas: no es una declaración ni un justificante de presentación. Los gastos cuentan solo en su parte deducible; los trimestres sin empezar no tienen 303 ni 130. Si registras la cuota de autónomos como gasto, ya está en la columna de gastos.
         </p>
       </article>
-    </div>
-  );
-}
-
-function Card({ label, value, hint, strong }: { label: string; value: string; hint?: string; strong?: boolean }) {
-  return (
-    <div className="bg-blanco p-4">
-      <dt className="text-sm text-tinta-2">{label}</dt>
-      <dd className={`cifra mt-1 text-xl ${strong ? "font-[750] text-cuadra" : "font-semibold"}`}>{value}</dd>
-      {hint && <dd className="text-sm text-tinta-3">{hint}</dd>}
     </div>
   );
 }

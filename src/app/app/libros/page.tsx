@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { LedgerRows, QuarterTotals } from "@/components/app/LedgerTables";
 import { madridIso } from "@/lib/madrid-date";
 import { AccountWarnings } from "@/components/app/AccountWarnings";
+import { Alert, AppIcon, Card, EmptyState, FilterBar, LIBROS_TABS, PageHeader, PremiumSelect, RouteTabs } from "@/components/app/ui";
+import { AppLink } from "@/components/app/ui/AppLink";
 import { createSessionClient } from "@/lib/supabase/server";
 import { unrecognisedVatWarning } from "@/lib/vat-rates";
 import { LedgerTooLargeError, loadLedger, parseLedgerQuery, type LedgerView } from "@/server/ledger";
@@ -37,78 +39,71 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   years.sort((a, b) => b - a);
   const qs = `year=${year}${quarter ? `&quarter=${quarter}` : ""}`;
   const scope = quarter ? `${quarter}.º trimestre de ${year}` : `ejercicio ${year}`;
-
   return (
-    <div>
-      <h1 className="text-3xl font-[750]">Libros fiscales</h1>
-      <p className="mt-1 max-w-3xl text-tinta-2">
-        Libro registro de ingresos (facturas expedidas) y libro registro de gastos (facturas recibidas) que lleva un autónomo en estimación directa,
-        con las columnas y la nomenclatura del diseño de registro de la Agencia Tributaria. Solo aparecen las facturas confirmadas.
-      </p>
-      {parsed === null ? (
-        <p role="alert" className="mt-4 rounded-md border border-aviso bg-aviso-claro p-3 text-aviso">El ejercicio o el trimestre indicados no son válidos; se muestra el ejercicio en curso.</p>
-      ) : null}
+    <div className="space-y-6">
+      <PageHeader
+        title="Libros e informes"
+        description="Tus libros registro de ingresos y de gastos, con las columnas y la nomenclatura de la Agencia Tributaria. Solo aparecen las facturas confirmadas."
+      />
+      <RouteTabs label="Libros e informes" items={LIBROS_TABS} current="libros" />
 
+      {parsed === null ? <Alert tone="error">El ejercicio o el trimestre indicados no son válidos; mostramos el ejercicio en curso.</Alert> : null}
       {view === null ? (
-        <p role="alert" className="mt-4 rounded-md border border-aviso bg-aviso-claro p-3 text-aviso">
-          El ejercicio {year} tiene demasiadas facturas para mostrarlo completo. No enseñamos un libro recortado: contacta con soporte para obtenerlo.
-        </p>
+        <Alert tone="error" title="Este ejercicio tiene demasiadas facturas">
+          El ejercicio {year} tiene demasiadas facturas para mostrarlo completo y no enseñamos un libro recortado. Escríbenos y te lo preparamos.
+        </Alert>
       ) : null}
 
       <AccountWarnings warnings={view ? [unrecognisedVatWarning(view.invoices)].filter((w): w is string => w !== null) : []} />
 
       {view && view.skipped > 0 ? (
-        <p role="alert" className="mt-4 rounded-md border border-aviso bg-aviso-claro p-3 text-aviso">
-          {view.skipped === 1 ? "Hay 1 factura" : `Hay ${view.skipped} facturas`} con importes o fechas fuera de rango que no aparece{view.skipped === 1 ? "" : "n"} en estos libros ni en sus totales. Revísa{view.skipped === 1 ? "la" : "las"} en «Ingresos y gastos»; el CSV no se puede descargar hasta entonces.
-        </p>
+        <Alert tone="error" title={`${view.skipped === 1 ? "Hay 1 factura" : `Hay ${view.skipped} facturas`} que no aparece${view.skipped === 1 ? "" : "n"} en los libros`}>
+          Tiene{view.skipped === 1 ? "" : "n"} importes o fechas fuera de rango y no entra{view.skipped === 1 ? "" : "n"} en estos libros ni en sus totales. Revísa{view.skipped === 1 ? "la" : "las"} en <AppLink className="underline" href="/app/facturas/">Ingresos y gastos</AppLink>: hasta entonces no se puede descargar el CSV.
+        </Alert>
       ) : null}
 
-      <form method="get" action="/app/libros/" className="mt-6 flex flex-wrap items-end gap-4" aria-label="Elegir periodo">
-        <div>
-          <label htmlFor="year" className="block text-sm font-medium">Ejercicio</label>
-          <select id="year" name="year" defaultValue={String(year)} className="campo mt-1">
-            {years.map((y) => (
-              <option key={y} value={y}>{y}</option>
-            ))}
-          </select>
-        </div>
-        <div>
-          <label htmlFor="quarter" className="block text-sm font-medium">Trimestre</label>
-          <select id="quarter" name="quarter" defaultValue={quarter ? String(quarter) : "all"} className="campo mt-1">
-            <option value="all">Todo el ejercicio</option>
-            <option value="1">1.º trimestre (ene-mar)</option>
-            <option value="2">2.º trimestre (abr-jun)</option>
-            <option value="3">3.º trimestre (jul-sep)</option>
-            <option value="4">4.º trimestre (oct-dic)</option>
-          </select>
-        </div>
-        <button className="btn btn-primario">Ver libros</button>
-      </form>
+      <FilterBar action="/app/libros/" label="Elegir periodo" submitLabel="Ver libros">
+        <PremiumSelect name="year" label="Ejercicio" compact submitOnChange defaultValue={String(year)} className="lg:w-40" options={years.map((y) => ({ value: String(y), label: String(y) }))} />
+        <PremiumSelect
+          name="quarter"
+          label="Periodo"
+          compact
+          submitOnChange
+          defaultValue={quarter ? String(quarter) : "all"}
+          className="lg:w-64"
+          options={[
+            { value: "all", label: "Todo el ejercicio" },
+            { value: "1", label: "1.er trimestre (ene-mar)" },
+            { value: "2", label: "2.º trimestre (abr-jun)" },
+            { value: "3", label: "3.er trimestre (jul-sep)" },
+            { value: "4", label: "4.º trimestre (oct-dic)" },
+          ]}
+        />
+      </FilterBar>
 
       {books.map((b) => (
-        <section key={b.kind} className="mt-10" aria-labelledby={b.id}>
-          <div className="flex flex-wrap items-baseline justify-between gap-3">
+        <section key={b.kind} aria-labelledby={b.id} className="space-y-4">
+          <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
-              <h2 id={b.id} className="text-xl font-semibold">{b.title}</h2>
-              <p className="text-sm text-tinta-2">{b.sub} · {scope}</p>
+              <h2 id={b.id} className="text-xl font-[700]">{b.title}</h2>
+              <p className="text-tinta-2">{b.sub} · {scope}</p>
             </div>
-            <a
-              href={`/api/libros/${b.kind}?${qs}`}
-              download
-              className="btn btn-secundario"
-            >
+            <a href={`/api/libros/${b.kind}?${qs}`} download className="btn btn-secundario">
+              <AppIcon name="download" className="size-4" />
               Descargar CSV<span className="sr-only"> del libro de {b.kind}, {scope}</span>
             </a>
           </div>
           {b.book.year.count === 0 ? (
-            <p className="mt-3 text-tinta-2">
-              {b.empty} Añade y confirma facturas en <a className="underline" href="/app/facturas/">Ingresos y gastos</a> y aparecerán aquí.
-            </p>
+            <div className="rounded-2xl border border-linea bg-blanco">
+              <EmptyState icon="book" title="Este libro está vacío" action={<AppLink className="btn btn-primario" href="/app/facturas/?nueva=1#nueva-factura">Añadir factura</AppLink>}>
+                {b.empty} Cuando añadas y confirmes facturas en Ingresos y gastos, aparecerán aquí.
+              </EmptyState>
+            </div>
           ) : (
             <>
               <QuarterTotals kind={b.kind} book={b.book} year={year} selected={quarter} />
               {b.book.rows.length === 0 ? (
-                <p className="mt-3 text-tinta-2">No hay asientos en el {scope}. Prueba con otro trimestre o con todo el ejercicio.</p>
+                <p className="text-tinta-2">No hay asientos en el {scope}. Prueba con otro trimestre o con todo el ejercicio.</p>
               ) : (
                 <LedgerRows kind={b.kind} book={b.book} invoices={invoices} caption={`Asientos del libro registro de ${b.kind}, ${scope}`} />
               )}
@@ -117,9 +112,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
         </section>
       ))}
 
-      <aside className="mt-10 max-w-3xl rounded-lg border border-linea bg-blanco p-5 text-sm text-tinta-2" aria-labelledby="sobre-formato">
-        <h2 id="sobre-formato" className="text-base font-semibold text-tinta">Sobre el formato</h2>
-        <ul className="mt-2 list-disc space-y-1 pl-5">
+      <Card id="sobre-formato" title="Sobre el formato y sus límites" surface="muted" headingLevel={2}>
+        <ul className="list-disc space-y-2 pl-5 text-[0.95rem] text-tinta-2">
           <li>
             Nombres de columna y periodos (1T-4T) según la Orden HAC/773/2019 y el documento de la Agencia Tributaria{" "}
             <a className="underline" href="https://sede.agenciatributaria.gob.es/static_files/Sede/Tema/IVA/Fact_registro/Libros_registro/Formato_Electronico_Comun_Libros_Registro_IVA_IRPF.pdf" rel="noopener noreferrer" target="_blank">
@@ -140,7 +134,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
           <li>Los gastos pendientes de revisar o no deducibles figuran con gasto deducible 0,00 hasta que se clasifiquen.</li>
           <li>Es una ayuda para llevar tus libros, no sustituye el criterio de un asesor ni se presenta nada ante Hacienda desde aquí.</li>
         </ul>
-      </aside>
+      </Card>
     </div>
   );
 }

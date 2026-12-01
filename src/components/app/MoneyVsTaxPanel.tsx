@@ -1,8 +1,12 @@
-import Link from "next/link";
 import { explainStep, type CalculationResult, type MoneySplitResult, type RetaRegularizationResult } from "@cuadra/tax-engine";
+import { AppLink } from "@/components/app/ui/AppLink";
 import { WhyFigure } from "@/components/tools/ResultDetails";
-import { formatDate, formatEur } from "@/lib/format";
+import { formatDate } from "@/lib/format";
 import type { UpcomingDeadline } from "@/server/account";
+import { Alert } from "./ui/Alert";
+import { Card } from "./ui/Card";
+import { formatMoney } from "./ui/money";
+import { Pill } from "./ui/Pill";
 
 type Split = CalculationResult<MoneySplitResult>;
 type Regularization = CalculationResult<RetaRegularizationResult>;
@@ -26,7 +30,7 @@ function parts(split: Split) {
 }
 
 function outcomeText(e: NonNullable<UpcomingDeadline["estimate"]>) {
-  if (e.outcome === "a_ingresar") return `${formatEur(e.amount)} a ingresar`;
+  if (e.outcome === "a_ingresar") return `${formatMoney(e.amount)} a ingresar`;
   if (e.outcome === "a_compensar") return "Sin pago: sale a compensar";
   return "Sin importe a ingresar";
 }
@@ -56,66 +60,66 @@ export function MoneyVsTaxPanel({
   // Las barras solo reparten lo positivo; con un saldo negativo se avisa en texto.
   const barTotal = items.reduce((a, p) => a + Math.max(0, p.value), 0);
   const showBar = !empty && cash > 0 && barTotal > 0;
-  const alt = items.map((p) => `${p.label}: ${formatEur(p.value)}`).join("; ");
+  const alt = items.map((p) => `${p.label}: ${formatMoney(p.value)}`).join("; ");
   return (
-    <section className="mt-8 rounded-lg border border-linea bg-blanco p-5 sm:p-6" aria-labelledby="dinero-hacienda" data-testid="money-vs-tax">
-      <h2 id="dinero-hacienda" className="text-xl font-[750]">Tu dinero frente a Hacienda</h2>
-      <p className="mt-1 max-w-3xl text-tinta-2">
-        De lo que has cobrado según tus facturas, esto es lo que no es tuyo aunque esté en tu cuenta. Es una estimación: no conocemos tu saldo bancario.
-      </p>
-
+    <Card
+      id="dinero-hacienda"
+      testId="money-vs-tax"
+      title="Tu dinero frente a Hacienda"
+      description="De lo que has cobrado según tus facturas, esto es lo que no es tuyo aunque esté en tu cuenta. Es una estimación: no conocemos tu saldo bancario."
+    >
       {empty ? (
-        <p className="mt-4 text-tinta-2">Cuando registres tus primeras facturas verás aquí cuánto es de Hacienda y cuánto es tuyo.</p>
+        <p className="text-tinta-2">Cuando registres tus primeras facturas verás aquí cuánto es de Hacienda y cuánto es tuyo.</p>
       ) : (
         <>
-          <p className="mt-4 text-sm text-tinta-2">Dinero estimado según tus facturas</p>
-          <p className="cifra text-3xl font-[750]">{formatEur(cash)}</p>
+          <p className="text-sm font-medium text-tinta-2">Dinero estimado según tus facturas</p>
+          <p className="cifra text-[2rem] font-[750] leading-tight sm:text-4xl">{formatMoney(cash)}</p>
           {showBar && (
-            <div className="mt-3 flex h-4 w-full overflow-hidden rounded-full bg-linea-suave" role="img" aria-label={`Reparto de ${formatEur(cash)}. ${alt}.`}>
+            <div className="mt-3 flex h-3.5 w-full overflow-hidden rounded-full bg-linea-suave" role="img" aria-label={`Reparto de ${formatMoney(cash)}. ${alt}.`}>
               {items.map((p) => (p.value > 0 ? <div key={p.id} className={p.bar} style={{ width: `${(p.value / barTotal) * 100}%` }} /> : null))}
             </div>
           )}
-          <dl className="mt-4 grid gap-px overflow-hidden rounded-lg border border-linea bg-linea sm:grid-cols-2">
+          <dl className="mt-5 grid gap-3 sm:grid-cols-2">
             {items.map((p) => (
-              <div key={p.id} className="bg-blanco p-4">
-                <dt className="flex items-center gap-2 text-sm text-tinta-2">
+              <div key={p.id} className="min-w-0 rounded-xl border border-linea-suave bg-papel/70 p-4">
+                <dt className="flex items-center gap-2 text-sm font-medium text-tinta-2">
                   <span aria-hidden className={`size-2.5 shrink-0 rounded-sm ${p.bar}`} />
                   {p.label}
                 </dt>
-                <dd className={`cifra mt-1 text-2xl font-[750] ${p.id === "tuyo" ? "text-cuadra" : "text-hacienda-fuerte"}`}>{formatEur(p.value)}</dd>
+                <dd className={`cifra romper mt-1 text-2xl font-[750] ${p.id === "tuyo" ? "text-cuadra" : "text-hacienda-fuerte"}`}>{formatMoney(p.value)}</dd>
                 <dd className="mt-1 text-sm text-tinta-3">{p.hint}</dd>
-                {p.why && <WhyFigure explanation={p.why} className="mt-2" />}
+                {p.why && <dd><WhyFigure grouped explanation={p.why} className="mt-2" /></dd>}
               </div>
             ))}
           </dl>
-          <p className="mt-3 text-tinta-2">
-            Hacienda se lleva el <strong>{r.haciendaSharePercent.toLocaleString("es-ES")} %</strong> del dinero estimado ({formatEur(r.haciendaTotal)}).
+          <p className="mt-4 text-tinta-2">
+            Hacienda se lleva el <strong className="text-tinta">{r.haciendaSharePercent.toLocaleString("es-ES")} %</strong> del dinero estimado ({formatMoney(r.haciendaTotal)}).
             {socialSecurityMonthlyFee > 0 && (
-              <> La próxima cuota de autónomos es de {formatEur(socialSecurityMonthlyFee)}: tras apartarla te quedan <strong>{formatEur(r.yoursAfterSocialSecurity)}</strong>.</>
+              <> La próxima cuota de autónomos es de {formatMoney(socialSecurityMonthlyFee)}: tras apartarla te quedan <strong className="text-tinta">{formatMoney(r.yoursAfterSocialSecurity)}</strong>.</>
             )}
           </p>
           {ownWarnings(split.warnings).map((w) => (
-            <p key={w} role="status" className="mt-3 rounded-md border border-aviso bg-aviso-claro p-3 text-aviso">{w}</p>
+            <Alert key={w} tone="error" className="mt-3">{w}</Alert>
           ))}
         </>
       )}
 
-      <h3 className="mt-8 font-semibold">Próximos plazos y cuánto toca pagar</h3>
+      <h3 className="mt-8 text-base font-[700]">Próximos plazos y cuánto toca pagar</h3>
       {upcoming.length === 0 ? (
         <p className="mt-2 text-tinta-2">No hay plazos próximos para tu perfil.</p>
       ) : (
-        <ul className="mt-3 divide-y divide-linea-suave rounded-lg border border-linea" data-testid="upcoming-deadlines">
+        <ul className="mt-3 divide-y divide-linea-suave overflow-hidden rounded-xl border border-linea" data-testid="upcoming-deadlines">
           {upcoming.slice(0, 5).map((d) => (
-            <li key={d.key} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 p-3 sm:px-4">
-              <span>
-                <span className="font-medium">{/^\d/.test(d.model) ? `Modelo ${d.model}` : d.model}</span> · {d.title}
+            <li key={d.key} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3">
+              <span className="min-w-0 romper">
+                <span className="font-semibold">{/^\d/.test(d.model) ? `Modelo ${d.model}` : d.model}</span> · {d.title}
                 <span className="block text-sm text-tinta-3">{d.period} · {formatDate(d.date)}</span>
               </span>
-              <span className="text-right">
+              <span className="sm:text-right">
                 {d.estimate ? (
                   <>
-                    <span className="cifra font-semibold text-hacienda-fuerte">{outcomeText(d.estimate)}</span>
-                    {d.estimate.provisional && <span className="block text-sm text-tinta-3">Estimado: faltan facturas del trimestre</span>}
+                    <span className="cifra block font-semibold text-hacienda-fuerte">{outcomeText(d.estimate)}</span>
+                    {d.estimate.provisional && <Pill tone="warn" className="mt-1">Estimado: faltan facturas del trimestre</Pill>}
                   </>
                 ) : (
                   <span className="text-sm text-tinta-3">Sin importe estimado</span>
@@ -126,21 +130,21 @@ export function MoneyVsTaxPanel({
         </ul>
       )}
       <p className="mt-2 text-sm text-tinta-3">
-        Los importes salen de tus facturas confirmadas. <Link href="/app/alertas/" className="underline underline-offset-2">Configura avisos antes de cada plazo</Link>.
+        Los importes salen de tus facturas confirmadas. <AppLink href="/app/alertas/" className="underline underline-offset-2 hover:text-tinta">Configura avisos antes de cada plazo</AppLink>.
       </p>
 
       {regularization && <RetaNotice reg={regularization} />}
       {regularizationSkipped === "tarifa_plana" && (
-        <p className="mt-6 rounded-md border border-linea bg-papel p-3 text-tinta-2" data-testid="reta-flat-rate">
+        <p className="mt-6 rounded-xl border border-linea bg-papel p-4 text-tinta-2" data-testid="reta-flat-rate">
           Estás en tarifa plana: durante esos meses la cuota no se regulariza con tus rendimientos, así que no calculamos ninguna diferencia. Volveremos a avisarte cuando termine.
         </p>
       )}
       {retaBaseMissing && (
-        <p className="mt-6 rounded-md border border-linea bg-papel p-3 text-tinta-2">
-          Indica en <Link href="/app/ajustes/" className="underline underline-offset-2">Ajustes</Link> la base de cotización que has elegido en el RETA y te avisaremos si tus rendimientos apuntan a una regularización de la cuota.
+        <p className="mt-6 rounded-xl border border-linea bg-papel p-4 text-tinta-2">
+          Indica en <AppLink href="/app/ajustes/" className="font-medium underline underline-offset-2">Ajustes</AppLink> la base de cotización que has elegido en el RETA y te avisaremos si tus rendimientos apuntan a una regularización de la cuota.
         </p>
       )}
-    </section>
+    </Card>
   );
 }
 
@@ -148,30 +152,30 @@ function RetaNotice({ reg }: { reg: Regularization }) {
   const r = reg.result;
   const step = reg.breakdown.find((s) => s.ruleId === "REG.DIFERENCIA_ANUAL");
   const why = step ? explainStep(reg, step) : null;
-  const tone = r.outcome === "sin_diferencia" ? "border-linea bg-papel text-tinta-2" : "border-hacienda bg-hacienda-claro text-tinta";
+  const tone = r.outcome === "sin_diferencia" ? "border-linea bg-papel" : "border-hacienda/40 bg-hacienda-claro/70";
   return (
-    <div className={`mt-6 rounded-md border p-4 ${tone}`} data-testid="reta-notice">
+    <div className={`mt-6 rounded-xl border p-4 sm:p-5 ${tone}`} data-testid="reta-notice">
       <p className="font-semibold">Cuota de autónomos y regularización</p>
       {r.outcome === "sin_diferencia" ? (
-        <p className="mt-1">
-          Tu base de {formatEur(r.chosenMonthlyBase)}/mes está dentro de la horquilla del tramo {r.expectedBracket} ({formatEur(r.expectedBaseMin)} a {formatEur(r.expectedBaseMax)}) que corresponde a tus rendimientos proyectados ({formatEur(r.projectedAnnualNetIncome, true)} al año). No se espera regularización.
+        <p className="mt-1 text-tinta-2">
+          Tu base de {formatMoney(r.chosenMonthlyBase)}/mes está dentro de la horquilla del tramo {r.expectedBracket} ({formatMoney(r.expectedBaseMin)} a {formatMoney(r.expectedBaseMax)}) que corresponde a tus rendimientos proyectados ({formatMoney(r.projectedAnnualNetIncome, true)} al año). No se espera regularización.
         </p>
       ) : (
-        <p className="mt-1">
-          Con lo registrado hasta hoy tus rendimientos proyectados ({formatEur(r.projectedAnnualNetIncome, true)} al año) caen en el tramo {r.expectedBracket}, con base entre {formatEur(r.expectedBaseMin)} y {formatEur(r.expectedBaseMax)}. Cotizas por {formatEur(r.chosenMonthlyBase)}/mes:{" "}
+        <p className="mt-1 text-tinta-2">
+          Con lo registrado hasta hoy tus rendimientos proyectados ({formatMoney(r.projectedAnnualNetIncome, true)} al año) caen en el tramo {r.expectedBracket}, con base entre {formatMoney(r.expectedBaseMin)} y {formatMoney(r.expectedBaseMax)}. Cotizas por {formatMoney(r.chosenMonthlyBase)}/mes:{" "}
           {r.outcome === "a_pagar" ? (
-            <>si no la cambias, la Seguridad Social te reclamaría unos <strong>{formatEur(r.annualDifference)}</strong> al regularizar.</>
+            <>si no la cambias, la Seguridad Social te reclamaría unos <strong className="text-tinta">{formatMoney(r.annualDifference)}</strong> al regularizar.</>
           ) : (
-            <>cotizas de más y te devolverían unos <strong>{formatEur(Math.abs(r.annualDifference))}</strong> al regularizar.</>
+            <>cotizas de más y te devolverían unos <strong className="text-tinta">{formatMoney(Math.abs(r.annualDifference))}</strong> al regularizar.</>
           )}{" "}
           {r.shouldReview && "Puedes cambiar la base hasta seis veces al año desde Import@ss."}
         </p>
       )}
       {ownWarnings(reg.warnings).map((w) => (
-        <p key={w} className="mt-1 text-sm">{w}</p>
+        <p key={w} className="mt-1 text-sm text-tinta-2">{w}</p>
       ))}
       <p className="mt-1 text-sm text-tinta-3">Estimación con tus facturas, no con los datos de la Agencia Tributaria, que son los que usa la Seguridad Social.</p>
-      {why && <WhyFigure explanation={why} className="mt-2" />}
+      {why && <WhyFigure grouped explanation={why} className="mt-2" />}
     </div>
   );
 }

@@ -1,5 +1,6 @@
-import Link from "next/link";
+import { Card, PageHeader } from "@/components/app/ui";
 import { ProfileForm } from "@/components/app/ProfileForm";
+import { AppLink } from "@/components/app/ui/AppLink";
 import { createSessionClient } from "@/lib/supabase/server";
 import { loadAccount } from "@/server/account";
 
@@ -8,13 +9,14 @@ export default async function Page() {
   const { data } = await supabase.auth.getUser();
   const { profile } = await loadAccount(supabase, data.user!.id);
   return (
-    <div>
-      <h1 className="text-3xl font-[750]">Cuéntanos lo básico</h1>
-      <p className="mt-2 max-w-xl text-tinta-2">Seis preguntas para calcular tus impuestos y tu calendario. Puedes cambiarlas cuando quieras en Ajustes.</p>
-      <div className="mt-8">
+    <div className="space-y-6">
+      <PageHeader eyebrow="Bienvenida" title="Cuéntanos lo básico" description="Con unas pocas respuestas calculamos tus impuestos y tu calendario. Podrás cambiarlas cuando quieras en Ajustes." />
+      <Card>
         <ProfileForm profile={profile ?? {}} submitLabel="Guardar y continuar" />
-      </div>
-      <p className="mt-6 text-sm"><Link href="/app/" className="text-tinta-2 underline">Ir al resumen</Link></p>
+      </Card>
+      <p className="text-sm">
+        <AppLink href="/app/" className="text-tinta-2 underline underline-offset-2 hover:text-tinta">Prefiero ir directamente al resumen</AppLink>
+      </p>
     </div>
   );
 }
