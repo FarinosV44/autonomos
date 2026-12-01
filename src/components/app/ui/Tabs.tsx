@@ -37,6 +37,7 @@ export function RouteTabs({ label, items, current }: { label: string; items: rea
 /** Pestañas fijas de «Ingresos y gastos». */
 export const MOVIMIENTOS_TABS: readonly TabItem[] = [
   { id: "movimientos", href: "/app/facturas/", label: "Movimientos" },
+  { id: "documentos", href: "/app/documentos/", label: "Documentos" },
   { id: "importar", href: "/app/importar/", label: "Importar" },
 ];
 

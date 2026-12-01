@@ -15,6 +15,7 @@ export default function manifest(): MetadataRoute.Manifest {
     categories: ["finance", "business", "productivity"],
     shortcuts: [
       { name: "Resumen", short_name: "Resumen", description: "Tu dinero frente a Hacienda", url: "/app/", icons: [{ src: "/icons/192", sizes: "192x192", type: "image/png" }] },
+      { name: "Escanear factura o ticket", short_name: "Escanear", description: "Haz una foto de un ticket o una factura", url: "/app/documentos/escanear/", icons: [{ src: "/icons/192", sizes: "192x192", type: "image/png" }] },
       { name: "Ingresos y gastos", short_name: "Facturas", description: "Registrar una factura", url: "/app/facturas/", icons: [{ src: "/icons/192", sizes: "192x192", type: "image/png" }] },
       { name: "Calendario fiscal", short_name: "Plazos", description: "Próximos plazos de Hacienda", url: "/calendario-fiscal/", icons: [{ src: "/icons/192", sizes: "192x192", type: "image/png" }] },
     ],

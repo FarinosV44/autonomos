@@ -81,5 +81,7 @@ export async function proxy(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/|favicon|icons/|opengraph-image|manifest.webmanifest|robots.txt|sitemap.xml).*)"],
+  // La subida de documentos (fotos y PDF de hasta 15 MB) no pasa por el proxy: su tope de cuerpo (1 MB) la cortaría.
+  // La ruta comprueba sesión, segundo factor y origen por sí misma (src/server/documents/upload.ts).
+  matcher: ["/((?!_next/|favicon|icons/|opengraph-image|manifest.webmanifest|robots.txt|sitemap.xml|api/documentos/subir).*)"],
 };
