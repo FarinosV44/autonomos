@@ -1,5 +1,5 @@
 import "server-only";
-import { SUPPORTED_YEARS, buildCalendar, buildLedger, LEDGER_QUARTERS, type LedgerBook, type LedgerQuarter, quarterDueDate, calculateModelo130, calculateModelo303FromInvoices, calculateTaxReserve, calculateMoneySplit, calculateRetaRegularization, retaMonthlyFee, LedgerEntrySchema, type LedgerEntryInput, type FiscalYear, type Region } from "@cuadra/tax-engine";
+import { SUPPORTED_YEARS, analyzeReceivables, buildCalendar, buildLedger, LEDGER_QUARTERS, type LedgerBook, type LedgerQuarter, quarterDueDate, calculateModelo130, calculateModelo303FromInvoices, calculateTaxReserve, calculateMoneySplit, calculateRetaRegularization, retaMonthlyFee, LedgerEntrySchema, type LedgerEntryInput, type FiscalYear, type Region } from "@cuadra/tax-engine";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { toLedgerEntry } from "@/lib/ledger-entry";
 import { madridIso } from "@/lib/madrid-date";
@@ -30,6 +30,16 @@ export interface InvoiceRow {
   deductibility: string;
   deductible_share: number | null;
   status: string;
+  /** Serie de numeración (facturas emitidas). */
+  series?: string | null;
+  counterparty_tax_id?: string | null;
+  withholding_rate?: number | null;
+  /** Clase de retención practicada en un gasto: va al modelo 111 (profesional) o al 115 (alquiler). */
+  withholding_kind?: "profesional" | "alquiler" | null;
+  /** Estado de cobro de una factura emitida: unknown se trata como cobrada. */
+  payment_status?: "unknown" | "pending" | "paid" | null;
+  /** Vencimiento pactado de una factura emitida (aaaa-mm-dd). */
+  due_date?: string | null;
 }
 
 export interface ProfileRow {
@@ -50,6 +60,8 @@ export interface ProfileRow {
   activity_start_date?: string | null;
   /** Fin de la tarifa plana (aaaa-mm-dd): mientras dure, la cuota no se regulariza. */
   flat_rate_until?: string | null;
+  /** Porcentaje de la vivienda habitual afecto a la actividad (m² dedicados / m² totales × 100); sirve para sugerir el 30 % de los suministros. */
+  home_office_percent?: number | null;
 }
 
 /**
@@ -295,6 +307,13 @@ export function summarize(profile: ProfileRow, invoices: InvoiceRow[], year: Fis
     cappedEngine = true;
     return Math.sign(n) * MAX_ENGINE_EUR;
   };
+  // Facturas emitidas pendientes de cobro: el dinero no está en la cuenta, pero su IVA ya está devengado (art. 75 LIVA).
+  const receivables = analyzeReceivables({
+    today: todayIso,
+    entries: valid
+      .filter((v) => v.inv.direction === "issued")
+      .map((v) => ({ id: v.inv.id, issueDate: v.inv.issue_date, dueDate: v.inv.due_date ?? null, paymentStatus: v.inv.payment_status ?? "unknown", vatCents: Number(v.inv.vat_cents), totalCents: Number(v.inv.total_cents) })),
+  });
   const retaBase = profile.reta_base_monthly != null && Number.isFinite(Number(profile.reta_base_monthly)) ? Number(profile.reta_base_monthly) : null;
   
   const onFlatRate = Boolean(profile.flat_rate_until) && (profile.flat_rate_until as string) >= todayIso;
@@ -309,6 +328,8 @@ export function summarize(profile: ProfileRow, invoices: InvoiceRow[], year: Fis
     irpfToReserve: reserve.result.irpfToReserve,
     modelo130ThisQuarter: m130 ? m130.result.amountToPay : 0,
     socialSecurityMonthlyFee,
+    pendingCollectionToDate: money(eur(receivables.pendingTotalCents)),
+    pendingCollectionVat: money(eur(receivables.pendingVatCents)),
   });
 
   // Aviso de regularización de la cuota de autónomos: solo con la base elegida y para autónomos.
@@ -340,6 +361,8 @@ export function summarize(profile: ProfileRow, invoices: InvoiceRow[], year: Fis
     reserve,
     /** Reparto del dinero entre Hacienda y el cliente (F1). */
     moneySplit,
+    /** Facturas emitidas pendientes de cobro y vencidas (motor `analyzeReceivables`). */
+    receivables,
     /** Cuota de autónomos frente a los rendimientos proyectados; null si no se ha indicado la base. */
     retaRegularization,
     /** Motivo por el que no se calcula la regularización teniendo la base elegida. */
@@ -361,8 +384,8 @@ function round2(n: number) {
   return Math.round(n * 100) / 100;
 }
 
-const INVOICE_COLUMNS =
-  "id,direction,number,issue_date,counterparty_name,concept,base_cents,vat_rate,vat_cents,withholding_cents,total_cents,category,deductibility,deductible_share,status";
+export const INVOICE_COLUMNS =
+  "id,direction,number,issue_date,counterparty_name,concept,base_cents,vat_rate,vat_cents,withholding_cents,total_cents,category,deductibility,deductible_share,status,series,counterparty_tax_id,withholding_rate,withholding_kind,payment_status,due_date";
 const PAGE = 500;
 const MAX_INVOICES = 20_000;
 

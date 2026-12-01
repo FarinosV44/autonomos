@@ -39,6 +39,16 @@ export const MoneySplitInputSchema = z.object({
   modelo130ThisQuarter: MoneySchema.default(0),
   /** Cuota mensual de autónomos de la base elegida (0 si no se conoce). */
   socialSecurityMonthlyFee: MoneySchema.default(0),
+  /**
+   * Total (con IVA) de las facturas emitidas marcadas como pendientes de cobro: forma parte de `collectedToDate`
+   * pero el dinero aún no está en la cuenta, así que se resta del dinero estimado.
+   */
+  pendingCollectionToDate: MoneySchema.default(0),
+  /**
+   * IVA de esas facturas pendientes de cobro. El IVA se devenga al emitir, no al cobrar (art. 75 LIVA): sigue
+   * incluido en lo que es de Hacienda aunque el dinero no esté cobrado. Solo se muestra aparte.
+   */
+  pendingCollectionVat: MoneySchema.default(0),
 });
 export type MoneySplitInput = z.input<typeof MoneySplitInputSchema>;
 
@@ -59,6 +69,10 @@ export interface MoneySplitResult {
   yoursAfterSocialSecurity: number;
   /** Porcentaje del dinero estimado que es de Hacienda (0 si no hay dinero). */
   haciendaSharePercent: number;
+  /** Total de las facturas emitidas pendientes de cobro (ya restado del dinero estimado). */
+  pendingCollection: number;
+  /** IVA de las facturas pendientes de cobro: es de Hacienda (criterio de devengo) aunque aún no lo hayas cobrado. */
+  unpaidVat: number;
 }
 
 export function calculateMoneySplit(raw: MoneySplitInput): CalculationResult<MoneySplitResult> {
@@ -67,17 +81,21 @@ export function calculateMoneySplit(raw: MoneySplitInput): CalculationResult<Mon
   const t = new Trace();
   const collected = d(i.collectedToDate);
   const paid = d(i.paidToDate);
-  t.add("SPLIT.COBRADO", "Cobrado en el año según tus facturas", collected);
+  t.add("SPLIT.COBRADO", "Facturado en el año según tus facturas (con IVA)", collected);
+  const pendingCollection = d(i.pendingCollectionToDate);
+  const unpaidVat = d(i.pendingCollectionVat);
+  if (pendingCollection.gt(0)) t.add("SPLIT.PENDIENTE_COBRO", "Facturas emitidas aún no cobradas (con IVA)", pendingCollection.neg());
   t.add("SPLIT.PAGADO", "Pagado en el año en gastos (IVA incluido)", paid.neg());
   const vatSettled = d(i.vatSettledToDate);
   if (vatSettled.gt(0)) t.add("SPLIT.IVA_INGRESADO", "IVA de trimestres vencidos, dado por ingresado", vatSettled.neg());
   const paid130 = d(i.modelo130PaidToDate);
   if (paid130.gt(0)) t.add("SPLIT.130_INGRESADO", "Pagos fraccionados (130) de trimestres vencidos, dados por ingresados", paid130.neg());
-  const cash = collected.minus(paid).minus(vatSettled).minus(paid130);
+  const cash = collected.minus(pendingCollection).minus(paid).minus(vatSettled).minus(paid130);
   t.add("SPLIT.DINERO", "Dinero estimado según tus facturas", cash);
 
   const vat = d(i.vatToReserve);
   t.add("SPLIT.IVA", "IVA que es de Hacienda", vat);
+  if (unpaidVat.gt(0)) t.add("SPLIT.IVA_NO_COBRADO", "De ese IVA, el de facturas aún no cobradas (se ingresa igualmente: criterio de devengo)", unpaidVat);
   const r130 = d(i.modelo130ThisQuarter);
   const irpfReserve = d(i.irpfToReserve);
   // El 130 es un adelanto de la renta: el IRPF a apartar nunca baja de lo que hay que ingresar este trimestre.
@@ -113,10 +131,13 @@ export function calculateMoneySplit(raw: MoneySplitInput): CalculationResult<Mon
       yours: eur(yours),
       yoursAfterSocialSecurity: eur(afterSs),
       haciendaSharePercent: eur(share),
+      pendingCollection: eur(pendingCollection),
+      unpaidVat: eur(unpaidVat),
     },
-    sources: src("LIVA", "LIRPF", "RIRPF", "LGSS"),
+    sources: [...src("LIVA", "LIRPF", "RIRPF", "LGSS").map((s) => (s.id === "LIVA" ? { ...s, reference: "Art. 75 (devengo en el momento de prestar el servicio o entregar el bien, no al cobrar) y art. 80.Cuatro (modificación de la base por impago)" } : s))],
     assumptions: [
-      "Se supone que todas las facturas confirmadas están cobradas y pagadas: el panel no conoce tu saldo bancario.",
+      "Se supone que las facturas confirmadas están cobradas y pagadas salvo las emitidas que marcaste como pendientes de cobro: el panel no conoce tu saldo bancario.",
+      "El IVA de una factura emitida se ingresa en el trimestre en que se emite, aunque tu cliente aún no la haya pagado (criterio de devengo); el régimen especial del criterio de caja no está modelado.",
       "El IVA y el 130 de trimestres ya vencidos se dan por ingresados; los del trimestre en curso se apartan.",
       "Si registras la cuota de autónomos como un gasto, ya está restada del dinero estimado; si no, la cifra «tras la cuota» te da una idea de lo que queda libre.",
     ],

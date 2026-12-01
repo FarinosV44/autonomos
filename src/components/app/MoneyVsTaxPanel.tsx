@@ -44,7 +44,10 @@ export function MoneyVsTaxPanel({
   retaBaseMissing,
   socialSecurityMonthlyFee,
   empty,
+  receivables,
 }: {
+  /** Facturas emitidas pendientes de cobro y vencidas (recuentos). */
+  receivables?: { pendingCount: number; overdueCount: number };
   split: Split;
   upcoming: readonly UpcomingDeadline[];
   regularization: Regularization | null;
@@ -98,6 +101,19 @@ export function MoneyVsTaxPanel({
               <> La próxima cuota de autónomos es de {formatMoney(socialSecurityMonthlyFee)}: tras apartarla te quedan <strong className="text-tinta">{formatMoney(r.yoursAfterSocialSecurity)}</strong>.</>
             )}
           </p>
+          {r.pendingCollection > 0 && (
+            <section aria-labelledby="iva-no-cobrado" data-testid="unpaid-vat" className="mt-4 rounded-xl border border-hacienda/40 bg-hacienda-claro p-4">
+              <h3 id="iva-no-cobrado" className="text-base font-[700]">IVA de facturas aún no cobradas</h3>
+              <p className="cifra mt-1 text-2xl font-[750] text-hacienda-fuerte">{formatMoney(r.unpaidVat)}</p>
+              <p className="mt-1 text-tinta-2">
+                Tienes {receivables?.pendingCount ?? ""} {receivables?.pendingCount === 1 ? "factura emitida" : "facturas emitidas"} por cobrar ({formatMoney(r.pendingCollection)} con IVA), y ese dinero no está en el «dinero estimado». Aun así, el IVA de {receivables?.pendingCount === 1 ? "esa factura" : "esas facturas"} ya cuenta como de Hacienda: se ingresa en el 303 del trimestre en que la emitiste, la hayan pagado o no (criterio de devengo, art. 75 de la Ley del IVA). Si el cliente acaba sin pagar, solo podrás recuperarlo cumpliendo los requisitos del art. 80.Cuatro.
+                {receivables && receivables.overdueCount > 0 && <> <strong className="text-tinta">{receivables.overdueCount} {receivables.overdueCount === 1 ? "está vencida" : "están vencidas"}.</strong></>}
+              </p>
+              <p className="mt-2 text-sm">
+                <AppLink href="/app/facturas/?filtro=pendientes" className="font-medium underline underline-offset-2 hover:text-tinta">Ver las facturas pendientes de cobro</AppLink>
+              </p>
+            </section>
+          )}
           {ownWarnings(split.warnings).map((w) => (
             <Alert key={w} tone="error" className="mt-3">{w}</Alert>
           ))}

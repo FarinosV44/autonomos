@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { parseEsNumber } from "@/lib/es-number";
+import { InvoiceInput, fieldErrors } from "@/lib/invoice-input";
 import { retaBaseRange } from "@cuadra/tax-engine";
 import { buildInvoiceRow, toCents } from "@/lib/invoice-row";
 import { createSessionClient } from "@/lib/supabase/server";
@@ -19,49 +20,26 @@ export async function signOut() {
   redirect("/");
 }
 
-const money = z
-  .string({ error: "Indica un importe." })
-  .transform((v, ctx) => {
-    const n = parseEsNumber(v);
-    // Como mucho dos decimales (céntimos).
-    if (n === null || Math.abs(n * 100 - Math.round(n * 100)) > 1e-6) {
-      ctx.addIssue({ code: "custom", message: "Escribe un importe válido, por ejemplo 1.234,56." });
-      return z.NEVER;
-    }
-    return n;
-  })
-  .pipe(z.number().min(-10_000_000, "Importe demasiado bajo.").max(10_000_000, "Importe demasiado alto."));
-
-const InvoiceForm = z.object({
-  direction: z.enum(["issued", "received"]),
-  issue_date: z.iso.date(),
-  number: z.string().trim().max(60).optional().transform((v) => v || null),
-  counterparty_name: z.string().trim().max(200).optional().transform((v) => v || null),
-  counterparty_tax_id: z.string().trim().toUpperCase().max(20).optional().transform((v) => v || null),
-  concept: z.string().trim().max(500).optional().transform((v) => v || null),
-  base: money,
-  vat_rate: z.coerce.number().refine((v) => [0, 4, 10, 21].includes(v), "Tipo de IVA no válido"),
-  withholding_rate: z.coerce.number().refine((v) => [0, 7, 15, 19].includes(v), "Retención no válida"),
-  category: z.string().trim().max(60).optional().transform((v) => v || null),
-  deductibility: z.enum(["pending_review", "deductible", "partial", "not_deductible", "not_applicable"]).default("pending_review"),
-  deductible_share: z.coerce.number().int("Usa un porcentaje entero.").min(1, "Entre 1 y 99 %.").max(99, "Entre 1 y 99 %.").optional(),
-}).refine((v) => v.direction === "issued" || v.deductibility !== "partial" || v.deductible_share !== undefined, {
-  path: ["deductible_share"],
-  message: "Indica qué porcentaje del gasto corresponde a la actividad.",
-});
-
 export type ActionState = { ok: boolean; message?: string; errors?: Record<string, string> };
 
 /** Alta manual de ingreso o gasto. RLS impide escribir a nombre de otro usuario. */
 export async function createInvoice(_prev: ActionState, form: FormData): Promise<ActionState> {
   const { supabase, user } = await requireUser();
-  const parsed = InvoiceForm.safeParse(Object.fromEntries([...form.entries()].filter(([, v]) => v !== "")));
+  const parsed = InvoiceInput.safeParse(Object.fromEntries([...form.entries()].filter(([, v]) => v !== "")));
   if (!parsed.success) {
-    return { ok: false, message: "Revisa los campos marcados.", errors: Object.fromEntries(parsed.error.issues.map((i) => [String(i.path[0]), i.message])) };
+    return { ok: false, message: "Revisa los campos marcados.", errors: fieldErrors(parsed.error) };
   }
   const v = parsed.data;
   const { error } = await supabase.from("invoices").insert(
-    buildInvoiceRow(user.id, { ...v, base_cents: toCents(v.base), withholding_rate: v.withholding_rate, deductible_share: v.deductible_share ?? null }),
+    buildInvoiceRow(user.id, {
+      ...v,
+      base_cents: toCents(v.base),
+      deductible_share: v.deductible_share ?? null,
+      withholding_kind: v.withholding_kind ?? null,
+      due_date: v.direction === "issued" ? (v.due_date ?? null) : undefined,
+      payment_status: v.direction === "issued" ? v.payment_status : undefined,
+      series: v.direction === "issued" ? v.series : undefined,
+    }),
   );
   if (error) {
     if (error.code === "23505") return { ok: false, message: "Ya tienes registrada una factura con ese número, fecha y contraparte." };

@@ -163,6 +163,13 @@ export const Modelo303InputSchema = z.object({
 export type Modelo303Input = z.input<typeof Modelo303InputSchema>;
 
 export interface Modelo303Result {
+  /**
+   * Casillas del formulario (importes en euros; los «tipo» y el 65 son porcentajes): 01-09 base, tipo y cuota devengada al 4, 10 y 21 %,
+   * 27 total cuota devengada, 28-29 base y cuota soportada en operaciones interiores corrientes, 31 cuota en bienes de inversión,
+   * 45 total a deducir, 46 resultado del régimen general, 64 suma de resultados, 65 % del volumen en territorio común (100),
+   * 66 atribuible a la Administración del Estado, 78 cuotas a compensar aplicadas, 69 resultado y 71 resultado de la liquidación.
+   */
+  boxes: Record<string, number>;
   outputVatByRate: Array<{ rate: number; base: number; quota: number }>;
   inputVatByRate: Array<{ rate: number; base: number; quota: number }>;
   totalOutputVat: number;
@@ -258,6 +265,30 @@ function run303(i: Parsed303): CalculationResult<Modelo303Result> {
   else if (final.isZero()) outcome = "sin_actividad";
   else outcome = i.quarter === 4 && i.requestRefund ? "a_devolver" : "a_compensar";
 
+  // Casillas del formulario 303 (instrucciones de la AEAT para 2026): 01-03, 04-06 y 07-09 son base, tipo y cuota al 4, 10 y 21 %;
+  // 28/29 base y cuota de las operaciones interiores corrientes; 31 cuota de bienes de inversión; 64 = 46 (sin régimen simplificado ni 76);
+  // 65 = 100 % (territorio común); 66 = 64 × 65 / 100; 69 = 66 - 78 (sin 77, 68 ni 108); 71 = 69 (sin 70 ni 109).
+  const outBox = (rate: 4 | 10 | 21, base: string, tipo: string, quota: string) => {
+    const g = out.find((x) => x.rate === rate);
+    return { [base]: g ? g.base : ZERO, [tipo]: d(rate), [quota]: g ? g.quota : ZERO };
+  };
+  const boxValues: Record<string, Dec> = {
+    ...outBox(4, "01", "02", "03"),
+    ...outBox(10, "04", "05", "06"),
+    ...outBox(21, "07", "08", "09"),
+    "27": totalOut,
+    "28": sum(inp.filter((g) => g.rate > 0).map((g) => g.base)),
+    "29": sum(inp.map((g) => g.quota)),
+    "31": inv,
+    "45": totalIn,
+    "46": c46,
+    "64": c46,
+    "65": d(100),
+    "66": c46,
+    "78": comp,
+    "69": final,
+    "71": final,
+  };
   const fmt = (gs: ReturnType<typeof groupByRate>) => gs.map((g) => ({ rate: g.rate, base: eur(g.base), quota: eur(g.quota) }));
   return envelope({
     calculation: "modelo_303",
@@ -266,6 +297,7 @@ function run303(i: Parsed303): CalculationResult<Modelo303Result> {
     regime: "IVA régimen general",
     trace: t,
     result: {
+      boxes: Object.fromEntries(Object.entries(boxValues).map(([k, v]) => [k, eur(v)])),
       outputVatByRate: fmt(out),
       inputVatByRate: fmt(inp),
       totalOutputVat: eur(totalOut),

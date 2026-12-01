@@ -216,9 +216,19 @@ export const RULE_DOCS: Record<string, RuleDoc> = {
 
   /* ---------------- Panel «tu dinero frente a Hacienda» ---------------- */
   "SPLIT.COBRADO": {
-    what: "Lo que han pagado tus clientes según las facturas que has registrado, con su IVA y ya sin las retenciones.",
+    what: "Lo que has facturado según las facturas emitidas que has registrado, con su IVA y ya sin las retenciones.",
     formula: "Suma del total de tus facturas emitidas confirmadas del año.",
     sources: [["AEAT_LIBROS"]],
+  },
+  "SPLIT.PENDIENTE_COBRO": {
+    what: "Facturas emitidas que has marcado como pendientes de cobro: el dinero aún no está en tu cuenta.",
+    formula: "Suma del total de las facturas emitidas del año con estado «pendiente de cobro».",
+    sources: [["AEAT_LIBROS"]],
+  },
+  "SPLIT.IVA_NO_COBRADO": {
+    what: "El IVA de las facturas que aún no te han pagado. Hacienda lo reclama igualmente: el IVA se devenga al emitir la factura, no al cobrarla.",
+    formula: "Suma del IVA de las facturas emitidas del año con estado «pendiente de cobro».",
+    sources: [["LIVA", "Art. 75 (devengo en el momento de prestar el servicio o entregar el bien) y art. 80.Cuatro (modificación de la base imponible por impago)"], ["AEAT_303"]],
   },
   "SPLIT.PAGADO": {
     what: "Lo que has pagado en gastos, con su IVA.",
@@ -236,9 +246,9 @@ export const RULE_DOCS: Record<string, RuleDoc> = {
     sources: [["RIRPF", IRPF_130], ["AEAT_130"]],
   },
   "SPLIT.DINERO": {
-    what: "El dinero que tendrías si todo lo registrado estuviera cobrado y pagado y hubieras ingresado lo vencido.",
-    formula: "Cobrado − pagado − IVA ya ingresado − 130 ya ingresados.",
-    inputs: ["SPLIT.COBRADO", "SPLIT.PAGADO", "SPLIT.IVA_INGRESADO", "SPLIT.130_INGRESADO"],
+    what: "El dinero que tendrías si lo registrado estuviera cobrado y pagado (salvo lo que marcaste como pendiente de cobro) y hubieras ingresado lo vencido.",
+    formula: "Facturado − pendiente de cobro − pagado − IVA ya ingresado − 130 ya ingresados.",
+    inputs: ["SPLIT.COBRADO", "SPLIT.PENDIENTE_COBRO", "SPLIT.PAGADO", "SPLIT.IVA_INGRESADO", "SPLIT.130_INGRESADO"],
     sources: [["AEAT_LIBROS"]],
   },
   "SPLIT.IVA": {
