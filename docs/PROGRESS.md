@@ -181,3 +181,12 @@ Documento vivo para retomar el trabajo tras una interrupción. Encargo completo 
 - **CSP del flujo OAuth sin cambios; único cambio en `csp.ts`: `/aceptar-condiciones` pasa a la lista de rutas con política ESTRICTA (más restrictivo, nada se relaja)** (la redirección a Google/Supabase es una navegación del navegador, no un formulario ni un `fetch`); lo fija una prueba unitaria y el e2e comprueba que no hay violaciones.
 - Pruebas: `auth-callback` y `auth-google` (vitest), `auth-google.spec.ts` (e2e; el bloque de pantallas exige `E2E_AUTH_SERVERS=1` y compilación con Supabase configurado).
 - No verificado: el flujo completo con un proyecto Supabase y un cliente de Google reales (el e2e simula GoTrue y comprueba los parámetros de /authorize); que Supabase acepte `redirectTo` con `?next=` con las URL de la lista (documentadas con y sin `/**`); revisión jurídica del texto de la casilla y del aviso (responsable = marca mientras no haya razón social).
+
+## Asistente fiscal F8 (2026-12-01, rama worktree-agent-a66c7a021eae1d05b; sin integrar)
+
+- `/app/asistente/` con Claude (`claude-opus-5-5`, esfuerzo `low`/`medium` por turno, respaldo en servidor, caché de prompts con prefijo congelado). Detalle, coste por mensaje y flujo de datos en `docs/ASSISTANT.md`.
+- Herramientas en servidor: `calcular` (registro del motor, entrada validada con zod), `buscar_contenido` (nuestras páginas), `mis_datos` (agregados de `summarize()` del usuario de la sesión), `calendario` y `hablar_con_asesor` (abre `cases`).
+- Migración `20261201000600_assistant.sql` (NO aplicada): conversaciones y mensajes (el titular lee y borra; altas con service_role), `assistant_usage` sin contenido, cupo mensual atómico en `usage_counters` y política MFA restrictiva.
+- Precios: «Asistente fiscal con fuentes» pasa de `upcoming` a `features` (Digital); la portada deja solo «Lectura automática de facturas» como próximamente. Función `asistente` desde el plan gratuito con su cupo (10/mes con cobros; 30/mes por defecto sin cobros).
+- **Pendiente del titular:** `npm install` en el repo principal (`@anthropic-ai/sdk` ^1.15.0 añadido a package.json), `ANTHROPIC_API_KEY` en el entorno, aplicar la migración, añadir Anthropic (encargado y transferencia a EE. UU.) a la política de privacidad, y decidir quién atiende los expedientes del asistente (el backoffice aún no los lista).
+- Sin verificar: llamadas reales al API (todo probado con cliente simulado).

@@ -8,7 +8,7 @@ import { effectivePlan } from "./plans";
  * anuncia en cada plan). Los límites SOLO se aplican cuando el cobro está activo (PRICING_APPROVED, es decir
  * BILLING_ENABLED=true): con los cobros cerrados todo el área privada está abierta para todos.
  */
-export type FeatureId = "simulaciones" | "panel" | "explicaciones" | "importador" | "informes" | "alertas";
+export type FeatureId = "simulaciones" | "panel" | "explicaciones" | "importador" | "informes" | "alertas" | "asistente";
 
 export const FEATURE_MIN_PLAN: Record<FeatureId, PlanId> = {
   simulaciones: "free",
@@ -17,6 +17,8 @@ export const FEATURE_MIN_PLAN: Record<FeatureId, PlanId> = {
   importador: "digital",
   informes: "pro",
   alertas: "pro",
+  // Todos los planes, con su cupo mensual de mensajes (limits.assistantMessagesPerMonth; 10 en el gratuito).
+  asistente: "free",
 };
 
 export const FEATURE_NAME: Record<FeatureId, string> = {
@@ -26,6 +28,7 @@ export const FEATURE_NAME: Record<FeatureId, string> = {
   importador: "El importador de facturas",
   informes: "Los informes",
   alertas: "Los avisos de plazos",
+  asistente: "El asistente fiscal",
 };
 
 const ORDER: PlanId[] = ["free", "digital", "pro", "profesional"];

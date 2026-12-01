@@ -63,11 +63,12 @@ test.describe("Landing", () => {
   test("las funciones próximas se presentan como «Próximamente», no como disponibles", async ({ page }) => {
     await page.goto("/");
     const upcoming = page.getByRole("heading", { name: "Lo que llega después" }).locator("xpath=..");
-    await expect(upcoming.getByText("Próximamente", { exact: true })).toHaveCount(2);
-    // Lo que ya existe (avisos de plazos, informes, importador, simulaciones) no se anuncia como próximo; lo que es de IA, sí.
+    await expect(upcoming.getByText("Próximamente", { exact: true })).toHaveCount(1);
+    // Lo que ya existe (avisos de plazos, informes, importador, simulaciones y el asistente fiscal) no se anuncia como
+    // próximo; la lectura automática de facturas, sí.
     await expect(upcoming).not.toContainText("Avisos de plazos");
     await expect(upcoming).toContainText("Lectura automática de facturas");
-    await expect(upcoming).toContainText("Asistente fiscal con fuentes");
+    await expect(upcoming).not.toContainText("Asistente fiscal con fuentes");
     // Los libros registro y la guía de gastos deducibles ya existen: se presentan como disponibles y enlazan el pilar.
     await expect(upcoming).not.toContainText("libros registro");
     const libros = page.getByRole("heading", { name: "Libros registro y gastos deducibles" }).locator("xpath=..");

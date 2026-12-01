@@ -30,10 +30,10 @@ describe("límites de plan de las funciones del área privada", () => {
 
   it("con el cobro activo cada función exige su plan: informes y avisos Pro, importador y panel Digital, simulaciones gratis", () => {
     const matrix: Record<string, Record<FeatureId, boolean>> = {
-      free: { simulaciones: true, panel: false, explicaciones: false, importador: false, informes: false, alertas: false },
-      digital: { simulaciones: true, panel: true, explicaciones: true, importador: true, informes: false, alertas: false },
-      pro: { simulaciones: true, panel: true, explicaciones: true, importador: true, informes: true, alertas: true },
-      profesional: { simulaciones: true, panel: true, explicaciones: true, importador: true, informes: true, alertas: true },
+      free: { simulaciones: true, panel: false, explicaciones: false, importador: false, informes: false, alertas: false, asistente: true },
+      digital: { simulaciones: true, panel: true, explicaciones: true, importador: true, informes: false, alertas: false, asistente: true },
+      pro: { simulaciones: true, panel: true, explicaciones: true, importador: true, informes: true, alertas: true, asistente: true },
+      profesional: { simulaciones: true, panel: true, explicaciones: true, importador: true, informes: true, alertas: true, asistente: true },
     };
     for (const [plan, expected] of Object.entries(matrix)) for (const f of FEATURES) expect(planAllows(plan as never, f, true), `${plan} ${f}`).toBe(expected[f]);
   });

@@ -46,7 +46,6 @@ const TRUST: Array<{ icon: IconName; title: string; text: string }> = [
 
 const UPCOMING = [
   { icon: "sparkle" as IconName, title: "Lectura automática de facturas", text: "Una foto o un reenvío y leemos importes, IVA y retenciones. Te pedimos confirmación cuando algo no cuadre." },
-  { icon: "sparkle" as IconName, title: "Asistente fiscal con fuentes", text: "Respuestas que citan la norma. Los importes los calcula siempre el motor fiscal, nunca la IA." },
 ];
 
 const FAQ = [
@@ -55,7 +54,7 @@ const FAQ = [
   { q: "¿Presentáis los impuestos por mí?", a: "En el plan con asesor, un profesional revisa y presenta tus trimestrales cuando tú lo autorizas. Nunca mostramos una declaración como presentada sin el justificante de la Agencia Tributaria." },
   { q: "¿Sirve también para una pyme o una SL?", a: "Para lo básico, sí: comparar autónomo y sociedad limitada, calcular el coste de un trabajador y ordenar los plazos de IVA y retenciones. Todavía no hay calculadora del impuesto de sociedades." },
   { q: "¿De dónde salen los cálculos?", a: "De un motor fiscal determinista y versionado. Cada regla cita su norma (BOE, AEAT, Seguridad Social) y cada resultado enseña su desglose, sus hipótesis y lo que no incluye." },
-  { q: "¿Usáis inteligencia artificial?", a: "La estamos incorporando para leer facturas y responder dudas citando fuentes; llega en la próxima fase. Los importes nunca los inventará una IA: los calcula el motor fiscal." },
+  { q: "¿Usáis inteligencia artificial?", a: "Sí, en el asistente fiscal de tu cuenta: responde dudas citando fuentes y, cuando hace falta, te pasa con un asesor. Los importes nunca los inventa la IA: los calcula el motor fiscal. La lectura automática de facturas llega en la próxima fase." },
   { q: "¿Qué pasa con mis datos?", a: "Tus documentos se guardan cifrados, en almacenamiento privado y con acceso solo para ti y, cuando contrates un servicio, para el profesional que lo lleve. No los usamos para entrenar modelos." },
 ];
 
