@@ -177,7 +177,7 @@ describe("configuración", () => {
   it("cupo: con los cobros cerrados, 30 al mes; con cobros, el del plan", () => {
     expect(monthlyMessageLimit("pro", false)).toBe(30);
     expect(monthlyMessageLimit("free", true)).toBe(10);
-    expect(monthlyMessageLimit("digital", true)).toBe(150);
+    expect(monthlyMessageLimit("digital", true)).toBe(100); // límites del plan: 10 / 100 / 500 / 500 (src/content/pricing.ts)
   });
 });
 

@@ -28,7 +28,7 @@ export interface AssistantDeps {
   serviceClient(): SupabaseClient | null;
   configured(): boolean;
   modelClient(): Promise<ModelClient | null>;
-  featureAccess(supabase: SupabaseClient, userId: string): Promise<{ allowed: boolean; plan: PlanId }>;
+  featureAccess(supabase: SupabaseClient, userId: string): Promise<{ allowed: boolean; plan: PlanId; limits?: { assistantMessagesPerMonth: number } }>;
   rateLimit(userId: string): { ok: boolean; headers: Record<string, string> };
   now(): Date;
 }
@@ -90,7 +90,7 @@ export async function handleAssistantPost(req: Request, deps: AssistantDeps): Pr
   const client = await deps.modelClient();
   if (!client) return fail(503, UNAVAILABLE);
 
-  const limit = monthlyMessageLimit(access.plan);
+  const limit = monthlyMessageLimit(access.plan, undefined, access.limits?.assistantMessagesPerMonth);
   let remaining: number;
   try {
     remaining = await consumeQuota(service, userId, limit);

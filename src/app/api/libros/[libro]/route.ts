@@ -3,6 +3,7 @@ import { gastosCsv, ingresosCsv, LEDGER_FILE_LABEL, type LedgerKind } from "@/li
 import { madridIso } from "@/lib/madrid-date";
 import { createSessionClient } from "@/lib/supabase/server";
 import { sessionMfaState } from "@/lib/supabase/mfa-session";
+import { featureAccess } from "@/server/billing/features";
 import { limiters } from "@/server/http";
 import { LedgerTooLargeError, loadLedger, parseLedgerQuery } from "@/server/ledger";
 
@@ -34,6 +35,8 @@ export async function GET(req: Request, ctx: { params: Promise<{ libro: string }
   // Con segundo factor verificado, la descarga exige una sesión aal2 (verificada en el servidor).
   if (state.blocked) return fail(401, "Verifica tu segundo factor para descargar tus libros");
   const data = { user: state.user };
+
+  if (!(await featureAccess(supabase, data.user.id, "libros")).allowed) return fail(403, "Los libros no están incluidos en tu plan");
 
   // Límite por usuario (cada descarga recorre todas las facturas del ejercicio).
   const rate = limiters.api.check(`libros:${data.user.id}`);
