@@ -8,6 +8,7 @@ import { formatDate } from "@/lib/format";
 import { madridIso } from "@/lib/madrid-date";
 import { createServiceClient, createSessionClient } from "@/lib/supabase/server";
 import { sessionMfaState } from "@/lib/supabase/mfa-session";
+import { checkSavedSimulations, planLimitMessage } from "@/server/billing/limits";
 import { limiters } from "@/server/http";
 
 export type SimulationState = { ok: boolean; message: string; needsLogin?: boolean };
@@ -49,6 +50,10 @@ export async function saveSimulation(slug: string, values: unknown, title?: stri
   const rate = limiters.api.check(`sim:${data.user.id}`);
   if (!rate.ok) return { ok: false, message: "Demasiadas acciones seguidas; espera un minuto." };
 
+  // Tope del plan (solo con los cobros abiertos): 5 en el plan gratuito.
+  const quota = await checkSavedSimulations(supabase, data.user.id);
+  if (!quota.ok) return { ok: false, message: quota.message };
+
   let result: CalculationResult<unknown>;
   try {
     result = calc.run(JSON.parse(inputJson)) as CalculationResult<unknown>;
@@ -70,6 +75,8 @@ export async function saveSimulation(slug: string, values: unknown, title?: stri
     title: parsedTitle.data || `${tool.title} · ${formatDate(madridIso())}`,
   });
   if (error) {
+    const limit = planLimitMessage(error);
+    if (limit) return { ok: false, message: limit };
     if (error.code === "54000") return { ok: false, message: `Has llegado al máximo de ${MAX_SIMULATIONS} simulaciones guardadas. Borra alguna para guardar otra.` };
     return { ok: false, message: "No se ha podido guardar. Inténtalo de nuevo." };
   }

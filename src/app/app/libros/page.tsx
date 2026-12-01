@@ -4,7 +4,9 @@ import { madridIso } from "@/lib/madrid-date";
 import { AccountWarnings } from "@/components/app/AccountWarnings";
 import { Alert, AppIcon, Card, EmptyState, FilterBar, LIBROS_TABS, PageHeader, PremiumSelect, RouteTabs } from "@/components/app/ui";
 import { AppLink } from "@/components/app/ui/AppLink";
+import { UpgradeNotice } from "@/components/app/UpgradeNotice";
 import { createSessionClient } from "@/lib/supabase/server";
+import { FEATURE_NAME, featureAccess } from "@/server/billing/features";
 import { unrecognisedVatWarning } from "@/lib/vat-rates";
 import { LedgerTooLargeError, loadLedger, parseLedgerQuery, type LedgerView } from "@/server/ledger";
 
@@ -20,6 +22,17 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
 
   const supabase = (await createSessionClient())!;
   const { data } = await supabase.auth.getUser();
+  const access = await featureAccess(supabase, data.user!.id, "libros");
+  if (!access.allowed) {
+    return (
+      <div className="space-y-6">
+        <PageHeader title="Libros e informes" description="Tus libros registro de ingresos y de gastos." />
+        <div className="max-w-2xl">
+          <UpgradeNotice name={FEATURE_NAME.libros} plan={access.requiredPlan} />
+        </div>
+      </div>
+    );
+  }
   let view: LedgerView | null = null;
   try {
     view = await loadLedger(supabase, data.user!.id, year, quarter);

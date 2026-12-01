@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { BackLink, Badge, DefinitionList, Notice, PageHeader, Section } from "@/components/admin/ui";
+import { SiteLink } from "@/components/layout/SiteLink";
 import { PLANS } from "@/content/pricing";
 import { logAdmin } from "@/server/admin/audit";
 import { getUserDetail } from "@/server/admin/data";
@@ -63,6 +64,13 @@ export default async function AdminUserDetail({ params }: { params: Promise<{ id
               { label: "Última actualización", value: fmtDateTime(sub.updated_at) },
             ]}
           />
+        )}
+        {user.email && (
+          <p className="mt-3 text-sm">
+            <SiteLink href={`/admin/planes/?usuario=${encodeURIComponent(user.email)}#excepciones`} className="font-medium text-cuadra-oscuro underline-offset-4 hover:underline">
+              Gestionar excepción de plan o condición de fundador
+            </SiteLink>
+          </p>
         )}
       </Section>
 

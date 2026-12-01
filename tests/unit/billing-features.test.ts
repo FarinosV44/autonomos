@@ -5,16 +5,17 @@ import { allFeatureAccess, featureAccess, FEATURE_MIN_PLAN, loadPlan, planAllows
 
 const FEATURES = Object.keys(FEATURE_MIN_PLAN) as FeatureId[];
 
-function fakeSubs(row: { plan: string; status: string } | null, error = false) {
+/** Cliente simulado: la suscripción y, opcionalmente, una excepción del usuario (user_plan_overrides). */
+function fakeSubs(row: { plan: string; status: string } | null, error = false, override: Record<string, unknown> | null = null) {
   let queried = 0;
   const client = {
     from: (t: string) => {
-      expect(t).toBe("subscriptions");
-      queried += 1;
+      expect(["subscriptions", "user_plan_overrides"]).toContain(t);
+      if (t === "subscriptions") queried += 1;
       const b: Record<string, unknown> = {};
       b.select = () => b;
       b.eq = () => b;
-      b.maybeSingle = async () => ({ data: row, error: error ? { code: "x" } : null });
+      b.maybeSingle = async () => (t === "subscriptions" ? { data: row, error: error ? { code: "x" } : null } : { data: override, error: null });
       return b;
     },
   };
@@ -30,10 +31,10 @@ describe("límites de plan de las funciones del área privada", () => {
 
   it("con el cobro activo cada función exige su plan: informes y avisos Pro, importador y panel Digital, simulaciones gratis", () => {
     const matrix: Record<string, Record<FeatureId, boolean>> = {
-      free: { simulaciones: true, panel: false, explicaciones: false, importador: false, informes: false, alertas: false, renta: false, decisiones: false, asistente: true },
-      digital: { simulaciones: true, panel: true, explicaciones: true, importador: true, informes: false, alertas: false, renta: true, decisiones: false, asistente: true },
-      pro: { simulaciones: true, panel: true, explicaciones: true, importador: true, informes: true, alertas: true, renta: true, decisiones: true, asistente: true },
-      profesional: { simulaciones: true, panel: true, explicaciones: true, importador: true, informes: true, alertas: true, renta: true, decisiones: true, asistente: true },
+      free: { simulaciones: true, panel: false, explicaciones: false, importador: false, informes: false, alertas: false, renta: false, decisiones: false, asistente: true, libros: false, preparacion: false },
+      digital: { simulaciones: true, panel: true, explicaciones: true, importador: true, informes: false, alertas: false, renta: true, decisiones: false, asistente: true, libros: true, preparacion: true },
+      pro: { simulaciones: true, panel: true, explicaciones: true, importador: true, informes: true, alertas: true, renta: true, decisiones: true, asistente: true, libros: true, preparacion: true },
+      profesional: { simulaciones: true, panel: true, explicaciones: true, importador: true, informes: true, alertas: true, renta: true, decisiones: true, asistente: true, libros: true, preparacion: true },
     };
     for (const [plan, expected] of Object.entries(matrix)) for (const f of FEATURES) expect(planAllows(plan as never, f, true), `${plan} ${f}`).toBe(expected[f]);
   });
@@ -61,6 +62,17 @@ describe("límites de plan de las funciones del área privada", () => {
     expect(await loadPlan(fakeSubs({ plan: "pro", status: "canceled" }).client, "u", true)).toBe("free");
     expect(await loadPlan(fakeSubs(null).client, "u", true)).toBe("free");
     expect(await loadPlan(fakeSubs({ plan: "pro", status: "active" }, true).client, "u", true)).toBe("free");
+  });
+
+  it("una excepción del usuario concede el plan sin suscripción; caducada o ilegible no concede nada", async () => {
+    const granted = { plan_override: "pro", limits: {}, founder: false, locked_monthly_cents: null, locked_yearly_cents: null, expires_at: null };
+    expect(await loadPlan(fakeSubs(null, false, granted).client, "u", true)).toBe("pro");
+    // La suscripción mejor que la excepción manda.
+    expect(await loadPlan(fakeSubs({ plan: "pro", status: "active" }, false, { ...granted, plan_override: "digital" }).client, "u", true)).toBe("pro");
+    expect(await loadPlan(fakeSubs(null, false, { ...granted, expires_at: "2020-01-01T00:00:00Z" }).client, "u", true)).toBe("free");
+    expect(await loadPlan(fakeSubs(null, false, { ...granted, plan_override: "otro" }).client, "u", true)).toBe("free");
+    // Con los cobros cerrados no se consulta nada ni siquiera con una excepción.
+    expect(await loadPlan(fakeSubs(null, false, granted).client, "u", false)).toBe("profesional");
   });
 
   it("featureAccess dice qué plan hace falta y allFeatureAccess resume todo con una consulta", async () => {

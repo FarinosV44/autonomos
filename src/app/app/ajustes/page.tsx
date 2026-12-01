@@ -7,7 +7,7 @@ import { loadAccount } from "@/server/account";
 import { getPlan, type PlanId } from "@/content/pricing";
 import { formatDate } from "@/lib/format";
 import { billingEnabled } from "@/server/billing/stripe";
-import { effectivePlan } from "@/server/billing/plans";
+import { loadEntitlements } from "@/server/billing/entitlements";
 import { openPortal } from "../billing-actions";
 
 export const metadata: Metadata = { title: "Ajustes", robots: { index: false, follow: false } };
@@ -29,7 +29,7 @@ export default async function Page() {
     .select("plan,status,current_period_end,cancel_at_period_end,stripe_customer_id")
     .eq("user_id", data.user!.id)
     .maybeSingle<{ plan: PlanId; status: string; current_period_end: string | null; cancel_at_period_end: boolean; stripe_customer_id: string | null }>();
-  const plan = getPlan(effectivePlan(sub?.plan ?? "free", sub?.status ?? "active"));
+  const plan = getPlan((await loadEntitlements(supabase, data.user!.id, true)).plan);
   return (
     <div className="space-y-6">
       <PageHeader title="Ajustes" description="Tu situación fiscal, tu plan y la seguridad de tu cuenta. Cambiar tus datos recalcula tus impuestos al momento." />
@@ -63,14 +63,14 @@ export default async function Page() {
           </p>
           {sub?.status === "past_due" && <Alert tone="error" className="mt-3">El último cobro no se ha podido hacer. Actualiza tu método de pago para no perder el plan.</Alert>}
           <div className="mt-4 flex flex-wrap gap-3">
+            <AppLink href="/app/plan/" className="btn btn-primario" data-testid="ajustes-plan-link">Plan y suscripción</AppLink>
             {sub?.stripe_customer_id && (
               <form action={openPortal}>
-                <button className="btn btn-secundario">Gestionar suscripción y facturas</button>
+                <button className="btn btn-secundario">Facturas y método de pago</button>
               </form>
             )}
-            {billingEnabled() && plan.id === "free" && <AppLink href="/precios/" className="btn btn-primario">Ver planes</AppLink>}
           </div>
-          {!sub?.stripe_customer_id && !(billingEnabled() && plan.id === "free") && <p className="mt-3 text-tinta-2">Tu cuenta incluye todo lo que hay disponible hoy, sin coste.</p>}
+          {!sub?.stripe_customer_id && <p className="mt-3 text-tinta-2">{billingEnabled() ? "Compara los planes, mira lo que llevas usado y cambia cuando quieras." : "Tu cuenta incluye todo lo que hay disponible hoy, sin coste."}</p>}
         </section>
 
         <section id="seguridad" aria-labelledby="seguridad-h" className="scroll-mt-24 rounded-2xl border border-linea bg-blanco p-5 shadow-[0_1px_2px_rgba(20,35,31,0.05)] sm:p-6">

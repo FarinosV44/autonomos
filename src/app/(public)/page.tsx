@@ -9,7 +9,8 @@ import { JsonLd } from "@/components/seo/JsonLd";
 import { SiteLink } from "@/components/layout/SiteLink";
 import { Icon } from "@/components/ui/Icon";
 import { STATIC_PAGES } from "@/content/catalog";
-import { PLANS, PRICING_APPROVED } from "@/content/pricing";
+import { PRICING_APPROVED } from "@/content/pricing";
+import { loadPlans } from "@/server/billing/entitlements";
 import { SITE } from "@/content/site";
 import { TOOLS, toolPath } from "@/content/tools";
 import { formatEur, formatEurGrouped } from "@/lib/format";
@@ -26,8 +27,6 @@ export const metadata: Metadata = {
 // Los próximos plazos de la ficha del hero dependen de la fecha.
 export const revalidate = 86400;
 
-const digital = PLANS.find((p) => p.id === "digital")!;
-const PRICE_FROM = formatEur(digital.monthly);
 
 const QUESTIONS = [
   { q: "¿Cuánto estoy ganando?", a: "Tu beneficio real del mes y del año, con ingresos y gastos ya clasificados.", href: "/calculadora-autonomos/" },
@@ -56,9 +55,9 @@ const shortDate = (iso: string) => {
   return new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(Date.UTC(y, m - 1, d))).replace(/\./g, "");
 };
 
-const FAQ = [
+const faqList = (priceFrom: string) => [
   { q: "¿Las calculadoras son realmente gratis?", a: "Sí, y no piden registro. Se ejecutan en tu navegador con el mismo motor fiscal que usa la plataforma." },
-  { q: "¿Cuánto cuesta?", a: `Las calculadoras, el calendario fiscal y el registro manual de ingresos y gastos son gratis. Los planes de pago empiezan en ${PRICE_FROM} al mes, sin IVA y sin permanencia${PRICING_APPROVED ? "" : "; los precios están en validación y no se cobra nada hasta el lanzamiento"}.` },
+  { q: "¿Cuánto cuesta?", a: `Las calculadoras, el calendario fiscal y el registro manual de ingresos y gastos son gratis. Los planes de pago empiezan en ${priceFrom} al mes, sin IVA y sin permanencia${PRICING_APPROVED ? "" : "; los precios están en validación y no se cobra nada hasta el lanzamiento"}.` },
   { q: "¿Presentáis los impuestos por mí?", a: "Hoy no: la plataforma prepara tus cifras y tú presentas en la Agencia Tributaria. La revisión y presentación por un profesional se contratará bajo encargo, tras hablar con nosotros, y todavía no está abierta. Nunca mostramos una declaración como presentada sin el justificante de la Agencia Tributaria." },
   { q: "¿Sirve también para una pyme o una SL?", a: "Para lo básico, sí: comparar autónomo y sociedad limitada, calcular el coste de un trabajador y ordenar los plazos de IVA y retenciones. Todavía no hay calculadora del impuesto de sociedades." },
   { q: "¿De dónde salen los cálculos?", a: "De un motor fiscal determinista y versionado. Cada regla cita su norma (BOE, AEAT, Seguridad Social) y cada resultado enseña su desglose, sus hipótesis y lo que no incluye." },
@@ -76,7 +75,11 @@ function Heading({ id, kicker, title, lead, light = false }: { id: string; kicke
   );
 }
 
-export default function Home() {
+export default async function Home() {
+  // Precios efectivos: los del código con lo ajustado en /admin/planes/ (la página se regenera al guardar allí).
+  const plans = await loadPlans();
+  const priceFrom = formatEur(plans.find((p) => p.id === "digital")!.monthly);
+  const FAQ = faqList(priceFrom);
   const ex = homeExample();
   const net = formatEurGrouped(ex.netMonthly, true);
   const heroExample: HeroExample = {
@@ -112,7 +115,7 @@ export default function Home() {
               <span className="mt-5 block text-[2.7rem] font-[760] leading-[1.02] tracking-[-0.045em] sm:text-6xl lg:text-[4.25rem]">Tus impuestos, bajo control.</span>
             </h1>
             <p className="mt-6 max-w-md text-lg text-tinta-2 sm:text-xl">
-              Calcula cuánto ganas de verdad, cuánto apartar para Hacienda y qué presentar cada trimestre. Con fuentes oficiales: <strong className="font-semibold text-tinta">calculadoras gratis y planes desde {PRICE_FROM} al mes</strong>.
+              Calcula cuánto ganas de verdad, cuánto apartar para Hacienda y qué presentar cada trimestre. Con fuentes oficiales: <strong className="font-semibold text-tinta">calculadoras gratis y planes desde {priceFrom} al mes</strong>.
             </p>
             <div className="mt-9 flex flex-wrap gap-3">
               <SiteLink href="/registro/" className="btn btn-primario btn-lg">
@@ -278,7 +281,7 @@ export default function Home() {
               </div>
               <div>
                 <dt className="font-semibold">Para quién</dt>
-                <dd className="text-tinta-2">Autónomos en estimación directa que quieren llevar sus libros al día sin hojas de cálculo. La exportación está en el plan Digital ({PRICE_FROM} al mes).</dd>
+                <dd className="text-tinta-2">Autónomos en estimación directa que quieren llevar sus libros al día sin hojas de cálculo. La exportación está en el plan Digital ({priceFrom} al mes).</dd>
               </div>
               <div>
                 <dt className="font-semibold">Ejemplo</dt>
@@ -476,16 +479,16 @@ export default function Home() {
         </ul>
       </section>
 
-      {/* Precios: asequible. Herramientas de autoservicio y servicio profesional, por separado. */}
+      {/* Precios: adelanto. La tabla completa con todas las funciones está en /precios/. */}
       <section aria-labelledby="h-precios" className="border-y border-linea bg-blanco">
         <div className="mx-auto max-w-6xl px-4 py-24 sm:px-6">
-          <Heading id="h-precios" kicker="Precio asequible" title="Una asesoría seria que cabe en tu mes" lead={`Empiezas gratis y, si te compensa, el plan Digital cuesta ${PRICE_FROM} al mes. Sin permanencia: cancelas cuando quieras desde tu cuenta. Los precios no incluyen IVA.`} />
+          <Heading id="h-precios" kicker="Precio asequible" title="Una asesoría seria que cabe en tu mes" lead={`Empiezas gratis y, si te compensa, el plan Digital cuesta ${priceFrom} al mes. Sin permanencia: cancelas cuando quieras desde tu cuenta. Los precios no incluyen IVA.`} />
           <p className="mt-4 max-w-3xl text-tinta-2">
             Las herramientas son de autoservicio: las usas tú. La revisión y presentación por un profesional es un servicio aparte, bajo encargo: se contrata tras hablar con nosotros y todavía no está abierto.
           </p>
           {!PRICING_APPROVED && <p className="mt-3 text-sm text-hacienda-fuerte">Precios en validación: no se realizará ningún cobro hasta el lanzamiento.</p>}
           <ul className="mt-12 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-            {PLANS.map((p) => (
+            {plans.map((p) => (
               <li key={p.id} className={`flex flex-col rounded-md border bg-papel p-6 ${p.highlighted ? "border-cuadra bg-white" : "border-linea"}`}>
                 <p className="flex items-center justify-between gap-2 text-lg font-semibold">
                   {p.name}
@@ -495,43 +498,15 @@ export default function Home() {
                   {p.fromPrice && <span className="text-sm text-tinta-2">desde </span>}
                   <span className="cifra text-4xl font-[700] tracking-[-0.03em]">{p.monthly === 0 ? "0 €" : formatEur(p.monthly)}</span>
                   <span className="text-tinta-2">/mes</span>
+                  {p.monthly > 0 && <span className="block text-xs text-tinta-3">sin IVA</span>}
                 </p>
-                <p className="mt-2 text-sm text-tinta-2">{p.description}</p>
-                <p className="mt-6 text-[0.6875rem] font-semibold uppercase tracking-[0.12em] text-tinta-2">Herramientas de autoservicio</p>
-                <ul className="mt-2 flex-1 space-y-2 text-sm">
-                  {p.features.slice(0, 4).map((f) => (
-                    <li key={f} className="flex gap-2">
-                      <Icon name="check" className="mt-0.5 size-4 shrink-0 text-cuadra" />
-                      {f}
-                    </li>
-                  ))}
-                </ul>
-                <div className="mt-6 border-t border-linea-suave pt-4">
-                  <p className="text-[0.6875rem] font-semibold uppercase tracking-[0.12em] text-tinta-2">Servicio profesional</p>
-                  {p.advisory ? (
-                    <>
-                      <ul className="mt-2 space-y-2 text-sm">
-                        {p.advisory.map((f) => (
-                          <li key={f} className="flex gap-2 text-tinta-2">
-                            <span aria-hidden className="mt-2 size-1.5 shrink-0 rounded-full border border-tinta-3" />
-                            {f}
-                          </li>
-                        ))}
-                      </ul>
-                      <p className="mt-3 text-sm text-tinta-2">
-                        <span className="etiqueta-estado etiqueta-proximamente mb-1.5 block w-fit">Bajo encargo · próximamente</span>
-                        {p.advisoryNote}
-                      </p>
-                    </>
-                  ) : (
-                    <p className="mt-2 text-sm text-tinta-2">No incluido. Se contrata aparte, bajo encargo.</p>
-                  )}
-                </div>
+                <p className="mt-3 flex-1 font-medium">{p.tagline}</p>
+                <p className="mt-2 text-sm text-tinta-2">{p.id === "profesional" ? "Servicio profesional bajo encargo, próximamente." : p.description}</p>
               </li>
             ))}
           </ul>
           <SiteLink href="/precios/" className="mt-10 inline-flex items-center gap-2 font-semibold text-cuadra underline-offset-4 hover:underline">
-            Comparar planes y servicios puntuales
+            Comparar planes con todas sus funciones
             <Icon name="arrowRight" className="size-4" />
           </SiteLink>
         </div>

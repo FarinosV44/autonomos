@@ -7,7 +7,9 @@ import { AppLink } from "@/components/app/ui/AppLink";
 import { YearNotice } from "@/components/app/YearNotice";
 import { formatDate } from "@/lib/format";
 import { isSheetModel, MODEL_TITLE } from "@/lib/presentation-sheet";
+import { UpgradeNotice } from "@/components/app/UpgradeNotice";
 import { createSessionClient } from "@/lib/supabase/server";
+import { FEATURE_NAME, featureAccess } from "@/server/billing/features";
 import { loadAccount, resolveFiscalYear, summarize } from "@/server/account";
 import { buildSheet } from "@/server/presentation";
 
@@ -22,6 +24,17 @@ export default async function Page({ params, searchParams }: { params: Promise<{
 
   const supabase = (await createSessionClient())!;
   const { data } = await supabase.auth.getUser();
+  const access = await featureAccess(supabase, data.user!.id, "preparacion");
+  if (!access.allowed) {
+    return (
+      <div className="space-y-6">
+        <PageHeader back={{ href: "/app/impuestos/", label: "Volver a impuestos" }} title={`Hoja de presentación · Modelo ${modelo}`} />
+        <div className="max-w-2xl">
+          <UpgradeNotice name={FEATURE_NAME.preparacion} plan={access.requiredPlan} />
+        </div>
+      </div>
+    );
+  }
   const { profile, invoices, warnings: loadWarnings } = await loadAccount(supabase, data.user!.id);
   const fy = resolveFiscalYear();
   const s = summarize(profile!, invoices, fy.year);

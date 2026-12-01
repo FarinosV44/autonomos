@@ -24,7 +24,7 @@ export const APP_NAV: readonly AppNavItem[] = [
   { href: "/app/asistente/", label: "Asistente", icon: "sparkle", group: "main" },
   { href: "/app/libros/", label: "Libros e informes", icon: "book", also: ["/app/informes/", "/app/simulaciones/"], group: "main" },
   { href: "/app/alertas/", label: "Avisos", icon: "bell", group: "account" },
-  { href: "/app/ajustes/", label: "Ajustes", icon: "settings", also: ["/app/suscripcion/", "/app/integraciones/"], group: "account" },
+  { href: "/app/ajustes/", label: "Ajustes", icon: "settings", also: ["/app/plan/", "/app/suscripcion/", "/app/integraciones/"], group: "account" },
 ];
 
 const norm = (p: string) => (p.endsWith("/") ? p : `${p}/`);
