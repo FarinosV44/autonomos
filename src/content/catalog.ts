@@ -27,6 +27,7 @@ export const STATIC_PAGES = {
   herramientas: { path: "/herramientas/", title: "Calculadoras fiscales gratis para autónomos y particulares", description: "Calculadoras gratuitas y sin registro: neto de autónomo, cuota, IVA, factura, modelos 111, 115, 130, 131, 303, tarifa plana, IRPF, sueldo neto y más.", kind: "seccion" },
   modelos: { path: "/modelos/", title: "Modelos de Hacienda para autónomos: 303, 130, 111 y más", description: "Qué modelos de Hacienda presenta un autónomo y cuándo vence cada uno: guía del 036, calculadoras del 111, 115, 130, 131, 303 y 390, y comprobador del 347.", kind: "seccion" },
   calendario: { path: "/calendario-fiscal/", title: "Calendario fiscal 2026 para autónomos: plazos de cada modelo", description: "Calendario fiscal del contribuyente personalizado: fechas del 303, 130, 111, 115, 390, 190, 347 y la renta, descargable para tu agenda.", kind: "herramienta" },
+  autonomos: { path: "/autonomos/", title: "Guías para autónomos: impuestos, cuota, alta y trámites", description: "Guías para autónomos en España: alta, cuota y base de cotización, IRPF, IVA y declaración trimestral, gastos deducibles, factura electrónica y paso a SL.", kind: "seccion" },
   glosario: { path: GLOSSARY_PATH, title: "Glosario fiscal para autónomos: términos clave", description: "Definiciones cortas de los términos fiscales que más usa un autónomo: base imponible, devengo, retención, prorrata, módulos y más, con su artículo.", kind: "seccion" },
   decisiones: { path: "/decisiones-autonomo-2027/", title: "Autónomos 2027: IVA anual y pago fraccionado al 19 %", description: "Compara con tus cifras el IVA anual (hasta 85.000 €), el pago fraccionado del IRPF, módulos o directa y SL según el RDL 43/2026. Con plazos y fuentes.", kind: "herramienta" },
   servicios: { path: "/servicios/", title: "Servicios fiscales y jurídicos para autónomos", description: "Alta y baja de autónomo, trimestrales, renta, requerimientos de Hacienda, recursos, planificación fiscal y constitución de sociedades.", kind: "pagina" },
@@ -37,6 +38,17 @@ export const STATIC_PAGES = {
   seguridad: { path: "/seguridad/", title: "Seguridad y privacidad", description: "Cómo protegemos tus datos y documentos fiscales.", kind: "pagina" },
   contacto: { path: "/contacto/", title: "Contacto", description: "Correo, teléfono y WhatsApp de Asesoría Fiscal Digital.", kind: "pagina" },
 } as const satisfies Record<string, { path: string; title: string; description: string; kind: CatalogKind }>;
+
+/**
+ * Índice /autonomos/: todas las guías (y las herramientas clave) agrupadas. Una guía nueva debe
+ * entrar en algún grupo; lo comprueba tests/unit/seo-keyword-map.test.ts (sin páginas huérfanas).
+ */
+export const AUTONOMOS_HUB_GROUPS: Array<{ id: string; title: string; paths: string[] }> = [
+  { id: "empezar", title: "Empezar o dejarlo", paths: ["/alta-autonomo/", "/modelos/modelo-036/", "/tarifa-plana-autonomos/", "/alta-baja-cambios-autonomo/", "/baja-autonomo/"] },
+  { id: "impuestos", title: "Impuestos", paths: ["/autonomos/impuestos/", "/autonomos/irpf/", "/autonomos/declaracion-trimestral/", "/renta-autonomo/", "/gastos-deducibles-autonomos/", "/factura-electronica-obligatoria/"] },
+  { id: "cotizacion", title: "Seguridad Social", paths: ["/cuota-autonomos/", "/autonomos/base-de-cotizacion/", "/autonomos/autonomo-societario/"] },
+  { id: "crecer", title: "Crecer y delegar", paths: ["/autonomos/pasar-a-sociedad-limitada/", "/autonomo-o-sociedad-limitada/", "/gestoria-autonomos/"] },
+];
 
 export function catalog(): CatalogEntry[] {
   const fixed = Object.values(STATIC_PAGES).map((p) => ({ ...p, updatedAt: SITE_UPDATED }) as CatalogEntry);

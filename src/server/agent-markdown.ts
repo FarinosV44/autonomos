@@ -120,6 +120,8 @@ export function pageMarkdown(rawPath: string): string | null {
       return listMd("Calculadoras fiscales", entry.description, all.filter((e) => e.kind === "herramienta"), entry.path);
     case "/modelos/":
       return listMd("Modelos de Hacienda para autónomos", entry.description, all.filter((e) => e.kind === "modelo"), entry.path);
+    case "/autonomos/":
+      return listMd("Guías para autónomos", entry.description, all.filter((e) => e.kind === "guia"), entry.path);
     case `/glosario/`:
       return listMd(GLOSSARY_NAME, entry.description, all.filter((e) => e.kind === `glosario`), entry.path);
     case DECISIONES_PATH:
@@ -153,6 +155,7 @@ export function llmsTxt(): string {
     "",
     "## Guías",
     "",
+    ...all.filter((e) => e.path === "/autonomos/").map(line),
     ...by("guia").map(line),
     "",
     "## Glosario",
@@ -171,7 +174,7 @@ export function llmsTxt(): string {
     "",
     "## Optional",
     "",
-    ...all.filter((e) => e.kind === "inicio" || e.kind === "pagina" || (e.kind === "seccion" && e.path !== "/modelos/" && e.path !== "/glosario/")).map(line),
+    ...all.filter((e) => e.kind === "inicio" || e.kind === "pagina" || (e.kind === "seccion" && e.path !== "/modelos/" && e.path !== "/glosario/" && e.path !== "/autonomos/")).map(line),
     "",
   ].join("\n");
 }

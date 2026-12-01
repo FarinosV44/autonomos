@@ -211,7 +211,7 @@ export const GLOSSARY: GlossaryEntry[] = [
   {
     slug: `prescripcion-deudas-hacienda`,
     term: `Prescripción de deudas con Hacienda`,
-    metaTitle: `Prescripción de deudas con Hacienda: plazos y cómputo`,
+    metaTitle: `Cuándo prescriben las deudas con Hacienda: plazo y cómputo`,
     metaDescription: `A los cuatro años prescribe el derecho de Hacienda a liquidar y cobrar una deuda, y el tuyo a pedir devoluciones. Cómo se cuenta y qué lo interrumpe.`,
     definition: `La prescripción tributaria es la pérdida de un derecho por el paso del tiempo: a los cuatro años, Hacienda ya no puede liquidar ni cobrar una deuda tributaria, ni tú pedir una devolución, si el plazo no se ha interrumpido.`,
     sections: [

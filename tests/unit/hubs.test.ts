@@ -181,7 +181,7 @@ describe(`Markdown, llms.txt y JSON-LD de los nuevos contenidos`, () => {
     }
   });
   it(`las guías nuevas siguen la plantilla de las guías existentes`, () => {
-    expect(GUIDES.map((x) => x.slug)).toEqual([`alta-autonomo`, `baja-autonomo`, `modelos/modelo-036`, ...HUB_SLUGS, `alta-baja-cambios-autonomo`, `renta-autonomo`]);
+    expect(GUIDES.map((x) => x.slug)).toEqual([`alta-autonomo`, `baja-autonomo`, `modelos/modelo-036`, ...HUB_SLUGS, `alta-baja-cambios-autonomo`, `renta-autonomo`, `autonomos/irpf`, `autonomos/declaracion-trimestral`, `autonomos/base-de-cotizacion`, `autonomos/autonomo-societario`, `autonomos/pasar-a-sociedad-limitada`, `factura-electronica-obligatoria`, `gestoria-autonomos`]);
   });
 });
 
