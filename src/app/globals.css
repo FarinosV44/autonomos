@@ -425,3 +425,17 @@
     transition: none;
   }
 }
+
+/*
+ * Formularios en dos columnas: etiqueta, campo, ayuda y error de cada pareja quedan nivelados aunque una etiqueta
+ * o una ayuda ocupe más líneas que la de al lado (subgrid). Solo en pantallas ≥ 640 px, donde hay dos columnas.
+ */
+@media (min-width: 640px) {
+  .grid:has(> div > .campo-etiqueta) > div:has(> .campo-etiqueta):not([class*="col-span"]) {
+    display: grid;
+    grid-template-rows: subgrid;
+    grid-row: span 4;
+    row-gap: 0;
+    align-content: start;
+  }
+}
