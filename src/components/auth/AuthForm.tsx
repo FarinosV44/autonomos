@@ -150,7 +150,13 @@ export function AuthForm({ mode, googleEnabled = false }: { mode: "signin" | "si
                 <Icon name="check" className={`size-4 ${longEnough ? "" : "opacity-30"}`} />
                 {longEnough ? "Longitud suficiente" : `${password.length} de ${PASSWORD_MIN} caracteres`}
               </p>
-            ) : undefined
+            ) : (
+              <p className="mt-2 text-right text-sm">
+                <a href="/recuperar/" className="font-medium text-cuadra underline underline-offset-4 hover:text-tinta">
+                  ¿Has olvidado tu contraseña?
+                </a>
+              </p>
+            )
           }
         />
         {mode === "signup" && (
@@ -169,13 +175,6 @@ export function AuthForm({ mode, googleEnabled = false }: { mode: "signin" | "si
         )}
         {state.kind === "error" && <FormAlert>{state.message}</FormAlert>}
         <SubmitButton loading={loading}>{mode === "signup" ? "Crear cuenta" : "Entrar"}</SubmitButton>
-        {mode === "signin" && (
-          <p className="text-center text-sm">
-            <a href="/recuperar/" className="text-tinta-2 underline underline-offset-4 hover:text-tinta">
-              He olvidado mi contraseña
-            </a>
-          </p>
-        )}
       </form>
     </div>
   );
