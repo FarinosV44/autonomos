@@ -27,6 +27,18 @@ const LIVA_75: LegalSource = {
   url: "https://www.boe.es/buscar/act.php?id=BOE-A-1992-28740",
   reference: "Art. 75 (devengo del impuesto en entregas de bienes y prestaciones de servicios) y art. 80.Cuatro (modificación de la base imponible por impago)",
 };
+const LIVA_99: LegalSource = {
+  id: "LIVA",
+  title: "Ley 37/1992, del Impuesto sobre el Valor Añadido",
+  url: "https://www.boe.es/buscar/act.php?id=BOE-A-1992-28740",
+  reference: "Art. 99 (las cuotas soportadas se deducen en la declaración-liquidación del periodo en que se reciben, no al pagarlas)",
+};
+const RIRPF_78: LegalSource = {
+  id: "RIRPF",
+  title: "Real Decreto 439/2007, Reglamento del IRPF",
+  url: "https://www.boe.es/buscar/act.php?id=BOE-A-2007-6820",
+  reference: "Art. 78.1 (la obligación de retener nace en el momento del pago o abono de los rendimientos)",
+};
 const RD_1619: LegalSource = {
   id: "RD_1619_2012",
   title: "Real Decreto 1619/2012, Reglamento por el que se regulan las obligaciones de facturación",
@@ -99,6 +111,92 @@ export function analyzeReceivables(raw: ReceivablesInput): ReceivablesResult {
     }
   }
   return { engineVersion: ENGINE_VERSION, pendingCount, pendingTotalCents, pendingVatCents, overdueCount: overdueIds.length, overdueTotalCents, overdueIds, overdueDays, sources: [LIVA_75] };
+}
+
+/* ------------------------------------------------------------------ */
+/* Pagos pendientes (facturas de gastos recibidas)                      */
+/* ------------------------------------------------------------------ */
+
+/** Días de antelación con que un pago próximo se avisa como «vence pronto». */
+export const DUE_SOON_DAYS = 7;
+
+export const PayableSchema = z.object({
+  id: z.string().min(1).max(100),
+  issueDate: IsoDate,
+  /** Vencimiento pactado; sin él nunca se considera vencida (no suponemos un plazo). */
+  dueDate: IsoDate.nullish(),
+  /** unknown se trata como pagada (el panel lo supone así hoy); solo «pending» cuenta como pendiente de pago. */
+  paymentStatus: z.enum(["unknown", "pending", "paid"]),
+  /** Lo que se paga al proveedor: base + IVA − la retención que se le practica (esa parte se ingresa a Hacienda). */
+  totalCents: Cents,
+});
+export type PayableInput = z.input<typeof PayableSchema>;
+
+export const PayablesInputSchema = z.object({
+  entries: z.array(PayableSchema).max(100_000),
+  /** Fecha de hoy (aaaa-mm-dd, hora de Madrid). */
+  today: IsoDate,
+});
+export type PayablesInput = z.input<typeof PayablesInputSchema>;
+
+export interface PayablesResult {
+  engineVersion: string;
+  pendingCount: number;
+  /** Total de las facturas de gastos pendientes de pago (con IVA y ya sin la retención). */
+  pendingTotalCents: number;
+  overdueCount: number;
+  overdueTotalCents: number;
+  /** Ids de las facturas vencidas (vencimiento anterior a hoy y sin pagar). */
+  overdueIds: string[];
+  /** Días de retraso de cada factura vencida, por id. */
+  overdueDays: Record<string, number>;
+  /** Pendientes que vencen hoy o en los próximos `DUE_SOON_DAYS` días. */
+  dueSoonCount: number;
+  dueSoonTotalCents: number;
+  dueSoonIds: string[];
+  sources: LegalSource[];
+}
+
+/**
+ * Facturas de gastos pendientes de pago. No cambia ningún impuesto: el IVA soportado se deduce al registrar la factura
+ * (art. 99 LIVA) y la retención se devenga al pagar (art. 78.1 RIRPF), pero el dinero sigue en tu cuenta hasta que pagas.
+ */
+export function analyzePayables(raw: PayablesInput): PayablesResult {
+  const i = PayablesInputSchema.parse(raw);
+  let pendingCount = 0;
+  let pendingTotalCents = 0;
+  let overdueTotalCents = 0;
+  let dueSoonTotalCents = 0;
+  const overdueIds: string[] = [];
+  const dueSoonIds: string[] = [];
+  const overdueDays: Record<string, number> = {};
+  for (const e of i.entries) {
+    if (e.paymentStatus !== "pending") continue;
+    pendingCount += 1;
+    pendingTotalCents += e.totalCents;
+    if (!e.dueDate) continue;
+    if (e.dueDate < i.today) {
+      overdueIds.push(e.id);
+      overdueDays[e.id] = daysBetween(e.dueDate, i.today);
+      overdueTotalCents += e.totalCents;
+    } else if (daysBetween(i.today, e.dueDate) <= DUE_SOON_DAYS) {
+      dueSoonIds.push(e.id);
+      dueSoonTotalCents += e.totalCents;
+    }
+  }
+  return {
+    engineVersion: ENGINE_VERSION,
+    pendingCount,
+    pendingTotalCents,
+    overdueCount: overdueIds.length,
+    overdueTotalCents,
+    overdueIds,
+    overdueDays,
+    dueSoonCount: dueSoonIds.length,
+    dueSoonTotalCents,
+    dueSoonIds,
+    sources: [LIVA_99, RIRPF_78],
+  };
 }
 
 /* ------------------------------------------------------------------ */

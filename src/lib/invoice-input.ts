@@ -70,6 +70,7 @@ export const InvoiceInput = z
       else if (v.withholding_kind === "profesional" && v.withholding_rate === 19) issue("withholding_rate", "La retención de un profesional es del 15 % (o del 7 % al inicio de su actividad).");
     }
     if (v.due_date && v.due_date < v.issue_date) issue("due_date", "El vencimiento no puede ser anterior a la fecha de la factura.");
+    if (v.direction === "received" && v.payment_status === "pending" && v.payment_date) issue("payment_date", "Un gasto pendiente de pago no puede tener fecha de pago: déjala vacía o márcalo como pagado.");
   });
 export type InvoiceInputValues = z.output<typeof InvoiceInput>;
 

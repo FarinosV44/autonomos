@@ -33,9 +33,9 @@ export interface ValidatedInvoice {
   category: string | null;
   deductibility: "pending_review" | "deductible" | "partial" | "not_deductible" | "not_applicable";
   deductible_share: number | null;
-  /** Estado de cobro de una factura emitida (por defecto, desconocido). */
+  /** Estado de cobro (emitida) o de pago (gasto); por defecto, desconocido (se trata como cobrada o pagada). */
   payment_status?: PaymentStatus;
-  /** Vencimiento de una factura emitida (aaaa-mm-dd). */
+  /** Vencimiento de cobro (emitida) o de pago (gasto) (aaaa-mm-dd). */
   due_date?: string | null;
   /** Fecha de pago (gasto) o de cobro (ingreso). */
   payment_date?: string | null;
@@ -78,8 +78,8 @@ export function buildInvoiceRow(ownerId: string, v: ValidatedInvoice) {
     // Un ingreso no es "deducible"; un gasto queda pendiente de revisión salvo que el usuario lo confirme.
     deductibility: v.direction === "issued" ? "not_applicable" : v.deductibility,
     deductible_share: v.deductibility === "partial" ? v.deductible_share : null,
-    ...(v.direction === "issued" && v.payment_status !== undefined ? { payment_status: v.payment_status } : {}),
-    ...(v.direction === "issued" && v.due_date !== undefined ? { due_date: v.due_date } : {}),
+    ...(v.payment_status !== undefined ? { payment_status: v.payment_status } : {}),
+    ...(v.due_date !== undefined ? { due_date: v.due_date } : {}),
     ...(v.payment_date ? { payment_date: v.payment_date, ...(v.direction === "received" ? { payment_status: "paid" as const } : {}) } : {}),
     ...(v.direction === "received" && v.deductible_share_iva != null && v.deductibility !== "pending_review" ? { deductible_share_iva: v.deductible_share_iva } : {}),
     status: "confirmed" as const,

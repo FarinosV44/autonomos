@@ -6,6 +6,9 @@ import { loadAlerts } from "@/server/alerts";
 import { dueAlerts, daysLeftText } from "@/lib/alerts";
 import { madridIso } from "@/lib/madrid-date";
 import { MoneyVsTaxPanel } from "@/components/app/MoneyVsTaxPanel";
+import { LiquidityCard } from "@/components/app/LiquidityCard";
+import { PendingItemsCard } from "@/components/app/PendingItemsCard";
+import { buildLiquidity, loadLatestBalance } from "@/server/liquidity";
 import { CloseQuarterBlock, closeQuarterItems } from "@/components/app/CloseQuarterBlock";
 import { UpgradeNotice } from "@/components/app/UpgradeNotice";
 import { allFeatureAccess, FEATURE_MIN_PLAN, FEATURE_NAME } from "@/server/billing/features";
@@ -34,6 +37,8 @@ export default async function Dashboard() {
   const maxBar = Math.max(1, ...s.months.map((m) => Math.max(m.income, m.expenses)));
   const empty = invoices.length === 0;
   const today = madridIso();
+  const balance = can.panel ? await loadLatestBalance(supabase, data.user!.id, today) : null;
+  const liquidity = buildLiquidity(s, balance);
   const due = dueAlerts(relevantDeadlines(profile, today), alerts, today);
   const currentMonth = fy.currentYear === year ? Number(today.slice(5, 7)) : 0;
   const pending = closeQuarterItems({
@@ -96,6 +101,10 @@ export default async function Dashboard() {
           receivables={s.receivables}
           empty={empty}
         />
+      )}
+      {can.panel && !empty && <LiquidityCard result={liquidity} today={today} balanceCents={balance?.balanceCents} balanceDate={balance?.balanceDate} />}
+      {can.panel && !empty && (
+        <PendingItemsCard receivables={s.pending.receivables} payables={s.pending.payables} receivableItems={s.pending.receivableItems} payableItems={s.pending.payableItems} />
       )}
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">

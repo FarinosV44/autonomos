@@ -50,6 +50,12 @@ export const MoneySplitInputSchema = z.object({
    */
   pendingCollectionVat: MoneySchema.default(0),
   /**
+   * Total (con IVA y sin la retención) de las facturas de gastos marcadas como pendientes de pago: forma parte de
+   * `paidToDate` pero el dinero sigue en la cuenta, así que se suma al dinero estimado y se aparta como deuda con
+   * proveedores (no es tuyo). No cambia ningún impuesto.
+   */
+  pendingPaymentToDate: MoneySchema.default(0),
+  /**
    * Retenciones que has practicado a profesionales y arrendadores (modelos 111 y 115) de trimestres aún por ingresar.
    * El dinero retenido no se pagó al proveedor (la factura se registra neta), así que sigue en tu cuenta pero es de Hacienda.
    */
@@ -82,6 +88,8 @@ export interface MoneySplitResult {
   unpaidVat: number;
   /** Retenciones practicadas (111 y 115) pendientes de ingresar: son de Hacienda y están incluidas en `haciendaTotal`. */
   withholdings: number;
+  /** Facturas de gastos aún no pagadas (ya sumadas al dinero estimado y apartadas de lo tuyo). */
+  pendingPayment: number;
 }
 
 export function calculateMoneySplit(raw: MoneySplitInput): CalculationResult<MoneySplitResult> {
@@ -95,13 +103,15 @@ export function calculateMoneySplit(raw: MoneySplitInput): CalculationResult<Mon
   const unpaidVat = d(i.pendingCollectionVat);
   if (pendingCollection.gt(0)) t.add("SPLIT.PENDIENTE_COBRO", "Facturas emitidas aún no cobradas (con IVA)", pendingCollection.neg());
   t.add("SPLIT.PAGADO", "Pagado en el año en gastos (IVA incluido)", paid.neg());
+  const pendingPayment = d(i.pendingPaymentToDate);
+  if (pendingPayment.gt(0)) t.add("SPLIT.PENDIENTE_PAGO", "Facturas de gastos aún no pagadas (el dinero sigue en tu cuenta)", pendingPayment);
   const vatSettled = d(i.vatSettledToDate);
   if (vatSettled.gt(0)) t.add("SPLIT.IVA_INGRESADO", "IVA de trimestres vencidos, dado por ingresado", vatSettled.neg());
   const paid130 = d(i.modelo130PaidToDate);
   if (paid130.gt(0)) t.add("SPLIT.130_INGRESADO", "Pagos fraccionados (130) de trimestres vencidos, dados por ingresados", paid130.neg());
   const whSettled = d(i.withholdingsSettledToDate);
   if (whSettled.gt(0)) t.add("SPLIT.RETENCIONES_INGRESADAS", "Retenciones (111 y 115) de trimestres vencidos, dadas por ingresadas", whSettled.neg());
-  const cash = collected.minus(pendingCollection).minus(paid).minus(vatSettled).minus(paid130).minus(whSettled);
+  const cash = collected.minus(pendingCollection).minus(paid).plus(pendingPayment).minus(vatSettled).minus(paid130).minus(whSettled);
   t.add("SPLIT.DINERO", "Dinero estimado según tus facturas", cash);
 
   const vat = d(i.vatToReserve);
@@ -118,7 +128,8 @@ export function calculateMoneySplit(raw: MoneySplitInput): CalculationResult<Mon
   if (withholdings.gt(0)) t.add("SPLIT.RETENCIONES", "Retenciones practicadas (111 y 115) pendientes de ingresar", withholdings);
   const hacienda = vat.plus(irpfTotal).plus(withholdings);
   t.add("SPLIT.HACIENDA", "Total que es de Hacienda", hacienda);
-  const yours = cash.minus(hacienda);
+  // Lo que debes a tus proveedores sigue en la cuenta pero no es tuyo (igual que lo de Hacienda).
+  const yours = cash.minus(hacienda).minus(pendingPayment);
   t.add("SPLIT.TUYO", "Lo que es tuyo", yours);
   const fee = d(i.socialSecurityMonthlyFee);
   const afterSs = yours.minus(fee);
@@ -147,10 +158,11 @@ export function calculateMoneySplit(raw: MoneySplitInput): CalculationResult<Mon
       pendingCollection: eur(pendingCollection),
       unpaidVat: eur(unpaidVat),
       withholdings: eur(withholdings),
+      pendingPayment: eur(pendingPayment),
     },
     sources: [...src("LIVA", "LIRPF", "RIRPF", "LGSS").map((s) => (s.id === "LIVA" ? { ...s, reference: "Art. 75 (devengo en el momento de prestar el servicio o entregar el bien, no al cobrar) y art. 80.Cuatro (modificación de la base por impago)" } : s))],
     assumptions: [
-      "Se supone que las facturas confirmadas están cobradas y pagadas salvo las emitidas que marcaste como pendientes de cobro: el panel no conoce tu saldo bancario.",
+      "Se supone que las facturas confirmadas están cobradas y pagadas salvo las emitidas que marcaste como pendientes de cobro y los gastos que marcaste como pendientes de pago: el panel no conoce tu saldo bancario (si lo indicas, la liquidez real lo usa).",
       "El IVA de una factura emitida se ingresa en el trimestre en que se emite, aunque tu cliente aún no la haya pagado (criterio de devengo); el régimen especial del criterio de caja no está modelado.",
       "El IVA y el 130 de trimestres ya vencidos se dan por ingresados; los del trimestre en curso se apartan.",
       "Si registras la cuota de autónomos como un gasto, ya está restada del dinero estimado; si no, la cifra «tras la cuota» te da una idea de lo que queda libre.",

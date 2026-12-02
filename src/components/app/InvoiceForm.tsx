@@ -34,6 +34,12 @@ const PAYMENT = [
   { value: "unknown", label: "No lo sé" },
 ];
 
+const PAYMENT_EXPENSE = [
+  { value: "paid", label: "Pagado" },
+  { value: "pending", label: "Pendiente de pago" },
+  { value: "unknown", label: "No lo sé" },
+];
+
 const toEsText = (cents: number) => (cents / 100).toFixed(2).replace(".", ",");
 
 /**
@@ -260,7 +266,18 @@ export function InvoiceForm({ invoice, suggestions = {}, review }: { invoice?: I
               </div>
             )}
           </div>
-          {expenseKind && (
+          <div className="grid gap-x-5 gap-y-4 sm:grid-cols-2">
+            <PremiumSelect name="payment_status" label="Estado de pago" options={PAYMENT_EXPENSE} value={payment} onChange={setPayment} hint="Si aún no has pagado esta factura, la verás en «Pendientes de pago» del resumen. El IVA se deduce igualmente en el trimestre de la factura." />
+            {payment === "pending" && (
+              <div>
+                <label htmlFor="due_date" className="campo-etiqueta">Vencimiento <span className="campo-opcional">(opcional)</span></label>
+                <input id="due_date" name="due_date" type="date" className="campo" defaultValue={invoice?.due_date ?? pre?.due_date ?? ""} aria-describedby={state.errors?.due_date ? "due_date-ayuda due_date-error" : "due_date-ayuda"} aria-invalid={Boolean(state.errors?.due_date)} />
+                <p id="due_date-ayuda" className="campo-ayuda">Con fecha, te avisamos cuando se acerque o venza sin pagar.</p>
+                {err("due_date")}
+              </div>
+            )}
+          </div>
+          {expenseKind && payment !== "pending" && (
             <div className="max-w-xs">
               <label htmlFor="payment_date" className="campo-etiqueta">Fecha de pago <span className="campo-opcional">(recomendada)</span></label>
               <input id="payment_date" name="payment_date" type="date" className="campo" defaultValue={invoice?.payment_date ?? ""} aria-describedby="payment_date-help" />

@@ -1,10 +1,11 @@
 import "server-only";
-import { SUPPORTED_YEARS, analyzeReceivables, isInvestmentGood, buildCalendar, buildLedger, LEDGER_QUARTERS, type LedgerBook, type LedgerQuarter, quarterDueDate, calculateModelo130, calculateModelo303FromInvoices, calculateTaxReserve, calculateMoneySplit, calculateRetaRegularization, retaMonthlyFee, LedgerEntrySchema, type LedgerEntryInput, type FiscalYear, type Region } from "@cuadra/tax-engine";
+import { SUPPORTED_YEARS, analyzeReceivables, analyzePayables, isInvestmentGood, buildCalendar, buildLedger, LEDGER_QUARTERS, type LedgerBook, type LedgerQuarter, quarterDueDate, calculateModelo130, calculateModelo303FromInvoices, calculateTaxReserve, calculateMoneySplit, calculateRetaRegularization, retaMonthlyFee, LedgerEntrySchema, type LedgerEntryInput, type FiscalYear, type Region } from "@cuadra/tax-engine";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { toLedgerEntry } from "@/lib/ledger-entry";
 import { withholdingQuarter } from "@/lib/withholdings";
 import { madridIso } from "@/lib/madrid-date";
 import { unrecognisedVatWarning, vatRateRecognised } from "@/lib/vat-rates";
+import { openItems } from "@/lib/open-items";
 import { keysetAfter } from "./keyset";
 
 export { madridIso };
@@ -343,6 +344,14 @@ export function summarize(profile: ProfileRow, invoices: InvoiceRow[], year: Fis
       .filter((v) => v.inv.direction === "issued")
       .map((v) => ({ id: v.inv.id, issueDate: v.inv.issue_date, dueDate: v.inv.due_date ?? null, paymentStatus: v.inv.payment_status ?? "unknown", vatCents: Number(v.inv.vat_cents), totalCents: Number(v.inv.total_cents) })),
   });
+  // Gastos pendientes de pago del ejercicio: el dinero sigue en la cuenta (sube el dinero estimado) pero se debe a proveedores.
+  const payablesYear = analyzePayables({
+    today: todayIso,
+    entries: valid
+      .filter((v) => v.inv.direction === "received")
+      .map((v) => ({ id: v.inv.id, issueDate: v.inv.issue_date, dueDate: v.inv.due_date ?? null, paymentStatus: v.inv.payment_status ?? "unknown", totalCents: Number(v.inv.total_cents) })),
+  });
+  const pending = pendingItems(invoices, todayIso);
   // Retenciones practicadas (111 y 115): no se pagaron al proveedor, así que siguen en la cuenta pero son de Hacienda hasta
   // que se ingresan. Se asignan al trimestre de la fecha de pago; las de trimestres con plazo vencido se dan por ingresadas.
   let withholdingsToReserve = 0;
@@ -371,6 +380,7 @@ export function summarize(profile: ProfileRow, invoices: InvoiceRow[], year: Fis
     socialSecurityMonthlyFee,
     pendingCollectionToDate: money(eur(receivables.pendingTotalCents)),
     pendingCollectionVat: money(eur(receivables.pendingVatCents)),
+    pendingPaymentToDate: money(eur(payablesYear.pendingTotalCents)),
     withholdingsToReserve: money(withholdingsToReserve),
     withholdingsSettledToDate: money(withholdingsSettled),
   });
@@ -406,6 +416,10 @@ export function summarize(profile: ProfileRow, invoices: InvoiceRow[], year: Fis
     moneySplit,
     /** Facturas emitidas pendientes de cobro y vencidas (motor `analyzeReceivables`). */
     receivables,
+    /** Hoy (aaaa-mm-dd, hora de Madrid), la fecha con la que se calcularon vencimientos y plazos. */
+    today: todayIso,
+    /** Cobros y pagos pendientes de TODOS los ejercicios (una factura sin cobrar del año pasado sigue pendiente), con sus partidas ordenadas. */
+    pending,
     /** Cuota de autónomos frente a los rendimientos proyectados; null si no se ha indicado la base. */
     retaRegularization,
     /** Motivo por el que no se calcula la regularización teniendo la base elegida. */
@@ -420,6 +434,42 @@ export function summarize(profile: ProfileRow, invoices: InvoiceRow[], year: Fis
     outOfYearInvoices: invoices.filter((i) => i.status === "confirmed" && Number(i.issue_date.slice(0, 4)) > year).length,
     pendingReview: invoices.filter((i) => i.deductibility === "pending_review" && i.direction === "received").length,
     drafts: invoices.filter((i) => i.status === "draft").length,
+  };
+}
+
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+const OPEN_ITEMS_SHOWN = 5;
+
+/**
+ * Cobros y pagos pendientes de las facturas confirmadas de cualquier ejercicio (las filas con importes o fechas fuera de
+ * rango se omiten, como en el resto del panel). El motor clasifica; `openItems` solo ordena y recorta para enseñarlas.
+ */
+export function pendingItems(invoices: readonly InvoiceRow[], todayIso: string) {
+  const usable = (i: InvoiceRow) =>
+    i.status === "confirmed" &&
+    i.payment_status === "pending" &&
+    ISO_DATE.test(i.issue_date) &&
+    (i.due_date == null || ISO_DATE.test(i.due_date)) &&
+    Number.isSafeInteger(Number(i.total_cents)) &&
+    Math.abs(Number(i.total_cents)) <= 1e10 &&
+    Number.isSafeInteger(Number(i.vat_cents)) &&
+    Math.abs(Number(i.vat_cents)) <= 1e10;
+  const open = invoices.filter(usable);
+  const issued = open.filter((i) => i.direction === "issued");
+  const received = open.filter((i) => i.direction === "received");
+  const receivables = analyzeReceivables({
+    today: todayIso,
+    entries: issued.map((i) => ({ id: i.id, issueDate: i.issue_date, dueDate: i.due_date ?? null, paymentStatus: "pending" as const, vatCents: Number(i.vat_cents), totalCents: Number(i.total_cents) })),
+  });
+  const payables = analyzePayables({
+    today: todayIso,
+    entries: received.map((i) => ({ id: i.id, issueDate: i.issue_date, dueDate: i.due_date ?? null, paymentStatus: "pending" as const, totalCents: Number(i.total_cents) })),
+  });
+  return {
+    receivables,
+    payables,
+    receivableItems: openItems(issued, receivables.overdueDays, new Set(), OPEN_ITEMS_SHOWN),
+    payableItems: openItems(received, payables.overdueDays, new Set(payables.dueSoonIds), OPEN_ITEMS_SHOWN),
   };
 }
 

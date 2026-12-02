@@ -59,6 +59,7 @@ export * from "./modules/modelos";
 export * from "./modules/obligations";
 export * from "./modules/explain";
 export * from "./modules/panel";
+export * from "./modules/liquidez";
 export * from "./modules/invoice";
 export * from "./modules/ledger";
 export * from "./modules/personal";

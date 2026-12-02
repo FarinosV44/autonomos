@@ -235,6 +235,11 @@ export const RULE_DOCS: Record<string, RuleDoc> = {
     formula: "Suma del total de tus facturas de gastos confirmadas del año.",
     sources: [["AEAT_LIBROS"]],
   },
+  "SPLIT.PENDIENTE_PAGO": {
+    what: "Facturas de gastos que has marcado como pendientes de pago: el dinero sigue en tu cuenta, pero ya es de tus proveedores.",
+    formula: "Suma del total (con IVA y sin la retención) de las facturas de gastos del año con estado «pendiente de pago».",
+    sources: [["AEAT_LIBROS"]],
+  },
   "SPLIT.IVA_INGRESADO": {
     what: "El IVA de trimestres cuyo plazo ya pasó: se supone que lo ingresaste y ya no está en tu cuenta.",
     formula: "Suma de los resultados a ingresar de los 303 de trimestres vencidos.",
@@ -247,8 +252,8 @@ export const RULE_DOCS: Record<string, RuleDoc> = {
   },
   "SPLIT.DINERO": {
     what: "El dinero que tendrías si lo registrado estuviera cobrado y pagado (salvo lo que marcaste como pendiente de cobro) y hubieras ingresado lo vencido.",
-    formula: "Facturado − pendiente de cobro − pagado − IVA ya ingresado − 130 ya ingresados − retenciones (111 y 115) ya ingresadas.",
-    inputs: ["SPLIT.COBRADO", "SPLIT.PENDIENTE_COBRO", "SPLIT.PAGADO", "SPLIT.IVA_INGRESADO", "SPLIT.130_INGRESADO", "SPLIT.RETENCIONES_INGRESADAS"],
+    formula: "Facturado − pendiente de cobro − pagado + gastos pendientes de pago − IVA ya ingresado − 130 ya ingresados − retenciones (111 y 115) ya ingresadas.",
+    inputs: ["SPLIT.COBRADO", "SPLIT.PENDIENTE_COBRO", "SPLIT.PAGADO", "SPLIT.PENDIENTE_PAGO", "SPLIT.IVA_INGRESADO", "SPLIT.130_INGRESADO", "SPLIT.RETENCIONES_INGRESADAS"],
     sources: [["AEAT_LIBROS"]],
   },
   "SPLIT.RETENCIONES_INGRESADAS": {
@@ -285,8 +290,8 @@ export const RULE_DOCS: Record<string, RuleDoc> = {
   },
   "SPLIT.TUYO": {
     what: "Lo que queda para ti una vez apartado lo de Hacienda.",
-    formula: "Dinero estimado − total que es de Hacienda.",
-    inputs: ["SPLIT.DINERO", "SPLIT.HACIENDA"],
+    formula: "Dinero estimado − total que es de Hacienda − gastos pendientes de pago a proveedores.",
+    inputs: ["SPLIT.DINERO", "SPLIT.HACIENDA", "SPLIT.PENDIENTE_PAGO"],
     sources: [["LIVA"], ["LIRPF"]],
   },
   "SPLIT.TUYO_TRAS_CUOTA": {
@@ -294,6 +299,49 @@ export const RULE_DOCS: Record<string, RuleDoc> = {
     formula: "Lo que es tuyo − cuota mensual de autónomos de la base elegida.",
     inputs: ["SPLIT.TUYO"],
     sources: [["LGSS", "Art. 308"], ["SS_AUTONOMOS", COTIZACION]],
+  },
+
+  /* ---------------- Liquidez real: saldo frente a reserva fiscal ---------------- */
+  "LIQ.SALDO": {
+    what: "El saldo de tu cuenta que has indicado. No lo leemos del banco: es el que tú nos dices, a la fecha que nos dices.",
+    formula: "Importe y fecha introducidos por ti.",
+    sources: [["AEAT_LIBROS"]],
+  },
+  "LIQ.RESERVA": {
+    what: "Lo que de ese saldo es de Hacienda: IVA pendiente de ingresar, IRPF (130 y renta) y retenciones que descontaste a profesionales y arrendadores.",
+    formula: "Total que es de Hacienda en «Tu dinero frente a Hacienda».",
+    inputs: ["SPLIT.HACIENDA"],
+    sources: [["LIVA", "Arts. 75, 90 y 91 (devengo y tipos) y 164 (declaración-liquidación)"], ["LIRPF"], ["RIRPF", "Arts. 76, 78 y 100 (obligados a retener, devengo y retención del alquiler)"]],
+  },
+  "LIQ.PAGOS_PENDIENTES": {
+    what: "Lo que debes a tus proveedores en facturas de gastos que aún no has pagado: está en tu cuenta, pero no es tuyo.",
+    formula: "Suma del total (con IVA y sin la retención) de las facturas de gastos marcadas como pendientes de pago.",
+    inputs: ["SPLIT.PENDIENTE_PAGO"],
+    sources: [["AEAT_LIBROS"]],
+  },
+  "LIQ.LIBRE": {
+    what: "El dinero de tu cuenta que de verdad es tuyo: lo que queda al apartar lo de Hacienda y lo de tus proveedores.",
+    formula: "Saldo − reserva fiscal − pagos pendientes a proveedores.",
+    inputs: ["LIQ.SALDO", "LIQ.RESERVA", "LIQ.PAGOS_PENDIENTES"],
+    sources: [["LIVA"], ["LIRPF"]],
+  },
+  "LIQ.TRAS_CUOTA": {
+    what: "Lo libre después de reservar la próxima cuota de autónomos.",
+    formula: "Dinero libre − cuota mensual de autónomos de la base elegida.",
+    inputs: ["LIQ.LIBRE"],
+    sources: [["LGSS", "Art. 308"], ["SS_AUTONOMOS", COTIZACION]],
+  },
+  "LIQ.LIBRE_AL_COBRAR": {
+    what: "Lo libre que tendrás cuando tus clientes paguen las facturas emitidas que aún no has cobrado. Su IVA ya está dentro de la reserva fiscal.",
+    formula: "Dinero libre + total (con IVA) de las facturas emitidas pendientes de cobro.",
+    inputs: ["LIQ.LIBRE"],
+    sources: [["LIVA", "Art. 75 (devengo en el momento de prestar el servicio o entregar el bien) y art. 80.Cuatro (modificación de la base imponible por impago)"]],
+  },
+  "LIQ.DIFERENCIA": {
+    what: "Cuánto se aleja el saldo real del dinero que estimamos con tus facturas. Una diferencia grande suele indicar algún cobro, gasto o movimiento sin registrar.",
+    formula: "Saldo indicado − dinero estimado según tus facturas.",
+    inputs: ["LIQ.SALDO", "SPLIT.DINERO"],
+    sources: [["AEAT_LIBROS"]],
   },
 
   /* ---------------- Regularización de la cuota de autónomos ---------------- */

@@ -88,10 +88,10 @@ export async function updateInvoice(_prev: EditState, form: FormData): Promise<E
     deductible_share: share,
     // Solo en un gasto ya revisado y con un porcentaje de IVA propio.
     deductible_share_iva: !issued && v.deductibility !== "pending_review" ? (v.deductible_share_iva ?? null) : null,
-    // Un gasto con fecha de pago queda pagado; un ingreso conserva el estado de cobro elegido.
-    payment_status: issued ? v.payment_status : v.payment_date ? "paid" : "unknown",
-    due_date: issued ? (v.due_date ?? null) : null,
-    payment_date: v.payment_date ?? null,
+    // Un gasto con fecha de pago queda pagado; si no, conserva el estado elegido (pendiente de pago con su vencimiento).
+    payment_status: !issued && v.payment_date ? "paid" : v.payment_status,
+    due_date: v.payment_status === "pending" ? (v.due_date ?? null) : null,
+    payment_date: v.payment_status === "pending" ? null : (v.payment_date ?? null),
   };
   const { error } = await supabase.rpc("edit_invoice", { p_id: id.data, p_patch: patch });
   if (error) return { ok: false, message: dbMessage(error) };
@@ -238,7 +238,7 @@ export async function setPaymentStatus(form: FormData): Promise<void> {
   const { error } = await supabase.rpc("edit_invoice", { p_id: id.data, p_patch: patch });
   if (error) back(error.message?.includes("period_filed") ? "revision_bloqueada" : "error");
   revalidate();
-  back(status.data === "paid" ? "cobrada" : "pendiente");
+  back(status.data === "paid" ? (form.get("lado") === "gasto" ? "pagada" : "cobrada") : "pendiente");
 }
 
 /** Porcentaje de la vivienda dedicado a la actividad (para el 30 % de los suministros). Vacío = quitarlo. */

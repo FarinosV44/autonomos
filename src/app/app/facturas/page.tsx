@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { analyzeInvoiceNumbering, analyzeReceivables, suggestDeductibility } from "@cuadra/tax-engine";
+import { analyzeInvoiceNumbering, analyzePayables, analyzeReceivables, suggestDeductibility } from "@cuadra/tax-engine";
 import { AccountWarnings } from "@/components/app/AccountWarnings";
 import { InvoiceForm } from "@/components/app/InvoiceForm";
 import { Alert, AppIcon, DataTable, EmptyState, FilterBar, MOVIMIENTOS_TABS, PageHeader, Pill, PremiumSelect, RouteTabs, SearchField, formatMoney, shortDate, type Column, type FilterChip, type PillTone } from "@/components/app/ui";
@@ -37,6 +37,7 @@ const AVISOS: Record<string, { tone: "success" | "error" | "info"; text: (n: num
   nada_seleccionado: { tone: "info", text: () => "No has seleccionado ningún gasto." },
   demasiados: { tone: "error", text: () => "Se pueden revisar hasta 200 gastos a la vez." },
   cobrada: { tone: "success", text: () => "Factura marcada como cobrada." },
+  pagada: { tone: "success", text: () => "Gasto marcado como pagado." },
   pendiente: { tone: "success", text: () => "Factura marcada como pendiente de cobro." },
   vivienda_guardada: { tone: "success", text: () => "Guardado. Los suministros de la vivienda se sugerirán con ese porcentaje." },
   vivienda_invalida: { tone: "error", text: () => "Indica un porcentaje entre 0 y 100, con como mucho dos decimales." },
@@ -78,6 +79,15 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
     entries: issuedConfirmed.map((i) => ({ id: i.id, issueDate: i.issue_date, dueDate: i.due_date ?? null, paymentStatus: i.payment_status ?? "unknown", vatCents: Number(i.vat_cents), totalCents: Number(i.total_cents) })),
   });
   const overdue = new Set(receivables.overdueIds);
+  // Pagos (solo gastos confirmados): lo que debes a proveedores. El total ya va sin la retención practicada.
+  const payables = analyzePayables({
+    today,
+    entries: invoices
+      .filter((i) => i.direction === "received" && i.status === "confirmed")
+      .map((i) => ({ id: i.id, issueDate: i.issue_date, dueDate: i.due_date ?? null, paymentStatus: i.payment_status ?? "unknown", totalCents: Number(i.total_cents) })),
+  });
+  const payOverdue = new Set(payables.overdueIds);
+  const payDueSoon = new Set(payables.dueSoonIds);
   const numbering = analyzeInvoiceNumbering({
     entries: invoices.filter((i) => i.direction === "issued" && i.status !== "draft").map((i) => ({ id: i.id, series: i.series ?? null, number: i.number, issueDate: i.issue_date, voided: i.status === "void" })),
   });
@@ -96,7 +106,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const hasHomeSupplies = invoices.some((i) => i.category === "suministros_vivienda");
 
   const labelTipo = { ingreso: "Ingresos", gasto: "Gastos" };
-  const labelFiltro = { revisar: "Por revisar", deducible: "Deducibles", "no-deducible": "No deducibles", pendientes: "Pendientes de cobro", anuladas: "Anuladas" };
+  const labelFiltro = { revisar: "Por revisar", deducible: "Deducibles", "no-deducible": "No deducibles", pendientes: "Pendientes de cobro", "por-pagar": "Pendientes de pago", anuladas: "Anuladas" };
   const hrefWithout = (drop: "tipo" | "filtro" | "q") => {
     const p = new URLSearchParams();
     if (tipo && drop !== "tipo") p.set("tipo", tipo);
@@ -161,6 +171,12 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
         const s = i.deductibility === "pending_review" ? rowSuggestion(i) : undefined;
         return (
           <span className="block space-y-1">
+            {i.payment_status === "pending" && (
+              <span className="block space-y-1">
+                {payOverdue.has(i.id) ? <Pill tone="stop">Vencida hace {payables.overdueDays[i.id]} {payables.overdueDays[i.id] === 1 ? "día" : "días"}</Pill> : <Pill tone="warn">{payDueSoon.has(i.id) ? "Vence pronto" : "Pendiente de pago"}</Pill>}
+                {i.due_date && <span className="block text-sm text-tinta-3">Vence el {shortDate(i.due_date)}</span>}
+              </span>
+            )}
             <Pill tone={d?.tone ?? "neutral"}>{d ? (i.deductibility === "partial" && i.deductible_share ? `Deducible ${Number(i.deductible_share).toLocaleString("es-ES")} %` : d.label) : i.deductibility}</Pill>
             {Number(i.withholding_cents) !== 0 && i.withholding_kind && <span className="block text-sm text-tinta-3">Retención del {Number(i.withholding_rate)} % → modelo {i.withholding_kind === "alquiler" ? "115" : "111"}</span>}
             {s && (
@@ -206,7 +222,14 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
               </form>
             </>
           )}
-          {i.direction === "received" && i.status === "confirmed" && i.withholding_kind && !i.payment_date && (
+          {i.direction === "received" && i.status === "confirmed" && i.payment_status === "pending" && (
+            <form action={setPaymentStatus}>
+              <input type="hidden" name="id" value={i.id} />
+              <input type="hidden" name="lado" value="gasto" />
+              <button name="estado" value="paid" className={smallBtn}>Marcar pagado<span className="sr-only">: {i.counterparty_name ?? "sin nombre"}{i.withholding_kind ? " (fija el trimestre de la retención)" : ""}</span></button>
+            </form>
+          )}
+          {i.direction === "received" && i.status === "confirmed" && i.payment_status !== "pending" && i.withholding_kind && !i.payment_date && (
             <form action={setPaymentStatus}>
               <input type="hidden" name="id" value={i.id} />
               <button name="estado" value="paid" className={smallBtn}>Marcar pagada hoy<span className="sr-only">: {i.counterparty_name ?? "sin nombre"} (fija el trimestre de la retención)</span></button>
@@ -253,6 +276,13 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
         <Alert tone={receivables.overdueCount > 0 ? "error" : "warn"} title={`${receivables.pendingCount} ${receivables.pendingCount === 1 ? "factura pendiente" : "facturas pendientes"} de cobro (${formatMoney(receivables.pendingTotalCents / 100)})`} testId="aviso-cobros">
           {receivables.overdueCount > 0 && <>{receivables.overdueCount} {receivables.overdueCount === 1 ? "está vencida" : "están vencidas"} ({formatMoney(receivables.overdueTotalCents / 100)}). </>}
           El IVA de estas facturas ({formatMoney(receivables.pendingVatCents / 100)}) se ingresa igualmente en el 303 del trimestre en que las emitiste. <AppLink href="/app/facturas/?filtro=pendientes" className="font-medium underline underline-offset-2">Ver pendientes de cobro</AppLink>
+        </Alert>
+      )}
+      {payables.pendingCount > 0 && (
+        <Alert tone={payables.overdueCount > 0 ? "error" : "warn"} title={`${payables.pendingCount} ${payables.pendingCount === 1 ? "factura de gasto pendiente" : "facturas de gastos pendientes"} de pago (${formatMoney(payables.pendingTotalCents / 100)})`} testId="aviso-pagos">
+          {payables.overdueCount > 0 && <>{payables.overdueCount} {payables.overdueCount === 1 ? "está vencida" : "están vencidas"} ({formatMoney(payables.overdueTotalCents / 100)}). </>}
+          {payables.dueSoonCount > 0 && <>{payables.dueSoonCount} {payables.dueSoonCount === 1 ? "vence" : "vencen"} en los próximos días. </>}
+          <AppLink href="/app/facturas/?tipo=gasto&filtro=por-pagar" className="font-medium underline underline-offset-2">Ver pendientes de pago</AppLink>
         </Alert>
       )}
       {numberingReports.length > 0 && (
@@ -332,6 +362,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
                 { value: "", label: "Todos los estados" },
                 { value: "revisar", label: `Por revisar${toReview ? ` (${toReview})` : ""}` },
                 { value: "pendientes", label: `Pendientes de cobro${receivables.pendingCount ? ` (${receivables.pendingCount})` : ""}` },
+                { value: "por-pagar", label: `Pendientes de pago${payables.pendingCount ? ` (${payables.pendingCount})` : ""}` },
                 { value: "deducible", label: "Deducibles" },
                 { value: "no-deducible", label: "No deducibles" },
                 { value: "anuladas", label: "Anuladas" },
@@ -340,7 +371,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
           </FilterBar>
         )}
 
-        {toReview > 0 && filtro !== "pendientes" && filtro !== "anuladas" && (
+        {toReview > 0 && filtro !== "pendientes" && filtro !== "por-pagar" && filtro !== "anuladas" && (
           <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-linea bg-papel p-4" role="group" aria-label="Revisar gastos en bloque">
             <p className="min-w-0 flex-1 text-[0.95rem] text-tinta-2">
               <strong className="text-tinta">{toReview} {toReview === 1 ? "gasto por revisar" : "gastos por revisar"}.</strong> Marca los que quieras en la lista, o acepta la sugerencia del motor de golpe{individualCount > 0 ? ` (${individualCount} ${individualCount === 1 ? "se revisa" : "se revisan"} uno a uno: vehículo, equipos, dietas o teléfono)` : ""}.

@@ -23,7 +23,7 @@ export default function Page() {
   -d '{"annualRevenue": 36000, "annualExpenses": 4000, "region": "valencia", "fiscalYear": 2026}'`}</Code>
       <Code label="Respuesta (resumida)">{`{
   "calculationId": "calc_…",
-  "engineVersion": "0.9.0",
+  "engineVersion": "0.10.0",
   "rulesetVersion": "2026@2026.1.6",
   "result": { "netIncomeMonthly": …, "socialSecurityMonthly": …, "irpfAnnual": … },
   "breakdown": [ { "ruleId": "RETA.TRAMO", "label": "…", "value": … } ],
