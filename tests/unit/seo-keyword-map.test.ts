@@ -3,6 +3,7 @@ import { buildCalendar, getParams, retaMonthlyFee } from "@cuadra/tax-engine";
 import { AUTONOMOS_HUB_GROUPS, catalog } from "@/content/catalog";
 import { GUIDES, getGuide, guidePath } from "@/content/guides";
 import { SEO_GUIDES } from "@/content/guides-seo";
+import { GLOSSARY } from "@/content/glossary";
 import { getTool } from "@/content/tools";
 import { inlineLinkPaths } from "@/lib/inline-links";
 import { llmsTxt, pageMarkdown } from "@/server/agent-markdown";
@@ -17,6 +18,9 @@ const NEW_PATHS = [
   `/autonomos/pasar-a-sociedad-limitada/`,
   `/factura-electronica-obligatoria/`,
   `/gestoria-autonomos/`,
+  `/autonomos/alta-iae/`,
+  `/autonomos/pluriactividad/`,
+  `/glosario/factura-proforma/`,
 ];
 const text = (v: unknown) => JSON.stringify(v);
 const P = getParams(2026);
@@ -93,5 +97,63 @@ describe(`Mapa de keywords: páginas nuevas`, () => {
   it(`ninguna guía nueva trata temas de European Commerce Compliance`, () => {
     const t = text(SEO_GUIDES).toLowerCase();
     for (const banned of [`amazon`, `marketplace`, `oss`, `ioss`, `gpsr`, `epr `, `beckham`, `vat number`]) expect(t, banned).not.toContain(banned);
+  });
+});
+
+/** Ronda P2 del mapa (issue #36): alta IAE, pluriactividad y factura proforma. */
+describe(`Mapa de keywords: ronda P2`, () => {
+  const OFFICIAL = /^https:\/\/(www\.boe\.es|sede\.agenciatributaria\.gob\.es|portal\.seg-social\.gob\.es|www\.seg-social\.es)\//;
+  const iae = getGuide(`autonomos/alta-iae`)!;
+  const pluri = getGuide(`autonomos/pluriactividad`)!;
+  const proforma = GLOSSARY.find((e) => e.slug === `factura-proforma`)!;
+  const es = (v: number) => new Intl.NumberFormat(`es-ES`, { maximumFractionDigits: 2 }).format(v);
+
+  it(`fuentes oficiales con fecha de revisión`, () => {
+    for (const g of [iae, pluri]) {
+      expect(g.consultedAt, g.slug).toBe(`2026-12-02`);
+      expect(g.sources.length, g.slug).toBeGreaterThanOrEqual(6);
+      for (const s of g.sources) expect(s.url, g.slug).toMatch(OFFICIAL);
+    }
+    expect(proforma.consultedAt).toBe(`2026-12-02`);
+    for (const s of proforma.sources) expect(s.url).toMatch(OFFICIAL);
+  });
+
+  it(`sin enlaces a /precios/ ni derivación a European Commerce Compliance`, () => {
+    for (const v of [iae, pluri, proforma]) {
+      expect(text(v)).not.toContain(`/precios/`);
+      expect(text(v)).not.toContain(`sisterLine`);
+    }
+  });
+
+  it(`pluriactividad: tipos del motor y ninguna cuantía de devolución escrita a mano`, () => {
+    const t = text(pluri);
+    expect(t).toContain(`${es(P.reta.rateBreakdown[`Contingencias comunes`]!)} %`);
+    expect(t).toContain(`${es(P.generalRegime.employer.commonContingencies)} %`);
+    expect(t).toContain(`${es(P.generalRegime.employee.commonContingencies)} %`);
+    expect(t).toContain(`${es(P.reta.totalRate)} %`);
+    expect(t).toContain(`art. 313`);
+    // La cuantía anual (Orden PJC/297/2026) no está en el motor: no se reproduce ni se calcula.
+    expect(t).not.toMatch(/\d{2}\.\d{3},\d{2}/);
+    expect(t).toContain(`Todavía no está en nuestro motor`);
+  });
+
+  it(`alta IAE: exención, 036 en lugar del 840, plazos y RETA aparte, sin duplicar las casillas del 036`, () => {
+    const t = text(iae);
+    for (const s of [`art. 82.1.c`, `modelo 840`, `Orden HAC/1526/2024`, `antes de iniciar la actividad`, `60 días naturales`, `regla 3.ª`]) expect(t, s).toContain(s);
+    expect(t).not.toMatch(/casilla/i);
+    expect(t).toContain(`${es(P.irpf.professionalWithholdingRate)} %`);
+  });
+
+  it(`factura proforma: no es factura a efectos fiscales y enlaza a la factura real`, () => {
+    const t = text(proforma);
+    for (const s of [`No es una factura a efectos fiscales`, `art. 97.Uno de la Ley del IVA`, `art. 75.Dos`, `art. 106.4`, `/calculadora-factura/`]) expect(t, s).toContain(s);
+  });
+
+  it(`reciben enlaces de páginas que ya existían`, () => {
+    const others = GUIDES.filter((g) => ![`autonomos/alta-iae`, `autonomos/pluriactividad`].includes(g.slug)).map(text).join(` `);
+    expect(others).toContain(`/autonomos/alta-iae/`);
+    expect(others).toContain(`/autonomos/pluriactividad/`);
+    const glossaryOthers = GLOSSARY.filter((e) => e.slug !== `factura-proforma`).map(text).join(` `) + others;
+    expect(glossaryOthers).toContain(`/glosario/factura-proforma/`);
   });
 });

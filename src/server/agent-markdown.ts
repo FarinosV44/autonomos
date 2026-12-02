@@ -198,7 +198,7 @@ export function glossaryMarkdown(e: GlossaryEntry): string {
   const out = [`# ${e.term}`, ``, `> ${e.definition}`, ``, `${GLOSSARY_NAME} de ${SITE.brand}. Actualizado el ${formatDate(e.updatedAt)}.`, ``];
   out.push(...sectionsMd(e.sections));
   out.push(`## Sigue leyendo`, ``, `- [${e.pillar.label}](${abs(e.pillar.href)})`, ...e.related.map((r) => `- [${r.label}](${abs(r.href)})`), ``);
-  out.push(`## Fuentes oficiales`, ``, `Consultadas el ${formatDate(GLOSSARY_CONSULTED)}.`, ``, ...e.sources.map((s) => `- [${s.title}](${s.url})`), ``);
+  out.push(`## Fuentes oficiales`, ``, `Consultadas el ${formatDate(e.consultedAt ?? GLOSSARY_CONSULTED)}.`, ``, ...e.sources.map((s) => `- [${s.title}](${s.url})`), ``);
   out.push(...FOOTER, `URL: ${abs(path)}`, ``);
   return out.join(`\n`);
 }

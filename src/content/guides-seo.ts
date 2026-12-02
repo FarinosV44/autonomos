@@ -63,6 +63,18 @@ const SRC = {
   AEAT_SIF: { title: `Agencia Tributaria: nota sobre la ampliación del plazo de adaptación de los sistemas informáticos de facturación`, url: `https://sede.agenciatributaria.gob.es/Sede/iva/sistemas-informaticos-facturacion-verifactu/nota-informativa-ampliacion-plazo-adaptacion-facturacion.html` },
   AEAT_VERIFACTU_APP: { title: `Agencia Tributaria: aplicación gratuita VERI*FACTU`, url: `https://sede.agenciatributaria.gob.es/Sede/ayuda/consultas-informaticas/presentacion-declaraciones-ayuda-tecnica/aplicacion-gratuita-verifactu-aeat.html` },
   AEAT_COLAB: { title: `Agencia Tributaria: preguntas frecuentes sobre colaboración social en la presentación de declaraciones`, url: `https://sede.agenciatributaria.gob.es/Sede/colaborar-agencia-tributaria/colaboracion-social-presentacion-declaraciones/preguntas-frecuentes-sobre-colaboracion-social.html` },
+  TRLRHL: { title: `Real Decreto Legislativo 2/2004, Ley Reguladora de las Haciendas Locales (arts. 78, 82, 90 y 91: Impuesto sobre Actividades Económicas)`, url: `https://www.boe.es/eli/es/rdlg/2004/03/05/2/con` },
+  IAE_TARIFAS: { title: `Real Decreto Legislativo 1175/1990, Tarifas e Instrucción del IAE (reglas 3.ª, 4.ª y 8.ª)`, url: `https://www.boe.es/eli/es/rdlg/1990/09/28/1175/con` },
+  AEAT_IAE: { title: `Agencia Tributaria: ¿qué modelo de declaración tengo que presentar en el IAE? (los exentos declaran con el 036 y no presentan el 840)`, url: `https://sede.agenciatributaria.gob.es/Sede/declaraciones-informativas-otros-impuestos-tasas/impuesto-sobre-actividades-economicas/que-modelo-declaracion-tengo-que-presentar.html` },
+  AEAT_IAE_CENSO: { title: `Agencia Tributaria: el Impuesto sobre Actividades Económicas en los trámites censales y buscador de actividades`, url: `https://sede.agenciatributaria.gob.es/Sede/censos-nif-domicilio-fiscal/tramites-censales-relacionados-empresarios-profesionales-retenedores/impuesto-sobre-actividades-economicas.html` },
+  HAC1526: { title: `Orden HAC/1526/2024, que suprime el modelo 037 desde el 3 de febrero de 2025`, url: `https://www.boe.es/eli/es/o/2024/12/11/hac1526` },
+  RD84: { title: `Real Decreto 84/1996, Reglamento general de inscripción, afiliación, altas y bajas en la Seguridad Social (art. 32)`, url: `https://www.boe.es/eli/es/rd/1996/01/26/84/con` },
+  LETA: { title: `Ley 20/2007, del Estatuto del trabajo autónomo (arts. 38 ter y 38 quinquies)`, url: `https://www.boe.es/eli/es/l/2007/07/11/20/con` },
+  LGSS_PLURI: { title: `Real Decreto Legislativo 8/2015, Ley General de la Seguridad Social (arts. 305, 308, 313 y 342)`, url: `https://www.boe.es/eli/es/rdlg/2015/10/30/8/con` },
+  RD2064_PLURI: { title: `Real Decreto 2064/1995, Reglamento general sobre cotización y liquidación de la Seguridad Social (arts. 9, 44 y 48)`, url: `https://www.boe.es/eli/es/rd/1995/12/22/2064/con` },
+  L28_2022: { title: `Ley 28/2022, de fomento del ecosistema de las empresas emergentes`, url: `https://www.boe.es/eli/es/l/2022/12/21/28/con` },
+  SS_GUIA: { title: `Seguridad Social: guía práctica de trabajo autónomo (Import@ss)`, url: `https://portal.seg-social.gob.es/wps/portal/importass/importass/Colectivos/Trabajo+Autonomo/guia` },
+  SS_REGULARIZACION: { title: `Seguridad Social: regularización anual de cuotas de trabajo autónomo (Import@ss)`, url: `https://portal.seg-social.gob.es/wps/portal/importass/importass/Categorias/Consulta+de+pagos+y+deudas/PagosDevoluciones_/RegularizacionRETA` },
   AEAT_COLAB_TIPOS: { title: `Agencia Tributaria: tipos de acuerdo de colaboración social`, url: `https://sede.agenciatributaria.gob.es/Sede/colaborar-agencia-tributaria/colaboracion-social-presentacion-declaraciones/tipos-acuerdo-colaboracion-social.html` },
 };
 
@@ -249,6 +261,7 @@ const BASE: GuideDef = {
     { href: `/autonomos/autonomo-societario/`, label: `Autónomo societario: cuota y base mínima` },
     { href: `/tarifa-plana-autonomos/`, label: `Tarifa plana de autónomos` },
     { href: `/alta-autonomo/`, label: `Cómo darse de alta como autónomo` },
+    { href: `/autonomos/pluriactividad/`, label: `Pluriactividad: cuota y devolución por exceso` },
     { href: `/autonomos/impuestos/`, label: `Qué impuestos paga un autónomo` },
   ],
   related: [`cuota-autonomos`, `calculadora-autonomos`, `tarifa-plana-autonomos`],
@@ -562,6 +575,7 @@ const FACTURA_E: GuideDef = {
   sources: [SRC.L18_2022, SRC.RD238, SRC.AEAT_ORDEN, SRC.RD1007, SRC.RDL43, SRC.AEAT_SIF, SRC.AEAT_VERIFACTU_APP, SRC.L25_2013],
   links: [
     { href: `/glosario/factura-rectificativa/`, label: `Factura rectificativa` },
+    { href: `/glosario/factura-proforma/`, label: `Factura proforma` },
     { href: `/glosario/libros-contables-obligatorios/`, label: `Libros contables obligatorios` },
     { href: `/autonomos/declaracion-trimestral/`, label: `Declaración trimestral de autónomos` },
   ],
@@ -645,4 +659,195 @@ const GESTORIA: GuideDef = {
   serviceId: `trimestrales`,
 };
 
-export const SEO_GUIDES: GuideDef[] = [IRPF, TRIMESTRAL, BASE, SOCIETARIO, SL, FACTURA_E, GESTORIA];
+/* ------------------------------------------------------------------ */
+/* Alta en el IAE                                                       */
+/* ------------------------------------------------------------------ */
+
+/** Fecha de las guías de la ronda P2 (alta IAE y pluriactividad) y de consulta de sus fuentes. */
+const UPDATED_P2 = `2026-12-02`;
+
+/**
+ * Keyword «alta iae». No canibaliza: «darse de alta como autónomo» (los dos trámites, paso a paso) es
+ * de /alta-autonomo/; «modelo 036» (casillas y plazos de cada declaración), de /modelos/modelo-036/;
+ * la definición corta, de /glosario/epigrafe-iae/. Aquí: el lado de Hacienda, epígrafe y exención.
+ */
+const ALTA_IAE: GuideDef = {
+  slug: `autonomos/alta-iae`,
+  title: `Alta en el IAE`,
+  h1: `Alta en el IAE: cómo darse de alta en Hacienda y elegir epígrafe`,
+  metaTitle: `Alta en el IAE: epígrafe, modelo 036 y exención`,
+  metaDescription: `Cómo darse de alta en el IAE siendo autónomo: alta censal con el modelo 036, cómo elegir el epígrafe, por qué no pagas el impuesto y en qué plazo.`,
+  lead: `Para un autónomo, darse de alta en el IAE es darse de alta en el censo de Hacienda con el modelo 036 e indicar el epígrafe de su actividad. No paga el impuesto, porque las personas físicas están exentas, y tampoco presenta el modelo 840: el 036 hace las veces de alta en el IAE. Se presenta antes de empezar a trabajar. El alta en la Seguridad Social es un trámite aparte.`,
+  publishedAt: UPDATED_P2,
+  updatedAt: UPDATED_P2,
+  consultedAt: UPDATED_P2,
+  parent: PARENT,
+  sections: [
+    {
+      heading: `Qué es el alta en el IAE`,
+      body: [
+        `El Impuesto sobre Actividades Económicas grava el mero ejercicio de una actividad empresarial, profesional o artística en España (art. 78 de la Ley Reguladora de las Haciendas Locales). Es un impuesto municipal, pero el censo de actividades, la llamada matrícula, lo gestiona la Agencia Tributaria (art. 91).`,
+        `Quien no está exento presenta su alta en el IAE con el modelo 840. Las personas físicas sí lo están, así que su actividad queda declarada con el [modelo 036](/modelos/modelo-036/): la Agencia Tributaria indica que los exentos declaran con el 036 y no presentan el 840. Desde el 3 de febrero de 2025 ya no existe el modelo 037; todo se hace con el 036 (Orden HAC/1526/2024).`,
+      ],
+    },
+    {
+      heading: `Cómo elegir el epígrafe`,
+      body: [
+        `El [epígrafe del IAE](/glosario/epigrafe-iae/) es el código de tu actividad en las Tarifas del impuesto. Están ordenadas en tres secciones, y la sección importa más que el número concreto (regla 3.ª de la Instrucción del IAE):`,
+      ],
+      table: {
+        caption: `Secciones de las Tarifas del IAE y qué suponen para un autónomo`,
+        head: [`Sección`, `Qué actividades`, `Qué cambia`],
+        rows: [
+          [`1.ª`, `Empresariales: comercio, industria, hostelería, construcción y servicios`, `En general, sin retención de IRPF en tus facturas; algunas pueden tributar por módulos`],
+          [`2.ª`, `Profesionales, siempre que las ejerza una persona física: abogados, arquitectos, economistas, psicólogos`, `Tus clientes empresa o autónomos te retienen el ${pct(WH)} % (el ${pct(WH_NEW)} % en el inicio de la actividad)`],
+          [`3.ª`, `Artísticas: músicos, actores, escritores, artistas plásticos`, `Depende de la actividad: compruébalo en el buscador de actividades de la Agencia Tributaria`],
+        ],
+      },
+    },
+    {
+      heading: `Si no encuentras tu actividad o tienes varias`,
+      body: [
+        `Antes de presentar el 036, busca tu actividad en el buscador de actividades de la Agencia Tributaria, que además te dice qué obligaciones fiscales lleva asociadas. Si tu actividad no aparece en las Tarifas, se clasifica en el epígrafe de actividades «no clasificadas en otras partes» (n.c.o.p.) más parecido, y si no lo hay, en el de la actividad más parecida (regla 8.ª de la Instrucción).`,
+        `Cada epígrafe faculta solo para la actividad que describe (regla 4.ª). Si vas a ejercer dos actividades distintas, por ejemplo diseño gráfico y venta de láminas, declara las dos en el 036, cada una con su epígrafe. Equivocarse de sección tiene consecuencias: una actividad profesional dada de alta como empresarial lleva a facturar sin la [retención](/glosario/retencion/) que corresponde.`,
+      ],
+    },
+    {
+      heading: `Por qué un autónomo no paga el IAE`,
+      body: [
+        `El art. 82.1.c de la Ley Reguladora de las Haciendas Locales declara exentas a las personas físicas, residentes o no, sea cual sea su facturación. Para las sociedades la exención depende de que su importe neto de la cifra de negocios sea inferior a 1.000.000 €, y quien empieza una actividad está exento los dos primeros periodos impositivos (art. 82.1.b).`,
+        `La exención no te libra de la declaración censal: el alta, los cambios y la baja de tu actividad se comunican igualmente con el 036. Si algún día constituyes una sociedad, mira [cómo pasar de autónomo a sociedad limitada](/autonomos/pasar-a-sociedad-limitada/).`,
+      ],
+    },
+    {
+      heading: `Plazos: antes de empezar y un mes para los cambios`,
+      body: [`Los plazos de la declaración censal están en los arts. 9 a 11 del Reglamento general de gestión e inspección tributaria (Real Decreto 1065/2007):`],
+      bullets: [
+        `Alta: antes de iniciar la actividad.`,
+        `Cambio de epígrafe, alta de una segunda actividad o cambio de domicilio: un mes desde el cambio, con una declaración de modificación del 036.`,
+        `Baja por cese de toda la actividad: un mes desde el cese. Los detalles están en [cómo darse de baja como autónomo](/baja-autonomo/).`,
+      ],
+    },
+    {
+      heading: `El alta en la Seguridad Social va aparte`,
+      body: [
+        `El 036 no te da de alta en el Régimen Especial de Trabajadores Autónomos (RETA). Esa alta se pide en Import@ss antes de empezar la actividad y nunca más de 60 días naturales antes de la fecha prevista de inicio (art. 32.3.1.º del Real Decreto 84/1996). En la misma solicitud eliges la [base de cotización](/autonomos/base-de-cotizacion/) y, si cumples los requisitos, pides la [tarifa plana](/tarifa-plana-autonomos/).`,
+        `Los dos trámites, en orden, están en [cómo darse de alta como autónomo](/alta-autonomo/). Si además trabajas por cuenta ajena, cotizarás en los dos regímenes: lo explica la guía de [pluriactividad](/autonomos/pluriactividad/).`,
+      ],
+    },
+  ],
+  faq: [
+    { q: `¿Cuánto cuesta darse de alta en el IAE?`, a: `Nada. El modelo 036 es gratuito y una persona física no paga el impuesto, porque está exenta (art. 82.1.c de la Ley Reguladora de las Haciendas Locales). Si te lo tramita un gestor, pagas sus honorarios.` },
+    { q: `¿Tengo que presentar el modelo 840 siendo autónomo?`, a: `No. Según la Agencia Tributaria, quienes están exentos del IAE declaran su actividad con el modelo 036 y no presentan el 840. El 840 es para quien no está exento, como una sociedad que factura 1.000.000 € o más.` },
+    { q: `¿Puedo darme de alta en varios epígrafes?`, a: `Sí. Cada epígrafe cubre solo la actividad que describe (regla 4.ª de la Instrucción del IAE), así que declaras en el 036 cada actividad que vayas a ejercer.` },
+    { q: `¿Y si me equivoqué de epígrafe?`, a: `Presenta una declaración de modificación del 036 en el plazo de un mes. Revisa también tus facturas: el cambio de sección puede cambiar la retención que debían aplicar tus clientes.` },
+    { q: `¿Darme de alta en Hacienda me hace autónomo en la Seguridad Social?`, a: `No automáticamente: son altas distintas. La Seguridad Social exige el alta en el RETA a quien ejerce una actividad por cuenta propia de forma habitual, personal y directa (art. 305.1 de la Ley General de la Seguridad Social). Si dudas de si tu actividad es habitual, consúltalo antes de empezar.` },
+  ],
+  sources: [SRC.TRLRHL, SRC.IAE_TARIFAS, SRC.AEAT_IAE, SRC.AEAT_IAE_CENSO, SRC.RGAT, SRC.HAC1526, SRC.RD84, SRC.LGSS_PLURI, SRC.RIRPF],
+  links: [
+    { href: `/alta-autonomo/`, label: `Cómo darse de alta como autónomo` },
+    { href: `/modelos/modelo-036/`, label: `Modelo 036: alta, modificación y baja censal` },
+    { href: `/glosario/epigrafe-iae/`, label: `Qué es el epígrafe del IAE` },
+    { href: `/autonomos/pluriactividad/`, label: `Pluriactividad: autónomo y asalariado a la vez` },
+    { href: `/autonomos/irpf/`, label: `IRPF de autónomos` },
+  ],
+  related: [`calculadora-factura`, `cuota-autonomos`, `tarifa-plana-autonomos`],
+  serviceId: `alta-autonomo`,
+};
+
+/* ------------------------------------------------------------------ */
+/* Pluriactividad                                                       */
+/* ------------------------------------------------------------------ */
+
+const RETA_CC = RETA.rateBreakdown[`Contingencias comunes`]!;
+const RG = P.generalRegime;
+
+/**
+ * Keyword «pluriactividad». La cuantía anual a partir de la cual se devuelve (Orden de cotización)
+ * todavía no está en el motor: la guía explica el cálculo sin ella (docs/PROGRESS.md, pendiente).
+ */
+const PLURI: GuideDef = {
+  slug: `autonomos/pluriactividad`,
+  title: `Pluriactividad`,
+  h1: `Pluriactividad: autónomo y asalariado a la vez`,
+  metaTitle: `Pluriactividad de autónomos: cuota y devolución`,
+  metaDescription: `Qué es la pluriactividad, cómo cotiza quien es autónomo y asalariado a la vez, cuándo te devuelve la Seguridad Social parte de la cuota y qué ayudas hay.`,
+  lead: `Estás en pluriactividad cuando trabajas por cuenta ajena y, a la vez, como autónomo: cotizas en el Régimen General por tu nómina y en el RETA por tu actividad. La cuota de autónomos no baja por tener nómina, pero si lo que se cotiza por ti en los dos regímenes por contingencias comunes supera la cuantía fijada para ese año, la Seguridad Social te devuelve de oficio la mitad del exceso, con un límite.`,
+  publishedAt: UPDATED_P2,
+  updatedAt: UPDATED_P2,
+  consultedAt: UPDATED_P2,
+  parent: PARENT,
+  sections: [
+    {
+      heading: `Qué es la pluriactividad`,
+      body: [
+        `Es la situación de quien, por sus distintas actividades, tiene que estar de alta en dos o más regímenes de la Seguridad Social (art. 9.1.4.º del Reglamento general sobre cotización). El caso más frecuente es el de un asalariado que además factura como autónomo.`,
+        `No es lo mismo que el pluriempleo, que es trabajar por cuenta ajena para dos o más empresas dentro del mismo régimen. Y si tienes dos actividades por cuenta propia, sigues con una sola alta en el RETA.`,
+      ],
+    },
+    {
+      heading: `Cuánto cotizas como autónomo si ya tienes nómina`,
+      body: [
+        `Tu cuota de autónomos se calcula como la de cualquier otro: un tramo según tus rendimientos netos de la actividad, una base dentro de ese tramo y el ${pct(RETA_RATE)} % sobre esa base en ${YEAR} (art. 308 de la Ley General de la Seguridad Social). Lo que ganas en tu nómina no cambia el tramo. La [base de cotización](/autonomos/base-de-cotizacion/) explica cómo elegirla y la [calculadora de la cuota de autónomos](/cuota-autonomos/) te dice cuánto pagas.`,
+        `Hay un matiz que te favorece: en pluriactividad puedes elegir una base que tenga en cuenta lo que ya cotizas como asalariado, para ajustar tu cuota a la devolución que te correspondería (art. 44 del Reglamento general sobre cotización). Esa base es provisional y se regulariza al año siguiente, como la de cualquier autónomo.`,
+        `El tope máximo de cotización es único dentro de un mismo régimen, pero no se reparte entre regímenes en la pluriactividad (art. 9.1.2.º del mismo reglamento). Por eso, con un buen sueldo y una actividad rentable, puedes acabar cotizando de más. Para eso está la devolución.`,
+      ],
+    },
+    {
+      heading: `La devolución por exceso de cotización`,
+      body: [
+        `Si estás en pluriactividad por trabajar por cuenta ajena, tienes derecho a que te devuelvan el 50 % de lo que tus cotizaciones por contingencias comunes superen la cuantía que se fija cada año, con el límite del 50 % de las cuotas por contingencias comunes que pagaste en el RETA (art. 313 de la Ley General de la Seguridad Social y art. 48 del Reglamento general sobre cotización). Se calcula así:`,
+      ],
+      steps: [
+        `Se suma lo que se cotizó por ti por contingencias comunes en el año: en el RETA, el ${pct(RETA_CC)} % de tu base; en tu nómina, la parte de la empresa (${pct(RG.employer.commonContingencies)} %) y la tuya (${pct(RG.employee.commonContingencies)} %). Se mira solo esta parte, no el desempleo ni la formación ni el Mecanismo de Equidad Intergeneracional.`,
+        `A esa suma se le resta la cuantía fijada para el año.`,
+        `Te devuelven la mitad de la diferencia.`,
+        `La devolución no puede superar la mitad de lo que pagaste en el RETA por contingencias comunes.`,
+      ],
+    },
+    {
+      heading: `Cuándo y cómo te la devuelven`,
+      body: [
+        `No tienes que pedirla. La Tesorería General de la Seguridad Social la abona de oficio en un plazo máximo de cuatro meses desde la regularización anual de tu cotización, salvo que haya particularidades en tu cotización o necesite datos tuyos; en ese caso, más tarde (art. 313 de la Ley General de la Seguridad Social). La regularización se hace cuando la Agencia Tributaria comunica tus rendimientos reales del año.`,
+        `La cuantía a partir de la cual se devuelve se actualiza cada año; la de ${YEAR} está en el art. 18.8 de la Orden PJC/297/2026. Todavía no está en nuestro motor de cálculo, así que aquí no la reproducimos ni calculamos tu devolución. Comprueba tu caso en Import@ss.`,
+      ],
+    },
+    {
+      heading: `Bonificaciones en pluriactividad`,
+      body: [
+        `Desde 2023 la ley no prevé una rebaja general de la cuota por estar en pluriactividad: el art. 313 de la Ley General de la Seguridad Social solo regula la devolución. Sí puedes tener estas ayudas:`,
+      ],
+      bullets: [
+        `La [tarifa plana de autónomos](/tarifa-plana-autonomos/): el art. 38 ter de la Ley 20/2007 pide no haber estado de alta en el RETA en los dos años anteriores (tres si ya la disfrutaste) y no excluye a quien tiene una nómina.`,
+        `Si tienes el control de una empresa emergente acogida a la Ley 28/2022 y trabajas a la vez por cuenta ajena para otro empleador, una bonificación del 100 % de la cuota correspondiente a la base mínima durante los tres primeros años, mientras dure la pluriactividad (art. 38 quinquies de la Ley 20/2007).`,
+      ],
+    },
+    {
+      heading: `Otras consecuencias de la pluriactividad`,
+      body: [
+        `En el IRPF, tu nómina y tu actividad se declaran juntas en la renta, que estás obligado a presentar por haber estado de alta en el RETA (art. 96.2 de la Ley del IRPF). La actividad tributa como cualquier otra: lo explica la guía del [IRPF de autónomos](/autonomos/irpf/).`,
+        `Si cierras tu actividad y pides el cese de actividad, la prestación es compatible con tu sueldo siempre que la suma de la retribución media de los últimos cuatro meses y la prestación no llegue al salario mínimo interprofesional (art. 342.3 de la Ley General de la Seguridad Social).`,
+        `Para empezar la actividad tienes que darte de alta en Hacienda y en el RETA igual que cualquier autónomo: el lado de Hacienda está en [alta en el IAE](/autonomos/alta-iae/).`,
+      ],
+    },
+  ],
+  faq: [
+    { q: `¿Pago menos cuota de autónomos si también trabajo por cuenta ajena?`, a: `No de entrada. Tu cuota depende de tus rendimientos como autónomo. Lo que tienes es el derecho a que te devuelvan parte de lo cotizado si la suma de los dos regímenes supera la cuantía anual, y la posibilidad de elegir una base que lo tenga en cuenta (art. 44 del Reglamento general sobre cotización).` },
+    { q: `¿Tengo que pedir la devolución de cuotas por pluriactividad?`, a: `No. La Seguridad Social la hace de oficio en un plazo máximo de cuatro meses desde la regularización anual, salvo que necesite datos tuyos (art. 313 de la Ley General de la Seguridad Social).` },
+    { q: `¿Cuánto me devuelven?`, a: `La mitad de lo que tus cotizaciones por contingencias comunes en los dos regímenes superen la cuantía del año, con el límite de la mitad de lo que pagaste en el RETA por contingencias comunes. La cuantía de ${YEAR} está en la Orden PJC/297/2026; todavía no la calculamos.` },
+    { q: `¿Puedo tener tarifa plana si soy asalariado?`, a: `Sí, si cumples los requisitos del art. 38 ter de la Ley 20/2007: no haber estado de alta en el RETA en los dos años anteriores, o en los tres anteriores si ya la disfrutaste. Tener una nómina no te excluye.` },
+    { q: `¿Qué diferencia hay entre pluriactividad y pluriempleo?`, a: `En el pluriempleo trabajas por cuenta ajena para varias empresas, todas en el mismo régimen. En la pluriactividad cotizas en dos regímenes distintos, normalmente el General y el de autónomos (art. 9.1.4.º del Reglamento general sobre cotización).` },
+  ],
+  sources: [SRC.LGSS_PLURI, SRC.RD2064_PLURI, SRC.ORDEN_COT, SRC.RDL13, SRC.LETA, SRC.L28_2022, SRC.LIRPF, SRC.SS_GUIA, SRC.SS_REGULARIZACION],
+  links: [
+    { href: `/autonomos/base-de-cotizacion/`, label: `Base de cotización de autónomos` },
+    { href: `/tarifa-plana-autonomos/`, label: `Tarifa plana de autónomos` },
+    { href: `/alta-autonomo/`, label: `Cómo darse de alta como autónomo` },
+    { href: `/autonomos/alta-iae/`, label: `Alta en el IAE y epígrafe` },
+    { href: `/autonomos/irpf/`, label: `IRPF de autónomos` },
+  ],
+  related: [`cuota-autonomos`, `tarifa-plana-autonomos`, `calculadora-autonomos`],
+  serviceId: `alta-autonomo`,
+};
+
+export const SEO_GUIDES: GuideDef[] = [IRPF, TRIMESTRAL, BASE, SOCIETARIO, SL, FACTURA_E, GESTORIA, ALTA_IAE, PLURI];

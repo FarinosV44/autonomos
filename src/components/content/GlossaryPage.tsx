@@ -113,7 +113,7 @@ export const GlossaryTermPage = ({ entry }: { entry: GlossaryEntry }) => (
         <section>
           <h2>Fuentes oficiales</h2>
           <p>
-            Consultadas el <time dateTime={GLOSSARY_CONSULTED}>{formatDate(GLOSSARY_CONSULTED)}</time>.
+            Consultadas el <time dateTime={entry.consultedAt ?? GLOSSARY_CONSULTED}>{formatDate(entry.consultedAt ?? GLOSSARY_CONSULTED)}</time>.
           </p>
           <ul>
             {entry.sources.map((s) => (

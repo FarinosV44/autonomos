@@ -22,6 +22,8 @@ export interface GlossaryEntry {
   related: Array<{ href: string; label: string }>;
   sources: Array<{ title: string; url: string }>;
   updatedAt: string;
+  /** Fecha (AAAA-MM-DD) de consulta de las fuentes si no es la general del glosario (GLOSSARY_CONSULTED). */
+  consultedAt?: string;
 }
 
 export const GLOSSARY_PATH = `/glosario/`;
@@ -568,9 +570,57 @@ export const GLOSSARY: GlossaryEntry[] = [
       { href: `/calculadora-factura/`, label: `Calculadora de factura con IVA e IRPF` },
       { href: `/modelos/modelo-303/`, label: `Modelo 303: IVA trimestral` },
       { href: `/glosario/base-imponible/`, label: `Base imponible` },
+      { href: `/glosario/factura-proforma/`, label: `Factura proforma` },
     ],
     sources: [SRC.RF, SRC.LIVA],
     updatedAt: UPDATED,
+  },
+  {
+    slug: `factura-proforma`,
+    term: `Factura proforma`,
+    metaTitle: `Qué es una factura proforma y qué datos lleva`,
+    metaDescription: `Una factura proforma anticipa precio y condiciones antes de la venta. No es una factura a efectos fiscales ni permite deducir el IVA. Qué datos lleva.`,
+    definition: `Una factura proforma es un documento con aspecto de factura que se envía antes de la operación para comunicar el precio y las condiciones. No es una factura a efectos fiscales: el Reglamento de facturación no la regula y no sirve para deducir el IVA.`,
+    sections: [
+      {
+        heading: `Por qué no es una factura`,
+        body: [
+          `La obligación de facturar nace con la entrega del bien o la prestación del servicio, o con el cobro de un anticipo (art. 2.1 del Reglamento de facturación). Una proforma se emite antes y no cumple esa obligación: es una oferta o un presupuesto con formato de factura.`,
+          `Por eso no tiene efectos en tus impuestos. No se anota en el libro de facturas emitidas ni en el 303, y quien la recibe no puede deducir el IVA que figure en ella, porque solo la factura original justifica esa deducción (art. 97.Uno de la Ley del IVA). Tampoco sirve para justificar un gasto en el IRPF: los gastos de una actividad se justifican, de forma prioritaria, con la factura (art. 106.4 de la Ley General Tributaria).`,
+        ],
+      },
+      {
+        heading: `Qué datos lleva`,
+        body: [`Ninguna norma fija su contenido. En la práctica conviene que se parezca a la factura final para que el cliente sepa qué va a pagar, y que no se pueda confundir con ella:`],
+        bullets: [
+          `La palabra «proforma» bien visible en el título.`,
+          `Una referencia propia, fuera de la numeración correlativa de tus facturas: esa serie es solo para facturas (art. 6.1.a del Reglamento de facturación).`,
+          `Fecha de emisión y plazo de validez de la oferta.`,
+          `Tus datos y los del cliente.`,
+          `Descripción de los bienes o servicios, cantidades y precios.`,
+          `El IVA y, si eres profesional, la retención que llevará la factura, como estimación.`,
+          `Condiciones de pago y de entrega.`,
+        ],
+      },
+      {
+        heading: `Qué pasa cuando el cliente acepta o paga por adelantado`,
+        body: [
+          `Cuando haces la entrega o terminas el servicio, emites la factura de verdad, con su número de serie y todos los requisitos del art. 6 del Reglamento de facturación. Puedes comprobar los importes con la [calculadora de factura con IVA e IRPF](/calculadora-factura/).`,
+          `Si el cliente paga un anticipo, el IVA de ese importe se devenga en el momento del cobro (art. 75.Dos de la Ley del IVA) y tienes que emitir una factura por el anticipo; la proforma no basta. Más sobre el momento en que nace el impuesto en [devengo](/glosario/devengo/).`,
+          `Si cambian las condiciones antes de facturar, basta con enviar otra proforma. La [factura rectificativa](/glosario/factura-rectificativa/) solo se usa para corregir facturas ya emitidas.`,
+        ],
+      },
+    ],
+    pillar: PILAR_IMPUESTOS,
+    related: [
+      { href: `/calculadora-factura/`, label: `Calculadora de factura con IVA e IRPF` },
+      { href: `/glosario/factura-rectificativa/`, label: `Factura rectificativa` },
+      { href: `/glosario/devengo/`, label: `Devengo` },
+      { href: `/factura-electronica-obligatoria/`, label: `Factura electrónica obligatoria` },
+    ],
+    sources: [SRC.RF, SRC.LIVA, SRC.LGT],
+    updatedAt: `2026-12-02`,
+    consultedAt: `2026-12-02`,
   },
   {
     slug: `epigrafe-iae`,
@@ -583,13 +633,13 @@ export const GLOSSARY: GlossaryEntry[] = [
         heading: `Las tres secciones de las Tarifas`,
         body: [
           `Las Tarifas clasifican las actividades en empresariales (sección 1.ª), profesionales (sección 2.ª, siempre que las ejerza una persona física) y artísticas (sección 3.ª) (regla 3.ª de la Instrucción del IAE, aprobada por el Real Decreto Legislativo 1175/1990).`,
-          `Las personas físicas están exentas del impuesto (art. 82.1.c del Real Decreto Legislativo 2/2004), pero el epígrafe se indica en el alta censal con el [modelo 036](/modelos/modelo-036/), como explica la guía de [alta de autónomo](/alta-autonomo/).`,
+          `Las personas físicas están exentas del impuesto (art. 82.1.c del Real Decreto Legislativo 2/2004), pero el epígrafe se indica en el alta censal con el [modelo 036](/modelos/modelo-036/), como explica la guía de [alta de autónomo](/alta-autonomo/). Cómo elegirlo y qué cambia según la sección está en [alta en el IAE](/autonomos/alta-iae/).`,
         ],
       },
     ],
     pillar: PILAR_ALTA,
     related: [
-      { href: `/alta-autonomo/`, label: `Alta de autónomo` },
+      { href: `/autonomos/alta-iae/`, label: `Alta en el IAE: elegir epígrafe y darse de alta en Hacienda` },
       { href: `/modelos/modelo-036/`, label: `Modelo 036: alta censal` },
       { href: `/glosario/retencion/`, label: `Retención` },
       { href: `/glosario/libros-contables-obligatorios/`, label: `Libros contables obligatorios` },

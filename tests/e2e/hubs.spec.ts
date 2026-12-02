@@ -18,6 +18,7 @@ const TERMS: Array<[string, string]> = [
   [`inversion-del-sujeto-pasivo`, `Inversión del sujeto pasivo`],
   [`factura-rectificativa`, `Factura rectificativa`],
   [`epigrafe-iae`, `Epígrafe del IAE`],
+  [`factura-proforma`, `Factura proforma`],
 ];
 const PILLARS: Array<[string, string]> = [
   [`/gastos-deducibles-autonomos/`, `Gastos deducibles de autónomos: cuáles son y cómo justificarlos`],
@@ -89,7 +90,7 @@ test.describe(`Pilares`, () => {
 });
 
 test.describe(`Glosario`, () => {
-  test(`índice: 15 términos enlazados y DefinedTermSet`, async ({ page }) => {
+  test(`índice: 16 términos enlazados y DefinedTermSet`, async ({ page }) => {
     await page.goto(`/glosario/`);
     await expect(page.getByRole(`heading`, { level: 1 })).toHaveText(`Glosario fiscal para autónomos`);
     await expect(page.getByTestId(`glossary-list`).getByRole(`link`)).toHaveCount(TERMS.length);
