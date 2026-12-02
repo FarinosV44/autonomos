@@ -12,9 +12,7 @@ import { decodeCsvBytes } from "@/lib/import/csv-parse";
 
 const fx = (name: string) => fs.readFileSync(path.resolve(import.meta.dirname, "../fixtures/bank", name));
 // Git puede normalizar los saltos de línea del fichero: se fijan a CRLF, como los escriben los bancos.
-const n43 = fx("extracto-sintetico.n43").toString("latin1").replace(/?
-/g, "
-");
+const n43 = fx("extracto-sintetico.n43").toString("latin1").replace(/\r?\n/g, "\r\n");
 
 /** Los cuatro movimientos esperados: fecha valor, importe en céntimos (abono +, cargo −). */
 const EXPECTED = [
