@@ -137,7 +137,7 @@ async function checkPrice(s: Stripe, t: PriceTarget, shownCents: DiagnosticsInpu
 
 async function checkTax(s: Stripe, rateId: string | undefined, opts: ReqOpts): Promise<BillingCheck[]> {
   const label = "IVA (STRIPE_TAX_RATE_IVA)";
-  if (!rateId) return [{ id: "tax", label, status: "warn", detail: "No definido: se cobraría sin IVA." }];
+  if (!rateId) return [{ id: "tax", label, status: "fail", detail: "No definido: no se puede cobrar (se cobraría sin el IVA que se muestra). Crea un tipo del 21 % no incluido en Stripe y pon su txr_ en la variable." }];
   try {
     const rate = await s.taxRates.retrieve(rateId, {}, opts);
     const good = rate.active && Number(rate.percentage) === 21 && !rate.inclusive;

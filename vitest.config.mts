@@ -13,5 +13,6 @@ export default defineConfig({
       "server-only": r("tests/unit/empty.ts"),
     },
   },
-  test: { include: ["tests/unit/**/*.test.ts", "packages/**/*.test.ts"] },
+  // Entorno de cobro bien configurado por defecto (sin tipo de IVA no se cobra: checkout.ts, requireTaxRate; hay prueba propia).
+  test: { include: ["tests/unit/**/*.test.ts", "packages/**/*.test.ts"], env: { STRIPE_TAX_RATE_IVA: "txr_test_iva" } },
 });

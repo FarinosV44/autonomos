@@ -2,7 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type Stripe from "stripe";
 import { IVA_PERCENT, type PlanId, type PlanLimits } from "@/content/pricing";
-import { assertPriceMatches, PriceMismatchError } from "./checkout";
+import { assertPriceMatches, PriceMismatchError, requireTaxRate } from "./checkout";
 import { loadLimitsForPlan } from "./entitlements";
 import { retrieveSubscription, type BillingDeps } from "./events";
 import { resolveSelfServePrice } from "./founder";
@@ -166,9 +166,9 @@ async function loadTarget(deps: BillingDeps, supabase: SupabaseClient, userId: s
   return { price, plan, interval, founder: resolved.founder };
 }
 
-function taxRates(): { tax_rates: string[] } | Record<string, never> {
-  const rate = process.env.STRIPE_TAX_RATE_IVA;
-  return rate ? { tax_rates: [rate] } : {};
+function taxRates(): { tax_rates: string[] } {
+  // Sin IVA configurado no se cambia de plan: se cobraría sin IVA (checkout.ts, requireTaxRate).
+  return { tax_rates: [requireTaxRate()] };
 }
 
 async function usedForDowngrade(supabase: SupabaseClient, userId: string): Promise<{ storageMb: number | null; simulations: number | null }> {

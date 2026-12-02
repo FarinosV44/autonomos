@@ -25,6 +25,18 @@ export interface ExpectedState {
 }
 
 /** ¿El cliente de Stripe es de una cuenta ya borrada? (retained_billing, migración 20261202000100: sin acceso para ningún cliente) */
+/**
+ * ¿Es un cliente de OTRA app? La cuenta de Stripe se comparte con otra marca: sus eventos llegan a este webhook y no deben fallar
+ * (Stripe reintentaría y acabaría desactivando el endpoint). Los clientes de esta app llevan siempre `metadata.app_user_id`
+ * (ensureCustomer). Uno nuestro sin vincular NO es ajeno: sigue fallando para que se reintente.
+ */
+export async function isForeignCustomer(stripe: Stripe | null, customerId: string): Promise<boolean> {
+  if (!stripe) return false;
+  const c = await stripe.customers.retrieve(customerId);
+  if ("deleted" in c && c.deleted) return true;
+  return !(c as Stripe.Customer).metadata?.app_user_id;
+}
+
 export async function isErasedCustomer(db: SupabaseClient, customerId: string): Promise<boolean> {
   return (await erasedCustomerInfo(db, customerId)) !== null;
 }
@@ -150,6 +162,7 @@ export async function syncSubscription(db: SupabaseClient, sub: Stripe.Subscript
       await handleErasedCustomerSubscription(db, stripe, sub, customerId);
       return;
     }
+    if (await isForeignCustomer(stripe, customerId)) return;
     throw new Error(`Cliente de Stripe sin usuario vinculado: ${customerId}`);
   }
   // Un evento antiguo de una suscripción ya sustituida (cancelada hace tiempo, llegado tarde o reprocesado) no debe borrar la vigente.

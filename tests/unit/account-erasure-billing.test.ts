@@ -43,6 +43,8 @@ function stripeFake(sub?: Record<string, unknown>) {
         return {};
       },
     },
+    // Cliente de ESTA app (lleva app_user_id): si no está vinculado, el evento falla y se reintenta.
+    customers: { retrieve: async (id: string) => ({ id, metadata: { app_user_id: "u-x" } }) },
     subscriptionSchedules: { retrieve: async (id: string) => ({ id, phases: [] }), release: async () => ({}) },
     checkout: { sessions: { listLineItems: async () => ({ data: [{ quantity: 1, price: { lookup_key: "addon_scans_25" } }] }) } },
     paymentIntents: { retrieve: async () => ({ latest_charge: { refunded: false } }) },

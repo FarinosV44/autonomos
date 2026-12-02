@@ -17,6 +17,13 @@ export async function shownCents(plan: PlanId, interval: Interval): Promise<numb
   return p ? Math.round((interval === "monthly" ? p.monthly : p.yearly) * 100) : null;
 }
 
+/** Sin tipo de IVA configurado se cobraría sin IVA lo que se muestra «+ IVA»: no se cobra (precio mostrado = cobrado). */
+export function requireTaxRate(): string {
+  const rate = process.env.STRIPE_TAX_RATE_IVA;
+  if (!rate) throw new PriceMismatchError("IVA no configurado: falta STRIPE_TAX_RATE_IVA");
+  return rate;
+}
+
 /** El Price de Stripe ha de ser exactamente el importe mostrado (céntimos, sin IVA), en euros y recurrente del periodo pedido. */
 export function assertPriceMatches(price: Pick<Stripe.Price, "unit_amount" | "lookup_key" | "currency" | "recurring">, shownCents: number, interval: Interval): void {
   const wanted = interval === "monthly" ? "month" : "year";
@@ -31,6 +38,11 @@ export async function ensureCustomer(userId: string, email: string | undefined):
   const { data: row } = await db.from("subscriptions").select("stripe_customer_id").eq("user_id", userId).maybeSingle();
   if (row?.stripe_customer_id) return row.stripe_customer_id;
 
+  // Un usuario creado antes de la migración base puede no tener perfil (20261202000300_backfill_profiles.sql): sin él falla la clave
+  // foránea de subscriptions. Se crea vacío (sin presumir aceptación de la política) y no se toca si ya existe.
+  const { error: profileErr } = await db.from("profiles").upsert({ id: userId }, { onConflict: "id", ignoreDuplicates: true });
+  if (profileErr) console.error("[checkout] perfil:", profileErr.code ?? "", profileErr.message?.slice(0, 200) ?? "");
+
   // Clave de idempotencia por usuario: dos clics simultáneos no crean dos clientes.
   const customer = await s.customers.create(
     { email, preferred_locales: ["es"], metadata: { app_user_id: userId } },
@@ -39,7 +51,11 @@ export async function ensureCustomer(userId: string, email: string | undefined):
   const { error } = await db
     .from("subscriptions")
     .upsert({ user_id: userId, stripe_customer_id: customer.id }, { onConflict: "user_id" });
-  if (error) throw new Error("No se ha podido vincular el cliente");
+  if (error) {
+    // Código y mensaje de Postgres/PostgREST (sin valores): p. ej. 23503 si falta el perfil del usuario.
+    console.error("[checkout] vincular cliente:", error.code ?? "", error.message?.slice(0, 200) ?? "");
+    throw new Error("No se ha podido vincular el cliente");
+  }
   return customer.id;
 }
 
@@ -55,14 +71,14 @@ export async function createCheckout(userId: string, email: string | undefined, 
   if (!price) throw new Error(`Precio no encontrado en Stripe: ${resolved.lookupKey}`);
   assertPriceMatches(price, resolved.shownCents, interval);
 
+  const taxRate = requireTaxRate();
   const customer = await ensureCustomer(userId, email);
-  const taxRate = process.env.STRIPE_TAX_RATE_IVA;
   const session = await s.checkout.sessions.create({
     mode: "subscription",
     customer,
     client_reference_id: userId,
     // Sin payment_method_types: métodos de pago dinámicos desde el Dashboard.
-    line_items: [{ price: price.id, quantity: 1, ...(taxRate ? { tax_rates: [taxRate] } : {}) }],
+    line_items: [{ price: price.id, quantity: 1, tax_rates: [taxRate] }],
     billing_address_collection: "required",
     tax_id_collection: { enabled: true },
     customer_update: { name: "auto", address: "auto" },

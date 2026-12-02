@@ -197,3 +197,43 @@ describe("billingDiagnostics: más causas (revisión)", () => {
     expect(byId(await run(fakeStripe(), { db: fresh })).events).toBe("ok");
   });
 });
+
+describe("fallo en producción del 02/12/2026: «No hemos podido abrir el pago»", () => {
+  it("sin tipo de IVA configurado no se cobra (se cobraría sin el IVA que se muestra)", async () => {
+    const { requireTaxRate, PriceMismatchError } = await import("@/server/billing/checkout");
+    vi.stubEnv("STRIPE_TAX_RATE_IVA", "");
+    try {
+      expect(() => requireTaxRate()).toThrow(PriceMismatchError);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+    expect(requireTaxRate()).toBe("txr_test_iva");
+  });
+
+  it("los eventos de clientes de otra app de la misma cuenta de Stripe se ignoran (no 500); los nuestros sin vincular siguen fallando", async () => {
+    const { syncSubscription } = await import("@/server/billing/sync");
+    const sub = { id: "sub_deca", customer: "cus_deca", status: "active", cancel_at_period_end: false, cancel_at: null, schedule: null, items: { data: [{ id: "si", current_period_end: PERIOD_END, price: price("starter", 1000) }] } } as unknown as Stripe.Subscription;
+    const foreign = { customers: { retrieve: vi.fn(async () => ({ id: "cus_deca", metadata: { plan_id: "starter" } })) } } as unknown as Stripe;
+    const db = new FakeDb();
+    await expect(syncSubscription(db as unknown as SupabaseClient, sub, new Date(), foreign)).resolves.toBeUndefined();
+    expect(db.table("subscriptions")).toHaveLength(0);
+    const deleted = { customers: { retrieve: vi.fn(async () => ({ id: "cus_deca", deleted: true })) } } as unknown as Stripe;
+    await expect(syncSubscription(db as unknown as SupabaseClient, sub, new Date(), deleted)).resolves.toBeUndefined();
+    const ours = { customers: { retrieve: vi.fn(async () => ({ id: "cus_deca", metadata: { app_user_id: "u9" } })) } } as unknown as Stripe;
+    await expect(syncSubscription(db as unknown as SupabaseClient, sub, new Date(), ours)).rejects.toThrow(/sin usuario vinculado/);
+  });
+
+  it("al vincular el cliente se crea el perfil si falta (usuarios anteriores a la migración base)", async () => {
+    vi.resetModules();
+    const db = new FakeDb();
+    vi.doMock("@/lib/supabase/server", () => ({ createServiceClient: () => db }));
+    vi.doMock("@/server/billing/stripe", () => ({ stripe: () => ({ customers: { create: vi.fn(async () => ({ id: "cus_new" })) } }) }));
+    const { ensureCustomer } = await import("@/server/billing/checkout");
+    expect(await ensureCustomer("u-sin-perfil", "x@example.com")).toBe("cus_new");
+    expect(db.table("profiles")).toMatchObject([{ id: "u-sin-perfil" }]);
+    expect(db.table("subscriptions")).toMatchObject([{ user_id: "u-sin-perfil", stripe_customer_id: "cus_new" }]);
+    vi.doUnmock("@/lib/supabase/server");
+    vi.doUnmock("@/server/billing/stripe");
+    vi.resetModules();
+  });
+});

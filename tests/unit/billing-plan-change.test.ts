@@ -126,7 +126,7 @@ describe("subida de plan", () => {
     expect(h.stripe.invoices.createPreview).toHaveBeenCalledWith({
       customer: "cus_1",
       subscription: "sub_1",
-      subscription_details: { items: [{ id: "si_1", price: "price_pm", quantity: 1 }], proration_behavior: "always_invoice", proration_date: NOW_S },
+      subscription_details: { items: [{ id: "si_1", price: "price_pm", quantity: 1, tax_rates: ["txr_test_iva"] }], proration_behavior: "always_invoice", proration_date: NOW_S },
     });
     expect(h.stripe.subscriptions.update).not.toHaveBeenCalled();
   });
@@ -151,7 +151,7 @@ describe("subida de plan", () => {
     expect(h.stripe.subscriptions.update).toHaveBeenCalledTimes(1);
     expect(h.stripe.subscriptions.update).toHaveBeenCalledWith(
       "sub_1",
-      { items: [{ id: "si_1", price: "price_pm", quantity: 1 }], proration_behavior: "always_invoice", proration_date: NOW_S - 60, payment_behavior: "error_if_incomplete" },
+      { items: [{ id: "si_1", price: "price_pm", quantity: 1, tax_rates: ["txr_test_iva"] }], proration_behavior: "always_invoice", proration_date: NOW_S - 60, payment_behavior: "error_if_incomplete" },
       { idempotencyKey: `plan-change:sub_1:price_pm:${NOW_S - 60}` },
     );
     // La fila local se sincroniza con lo que dice Stripe y la auditoría no lleva importes.
@@ -213,7 +213,7 @@ describe("bajada de plan", () => {
     expect(p.then).toMatchObject({ baseCents: 990, taxCents: 208, totalCents: 1198, estimated: false });
     expect(p.confirmCents).toBe(1198);
     expect(p.blockers).toEqual([]);
-    expect(h.stripe.invoices.createPreview).toHaveBeenCalledWith(expect.objectContaining({ subscription_details: { items: [{ id: "si_1", price: "price_dm", quantity: 1 }], proration_behavior: "none" } }));
+    expect(h.stripe.invoices.createPreview).toHaveBeenCalledWith(expect.objectContaining({ subscription_details: { items: [{ id: "si_1", price: "price_dm", quantity: 1, tax_rates: ["txr_test_iva"] }], proration_behavior: "none" } }));
   });
 
   it("se programa con un calendario: tramo actual hasta el fin del periodo y el plan nuevo después; sin cobro ni abono", async () => {
@@ -227,7 +227,7 @@ describe("bajada de plan", () => {
     expect(params).toMatchObject({ end_behavior: "release", proration_behavior: "none" });
     const phases = params.phases as Record<string, unknown>[];
     expect(phases[0]).toMatchObject({ items: [{ price: "price_pm", quantity: 1, tax_rates: ["txr_1"] }], end_date: PERIOD_END, proration_behavior: "none" });
-    expect(phases[1]).toMatchObject({ items: [{ price: "price_dm", quantity: 1, tax_rates: ["txr_1"] }], duration: { interval: "month", interval_count: 1 }, metadata: { app_plan: "digital", app_interval: "month" } });
+    expect(phases[1]).toMatchObject({ items: [{ price: "price_dm", quantity: 1, tax_rates: ["txr_test_iva"] }], duration: { interval: "month", interval_count: 1 }, metadata: { app_plan: "digital", app_interval: "month" } });
     // Hasta la fecha conserva Pro y la fila refleja el cambio pendiente.
     expect(h.db.table("subscriptions")[0]).toMatchObject({ plan: "pro", stripe_schedule_id: "sub_sched_1", pending_plan: "digital", pending_interval: "month", pending_change_at: new Date(PERIOD_END * 1000).toISOString() });
   });

@@ -3,10 +3,10 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type Stripe from "stripe";
 import { SITE } from "@/content/site";
 import { createServiceClient } from "@/lib/supabase/server";
-import { ensureCustomer, PriceMismatchError } from "./checkout";
+import { ensureCustomer, PriceMismatchError, requireTaxRate } from "./checkout";
 import type { BillingDeps } from "./events";
 import { CHECKOUT_INTEGRATION_ID, stripe } from "./stripe";
-import { auditBillingEvent, isErasedCustomer, recordErasedCustomerDiscrepancy } from "./sync";
+import { auditBillingEvent, isErasedCustomer, isForeignCustomer, recordErasedCustomerDiscrepancy } from "./sync";
 
 /**
  * Paquetes adicionales (compra suelta, p. ej. lecturas de documentos con IA extra). El catálogo está en `addon_packs` (editable en
@@ -69,14 +69,14 @@ export async function createAddonCheckout(userId: string, email: string | undefi
   if (!price) throw new Error(`Precio no encontrado en Stripe: ${addonLookupKey(pack.id)}`);
   if (price.unit_amount !== pack.priceCents || price.recurring || price.currency !== "eur") throw new PriceMismatchError(`El precio de Stripe (${price.lookup_key}) no coincide con el mostrado`);
 
+  const taxRate = requireTaxRate();
   const customer = await ensureCustomer(userId, email);
-  const taxRate = process.env.STRIPE_TAX_RATE_IVA;
   const session = await s.checkout.sessions.create({
     mode: "payment",
     customer,
     client_reference_id: userId,
     // Sin payment_method_types: métodos de pago dinámicos desde el Dashboard.
-    line_items: [{ price: price.id, quantity: 1, ...(taxRate ? { tax_rates: [taxRate] } : {}) }],
+    line_items: [{ price: price.id, quantity: 1, tax_rates: [taxRate] }],
     billing_address_collection: "required",
     tax_id_collection: { enabled: true },
     customer_update: { name: "auto", address: "auto" },
@@ -112,6 +112,7 @@ export async function grantAddonFromSession(deps: BillingDeps, session: Stripe.C
       await recordErasedCustomerDiscrepancy(db, { customerId, ref: session.id, detail: { event: "addon_paid_after_erasure", pack: packId } });
       return;
     }
+    if (await isForeignCustomer(s, customerId)) return;
     throw new Error(`Cliente de Stripe sin usuario vinculado: ${customerId}`);
   }
   const intent = typeof session.payment_intent === "string" ? session.payment_intent : (session.payment_intent?.id ?? null);
