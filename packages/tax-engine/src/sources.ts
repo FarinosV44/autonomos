@@ -77,6 +77,26 @@ export const SOURCES = {
     title: "Agencia Tributaria: Modelo 390, declaración resumen anual del IVA",
     url: "https://sede.agenciatributaria.gob.es/Sede/procedimientoini/G412.shtml",
   },
+  AEAT_390_INSTR: {
+    id: "AEAT_390_INSTR",
+    title: "Agencia Tributaria: Modelo 390, instrucciones para cumplimentar el modelo (ejercicio 2025, las últimas publicadas el 02/12/2026)",
+    url: "https://sede.agenciatributaria.gob.es/static_files/Sede/Procedimiento_ayuda/G412/Instrucciones_modelo_390-2025.pdf",
+  },
+  AEAT_190_DR: {
+    id: "AEAT_190_DR",
+    title: "Agencia Tributaria: Modelo 190, diseños lógicos de registro (ejercicio 2025): claves y subclaves de percepción",
+    url: "https://sede.agenciatributaria.gob.es/static_files/Sede/Disenyo_registro/DR_100_199/archivos_25/DISENOS_LOGICOS_190_2025.pdf",
+  },
+  AEAT_180_DR: {
+    id: "AEAT_180_DR",
+    title: "Agencia Tributaria: Modelo 180, diseño de registro (versión vigente, ejercicio 2021): modalidad y situación del inmueble",
+    url: "https://www3.agenciatributaria.gob.es/static_files/Sede/Disenyo_registro/DR_100_199/archivos/180.pdf",
+  },
+  BOE_FIESTAS_2027: {
+    id: "BOE_FIESTAS_2027",
+    title: "Resolución de 8 de octubre de 2026, de la Dirección General de Trabajo, por la que se publica la relación de fiestas laborales para el año 2027 (BOE-A-2026-21254, de 13/10/2026)",
+    url: "https://www.boe.es/diario_boe/txt.php?id=BOE-A-2026-21254",
+  },
   AEAT_347: {
     id: "AEAT_347",
     title: "Agencia Tributaria: Modelo 347, declaración anual de operaciones con terceras personas",

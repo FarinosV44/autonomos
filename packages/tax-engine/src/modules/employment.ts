@@ -4,7 +4,7 @@ import { d, eur, min, pct, ratio, sum } from "../money";
 import { getParams } from "../params";
 import { FiscalYearSchema, MoneySchema, RegionSchema } from "../schemas";
 import { src } from "../sources";
-import type { CalculationResult } from "../types";
+import type { CalculationResult, FiscalYear } from "../types";
 import { computeIrpf } from "./irpf";
 
 /* ------------------------------------------------------------------ */
@@ -34,7 +34,7 @@ export interface SalaryResult {
   socialSecurityBreakdown: Array<{ concept: string; rate: number; annual: number }>;
 }
 
-export function employeeSocialSecurity(year: 2025 | 2026, annualGross: number, temporary: boolean) {
+export function employeeSocialSecurity(year: FiscalYear, annualGross: number, temporary: boolean) {
   const p = getParams(year);
   const g = p.generalRegime;
   const annualBase = min(Math.max(annualGross, 0), g.maxBaseMonthly * 12);

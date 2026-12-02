@@ -1,15 +1,16 @@
 import { D, d, type Dec, type Num, ZERO, clampZero, pct } from "./money";
 import type { Bracket, TaxParameters } from "./params/types";
-import type {
-  CalculationResult,
-  FiscalYear,
-  LegalSource,
-  Region,
-  ReviewStatus,
-  TraceStep,
+import {
+  isProvisionalYear,
+  type CalculationResult,
+  type FiscalYear,
+  type LegalSource,
+  type Region,
+  type ReviewStatus,
+  type TraceStep,
 } from "./types";
 
-export const ENGINE_VERSION = "0.12.0";
+export const ENGINE_VERSION = "0.13.0";
 
 /** Aplica una escala progresiva a una base. */
 export function applyScale(base: Num, scale: Bracket[]): Dec {
@@ -94,7 +95,9 @@ export function envelope<R>(e: EnvelopeInput<R>): CalculationResult<R> {
   if (e.params.status !== "verified") {
     warnings.push(
       e.params.status === "provisional"
-        ? `Parámetros del ejercicio ${e.params.year} provisionales: algunos valores aún no se han contrastado con la norma publicada.`
+        ? isProvisionalYear(e.params.year)
+          ? `Parámetros de ${e.params.year} pendientes de publicación: este cálculo es provisional y usa los parámetros vigentes de ${e.params.year - 1} (cuota de autónomos, SMI y otros valores del año aún no aprobados).`
+          : `Parámetros del ejercicio ${e.params.year} provisionales: algunos valores aún no se han contrastado con la norma publicada.`
         : `Parámetros del ejercicio ${e.params.year} pendientes de verificación final.`,
     );
   }

@@ -1,4 +1,4 @@
-import { calculateModelo111FromInvoices, calculateModelo115FromInvoices, ledgerQuarterOf, summarizeWithholdingInvoices, type CalculationResult, type WithholdingTotals } from "@cuadra/tax-engine";
+import { calculateModelo111FromInvoices, calculateModelo115FromInvoices, ledgerQuarterOf, summarizeWithholdingInvoices, type CalculationResult, type FiscalYear, type WithholdingTotals } from "@cuadra/tax-engine";
 import type { InvoiceRow } from "@/server/account";
 
 /**
@@ -27,7 +27,7 @@ export interface WithholdingQuarter {
   calc: CalculationResult<{ amountToPay: number; dueDate: string; boxes: Record<string, number> }>;
 }
 
-export function withholdingQuarter(model: WithholdingModel, invoices: readonly InvoiceRow[], year: 2025 | 2026, quarter: 1 | 2 | 3 | 4): WithholdingQuarter {
+export function withholdingQuarter(model: WithholdingModel, invoices: readonly InvoiceRow[], year: FiscalYear, quarter: 1 | 2 | 3 | 4): WithholdingQuarter {
   const kind = withholdingKind(model);
   const candidates = invoices.filter((i) => i.status === "confirmed" && i.direction === "received" && i.withholding_kind === kind && Number(i.withholding_cents) !== 0);
   let unpaidExcluded = 0;

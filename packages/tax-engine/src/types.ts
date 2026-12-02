@@ -1,7 +1,14 @@
 /** Tipos compartidos por todos los módulos del motor fiscal. */
 
-export type FiscalYear = 2025 | 2026;
-export const SUPPORTED_YEARS: readonly FiscalYear[] = [2025, 2026] as const;
+export type FiscalYear = 2025 | 2026 | 2027;
+export const SUPPORTED_YEARS: readonly FiscalYear[] = [2025, 2026, 2027] as const;
+
+/**
+ * Ejercicios cuyos parámetros aún no están aprobados o publicados (estado `provisional`): el motor los calcula con los
+ * del ejercicio anterior y todos los resultados lo advierten. Ver `params/2027.ts`.
+ */
+export const PROVISIONAL_YEARS: readonly FiscalYear[] = [2027] as const;
+export const isProvisionalYear = (y: number): boolean => (PROVISIONAL_YEARS as readonly number[]).includes(y);
 
 /**
  * Comunidades con escala autonómica modelada. El resto usa la escala supletoria

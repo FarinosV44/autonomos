@@ -38,9 +38,10 @@ export function SheetTable({ model, boxes }: { model: string; boxes: readonly Sh
         </thead>
         <tbody>
           {boxes.map((b) => (
-            <tr key={b.casilla} id={`casilla-${b.casilla}`} data-testid={`casilla-${b.casilla}`} className="border-t border-linea-suave max-md:block max-md:py-3">
+            <tr key={b.id ?? b.casilla} id={`casilla-${b.id ?? b.casilla}`} data-testid={`casilla-${b.id ?? b.casilla}`} className="border-t border-linea-suave max-md:block max-md:py-3">
               <th scope="row" data-label="Casilla" className={`${cell} w-24 font-[750] text-cuadra-oscuro`}>
                 <span className="cifra text-lg">{b.casilla}</span>
+                {b.verified === false && <span className="mt-1 block text-xs font-medium text-tinta-3">Sin contrastar</span>}
               </th>
               <td data-label="Concepto" className={`${cell} min-w-0`}>
                 <p className="font-medium">{b.concept}</p>
@@ -55,7 +56,7 @@ export function SheetTable({ model, boxes }: { model: string; boxes: readonly Sh
                       Sale de {b.invoiceCount === 1 ? "esta factura" : `estas ${b.invoiceCount} facturas`}
                       <span className="sr-only"> (casilla {b.casilla})</span>
                     </summary>
-                    <ul className="mt-2 divide-y divide-linea-suave" data-testid={`facturas-${b.casilla}`}>
+                    <ul className="mt-2 divide-y divide-linea-suave" data-testid={`facturas-${b.id ?? b.casilla}`}>
                       {b.invoices.map((i) => (
                         <li key={i.id} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 py-1.5 text-sm">
                           <span className="min-w-0">
@@ -78,7 +79,7 @@ export function SheetTable({ model, boxes }: { model: string; boxes: readonly Sh
                 )}
               </td>
               <td data-label="Importe" className={`${cell} text-right max-md:text-left`}>
-                <span className="cifra whitespace-nowrap text-lg font-[750]" data-testid={`valor-${b.casilla}`}>{display(b)}</span>
+                <span className="cifra whitespace-nowrap text-lg font-[750]" data-testid={`valor-${b.id ?? b.casilla}`}>{display(b)}</span>
               </td>
               <td data-label="Copiar" className={cell}>
                 <CopyButton text={b.copy} label={`casilla ${b.casilla}`} />

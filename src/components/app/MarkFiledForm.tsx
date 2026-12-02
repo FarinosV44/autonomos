@@ -8,7 +8,7 @@ import { Alert } from "./ui/Alert";
  * «Marcar como presentado» de un modelo. No presenta nada: guarda que el cliente (o su gestor) ya lo presentó, con el CSV o
  * el nº de justificante y, opcionalmente, el justificante en PDF o imagen (bucket privado, máx. 900 KB).
  */
-export function MarkFiledForm({ model, year, quarter, today }: { model: string; year: number; quarter: number; today: string }) {
+export function MarkFiledForm({ model, year, quarter, today }: { model: string; year: number; quarter: number | "ANUAL"; today: string }) {
   const [state, action, pending] = useActionState<FilingState, FormData>(markFiled, { ok: false });
   const id = `f-${model}`;
   return (

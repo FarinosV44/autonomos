@@ -191,7 +191,7 @@ export interface Modelo303Result {
  * Los topes son los de una suma de hasta 100 000 asientos de 100 M€ (ver ledger.ts).
  */
 const MAX_LINE_EUR = 1e13;
-const Vat303InvoiceLineSchema = z
+export const Vat303InvoiceLineSchema = z
   .object({
     base: z.number().min(-MAX_LINE_EUR).max(MAX_LINE_EUR),
     rate: z.union([z.literal(21), z.literal(10), z.literal(4), z.literal(0)]),

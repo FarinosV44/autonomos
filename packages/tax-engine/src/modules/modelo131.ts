@@ -9,7 +9,7 @@ import { ZERO, cents, clampZero, d, esAmount, esRate, eur, min, pct } from "../m
 import { getParams } from "../params";
 import { FiscalYearSchema, MoneySchema } from "../schemas";
 import { src } from "../sources";
-import type { CalculationResult } from "../types";
+import type { CalculationResult, FiscalYear } from "../types";
 import { quarterDueDate } from "./calendar";
 import { laPalmaPaymentApplies } from "./lapalma";
 
@@ -75,7 +75,7 @@ export interface Modelo131Result {
 }
 
 /** Porcentaje del art. 110.1.b) RIRPF según las unidades del módulo de personal asalariado. */
-export function modelo131Rate(employeeUnits: number, fiscalYear: 2025 | 2026): number {
+export function modelo131Rate(employeeUnits: number, fiscalYear: FiscalYear): number {
   const m = getParams(fiscalYear).modelo131;
   const u = d(employeeUnits).toDecimalPlaces(2);
   if (u.isZero()) return m.rateNoEmployees;

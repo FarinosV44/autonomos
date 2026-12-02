@@ -7,10 +7,15 @@
 import { z } from "zod";
 import { src } from "../sources";
 
-export const CALENDAR_VERSION = "2026.11-c3";
+/**
+ * c4 (02/12/2026): el calendario admite hasta 2028 (los resúmenes anuales de 2027 vencen en enero y febrero de 2028).
+ * Las reglas de plazo no cambian; los festivos nacionales de 2027 se contrastaron con la Resolución de 8 de octubre de 2026
+ * (BOE-A-2026-21254) y los de 2028 se calculan con la misma regla (sin publicar aún).
+ */
+export const CALENDAR_VERSION = "2026.12-c4";
 
 export const CalendarInputSchema = z.object({
-  year: z.number().int().min(2025).max(2027),
+  year: z.number().int().min(2025).max(2028),
   entity: z.enum(["autonomo", "sociedad"]).default("autonomo"),
   /** Estimación directa (presenta 130), módulos (131) o exento del 130 (más del 70 % con retención). */
   irpfRegime: z.enum(["directa", "modulos", "exento_130"]).default("directa"),

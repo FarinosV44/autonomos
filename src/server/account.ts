@@ -1,9 +1,10 @@
 import "server-only";
-import { SUPPORTED_YEARS, analyzeReceivables, analyzePayables, isInvestmentGood, buildCalendar, buildLedger, LEDGER_QUARTERS, type LedgerBook, type LedgerQuarter, quarterDueDate, calculateModelo130, calculateModelo303FromInvoices, calculateTaxReserve, calculateMoneySplit, calculateRetaRegularization, retaMonthlyFee, LedgerEntrySchema, type LedgerEntryInput, type FiscalYear, type Region } from "@cuadra/tax-engine";
+import { SUPPORTED_YEARS, isProvisionalYear, analyzeReceivables, analyzePayables, isInvestmentGood, buildCalendar, buildLedger, LEDGER_QUARTERS, type LedgerBook, type LedgerQuarter, quarterDueDate, calculateModelo130, calculateModelo303FromInvoices, calculateTaxReserve, calculateMoneySplit, calculateRetaRegularization, retaMonthlyFee, LedgerEntrySchema, type LedgerEntryInput, type FiscalYear, type Modelo303FromInvoicesInput, type Region } from "@cuadra/tax-engine";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { toLedgerEntry } from "@/lib/ledger-entry";
 import { FIXED_ASSET_COLUMNS, amortizationForAccount, capQuarterCents, normaliseAssetRow, type FixedAssetRow } from "@/lib/fixed-assets";
 import { withholdingQuarter } from "@/lib/withholdings";
+import { quarterToClose } from "@/lib/quarter-close";
 import { madridIso } from "@/lib/madrid-date";
 import { unrecognisedVatWarning, vatRateRecognised } from "@/lib/vat-rates";
 import { openItems } from "@/lib/open-items";
@@ -106,12 +107,30 @@ const nonNeg = (n: number) => Math.max(0, round2(n));
  * Ejercicio que puede calcular el motor para la fecha dada. Si el año en curso aún no
  * tiene parámetros publicados, devuelve el último disponible y lo indica.
  */
-export function resolveFiscalYear(now = new Date()): { year: FiscalYear; currentYear: number; unsupported: boolean } {
+export function resolveFiscalYear(now = new Date()): { year: FiscalYear; currentYear: number; unsupported: boolean; provisional: boolean } {
   const currentYear = Number(madridIso(now).slice(0, 4));
   const max = Math.max(...SUPPORTED_YEARS) as FiscalYear;
   const min = Math.min(...SUPPORTED_YEARS) as FiscalYear;
-  if ((SUPPORTED_YEARS as readonly number[]).includes(currentYear)) return { year: currentYear as FiscalYear, currentYear, unsupported: false };
-  return { year: currentYear > max ? max : min, currentYear, unsupported: currentYear > max };
+  if ((SUPPORTED_YEARS as readonly number[]).includes(currentYear)) return { year: currentYear as FiscalYear, currentYear, unsupported: false, provisional: isProvisionalYear(currentYear) };
+  const year = currentYear > max ? max : min;
+  return { year, currentYear, unsupported: currentYear > max, provisional: isProvisionalYear(year) };
+}
+
+/**
+ * Qué ejercicio y trimestre se enseñan por defecto en «Impuestos» y en las hojas de presentación. Mientras el plazo del 4T del
+ * año anterior no ha vencido (en enero, hasta el 20 de enero o el 30 de enero según el modelo), lo que toca presentar es el 4T
+ * del ejercicio anterior con SUS parámetros, no el 1T del año nuevo (que aún no ha terminado). Pasado ese plazo, el trimestre en curso.
+ * `quarter` va vacío cuando se usa el trimestre en curso del ejercicio (comportamiento de siempre).
+ */
+export function resolveViewPeriod(now = new Date()): { fy: ReturnType<typeof resolveFiscalYear>; quarter: 1 | 2 | 3 | 4 | null } {
+  const fy = resolveFiscalYear(now);
+  const today = madridIso(now);
+  const close = quarterToClose(today);
+  if (close.year < fy.currentYear && (SUPPORTED_YEARS as readonly number[]).includes(close.year)) {
+    const year = close.year as FiscalYear;
+    return { fy: { year, currentYear: fy.currentYear, unsupported: false, provisional: isProvisionalYear(year) }, quarter: close.quarter };
+  }
+  return { fy, quarter: null };
 }
 
 /**
@@ -134,16 +153,20 @@ function vatLines(book: LedgerBook, q: LedgerQuarter, deductible: boolean) {
  * `investment`: libro de los gastos que son bienes de inversión del IVA (equipos de más de 3.005,06 €, art. 108 LIVA): su
  * base y su cuota deducibles van a las casillas 30 y 31, no a las 28 y 29.
  */
-function modelo303Of(ledger: { issued: LedgerBook; received: LedgerBook }, investment: { received: LedgerBook }, year: FiscalYear, q: LedgerQuarter) {
+function input303Of(ledger: { issued: LedgerBook; received: LedgerBook }, investment: { received: LedgerBook }, year: FiscalYear, q: LedgerQuarter): Modelo303FromInvoicesInput {
   const inv = investment.received.quarters[q];
-  return calculateModelo303FromInvoices({
+  return {
     fiscalYear: year,
     quarter: q,
     sales: vatLines(ledger.issued, q, false),
     purchases: vatLines(ledger.received, q, true),
     investmentBase: Math.max(0, inv.deductibleVatBaseCents) / 100,
     investmentVat: Math.max(0, inv.deductibleVatCents) / 100,
-  });
+  };
+}
+
+function modelo303Of(ledger: { issued: LedgerBook; received: LedgerBook }, investment: { received: LedgerBook }, year: FiscalYear, q: LedgerQuarter) {
+  return calculateModelo303FromInvoices(input303Of(ledger, investment, year, q));
 }
 
 
@@ -258,7 +281,10 @@ export function summarize(profile: ProfileRow, invoices: InvoiceRow[], year: Fis
   const m303 = modelo303Of(ledger303, investmentLedger, year, currentQ);
   // 303 de cada trimestre ya empezado: alimenta los plazos con importe, el IVA ya vencido y los informes.
   const m303ByQuarter = new Map<number, ReturnType<typeof modelo303Of>>();
+  // Las mismas líneas que alimentan cada 303: el resumen anual (390) las suma.
+  const m303InputByQuarter = new Map<number, Modelo303FromInvoicesInput>();
   for (let q = 1 as LedgerQuarter; q <= currentQ; q = (q + 1) as LedgerQuarter) {
+    m303InputByQuarter.set(q, input303Of(ledger303, investmentLedger, year, q));
     m303ByQuarter.set(q, q === currentQ ? m303 : modelo303Of(ledger303, investmentLedger, year, q));
     if (q === 4) break;
   }
@@ -454,6 +480,7 @@ export function summarize(profile: ProfileRow, invoices: InvoiceRow[], year: Fis
     socialSecurityMonthlyFee,
     /** 303 y 130 de cada trimestre ya empezado (informes). */
     m303ByQuarter,
+    m303InputByQuarter,
     m130ByQuarter,
     upcoming,
     /** Facturas confirmadas de ejercicios que el motor aún no calcula (no entran en las cifras). */

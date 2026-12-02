@@ -43,7 +43,7 @@ test.describe("Asistente de decisiones 2027 y renta del autónomo", () => {
     ];
     for (const c of cases) {
       const rest = await (await request.post(`/api/v1/tools/${c.rest}`, { data: c.args })).json();
-      expect(rest.engineVersion).toBe("0.12.0");
+      expect(rest.engineVersion).toBe("0.13.0");
       const mcp = await (
         await request.post("/api/mcp", {
           headers: { "content-type": "application/json", accept: "application/json, text/event-stream", "mcp-protocol-version": "2025-11-25" },

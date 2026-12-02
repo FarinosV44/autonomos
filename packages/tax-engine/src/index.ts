@@ -57,6 +57,7 @@ export * from "./modules/irpf";
 export * from "./modules/lapalma";
 export * from "./modules/modelo131";
 export * from "./modules/modelos";
+export * from "./modules/anuales";
 export * from "./modules/obligations";
 export * from "./modules/explain";
 export * from "./modules/panel";
