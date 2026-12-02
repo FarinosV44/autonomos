@@ -2,6 +2,7 @@ import { getCalculator } from "@cuadra/tax-engine";
 import { type CatalogEntry, catalog, catalogEntry } from "@/content/catalog";
 import { absolutizeInlineLinks } from "@/lib/inline-links";
 import { GLOSSARY_CONSULTED, GLOSSARY_NAME, type GlossaryEntry, getGlossaryEntry, glossaryEntryPath, sortedGlossary } from "@/content/glossary";
+import { AMORT_CONSULTED, AMORT_FAQ, AMORT_PAGE, AMORT_PATH, AMORT_SECTIONS, AMORT_SOURCES, AMORT_UPDATED } from "@/content/amortizacion";
 import { DECISIONES_CONSULTED, DECISIONES_FAQ, DECISIONES_PAGE, DECISIONES_PATH, DECISIONES_SECTIONS, DECISIONES_SOURCES, DECISIONES_UPDATED } from "@/content/decisiones-2027";
 import { BLOG, BLOG_AUTHOR, BLOG_CATEGORIES, BLOG_PATH, BLOG_RSS_PATH, type BlogPost, blogPostPath, blogReadingMinutes, getBlogPost, relatedBlogPosts } from "@/content/blog";
 import { GUIDES, type GuideDef, getGuide } from "@/content/guides";
@@ -95,6 +96,16 @@ function decisionesMarkdown(): string {
   return out.join("\n");
 }
 
+/** Markdown de la calculadora de amortización (página con calculadora propia, sin ToolDef). */
+function amortizacionMarkdown(): string {
+  const out = [`# ${AMORT_PAGE.h1}`, "", `> ${AMORT_PAGE.lead}`, ""];
+  out.push(`Calculadora gratuita y sin registro: ${abs(AMORT_PATH)}`, `API: \`POST ${SITE.apiUrl}/tools/amortization\` · MCP: herramienta \`calculate_amortization\` en ${SITE.mcpUrl}`, `Actualizado el ${formatDate(AMORT_UPDATED)}.`, "");
+  out.push(...sectionsMd(AMORT_SECTIONS), ...faqMd(AMORT_FAQ));
+  out.push("## Fuentes oficiales", "", `Consultadas el ${formatDate(AMORT_CONSULTED)}.`, "", ...AMORT_SOURCES.map((s) => `- [${s.title}](${s.url})`), "");
+  out.push(...FOOTER, `URL: ${abs(AMORT_PATH)}`, "");
+  return out.join("\n");
+}
+
 function listMd(title: string, lead: string, entries: CatalogEntry[], path: string): string {
   return [`# ${title}`, "", `> ${lead}`, "", ...entries.map((e) => `- [${e.title}](${abs(e.path)}): ${e.description}`), "", ...FOOTER, `URL: ${abs(path)}`, ""].join("\n");
 }
@@ -133,6 +144,8 @@ export function pageMarkdown(rawPath: string): string | null {
       return listMd(`Blog para autónomos`, entry.description, all.filter((e) => e.kind === `blog`), entry.path);
     case DECISIONES_PATH:
       return decisionesMarkdown();
+    case AMORT_PATH:
+      return amortizacionMarkdown();
     default:
       return [`# ${entry.title}`, "", `> ${entry.description}`, "", `Página completa: ${abs(entry.path)}`, "", ...FOOTER, ""].join("\n");
   }
@@ -199,6 +212,7 @@ export function llmsFullTxt(): string {
     ...ROOT_TOOLS().map(toolMarkdown),
     ...MODEL_TOOLS().map(toolMarkdown),
     decisionesMarkdown(),
+    amortizacionMarkdown(),
     ...GUIDES.map(guideMarkdown),
     ...sortedGlossary().map(glossaryMarkdown),
     ...BLOG.map(blogMarkdown),

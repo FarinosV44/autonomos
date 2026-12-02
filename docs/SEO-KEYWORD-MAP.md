@@ -88,3 +88,22 @@ Por `docs/BUSINESS-SCOPE.md` o por no encajar con autónomos y microempresas: va
 ## Pendiente de medir
 
 Con el sitio publicado y Search Console conectada: canibalizaciones reales, CTR por título y posiciones. Volver a pedir a DinoRANK «alta iae», «pluriactividad» y «declaración de la renta autónomos» con su SERP antes de escribir esas páginas.
+
+## Cierre de año y amortización de compras (02/12/2026)
+
+Dos páginas de utilidad, con intención distinta de la entrada editorial del blog. No se consultaron volúmenes en DinoRANK al crearlas (queda pendiente de medir): la elección se apoya en el mapa existente y en la auditoría competitiva (`docs/COMPETITIVE-AUDIT-2026-12.md` §3, funciones 1 y 10).
+
+| Intención | Keyword objetivo | URL | Tipo |
+|---|---|---|---|
+| Entender el cierre del año fiscal (explicación) | cierre año fiscal | `/blog/cierre-ano-fiscal-autonomos/` | Blog (ya existía) |
+| Tener una lista que se marca, se guarda, se imprime y se comparte | checklist cierre de año autónomos, qué revisar antes de fin de año | `/cierre-de-ano-autonomos/` | Guía-herramienta (`GuideDef` con lista interactiva) |
+| Calcular cuánto se deduce al comprar un bien (ordenador, coche, mueble) en diciembre y los años siguientes | calculadora amortización autónomo, amortización ordenador/coche autónomo | `/calculadora-amortizacion/` | Herramienta (motor `calculateAmortization`) |
+| Qué gastos adelantar antes del 31 de diciembre | gastos antes de fin de año autónomos | `/blog/gastos-antes-fin-de-ano-autonomos/` | Blog (ya existía) |
+
+Decisiones de canibalización:
+
+- La lista no repite el texto del blog: cada paso es corto, con plazo, lugar y fuente oficial, y remite a la entrada para el porqué. La entrada enlaza a la lista y la lista a la entrada; ninguna de las dos usa la keyword de la otra en su título.
+- La calculadora no explica la tabla de amortización en general (eso sigue en `/gastos-deducibles-autonomos/` y en el cuadro de `/app/informes/amortizaciones/`): responde a «cuánto desgravo si compro X este mes», con la tabla año a año. Se enlaza desde las dos entradas del blog.
+- Vehículos: solo se muestra lo verificado en el BOE (art. 22.4 del Reglamento del IRPF, uso exclusivo; art. 95.tres.2.ª de la Ley del IVA, presunción del 50 %). No se promete deducción.
+- Fuera de ámbito (no se tratan): amortización de bienes para venta en marketplaces o IVA internacional (ECC).
+- Enlace desde la lista pública a `/registro/` solo como CTA para personalizarla; ningún enlace a `/precios/` en el contenido.

@@ -20,7 +20,7 @@ export interface AppNavItem {
 export const APP_NAV: readonly AppNavItem[] = [
   { href: "/app/", label: "Resumen", icon: "home", group: "main" },
   { href: "/app/facturas/", label: "Ingresos y gastos", icon: "receipt", also: ["/app/importar/", "/app/documentos/", "/app/conciliacion/"], group: "main" },
-  { href: "/app/impuestos/", label: "Impuestos", icon: "percent", also: ["/app/renta/", "/app/decisiones/", "/app/trimestre/", "/app/ano-fiscal/"], group: "main" },
+  { href: "/app/impuestos/", label: "Impuestos", icon: "percent", also: ["/app/renta/", "/app/decisiones/", "/app/trimestre/", "/app/ano-fiscal/", "/app/cierre-de-ano/"], group: "main" },
   { href: "/app/asistente/", label: "Asistente", icon: "sparkle", group: "main" },
   { href: "/app/libros/", label: "Libros e informes", icon: "book", also: ["/app/informes/", "/app/simulaciones/"], group: "main" },
   { href: "/app/alertas/", label: "Avisos", icon: "bell", group: "account" },

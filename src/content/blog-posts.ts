@@ -180,6 +180,7 @@ const CIERRE: BlogPost = {
     { href: `/autonomos/declaracion-trimestral/`, label: `Declaración trimestral de autónomos` },
     { href: `/cuanto-reservar-para-hacienda/`, label: `Cuánto reservar para Hacienda` },
     { href: `/gastos-deducibles-autonomos/`, label: `Gastos deducibles de un autónomo` },
+    { href: `/cierre-de-ano-autonomos/`, label: `Lista de cierre del año, marcable` },
   ],
   relatedPosts: [`declaraciones-enero-cuarto-trimestre`, `gastos-antes-fin-de-ano-autonomos`, `regularizacion-cuota-autonomos`],
 };
@@ -367,6 +368,8 @@ const GASTOS: BlogPost = {
     { href: `/glosario/devengo/`, label: `Qué es el devengo` },
     { href: `/glosario/estimacion-directa-simplificada/`, label: `Estimación directa simplificada` },
     { href: `/calculadora-autonomos/`, label: `Calculadora de neto de autónomo` },
+    { href: `/calculadora-amortizacion/`, label: `Calculadora de amortización de un bien` },
+    { href: `/cierre-de-ano-autonomos/`, label: `Lista de cierre del año, marcable` },
   ],
   relatedPosts: [`cierre-ano-fiscal-autonomos`, `declaraciones-enero-cuarto-trimestre`],
 };

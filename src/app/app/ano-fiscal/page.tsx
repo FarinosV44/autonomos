@@ -94,6 +94,7 @@ export default async function Page() {
               Cerrar el trimestre
               <AppIcon name="arrowRight" className="size-4" />
             </AppLink>
+            <AppLink href="/app/cierre-de-ano/" className="btn btn-secundario">Cierre de año</AppLink>
             <AppLink href="/app/ajustes/#situacion" className="btn btn-secundario">Editar mis datos</AppLink>
           </>
         }

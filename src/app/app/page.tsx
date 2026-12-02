@@ -9,6 +9,8 @@ import { MoneyVsTaxPanel } from "@/components/app/MoneyVsTaxPanel";
 import { LiquidityCard } from "@/components/app/LiquidityCard";
 import { PendingItemsCard } from "@/components/app/PendingItemsCard";
 import { buildLiquidity, loadLatestBalance } from "@/server/liquidity";
+import { closingYear } from "@/server/cierre-ano";
+import { isSupportedYear } from "@/server/trimestre";
 import { CloseQuarterBlock, closeQuarterItems } from "@/components/app/CloseQuarterBlock";
 import { UpgradeNotice } from "@/components/app/UpgradeNotice";
 import { allFeatureAccess, FEATURE_MIN_PLAN, FEATURE_NAME } from "@/server/billing/features";
@@ -48,6 +50,7 @@ export default async function Dashboard() {
     alertsAvailable: can.alertas,
     alertsConfigured: alertRows.length > 0,
   });
+  const yearClose = closingYear(today);
   const firstName = profile.full_name?.trim().split(/\s+/)[0];
 
   return (
@@ -88,6 +91,16 @@ export default async function Dashboard() {
       {profile.intra_eu && <SisterReferral context="panel" />}
 
       <CloseQuarterBlock quarter={s.quarter} year={year} items={pending} />
+
+      {yearClose.show && isSupportedYear(yearClose.year) && (
+        <Card id="cierre-ano" testId="year-close-banner" surface="tint" title={`Cierre de ${yearClose.year}`} description={yearClose.daysLeft === null ? `El año ${yearClose.year} ya ha terminado: completa lo que falte en tus libros antes de las declaraciones de enero.` : yearClose.daysLeft === 0 ? "Hoy es el último día del año." : `Quedan ${yearClose.daysLeft} ${yearClose.daysLeft === 1 ? "día" : "días"} para el 31 de diciembre.`}>
+          <p className="max-w-3xl text-tinta-2">Una lista con tus datos: gastos por revisar, borradores, cobros y pagos pendientes, compras que parecen bienes, saltos de numeración, tu cuota de autónomos y los plazos de enero.</p>
+          <AppLink href="/app/cierre-de-ano/" className="btn btn-primario mt-4">
+            Abrir mi cierre de año
+            <AppIcon name="arrowRight" className="size-4" />
+          </AppLink>
+        </Card>
+      )}
 
       {!can.panel && <UpgradeNotice name={FEATURE_NAME.panel} plan={getPlan(FEATURE_MIN_PLAN.panel).name} />}
       {can.panel && (
