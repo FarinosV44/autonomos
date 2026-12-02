@@ -54,7 +54,8 @@ test.describe("Hojas anuales (vista previa)", () => {
     await expect(t.getByTestId("casilla-33")).toBeVisible();
     await expect(t.getByTestId("casilla-65")).toBeVisible();
     await expect(t.getByTestId("casilla-dev-21-base")).toContainText("Sin contrastar");
-    await expect(page.getByTestId("sheet-reconciliation")).toBeVisible();
+    await expect(page.getByTestId("sheet-summary")).toContainText("303 del 1T");
+    await expect(page.getByTestId("sheet-reconciliation")).toHaveCount(0);
     await expect(page.getByTestId("descargar-csv")).toHaveAttribute("href", "/api/impuestos/390/csv?year=2026");
     await expect(page.getByRole("link", { name: /Modelo 390 en la Sede/ })).toHaveAttribute("rel", /noopener/);
     await noHorizontalOverflow(page);

@@ -15,9 +15,9 @@ import { UpgradeNotice } from "@/components/app/UpgradeNotice";
 import { createSessionClient } from "@/lib/supabase/server";
 import { FEATURE_NAME, featureAccess } from "@/server/billing/features";
 import { loadAccount, resolveFiscalYear, resolveViewPeriod, summarize } from "@/server/account";
-import { buildAnnualSheet } from "@/server/annual";
+import { annualStatus, buildAnnualSheet } from "@/server/annual";
 import { buildSheet } from "@/server/presentation";
-import { annualDeadline, isSupportedYear, loadAnnualFilings } from "@/server/trimestre";
+import { isSupportedYear, loadAnnualFilings } from "@/server/trimestre";
 
 export const metadata: Metadata = { title: "Hoja de presentación", robots: { index: false, follow: false } };
 
@@ -47,10 +47,12 @@ async function AnnualPage({ modelo, sp }: { modelo: AnnualModel; sp: SP }) {
   if (!isSupportedYear(year)) redirect("/app/impuestos/");
   const { profile, invoices, warnings: loadWarnings, assets } = await loadAccount(supabase, data.user!.id);
   const s = summarize(profile!, invoices, year, undefined, assets);
-  const sheet = buildAnnualSheet(modelo, { profile: profile!, invoices, year, today, summary: s });
+  const actx = { profile: profile!, invoices, year, today, summary: s };
+  const sheet = buildAnnualSheet(modelo, actx);
+  const status = annualStatus(modelo, actx, sheet);
   const filings = await loadAnnualFilings(supabase, data.user!.id, year);
   const f = filings.find((x) => x.model === modelo && (x.status === "filed" || x.status === "receipt_received"));
-  const filing: AnnualFilingInfo = { applies: annualDeadline(profile!, year, today, modelo) !== null, filed: f ? { filedAt: f.filed_at, receipt: f.receipt_csv } : null };
+  const filing: AnnualFilingInfo = { applies: status.applies, filed: f ? { filedAt: f.filed_at, receipt: f.receipt_csv } : null };
   const view = { year, currentYear: fy.currentYear, unsupported: false, provisional: sheet.provisionalYear };
 
   return (

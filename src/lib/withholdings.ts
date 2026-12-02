@@ -35,7 +35,8 @@ export function withholdingQuarter(model: WithholdingModel, invoices: readonly I
   const list: InvoiceRow[] = [];
   for (const i of candidates) {
     if (i.payment_status === "pending" && !i.payment_date) {
-      unpaidExcluded += 1;
+      // Solo se avisa de las del ejercicio de la hoja: una pendiente de otro año no pertenece a estos modelos.
+      if (i.issue_date.startsWith(String(year))) unpaidExcluded += 1;
       continue;
     }
     const date = withholdingDate(i);

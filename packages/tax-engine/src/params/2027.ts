@@ -28,9 +28,21 @@ export const PARAMS_2027: TaxParameters = {
     "SMI 2027: no aprobado; se mantiene el de 2026 (1.221 €/mes en 14 pagas, RD 126/2026).",
     "Escalas del IRPF y escalas autonómicas 2027: sin modificación publicada; se mantienen las de 2026.",
     "Gastos de difícil justificación 2027: 5 % con límite de 2.000 € (la DA 67.ª LIRPF de 10 % y 3.000 € solo rige en 2026).",
+    "Impuesto sobre Sociedades 2027: NO provisional, fijado por la ley (art. 29.1 de la LIS: microempresas 17 %/20 %; DT 44.ª.3: entidades de reducida dimensión 22 %).",
     "La Palma 2027: sin real decreto-ley del ejercicio, no se aplica ninguna reducción.",
     "Tarifa plana 2027: sin Ley de Presupuestos que la fije; se mantienen 80 €/mes (pendiente de confirmar).",
   ],
+  // Impuesto sobre Sociedades: SÍ está fijado para 2027 (BOE, texto consolidado de la Ley 27/2014, consultado el 02/12/2026):
+  //  - Microempresas (INCN anterior < 1 M€): 17 % hasta 50.000 € y 20 % el resto, escala permanente del art. 29.1 (la DT 44.ª
+  //    solo da una escala distinta para los periodos que se inician en 2025 y 2026).
+  //  - Entidades de reducida dimensión (art. 101): 22 % en los periodos que se inicien en 2027 (DT 44.ª, apartado 3, añadida por la
+  //    disposición final 8.8 de la Ley 7/2024, BOE-A-2024-26694).
+  //  - General 25 % y nueva creación 15 %: art. 29.1, sin cambios.
+  corporate: {
+    ...PARAMS_2026.corporate,
+    micro: { firstTranche: 50000, firstRate: 17, restRate: 20 },
+    smallCompany: 22,
+  },
   irpf: {
     ...PARAMS_2026.irpf,
     edsHardToJustifyRate: 5,

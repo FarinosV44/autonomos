@@ -245,7 +245,7 @@ describe("trazabilidad, fuentes y determinismo", () => {
     expect(r.breakdown.find((s) => s.ruleId === "AMORT.TOTAL")!.value).toBe(396);
     expect(calc(mix()).calculationId).toBe(r.calculationId);
     expect(r.engineVersion).toBe(ENGINE_VERSION);
-    expect(ENGINE_VERSION).toBe("0.13.0");
+    expect(ENGINE_VERSION).toBe("0.14.0");
   });
 
   it("el acumulado trimestral del total no pasa de lo del año y el cuarto trimestre lo iguala", () => {

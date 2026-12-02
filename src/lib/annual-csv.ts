@@ -1,5 +1,5 @@
 import { cents, text, toCsv, type CsvCell } from "./csv";
-import type { AnnualModel, AnnualParty, AnnualSheet, PartyField } from "./annual-sheet";
+import { PARAMETER_STATUS_LABEL, type AnnualModel, AnnualParty, AnnualSheet, PartyField } from "./annual-sheet";
 
 /**
  * CSV de una hoja anual (390, 347, 190 o 180): UTF-8 con BOM, «;», coma decimal y protección frente a fórmulas (todo el texto
@@ -9,7 +9,7 @@ import type { AnnualModel, AnnualParty, AnnualSheet, PartyField } from "./annual
  */
 const eurosToCents = (v: number) => Math.round(v * 100);
 
-const meta = (s: AnnualSheet): CsvCell[] => [text(s.model), text(String(s.year)), text(s.provisionalYear ? "Provisional" : "Definitivo"), text(s.engineVersion), text(s.rulesetVersion)];
+const meta = (s: AnnualSheet): CsvCell[] => [text(s.model), text(String(s.year)), text(PARAMETER_STATUS_LABEL[s.parameterStatus]), text(s.engineVersion), text(s.rulesetVersion)];
 const META_HEADERS = ["Modelo", "Ejercicio", "Parámetros", "Motor fiscal", "Conjunto de reglas"];
 
 function box390(s: AnnualSheet): string {

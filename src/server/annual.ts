@@ -6,6 +6,7 @@ import {
   calculateAnnualWithholdings,
   calculateModelo347FromInvoices,
   calculateModelo390FromQuarters,
+  getParams,
   isInvestmentGood,
   isProvisionalYear,
   portionCents,
@@ -23,6 +24,7 @@ import { vatRateRecognised } from "@/lib/vat-rates";
 import { withholdingDate, withholdingQuarter } from "@/lib/withholdings";
 import type { InvoiceRow, ProfileRow, summarize } from "./account";
 import { refsOf } from "./presentation";
+import { annualDeadline } from "./trimestre";
 
 /**
  * Hojas de los modelos anuales 390, 347, 190 y 180 a partir del libro. Aquí NO se calcula ningún importe fiscal: el 390 es la suma
@@ -33,7 +35,7 @@ import { refsOf } from "./presentation";
 
 type Summary = ReturnType<typeof summarize>;
 export interface AnnualContext {
-  profile: Pick<ProfileRow, "irpf_regime" | "has_employees" | "rents_premises" | "vat_regime" | "estimation_mode">;
+  profile: ProfileRow;
   invoices: readonly InvoiceRow[];
   year: FiscalYear;
   /** Hoy (AAAA-MM-DD, hora de Madrid): inyectable para las pruebas. */
@@ -55,6 +57,7 @@ function empty(model: AnnualModel, ctx: AnnualContext, notApplicable: string | n
     title: ANNUAL_TITLE[model],
     year: ctx.year,
     provisionalYear: isProvisionalYear(ctx.year),
+    parameterStatus: getParams(ctx.year).status,
     yearInProgress: ctx.today <= `${ctx.year}-12-31`,
     dueDate: null,
     result: null,
@@ -82,8 +85,8 @@ function common(ctx: AnnualContext): string[] {
   ];
 }
 
-function finish(model: AnnualModel, ctx: AnnualContext, calc: Pick<CalculationResult<unknown>, "engineVersion" | "rulesetVersion" | "assumptions" | "limitations">, partial: Partial<AnnualSheet>): AnnualSheet {
-  return { ...empty(model, ctx, null), assumptions: calc.assumptions, limitations: calc.limitations, ...partial, engineVersion: calc.engineVersion, rulesetVersion: calc.rulesetVersion };
+function finish(model: AnnualModel, ctx: AnnualContext, calc: Pick<CalculationResult<unknown>, "engineVersion" | "rulesetVersion" | "parameterStatus" | "assumptions" | "limitations">, partial: Partial<AnnualSheet>): AnnualSheet {
+  return { ...empty(model, ctx, null), parameterStatus: calc.parameterStatus, assumptions: calc.assumptions, limitations: calc.limitations, ...partial, engineVersion: calc.engineVersion, rulesetVersion: calc.rulesetVersion };
 }
 
 export function buildAnnualSheet(model: AnnualModel, ctx: AnnualContext): AnnualSheet {
@@ -97,6 +100,28 @@ export function buildAnnualSheet(model: AnnualModel, ctx: AnnualContext): Annual
     case "180":
       return sheetWithholdings("180", ctx);
   }
+}
+
+export interface AnnualStatus {
+  /** yes: te toca; maybe: puede tocarte (no se sabe con los datos); no: no consta ninguna obligación. */
+  applies: "yes" | "maybe" | "no";
+  /** Plazo del calendario del motor, si hay. */
+  date: string | null;
+}
+
+/**
+ * ¿Le toca al titular este modelo anual? Parte del calendario del motor para su perfil y lo corrige con el libro:
+ *  - 190 y 180: si ha practicado retenciones, le toca aunque el perfil diga que no (la obligación nace de retener).
+ *  - 347: el perfil no puede saberlo (el motor lo deja en «puede tocarte»); le toca si alguna contraparte supera el umbral con NIF válido.
+ * Lo usan la lista de «Impuestos», la hoja y «marcar como presentado» (el servidor lo recalcula; el cliente no decide).
+ */
+export function annualStatus(model: AnnualModel, ctx: AnnualContext, sheet: AnnualSheet): AnnualStatus {
+  const base = annualDeadline(ctx.profile, ctx.year, ctx.today, model);
+  const rows = (id: string) => sheet.sections.find((s) => s.id === id)?.parties.length ?? 0;
+  let applies: AnnualStatus["applies"] = base?.applies ?? "no";
+  if (model === "347") applies = rows("ventas") + rows("compras") > 0 ? "yes" : base ? "maybe" : "no";
+  if ((model === "190" || model === "180") && rows("perceptores") > 0) applies = "yes";
+  return { applies, date: base?.date ?? sheet.dueDate };
 }
 
 /* ------------------------------------------------------------------ */
@@ -186,9 +211,11 @@ function sheet390(ctx: AnnualContext): AnnualSheet {
       { label: "Trimestres sumados", value: `${r.quarterly.length} de 4` },
       { label: "IVA devengado", value: formatCents(Math.round(r.boxes["47"] * 100)) },
       { label: "IVA deducible", value: formatCents(Math.round(r.boxes["64"] * 100)) },
+      // Resultado del régimen general de cada 303 sumado: es lo que ve el cliente en cada trimestre (no es un cuadre contra lo presentado).
+      ...r.quarterly.map((q) => ({ label: `303 del ${q.quarter}T (resultado)`, value: formatCents(Math.round(q.generalRegimeResult * 100)) })),
     ],
-    // Cuadre real: el resultado del régimen general de cada trimestre en el 303 que ve el cliente frente a lo que suma esta hoja.
-    reconciliation: r.quarterly.map((q) => ({ quarter: q.quarter, quarterly: ctx.summary.m303ByQuarter.get(q.quarter)?.result.generalRegimeResult ?? 0, annual: q.generalRegimeResult })),
+    // Sin «cuadre»: el 390 y los 303 salen de las mismas líneas del libro, así que compararlos entre sí no demuestra nada.
+    reconciliation: null,
     links: [
       { label: "Modelo 390 en la Sede electrónica de la AEAT", url: SOURCES.AEAT_390.url },
       { label: "Instrucciones del modelo 390 (ejercicio 2025, las últimas publicadas)", url: SOURCES.AEAT_390_INSTR.url },
@@ -312,6 +339,8 @@ function sheetWithholdings(model: "190" | "180", ctx: AnnualContext): AnnualShee
   }
   const calc = calculateAnnualWithholdings({ model, fiscalYear: ctx.year, entries });
   const r = calc.result;
+  // El perfil dice que no, pero hay retenciones practicadas: la obligación nace de haber retenido, no del perfil.
+  const profileMismatch = !applies && r.payees.length > 0;
   const rateNote = (i: InvoiceRow) => `Retención ${formatCents(Number(i.withholding_cents))} (${pct(Number(i.withholding_rate ?? 0))}) · ${i.payment_date ? `pagada el ${i.payment_date.split("-").reverse().join("/")}` : "sin fecha de pago: fecha de la factura"}`;
   const toParty = (p: AnnualWithholdingPayee): AnnualParty => {
     const base: PartyField[] = [
@@ -320,7 +349,7 @@ function sheetWithholdings(model: "190" | "180", ctx: AnnualContext): AnnualShee
     ];
     const fields: PartyField[] =
       model === "190"
-        ? [...base, { label: "Clave", text: p.clave ?? "G", copy: p.clave ?? "G" }, { label: "Subclave", text: p.subclave ?? "revisar", copy: p.subclave }, { label: "Percepciones íntegras (sin IVA)", cents: p.baseCents, copy: money(p.baseCents) }, { label: "Retenciones", cents: p.withheldCents, copy: money(p.withheldCents) }]
+        ? [...base, { label: "Clave", text: p.clave ?? "G", copy: p.clave ?? "G" }, { label: "Subclave", text: p.subclave ? (p.subclave === "03" ? "03 (revisar)" : p.subclave) : "revisar", copy: p.subclave }, { label: "Percepciones íntegras (sin IVA)", cents: p.baseCents, copy: money(p.baseCents) }, { label: "Retenciones", cents: p.withheldCents, copy: money(p.withheldCents) }]
         : [...base, { label: "Modalidad", text: "1 · dineraria", copy: "1" }, { label: "Base de la retención (sin IVA)", cents: p.baseCents, copy: money(p.baseCents) }, { label: "Retenciones", cents: p.withheldCents, copy: money(p.withheldCents) }];
     return {
       key: p.key,
@@ -350,6 +379,7 @@ function sheetWithholdings(model: "190" | "180", ctx: AnnualContext): AnnualShee
   const warnings = [
     ...common(ctx),
     ...calc.warnings,
+    ...(profileMismatch ? [`Tu perfil indica que ${model === "190" ? "no pagas a trabajadores ni a profesionales con retención" : "no alquilas un local con retención"}, pero has practicado retenciones en ${ctx.year}: el modelo ${model} sí te toca. Actualiza tu perfil para que los avisos y los plazos lo reflejen.`] : []),
     ...(model === "190" && ctx.profile.has_employees ? ["Pagas nóminas: la clave A (rendimientos del trabajo) no sale de facturas, la da tu programa de nóminas. Añádela a mano."] : []),
     ...(unpaidExcluded > 0 ? [`${unpaidExcluded === 1 ? "1 factura con retención está" : `${unpaidExcluded} facturas con retención están`} marcada${unpaidExcluded === 1 ? "" : "s"} como pendiente${unpaidExcluded === 1 ? "" : "s"} de pago y sin fecha de pago: no se cuenta${unpaidExcluded === 1 ? "" : "n"} en ningún trimestre hasta que la pagues.`] : []),
     ...(withoutPaymentDate > 0 ? [`${withoutPaymentDate === 1 ? "1 factura no tiene" : `${withoutPaymentDate} facturas no tienen`} fecha de pago: se ha usado la de la factura para asignarla al trimestre, igual que en tu ${quarterly}.`] : []),

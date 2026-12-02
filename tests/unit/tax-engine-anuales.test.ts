@@ -6,6 +6,7 @@ import {
   annualDueDate,
   buildCalendar,
   calculateAnnualWithholdings,
+  calculateCorporateTax,
   calculateModelo111FromInvoices,
   calculateModelo303FromInvoices,
   calculateModelo390FromQuarters,
@@ -161,6 +162,46 @@ describe("347: contrapartes sobre el umbral de 3.005,06 €", () => {
     expect(r.warnings.join(" ")).toContain("otro ejercicio");
   });
 
+  it("una contraparte con facturas con NIF y otras sin NIF se une por el nombre y suma para el umbral", () => {
+    // «Cliente X SL»: 2.500 € con NIF y 1.000 € sin NIF → 3.500 € > 3.005,06 €. Por separado ninguna llegaría al umbral.
+    const r = run([
+      e("a", "sales", "B12345674", "2026-02-10", 250_000, { name: "Cliente X, S.L." }),
+      e("b", "sales", null, "2026-08-10", 100_000, { name: "cliente x sl" }),
+    ]);
+    expect(r.result.parties).toHaveLength(1);
+    const p = find(r, "B12345674", "sales");
+    expect(p.annualCents).toBe(350_000);
+    expect(p.quarterCents).toEqual([250_000, 0, 100_000, 0]);
+    expect(p.invoiceCount).toBe(2);
+    expect(p.declarable).toBe(true);
+    expect(p.issues.join(" ")).toContain("sin NIF");
+    expect(r.warnings.join(" ")).toContain("se ha unido por el nombre");
+  });
+
+  it("lo mismo con un NIF inválido, y las compras no se mezclan con las ventas del mismo nombre", () => {
+    const r = run([
+      e("a", "sales", "B12345674", "2026-02-10", 250_000, { name: "Cliente X SL" }),
+      e("b", "sales", "B1234567", "2026-03-10", 100_000, { name: "Cliente X SL", taxIdStatus: "invalid" as const }),
+      e("c", "purchases", null, "2026-03-10", 100_000, { name: "Cliente X SL" }),
+    ]);
+    expect(find(r, "B12345674", "sales")).toMatchObject({ annualCents: 350_000, declarable: true });
+    // La compra sin NIF no se une a la venta: otro lado.
+    const purchase = r.result.parties.find((p) => p.side === "purchases")!;
+    expect(purchase).toMatchObject({ annualCents: 100_000, taxIdStatus: "missing" });
+  });
+
+  it("si el nombre coincide con dos NIF distintos no se adivina: se avisa y no se une", () => {
+    const r = run([
+      e("a", "sales", "B12345674", "2026-02-10", 250_000, { name: "Cliente X SL" }),
+      e("b", "sales", "A58818501", "2026-02-11", 250_000, { name: "Cliente X SL" }),
+      e("c", "sales", null, "2026-03-10", 100_000, { name: "Cliente X SL" }),
+    ]);
+    expect(r.result.parties).toHaveLength(3);
+    expect(find(r, "B12345674", "sales").annualCents).toBe(250_000);
+    expect(r.warnings.join(" ")).toContain("podrían ser de 2 contrapartes distintas");
+    expect(r.result.parties.find((p) => p.taxIdStatus === "missing")!.issues.join(" ")).toContain("no se ha podido unir");
+  });
+
   it("el plazo del 347 es el último día de febrero o el siguiente hábil", () => {
     expect(run([]).result.dueDate).toBe("2027-03-01"); // 28/02/2027 es domingo
     expect(calculateModelo347FromInvoices({ fiscalYear: 2027, entries: [] }).result.dueDate).toBe("2028-02-29"); // martes
@@ -185,6 +226,7 @@ describe("190 y 180: resúmenes anuales por perceptor, con el criterio de fecha 
     const byNif = (n: string) => r.result.payees.find((p) => p.taxId === n)!;
     expect(byNif("P1")).toMatchObject({ baseCents: 300_000, withheldCents: 45_000, clave: "G", subclave: "01", quarterWithheldCents: [15_000, 0, 30_000, 0] });
     expect(byNif("P2")).toMatchObject({ baseCents: 100_000, withheldCents: 7000, subclave: "03" });
+    expect(byNif("P2").issues.join(" ")).toContain("G03 propuesta");
     expect(byNif("P3")).toMatchObject({ baseCents: 100_000, withheldCents: 11_000, subclave: null });
     expect(byNif("P3").issues.join(" ")).toContain("subclave");
     // Totales: base 3.000+1.000+1.000 = 5.000 €; retenciones 450+70+110 = 630 €.
@@ -275,8 +317,24 @@ describe("cambio de año: 2027 provisional y calendario de 2027 y 2028", () => {
     expect(periodDeadlines(2027, { year: 2027, vat: true, employees: true }).find((x) => x.model === "190")?.date).toBe("2028-01-31");
   });
 
+  it("Sociedades 2027 no es provisional: la DT 44.ª de la Ley 27/2014 ya fija los tipos", () => {
+    // Entidad de reducida dimensión (art. 101), 22 % en 2027: 100.000 € × 22 % = 22.000 €.
+    const small = calculateCorporateTax({ fiscalYear: 2027, taxableBase: 100_000, companyType: "small" });
+    expect(small.result.quota).toBe(22_000);
+    expect(small.parameterStatus).toBe("verified");
+    expect(small.warnings.join(" ")).not.toContain("pendientes de publicación");
+    // Microempresa, escala permanente del art. 29.1: 50.000 × 17 % + 50.000 × 20 % = 8.500 + 10.000 = 18.500 €.
+    expect(calculateCorporateTax({ fiscalYear: 2027, taxableBase: 100_000, companyType: "micro" }).result.quota).toBe(18_500);
+    expect(calculateCorporateTax({ fiscalYear: 2027, taxableBase: 100_000, companyType: "general" }).result.quota).toBe(25_000);
+    // 2026 sigue con la escala transitoria (23 % y 19 %/21 %).
+    expect(calculateCorporateTax({ fiscalYear: 2026, taxableBase: 100_000, companyType: "small" }).result.quota).toBe(23_000);
+    expect(calculateCorporateTax({ fiscalYear: 2026, taxableBase: 100_000, companyType: "micro" }).result.quota).toBe(20_000); // 50.000 × 19 % + 50.000 × 21 %
+    // El resto de 2027 (autónomos) sigue provisional.
+    expect(calculateModelo303FromInvoices({ fiscalYear: 2027, quarter: 1, sales: [{ rate: 21, base: 1000, quota: 210 }] }).parameterStatus).toBe("provisional");
+  });
+
   it("las versiones quedan registradas", () => {
-    expect(ENGINE_VERSION).toBe("0.13.0");
+    expect(ENGINE_VERSION).toBe("0.14.0");
     expect(CALENDAR_VERSION).toBe("2026.12-c4");
   });
 });

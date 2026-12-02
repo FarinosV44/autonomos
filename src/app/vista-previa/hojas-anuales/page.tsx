@@ -65,7 +65,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
       <AnnualYearNav model={model} years={[2025, 2026, 2027]} current={year} />
       <YearNotice fy={{ year, currentYear: 2027, unsupported: false, provisional: sheet.provisionalYear }} ignored={0} />
       <AccountWarnings warnings={sheet.warnings} />
-      {sheet.notApplicable ? <AnnualNotApplicable text={sheet.notApplicable} /> : <AnnualSheetView sheet={sheet} filing={{ applies: true, filed: null }} today={now.toISOString().slice(0, 10)} />}
+      {sheet.notApplicable ? <AnnualNotApplicable text={sheet.notApplicable} /> : <AnnualSheetView sheet={sheet} filing={{ applies: "yes", filed: null }} today={now.toISOString().slice(0, 10)} />}
     </main>
   );
 }

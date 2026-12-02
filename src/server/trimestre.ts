@@ -66,13 +66,14 @@ export async function loadAnnualFilings(supabase: SupabaseClient, userId: string
  * Plazo del modelo anual que le toca al perfil en ese ejercicio (el del calendario del motor), o null si no le toca.
  * El servidor lo recalcula al marcar como presentado: el cliente no decide qué modelos existen.
  */
-export function annualDeadline(profile: ProfileRow, year: FiscalYear, today: string, model: AnnualModel): { date: string; title: string } | null {
+export function annualDeadline(profile: ProfileRow, year: FiscalYear, today: string, model: AnnualModel): { date: string; title: string; applies: "yes" | "maybe" } | null {
   const plan = obligationsForProfile(profileToObligations(profile, year, today));
-  const d = plan.obligations
-    .filter((o) => o.applies !== "no")
-    .flatMap((o) => o.deadlines)
-    .find((x) => x.model === model && x.period === String(year));
-  return d ? { date: d.date, title: d.title } : null;
+  for (const o of plan.obligations) {
+    if (o.applies === "no") continue;
+    const d = o.deadlines.find((x) => x.model === model && x.period === String(year));
+    if (d) return { date: d.date, title: d.title, applies: o.applies };
+  }
+  return null;
 }
 
 export interface FilingRow {

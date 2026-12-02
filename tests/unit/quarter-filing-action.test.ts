@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const USER = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const OTHER = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
@@ -91,6 +91,11 @@ function form(o: Record<string, string | File>) {
   return f;
 }
 const pdf = (size = 2000) => new File([new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, ...new Array(size).fill(65)])], "justificante.pdf", { type: "application/pdf" });
+
+// Calienta el grafo de módulos de la acción (con las hojas anuales pesa más que los 5 s de un test).
+beforeAll(async () => {
+  await import("@/app/app/trimestre/actions");
+}, 60_000);
 
 beforeEach(() => {
   state.upserts = [];

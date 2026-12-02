@@ -8,7 +8,7 @@ import { SheetTable } from "./SheetTable";
 
 export interface AnnualFilingInfo {
   /** Al perfil le toca este modelo en este ejercicio según el calendario del motor. */
-  applies: boolean;
+  applies: "yes" | "maybe" | "no";
   filed: { filedAt: string | null; receipt: string | null } | null;
 }
 
@@ -27,7 +27,8 @@ export function AnnualSheetView({ sheet, filing, today }: { sheet: AnnualSheet; 
             <p className="flex flex-wrap items-center gap-2 text-tinta-2">
               {sheet.dueDate ? <>Plazo hasta el {formatDate(sheet.dueDate)} (ejercicio {sheet.year})</> : null}
               <Pill tone="warn">{sheet.yearInProgress ? "Ejercicio sin cerrar" : "Estimación"}</Pill>
-              {sheet.provisionalYear && <Pill tone="warn">Parámetros provisionales</Pill>}
+              {filing.applies !== "no" && <Pill tone={filing.applies === "yes" ? "warn" : "neutral"}>{filing.applies === "yes" ? "Te toca" : "Puede tocarte"}</Pill>}
+              {sheet.parameterStatus !== "verified" && <Pill tone="warn">{sheet.parameterStatus === "provisional" ? "Parámetros provisionales" : "Parámetros pendientes de verificación"}</Pill>}
             </p>
             <p className="mt-1 text-sm text-tinta-2" data-testid="sheet-engine">
               Motor fiscal {sheet.engineVersion} · parámetros {sheet.rulesetVersion} · calendario {sheet.calendarVersion}
@@ -145,7 +146,7 @@ export function AnnualSheetView({ sheet, filing, today }: { sheet: AnnualSheet; 
           </p>
         ) : sheet.yearInProgress ? (
           <p className="text-tinta-2">Podrás marcarlo como presentado a partir del 1 de enero de {sheet.year + 1}, cuando el ejercicio haya terminado.</p>
-        ) : !filing.applies ? (
+        ) : filing.applies === "no" ? (
           <p className="text-tinta-2">Con los datos de tu perfil este modelo no te toca en {sheet.year}. Si presentas uno, no hace falta que lo marques aquí.</p>
         ) : (
           <details>

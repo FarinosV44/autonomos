@@ -7,12 +7,13 @@ import { z } from "zod";
 import { madridIso } from "@/lib/madrid-date";
 import { dayAfter, parseFiledOn, parseFilingReference, quarterRange, RECEIPT_MAX_BYTES, sniffReceipt } from "@/lib/quarter-close";
 import { createServiceClient } from "@/lib/supabase/server";
-import { loadAccount } from "@/server/account";
+import { loadAccount, summarize } from "@/server/account";
 import { checkStorage, planLimitMessage } from "@/server/billing/limits";
 import { requireSessionUser } from "@/server/session";
 import { limiters } from "@/server/http";
 import { ANNUAL_PERIOD, isAnnualModel } from "@/lib/annual-sheet";
-import { annualDeadline, buildQuarterClose, filingPeriod, isFilingModel, isSupportedYear, loadAnnualFilings, loadFilings, loadIssued } from "@/server/trimestre";
+import { annualStatus, buildAnnualSheet } from "@/server/annual";
+import { buildQuarterClose, filingPeriod, isFilingModel, isSupportedYear, loadAnnualFilings, loadFilings, loadIssued } from "@/server/trimestre";
 
 export type FilingState = { ok: boolean; message?: string };
 
@@ -71,11 +72,13 @@ export async function markFiled(_prev: FilingState, form: FormData): Promise<Fil
   let row: { amount: unknown; due: string; filing: { status: string } | null };
   if (annual) {
     // Anual: el plazo sale del calendario del motor para el perfil; el importe no se guarda (la hoja anual es informativa).
-    const [{ profile }, filings] = await Promise.all([loadAccount(supabase, user.id), loadAnnualFilings(supabase, user.id, year)]);
+    const [{ profile, invoices, assets }, filings] = await Promise.all([loadAccount(supabase, user.id), loadAnnualFilings(supabase, user.id, year)]);
     if (!profile) return fail("No se ha encontrado tu perfil.");
-    const d = annualDeadline(profile, year, today, model);
-    if (!d) return fail("Ese modelo no te toca este ejercicio con los datos de tu perfil.");
-    row = { amount: null, due: d.date, filing: filings.find((f) => f.model === model) ?? null };
+    // Misma decisión que la pantalla: calendario del perfil corregido con el libro (retenciones practicadas, 347 sobre el umbral).
+    const actx = { profile, invoices, year, today, summary: summarize(profile, invoices, year, undefined, assets) };
+    const status = annualStatus(model, actx, buildAnnualSheet(model, actx));
+    if (status.applies === "no" || !status.date) return fail("Ese modelo no te toca este ejercicio con los datos de tu perfil.");
+    row = { amount: null, due: status.date, filing: filings.find((f) => f.model === model) ?? null };
   } else {
     const [{ profile, invoices, assets }, issued, filings] = await Promise.all([loadAccount(supabase, user.id), loadIssued(supabase, user.id, year), loadFilings(supabase, user.id, year, q)]);
     if (!profile) return fail("No se ha encontrado tu perfil.");

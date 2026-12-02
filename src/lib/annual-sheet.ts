@@ -7,6 +7,7 @@
  *  - 347: arts. 31 a 34 del RGAT (BOE) y las páginas de la AEAT; la exclusión de las operaciones con retención se apoya en el art. 33.2.i).
  *  - 190: claves y subclaves del diseño de registro del ejercicio 2025. 180: diseño de registro vigente (no tiene clave de percepción).
  */
+import type { VerificationStatus } from "@cuadra/tax-engine";
 import type { BoxEntry, BoxKind, SheetBox, SheetInvoiceRef, SheetStep } from "./presentation-sheet";
 
 export const ANNUAL_MODELS = ["390", "347", "190", "180"] as const;
@@ -83,6 +84,8 @@ export interface AnnualSheet {
   year: number;
   /** Los parámetros del ejercicio son provisionales (2027). */
   provisionalYear: boolean;
+  /** Estado REAL de los parámetros del ejercicio (2026 está pendiente de verificación final; 2027, provisional). */
+  parameterStatus: VerificationStatus;
   /** El ejercicio aún no ha terminado: las cifras cambiarán. */
   yearInProgress: boolean;
   dueDate: string | null;
@@ -105,6 +108,12 @@ export interface AnnualSheet {
   rulesetVersion: string;
   calendarVersion: string;
 }
+
+export const PARAMETER_STATUS_LABEL: Record<VerificationStatus, string> = {
+  verified: "Verificados",
+  pending_verification: "Pendientes de verificación final",
+  provisional: "Provisionales (pendientes de publicación)",
+};
 
 export const MAX_PARTIES = 200;
 

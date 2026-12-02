@@ -6,8 +6,8 @@
  * confirmadas. Todo es entero en céntimos salvo las líneas del 390, que son las mismas que alimentan cada 303.
  *
  * Qué está contrastado con la AEAT y qué no (02/12/2026):
- *  - 390: plazo y casillas 33, 34, 47, 48-51, 65, 84, 85, 86, 99 y 108 con las instrucciones del ejercicio 2025 (las de 2026 aún no
- *    se han publicado). El número de las casillas por tipo de IVA y el de la «total a deducir» (64) NO constan en el texto leído.
+ *  - 390: plazo y casillas 33, 34, 47, 65, 84, 85, 86, 99 y 108 con las instrucciones del ejercicio 2025 (las de 2026 aún no
+ *    se han publicado). El número de las casillas por tipo de IVA, el de la «total a deducir» (64) y el papel exacto de 48 a 51 (base y cuota deducibles) NO constan casilla a casilla en el texto leído: la hoja los marca «sin contrastar».
  *  - 347: umbral, exclusiones y contenido con los arts. 31 a 34 del RGAT (texto consolidado del BOE) y las páginas de la AEAT.
  *    Que las operaciones con retención queden fuera se apoya en el art. 33.2.i) (operaciones ya incluidas en otra declaración
  *    específica de contenido coincidente); la AEAT no lo enumera expresamente.
@@ -34,6 +34,8 @@ export type TaxIdStatus = z.infer<typeof TaxIdStatusSchema>;
 
 const norm = (s: string | null | undefined) => (s ?? "").replace(/\s+/g, "").toUpperCase();
 const normName = (s: string | null | undefined) => (s ?? "").trim().replace(/\s+/g, " ").toLowerCase();
+/** Nombre para emparejar una contraparte sin NIF con otra que sí lo tiene: sin tildes, mayúsculas, puntuación ni espacios («Cliente X, S.L.» = «cliente x sl»). */
+const matchName = (s: string | null | undefined) => (s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
 
 /* ------------------------------------------------------------------ */
 /* 390                                                                 */
@@ -60,7 +62,7 @@ export const Modelo390FromQuartersInputSchema = z.object({
 export type Modelo390FromQuartersInput = z.input<typeof Modelo390FromQuartersInputSchema>;
 
 export interface Modelo390AnnualResult {
-  /** Casillas del 390 (euros): 33, 34, 47, 48-51, 64, 65, 84, 85, 86, 99, 108. */
+  /** Casillas del 390 (euros). Contrastadas: 33, 34, 47, 65, 84, 85, 86, 99, 108; sin contrastar casilla a casilla: 48-51 y 64. */
   boxes: Record<string, number>;
   outputVatByRate: Array<{ rate: number; base: number; quota: number }>;
   inputVatByRate: Array<{ rate: number; base: number; quota: number }>;
@@ -274,6 +276,32 @@ export function calculateModelo347FromInvoices(raw: Modelo347FromInvoicesInput):
     g.invoiceIds.push(e.id);
     if (e.rental) g.rental = true;
   }
+  // Una contraparte con facturas con NIF y otras sin NIF (o con un NIF inválido) se parte en dos grupos y ninguno llegaría al umbral:
+  // los grupos sin NIF válido se unen por nombre al ÚNICO grupo con NIF válido del mismo lado que se llame igual. Si hay varios
+  // candidatos (dos NIF distintos con el mismo nombre) no se adivina: se avisa y se dejan aparte.
+  const mergeWarnings: string[] = [];
+  for (const g of [...parties.values()]) {
+    if (g.taxIdStatus === "valid" || g.key.includes("|factura:")) continue;
+    const mn = matchName(g.name === "Sin nombre" ? "" : g.name);
+    if (!mn) continue;
+    const targets = [...parties.values()].filter((x) => x !== g && x.side === g.side && x.taxIdStatus === "valid" && matchName(x.name) === mn);
+    const what = g.taxIdStatus === "missing" ? "sin NIF" : "con un NIF no válido";
+    const n = g.invoiceCount === 1 ? "1 factura" : `${g.invoiceCount} facturas`;
+    if (targets.length === 1) {
+      const target = targets[0];
+      for (let q = 0; q < 4; q += 1) target.quarterCents[q] += g.quarterCents[q];
+      target.annualCents += g.annualCents;
+      target.invoiceCount += g.invoiceCount;
+      target.invoiceIds.push(...g.invoiceIds);
+      if (g.rental) target.rental = true;
+      target.issues.push(`Incluye ${n} ${what} que se ${g.invoiceCount === 1 ? "ha unido" : "han unido"} por el nombre (${esAmount(g.annualCents / 100)} € con IVA): comprueba que son de la misma persona y pon su NIF en esas facturas.`);
+      parties.delete(g.key);
+      mergeWarnings.push(`${n[0].toUpperCase()}${n.slice(1)} ${what} de «${g.name}» se ${g.invoiceCount === 1 ? "ha unido" : "han unido"} por el nombre a la contraparte con NIF ${target.taxId}.`);
+    } else if (targets.length > 1) {
+      g.issues.push(`Su nombre coincide con ${targets.length} contrapartes con NIF distinto (${targets.map((x) => x.taxId).join(", ")}): no se ha podido unir con ninguna. Pon el NIF en estas facturas.`);
+      mergeWarnings.push(`Las facturas de «${g.name}» ${what} podrían ser de ${targets.length} contrapartes distintas (${targets.map((x) => x.taxId).join(", ")}) y no se han unido: indica el NIF en cada factura.`);
+    }
+  }
   const list = [...parties.values()];
   for (const g of list) {
     g.overThreshold = g.annualCents > thresholdCents;
@@ -291,7 +319,7 @@ export function calculateModelo347FromInvoices(raw: Modelo347FromInvoicesInput):
   const overWithout = list.filter((g) => g.overThreshold && g.taxIdStatus !== "valid").length;
   t.add("M347A.DECLARABLES", "Contrapartes que se declaran", declarable.length, "texto");
 
-  const warnings: string[] = [];
+  const warnings: string[] = [...mergeWarnings];
   if (overWithout > 0) warnings.push(`${overWithout === 1 ? "1 contraparte supera" : `${overWithout} contrapartes superan`} el umbral sin un NIF válido: ${overWithout === 1 ? "no se puede" : "no se pueden"} declarar hasta corregirlo.`);
   if (excluded.count > 0) warnings.push(`${excluded.count === 1 ? "1 factura con retención se ha dejado fuera" : `${excluded.count} facturas con retención se han dejado fuera`} (${esAmount(excluded.cents / 100)} €): ya constan en el 190 o el 180 (art. 33.2.i del RGAT).`);
   if (outOfYear > 0) warnings.push(`${outOfYear === 1 ? "1 factura de otro ejercicio no se ha contado" : `${outOfYear} facturas de otro ejercicio no se han contado`}.`);
@@ -314,7 +342,8 @@ export function calculateModelo347FromInvoices(raw: Modelo347FromInvoicesInput):
     sources: src("RGAT", "AEAT_347", "AEAT_CALENDARIO"),
     assumptions: [
       "Se declara a quien supera 3.005,06 € en el año natural (estrictamente más), con el IVA incluido, y las ventas y las compras con la misma persona se cuentan por separado (art. 33.1 y 34.2 del RGAT).",
-      "Cada importe va en el trimestre natural de la fecha de la factura; los abonos restan.",
+      "Cada importe va en el trimestre natural de la fecha de la factura; los abonos restan. En las compras la norma asigna el trimestre por la fecha de anotación en el libro registro (art. 35 del RGAT; no contrastado literalmente aquí): el panel no guarda esa fecha y usa la de la factura, que puede diferir si anotas una factura en un trimestre distinto al suyo.",
+      "Las facturas sin NIF o con un NIF no válido se unen por el nombre a la contraparte con NIF válido del mismo lado que se llame igual (si es única); si no, quedan aparte y no se declaran.",
       "Se dejan fuera las facturas con retención de IRPF, porque ya se declaran en el 190 o el 180 (art. 33.2.i del RGAT: operaciones incluidas en otra declaración específica). Es el criterio habitual; la AEAT no lo enumera expresamente.",
     ],
     limitations: [
@@ -433,7 +462,11 @@ export function calculateAnnualWithholdings(raw: AnnualWithholdingsInput): Calcu
       g.clave = "G";
       const rates = g.ratesSeen.filter((r) => r > 0);
       if (rates.length === 1 && Math.abs(rates[0] - generalRate) < 0.005) g.subclave = "01";
-      else if (rates.length === 1 && Math.abs(rates[0] - newRate) < 0.005) g.subclave = "03";
+      else if (rates.length === 1 && Math.abs(rates[0] - newRate) < 0.005) {
+        g.subclave = "03";
+        // Dudoso: el diseño de registro de 2025 tiene más de una subclave para retenciones reducidas y no hemos podido descartar la G02.
+        g.issues.push(`Subclave G03 propuesta para la retención del ${String(newRate).replace(".", ",")} %: revísala en el diseño de registro del modelo 190 antes de presentar (podría corresponder otra, p. ej. la G02).`);
+      }
       else g.issues.push(`Retención del ${rates.map((r) => String(r).replace(".", ",")).join(" y ")} %: ${rates.length > 1 ? "mezcla tipos y cada tipo lleva su propia subclave, en registros separados" : "no es el tipo general ni el reducido de inicio de actividad"}. Asigna la subclave a mano (G01 tipo general del art. 95.1 RIRPF, G03 reducido, G02 y G04 casos específicos).`);
     } else {
       g.modalidad = "1";

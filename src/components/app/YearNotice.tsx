@@ -1,3 +1,5 @@
+import { PARAMETER_STATUS_LABEL } from "@/lib/annual-sheet";
+import { getParams } from "@cuadra/tax-engine";
 import { Alert } from "./ui/Alert";
 
 /**
@@ -7,11 +9,12 @@ import { Alert } from "./ui/Alert";
  */
 export function YearNotice({ fy, ignored }: { fy: { year: number; currentYear: number; unsupported: boolean; provisional?: boolean }; ignored: number }) {
   if (!fy.unsupported && !fy.provisional) return null;
+  const previous = PARAMETER_STATUS_LABEL[getParams(Math.max(2025, fy.year - 1) as 2025 | 2026 | 2027).status];
   return (
     <div className="space-y-3">
       {fy.provisional && (
         <Alert tone="warn" title={`Parámetros de ${fy.year} pendientes de publicación`} testId="aviso-provisional">
-          Las cifras de {fy.year} son provisionales: usan los parámetros vigentes de {fy.year - 1} (cuota de autónomos, SMI y otros valores del año aún no aprobados) y se recalcularán cuando se publiquen. Los modelos de {fy.year - 1} que aún tengas por presentar, como el 4T, usan los parámetros definitivos de {fy.year - 1}.
+          Las cifras de {fy.year} son provisionales: usan los parámetros vigentes de {fy.year - 1} (cuota de autónomos, SMI y otros valores del año aún no aprobados) y se recalcularán cuando se publiquen. Los modelos de {fy.year - 1} que aún tengas por presentar, como el 4T, usan los parámetros de {fy.year - 1} (estado: {previous.toLowerCase()}).
         </Alert>
       )}
       {fy.unsupported && (

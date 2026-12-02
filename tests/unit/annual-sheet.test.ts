@@ -3,7 +3,7 @@ import { SUPPORTED_YEARS } from "@cuadra/tax-engine";
 import { annualSheetCsv } from "@/lib/annual-csv";
 import { annualYears, defaultAnnualYear, isAnnualModel, parseAnnualYear } from "@/lib/annual-sheet";
 import { resolveFiscalYear, resolveViewPeriod, summarize, type InvoiceRow, type ProfileRow } from "@/server/account";
-import { buildAnnualSheet, type AnnualContext } from "@/server/annual";
+import { annualStatus, buildAnnualSheet, type AnnualContext } from "@/server/annual";
 
 /** Las cifras esperadas se han calculado a mano (comentarios junto a cada aserción). */
 const profile: ProfileRow = {
@@ -42,15 +42,16 @@ describe("hoja anual del 390", () => {
     expect(s.result).toEqual({ label: "Resultado anual (informativo)", amount: 8190 });
     expect(s.dueDate).toBe("2027-02-01");
     expect(s.yearInProgress).toBe(false);
-    expect(s.engineVersion).toBe("0.13.0");
+    expect(s.engineVersion).toBe("0.14.0");
   });
 
   it("cada cifra lleva las facturas de las que sale y cuadra con el 303 de cada trimestre", () => {
     const s = buildAnnualSheet("390", ctx(2026, [...issued, rec]));
     expect(s.boxes.find((b) => b.id === "33")!.invoiceCount).toBe(4);
     expect(s.boxes.find((b) => b.id === "49")!.invoices.map((i) => i.amountCents)).toEqual([21_000]);
-    // 303: 2.100 − 210 = 1.890 en el 1T y 2.100 en el resto.
-    expect(s.reconciliation).toEqual([1, 2, 3, 4].map((quarter) => ({ quarter, quarterly: quarter === 1 ? 1890 : 2100, annual: quarter === 1 ? 1890 : 2100 })));
+    // 303: 2.100 − 210 = 1.890 en el 1T y 2.100 en el resto; no hay «cuadre» (sería comparar el cálculo consigo mismo).
+    expect(s.summary.filter((x) => x.label.startsWith("303 del")).map((x) => x.value.replace(/\s/g, " "))).toEqual(["1.890,00 €", "2.100,00 €", "2.100,00 €", "2.100,00 €"]);
+    expect(s.reconciliation).toBeNull();
   });
 
   it("no inventa números de casilla: las líneas por tipo van marcadas como no contrastadas", () => {
@@ -142,7 +143,7 @@ describe("hojas anuales del 190 y del 180: la retención va al trimestre de la f
     expect(ana.fields.find((f) => f.label === "Clave")!.text).toBe("G");
     expect(ana.fields.find((f) => f.label === "Subclave")!.text).toBe("01");
     const luis = parties.find((p) => p.name === "Luis Diseño")!;
-    expect(luis.fields.find((f) => f.label === "Subclave")!.text).toBe("03");
+    expect(luis.fields.find((f) => f.label === "Subclave")!.text).toBe("03 (revisar)");
     expect(luis.quarters).toEqual([0, 0, 0, 7000]);
     // Cuadre: 111 del 2T = 150, del 3T = 300, del 4T = 70; la hoja anual suma lo mismo.
     expect(s.reconciliation!.map((r) => [r.quarterly, r.annual])).toEqual([[0, 0], [150, 150], [300, 300], [70, 70]]);
@@ -183,7 +184,7 @@ describe("CSV de las hojas anuales", () => {
     expect(lines[1]).toContain(";12345678Z;");
     expect(lines[1]).toContain("'=HYPERLINK");
     expect(lines[1]).toContain(";B;4840,00;4840,00;0,00;0,00;0,00;");
-    expect(lines[1]).toContain("0.13.0");
+    expect(lines[1]).toContain("0.14.0");
   });
 
   it("390: una fila por casilla con el importe en euros con coma y el estado de contraste", () => {
@@ -271,5 +272,48 @@ describe("cambio de año: la app el 1 de enero de 2027 y en el 1T de 2027", () =
 
   it("2028 aún no tiene parámetros: se sigue enseñando 2027 y se avisa", () => {
     expect(resolveFiscalYear(new Date("2028-02-10T12:00:00Z"))).toEqual({ year: 2027, currentYear: 2028, unsupported: true, provisional: true });
+  });
+});
+
+describe("revisión: a quién le toca cada modelo, pendientes de otro año y estado real de los parámetros", () => {
+  const sale = (date: string, taxId: string | null, name: string, base: number, vat: number) => inv(date, "issued", 0, { counterparty_tax_id: taxId, counterparty_name: name, base_cents: base, vat_cents: vat, total_cents: base + vat });
+  const pro = (issue: string, extra: Partial<InvoiceRow> = {}) =>
+    inv(issue, "received", 0, { counterparty_tax_id: "12345678Z", counterparty_name: "Ana Gestora", base_cents: 100_000, vat_cents: 21_000, withholding_cents: 15_000, withholding_rate: 15, withholding_kind: "profesional", payment_date: issue, category: "gestoria", ...extra });
+  const status = (model: "390" | "347" | "190" | "180", c: AnnualContext) => annualStatus(model, c, buildAnnualSheet(model, c));
+
+  it("347: sin contrapartes sobre el umbral solo «puede tocarte»; con una, «te toca»", () => {
+    expect(status("347", ctx(2026, [sale("2026-02-10", "12345678Z", "Cliente pequeño", 100_000, 21_000)])).applies).toBe("maybe");
+    expect(status("347", ctx(2026, [sale("2026-02-10", "12345678Z", "Cliente grande", 400_000, 84_000)])).applies).toBe("yes");
+    expect(status("347", ctx(2026, [])).date).toBe("2027-03-01");
+  });
+
+  it("190: con retenciones practicadas sí toca aunque el perfil diga que no tiene empleados, y la hoja lo avisa", () => {
+    const c = ctx(2026, [pro("2026-04-10")], NOW_2027, { ...profile, has_employees: false });
+    const s = buildAnnualSheet("190", c);
+    expect(s.notApplicable).toBeNull();
+    expect(s.sections[0].parties).toHaveLength(1);
+    expect(s.warnings.join(" ")).toContain("el modelo 190 sí te toca");
+    expect(annualStatus("190", c, s).applies).toBe("yes");
+    // Sin retenciones y sin empleados no consta ninguna obligación.
+    const none = ctx(2026, [], NOW_2027, { ...profile, has_employees: false });
+    expect(annualStatus("190", none, buildAnnualSheet("190", none)).applies).toBe("no");
+  });
+
+  it("las pendientes de pago de otro ejercicio no se cuentan en el aviso de la hoja", () => {
+    const old = pro("2025-11-05", { payment_date: null, payment_status: "pending" });
+    const sOld = buildAnnualSheet("190", ctx(2026, [old, pro("2026-04-10")]));
+    expect(sOld.warnings.join(" ")).not.toContain("pendiente de pago");
+    const sNow = buildAnnualSheet("190", ctx(2026, [pro("2026-05-05", { payment_date: null, payment_status: "pending" }), pro("2026-04-10")]));
+    expect(sNow.warnings.join(" ")).toContain("pendiente de pago");
+  });
+
+  it("el estado de los parámetros es el real: 2026 pendiente de verificación, 2027 provisional", () => {
+    expect(buildAnnualSheet("347", ctx(2026, [])).parameterStatus).toBe("pending_verification");
+    const csv26 = annualSheetCsv(buildAnnualSheet("347", ctx(2026, [sale("2026-02-10", "12345678Z", "Cliente", 400_000, 84_000)])));
+    expect(csv26).toContain("Pendientes de verificación final");
+    expect(csv26).not.toContain("Definitivo");
+    const now = new Date("2027-03-15T12:00:00Z");
+    const csv27 = annualSheetCsv(buildAnnualSheet("347", ctx(2027, [sale("2027-02-10", "12345678Z", "Cliente", 400_000, 84_000)], now)));
+    expect(csv27).toContain("Provisionales (pendientes de publicación)");
   });
 });
