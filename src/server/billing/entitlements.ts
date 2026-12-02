@@ -169,6 +169,18 @@ export async function loadEntitlements(supabase: SupabaseClient, userId: string,
   return resolveEntitlements({ subscription, override, plans });
 }
 
+/**
+ * Límites que tendría este usuario con `plan` (suscripción al corriente), con sus excepciones propias aplicadas. Sirve para decidir
+ * si un cambio a un plan inferior es posible con lo que ya tiene guardado. Ante un fallo de lectura, sin excepciones.
+ */
+export async function loadLimitsForPlan(supabase: SupabaseClient, userId: string, plan: PlanId): Promise<PlanLimits> {
+  const [ovRes, plans] = await Promise.all([
+    supabase.from("user_plan_overrides").select("plan_override,limits,founder,locked_monthly_cents,locked_yearly_cents,expires_at").eq("user_id", userId).maybeSingle<UserOverrideRow>(),
+    loadPlans(),
+  ]);
+  return resolveEntitlements({ subscription: { plan, status: "active" }, override: ovRes.error ? null : ovRes.data, plans }).limits;
+}
+
 /** ¿Este límite numérico se ha alcanzado? `null` = sin límite. */
 export function limitReached(limit: number | null, used: number): boolean {
   return limit !== null && used >= limit;

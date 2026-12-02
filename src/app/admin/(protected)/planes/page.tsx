@@ -6,12 +6,13 @@ import { logAdmin } from "@/server/admin/audit";
 import { getOverview } from "@/server/admin/data";
 import { fmtDate } from "@/server/admin/format";
 import { adminMetadata, requireAdmin } from "@/server/admin/guard";
-import { getEnforcement, listOverrides, listPlanConfig, type OverrideView, type PlanConfigView } from "@/server/admin/plans";
+import { getEnforcement, listAddonPackRows, listAddonPurchases, listOverrides, listPlanConfig, type AddonPackView, type OverrideView, type PlanConfigView } from "@/server/admin/plans";
 import { LIMIT_LABEL, NOT_APPLIED_LIMITS } from "@/server/admin/plans-form";
 import { estimateMrr } from "@/server/admin/query";
+import { validityText } from "@/server/billing/addons";
 import { applyPlanConfig } from "@/server/billing/entitlements";
 import { billingEnabled } from "@/server/billing/stripe";
-import { deleteOverrideAction, enforcementAction, resetPlanAction, saveOverrideAction, savePlanAction } from "./actions";
+import { deleteOverrideAction, enforcementAction, resetPlanAction, saveFounderAction, saveOverrideAction, savePackAction, savePlanAction } from "./actions";
 
 export const dynamic = "force-dynamic";
 export const generateMetadata = adminMetadata("Planes y precios");
@@ -22,6 +23,9 @@ const MESSAGES: Record<string, { tone: "info" | "warn" | "fail"; text: string }>
   guardado: { tone: "info", text: "Plan guardado. Los precios mostrados y los límites ya se aplican." },
   restablecido: { tone: "info", text: "Plan restablecido a los valores del código." },
   excepcion: { tone: "info", text: "Excepción guardada." },
+  fundador: { tone: "info", text: "Oferta de fundador guardada. Para cobrarla, su Price de Stripe tiene que existir con el mismo importe (scripts/stripe-setup.mjs)." },
+  paquete: { tone: "info", text: "Paquete guardado. Para venderlo, su Price addon_<id> de Stripe tiene que tener el mismo importe." },
+  "paquete-invalido": { tone: "fail", text: "El paquete no es válido: revisa identificador, cantidad, precio y validez." },
   "excepcion-borrada": { tone: "info", text: "Excepción eliminada." },
   precio: { tone: "fail", text: "El precio no es válido: escribe un importe en euros, p. ej. 9,90." },
   limite: { tone: "fail", text: "Algún límite no es válido: usa números enteros (o «sin» donde se admite)." },
@@ -123,11 +127,98 @@ function PlanCard({ plan, config }: { plan: Plan; config: PlanConfigView | undef
   );
 }
 
+function FounderCard({ plan, config, founders }: { plan: Plan; config: PlanConfigView | undefined; founders: number }) {
+  const id = `founder-${plan.id}`;
+  const m = config?.founder_monthly_cents ?? null;
+  const y = config?.founder_yearly_cents ?? null;
+  const open = config?.founder_until ? new Date(config.founder_until).getTime() > Date.now() : false;
+  return (
+    <section id={id} aria-labelledby={`${id}-h`} className="rounded-lg border border-linea bg-blanco p-4 shadow-card">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 id={`${id}-h`} className="text-base font-bold">
+          {plan.name}
+        </h3>
+        {m === null && y === null ? (
+          <Badge tone="muted">Sin oferta</Badge>
+        ) : open ? (
+          <Badge tone="ok">Oferta abierta hasta {fmtDate(config?.founder_until ?? null)}</Badge>
+        ) : (
+          <Badge tone="warn">Cerrada para nuevos: solo la conservan los fundadores</Badge>
+        )}
+      </div>
+      <p className="mt-1 text-sm text-tinta-2">
+        Precio normal: {formatEur(plan.monthly)} al mes / {formatEur(plan.yearly)} al año sin IVA. Claves de Stripe del precio de fundador: <code>{plan.stripeLookupKey?.monthly}_founder</code>, <code>{plan.stripeLookupKey?.yearly}_founder</code>.
+      </p>
+      <form action={saveFounderAction} className="mt-3 space-y-3">
+        <input type="hidden" name="plan" value={plan.id} />
+        <div className="grid gap-3 sm:grid-cols-3">
+          <FilterField id={`${id}-m`} label="Fundador mensual (€, sin IVA)">
+            <input id={`${id}-m`} name="founder_monthly" defaultValue={cents(m)} inputMode="decimal" autoComplete="off" className={inputClass} />
+          </FilterField>
+          <FilterField id={`${id}-y`} label="Fundador anual (€, sin IVA)">
+            <input id={`${id}-y`} name="founder_yearly" defaultValue={cents(y)} inputMode="decimal" autoComplete="off" className={inputClass} />
+          </FilterField>
+          <FilterField id={`${id}-until`} label="Oferta abierta hasta (inclusive)">
+            <input id={`${id}-until`} name="founder_until" type="date" defaultValue={dateInput(config?.founder_until)} className={inputClass} />
+          </FilterField>
+        </div>
+        <p className="text-xs text-tinta-3">{founders} cuentas marcadas como fundador. Deja los precios vacíos para no ofrecer precio de fundador en ese periodo.</p>
+        <button type="submit" className="btn btn-primario min-h-10 px-4 py-1.5 text-sm">
+          Guardar oferta de {plan.name}
+        </button>
+      </form>
+    </section>
+  );
+}
+
+function PackCard({ pack }: { pack: AddonPackView | null }) {
+  const id = `pack-${pack?.id ?? "nuevo"}`;
+  return (
+    <section id={id} aria-label={pack ? `Paquete ${pack.label}` : "Paquete nuevo"} className="rounded-lg border border-linea bg-blanco p-4 shadow-card">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-base font-bold">{pack ? pack.label : "Paquete nuevo"}</h3>
+        {pack && (pack.active ? <Badge tone="ok">A la venta</Badge> : <Badge tone="muted">Inactivo</Badge>)}
+      </div>
+      {pack && (
+        <p className="mt-1 text-sm text-tinta-2">
+          {pack.quantity} lecturas de documentos con IA por {formatEur(pack.price_cents / 100)} + IVA (con IVA {formatEur(priceBreakdown(pack.price_cents / 100).total)}); {validityText(pack.validity_days)}. Clave de Stripe: <code>addon_{pack.id}</code>.
+        </p>
+      )}
+      <form action={savePackAction} className="mt-3 space-y-3">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <FilterField id={`${id}-id`} label="Identificador">
+            <input id={`${id}-id`} name="pack_id" defaultValue={pack?.id ?? ""} readOnly={Boolean(pack)} required autoComplete="off" className={inputClass} />
+          </FilterField>
+          <FilterField id={`${id}-label`} label="Texto que ve el cliente">
+            <input id={`${id}-label`} name="label" defaultValue={pack?.label ?? ""} required maxLength={80} autoComplete="off" className={inputClass} />
+          </FilterField>
+          <FilterField id={`${id}-qty`} label="Lecturas que suma">
+            <input id={`${id}-qty`} name="quantity" defaultValue={pack?.quantity ?? ""} required inputMode="numeric" autoComplete="off" className={inputClass} />
+          </FilterField>
+          <FilterField id={`${id}-price`} label="Precio (€, sin IVA)">
+            <input id={`${id}-price`} name="price" defaultValue={pack ? cents(pack.price_cents) : ""} required inputMode="decimal" autoComplete="off" className={inputClass} />
+          </FilterField>
+          <FilterField id={`${id}-days`} label="Caduca a los (días; vacío = no caduca)">
+            <input id={`${id}-days`} name="validity_days" defaultValue={pack?.validity_days ?? ""} inputMode="numeric" autoComplete="off" className={inputClass} />
+          </FilterField>
+        </div>
+        <label className="flex min-h-10 items-center gap-2 text-sm">
+          <input type="checkbox" name="active" defaultChecked={pack?.active ?? false} className="size-5" />
+          A la venta (los clientes lo ven en «Plan y suscripción» con el cobro abierto)
+        </label>
+        <button type="submit" className="btn btn-primario min-h-10 px-4 py-1.5 text-sm">
+          {pack ? "Guardar paquete" : "Crear paquete"}
+        </button>
+      </form>
+    </section>
+  );
+}
+
 export default async function AdminPlans({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const admin = await requireAdmin();
   const sp = await searchParams;
   await logAdmin(admin, "plans.view", "/admin/planes/");
-  const [config, overrides, overview, enforced] = await Promise.all([listPlanConfig(admin), listOverrides(admin), getOverview(admin), getEnforcement(admin)]);
+  const [config, overrides, overview, enforced, packs, purchases] = await Promise.all([listPlanConfig(admin), listOverrides(admin), getOverview(admin), getEnforcement(admin), listAddonPackRows(admin), listAddonPurchases(admin)]);
   const effective = applyPlanConfig(config);
   const configById = new Map(config.map((c) => [c.plan_id, c]));
   const mrr = estimateMrr(overview.subscriptions_by_status, effective);
@@ -203,6 +294,59 @@ export default async function AdminPlans({ searchParams }: { searchParams: Promi
             ))}
           </ul>
           <p className="mt-2 text-xs text-tinta-3">Se editan en <code>src/content/pricing.ts</code>: ningún nivel se cobra en línea ni se puede contratar desde la web.</p>
+        </div>
+      </Section>
+
+      <Section title="Clientes fundadores" hint="Precio de lanzamiento por plan, con fecha límite para nuevas contrataciones. Quien lo contrata queda marcado como fundador y conserva su precio mientras mantenga la suscripción.">
+        <div id="fundadores" className="scroll-mt-6 space-y-4">
+          {PLANS.filter((p) => p.id === "digital" || p.id === "pro").map((p) => (
+            <FounderCard key={p.id} plan={p} config={configById.get(p.id)} founders={overrides.filter((o) => o.founder).length} />
+          ))}
+          <p className="text-xs text-tinta-3">
+            El Price de fundador de Stripe tiene que existir con el mismo importe (scripts/stripe-setup.mjs, FOUNDER_PRICES); si no coincide, el checkout se niega en vez de cobrar otra cosa. Un Price de Stripe no cambia nunca: los fundadores actuales conservan el suyo aunque aquí cambies el de los nuevos.
+          </p>
+        </div>
+      </Section>
+
+      <Section title="Paquetes adicionales" hint="Compras sueltas de lecturas con IA que suman cuota y caducan según la regla de cada paquete. Se gastan cuando se agota la cuota del plan, primero los que antes caducan.">
+        <div id="paquetes" className="scroll-mt-6 space-y-4">
+          {packs.map((pk) => (
+            <PackCard key={pk.id} pack={pk} />
+          ))}
+          <PackCard pack={null} />
+          <h3 className="pt-2 text-base font-bold">Compras recientes</h3>
+          {purchases.length === 0 ? (
+            <Empty>Todavía no hay compras de paquetes.</Empty>
+          ) : (
+            <DataTable caption="Compras de paquetes" minWidth="44rem" head={[{ label: "Cuenta" }, { label: "Paquete" }, { label: "Quedan" }, { label: "Comprado" }, { label: "Caduca" }, { label: "Estado" }]}>
+              {purchases.map((u) => (
+                <Row key={u.id}>
+                  <Cell>
+                    <SiteLink href={`/admin/usuarios/${u.user_id}/`} className="font-medium text-cuadra-oscuro underline-offset-4 hover:underline [overflow-wrap:anywhere]">
+                      {u.email ?? "sin correo"}
+                    </SiteLink>
+                  </Cell>
+                  <Cell>{u.pack_id}</Cell>
+                  <Cell>
+                    {u.remaining} de {u.quantity}
+                  </Cell>
+                  <Cell nowrap>{fmtDate(u.purchased_at)}</Cell>
+                  <Cell nowrap>{u.expires_at ? fmtDate(u.expires_at) : "No caduca"}</Cell>
+                  <Cell>
+                    {u.status === "refunded" ? (
+                      <Badge tone="warn">Reembolsado</Badge>
+                    ) : u.expires_at && new Date(u.expires_at).getTime() <= Date.now() ? (
+                      <Badge tone="muted">Caducado</Badge>
+                    ) : u.remaining === 0 ? (
+                      <Badge tone="muted">Gastado</Badge>
+                    ) : (
+                      <Badge tone="ok">Vigente</Badge>
+                    )}
+                  </Cell>
+                </Row>
+              ))}
+            </DataTable>
+          )}
         </div>
       </Section>
 

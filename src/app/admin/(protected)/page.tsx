@@ -1,6 +1,7 @@
 import { Badge, Cell, DataTable, Empty, Kpi, KpiGrid, Notice, PageHeader, Row, Section } from "@/components/admin/ui";
 import { SiteLink } from "@/components/layout/SiteLink";
 import { formatEur } from "@/lib/format";
+import { loadBillingHealth } from "@/server/billing/reconcile";
 import { billingEnabled } from "@/server/billing/stripe";
 import { logAdmin } from "@/server/admin/audit";
 import { getOverview, listUsers } from "@/server/admin/data";
@@ -17,7 +18,7 @@ export default async function AdminOverview() {
   // La comprobación va en la página, no solo en el layout (se renderizan en paralelo).
   const admin = await requireAdmin();
   await logAdmin(admin, "overview.view", "/admin/");
-  const [o, recent] = await Promise.all([getOverview(admin), listUsers(admin, { q: "", plan: null, after: null, limit: 8 })]);
+  const [o, recent, health] = await Promise.all([getOverview(admin), listUsers(admin, { q: "", plan: null, after: null, limit: 8 }), loadBillingHealth(admin.db)]);
 
   const mrr = estimateMrr(o.subscriptions_by_status);
   const activeSubs = o.subscriptions_by_status.filter((s) => s.status === "active").reduce((a, s) => a + s.n, 0);
@@ -33,6 +34,17 @@ export default async function AdminOverview() {
         <div className="mb-6">
           <Notice tone="warn" title="El cobro está desactivado (BILLING_ENABLED)">
             No hay pagos reales: el MRR y las suscripciones activas salen de la tabla <code>subscriptions</code>, que solo escribe el webhook de Stripe. Mientras Stripe no esté en marcha lo esperable es 0.
+          </Notice>
+        </div>
+      )}
+
+      {(health.failedEvents > 0 || health.stuckEvents > 0 || health.openDiscrepancies > 0) && (
+        <div className="mb-6" data-testid="billing-alert">
+          <Notice tone="fail" title="Stripe y las suscripciones no coinciden del todo">
+            {nf.format(health.failedEvents)} eventos fallidos, {nf.format(health.stuckEvents)} atascados y {nf.format(health.openDiscrepancies)} desajustes abiertos.{" "}
+            <SiteLink href="/admin/suscripciones/#conciliacion" className="font-medium underline underline-offset-4">
+              Revisar y reprocesar
+            </SiteLink>
           </Notice>
         </div>
       )}

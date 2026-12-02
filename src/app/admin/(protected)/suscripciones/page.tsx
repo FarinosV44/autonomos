@@ -7,13 +7,40 @@ import { getOverview, listSubscriptions } from "@/server/admin/data";
 import { fmtDate, fmtDateTime } from "@/server/admin/format";
 import { adminMetadata, requireAdmin } from "@/server/admin/guard";
 import { encodeCursor, estimateMrr, listHref, parseCursor, parsePlan, parseStatus, PLAN_LABEL, STATUS_LABEL, SUBSCRIPTION_STATUSES } from "@/server/admin/query";
+import { loadBillingHealth } from "@/server/billing/reconcile";
 import { billingEnabled } from "@/server/billing/stripe";
+import { reconcileAction, retryEventsAction } from "./actions";
 
 export const dynamic = "force-dynamic";
 export const generateMetadata = adminMetadata("Suscripciones y cobros");
 
 const PAGE_SIZE = 50;
 const STATUS_TONE = { active: "ok", trialing: "info", past_due: "warn", unpaid: "fail", incomplete: "warn", canceled: "muted" } as const;
+
+const num = (v: string | string[] | undefined) => {
+  const n = Number(Array.isArray(v) ? v[0] : v);
+  return Number.isInteger(n) && n >= 0 && n < 1_000_000 ? n : 0;
+};
+
+/** Resultado de la última acción (parámetros numéricos validados: nada del navegador se pinta tal cual). */
+function resultText(sp: Record<string, string | string[] | undefined>): { tone: "info" | "warn" | "fail"; text: string } | null {
+  switch (Array.isArray(sp.r) ? sp.r[0] : sp.r) {
+    case "reprocesados":
+      return { tone: num(sp.ko) > 0 ? "warn" : "info", text: `Eventos reprocesados: ${num(sp.n)} (${num(sp.ok)} bien, ${num(sp.ko)} sin resolver).` };
+    case "conciliado":
+      return { tone: num(sp.d) > num(sp.fix) || num(sp.err) > 0 ? "warn" : "info", text: `Conciliación hecha: ${num(sp.n)} suscripciones comprobadas, ${num(sp.d)} desajustes, ${num(sp.fix)} corregidos, ${num(sp.err)} sin poder comprobar.` };
+    case "en-curso":
+      return { tone: "warn", text: "Ya hay una conciliación en curso. Espera a que termine." };
+    case "sin-stripe":
+      return { tone: "fail", text: "Stripe o la base de datos de servidor no están configurados." };
+    case "error":
+      return { tone: "fail", text: "La conciliación ha fallado. Mira el estado del sistema y vuelve a intentarlo." };
+    default:
+      return null;
+  }
+}
+
+const KIND_LABEL: Record<string, string> = { state_mismatch: "Datos distintos", missing_local: "Falta aquí", orphan_local: "No existe en Stripe" };
 
 export default async function AdminSubscriptions({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const admin = await requireAdmin();
@@ -23,7 +50,8 @@ export default async function AdminSubscriptions({ searchParams }: { searchParam
   const after = parseCursor(sp.after);
   await logAdmin(admin, "subscriptions.list", "/admin/suscripciones/", { meta: { status, plan, paged: after !== null } });
 
-  const [overview, page] = await Promise.all([getOverview(admin), listSubscriptions(admin, { status, plan, after, limit: PAGE_SIZE })]);
+  const [overview, page, health] = await Promise.all([getOverview(admin), listSubscriptions(admin, { status, plan, after, limit: PAGE_SIZE }), loadBillingHealth(admin.db)]);
+  const message = resultText(sp);
   const byStatus = SUBSCRIPTION_STATUSES.map((s) => ({ s, n: overview.subscriptions_by_status.filter((x) => x.status === s).reduce((a, x) => a + x.n, 0) }));
   const total = byStatus.reduce((a, x) => a + x.n, 0);
   const mrr = estimateMrr(overview.subscriptions_by_status);
@@ -32,7 +60,7 @@ export default async function AdminSubscriptions({ searchParams }: { searchParam
 
   return (
     <>
-      <PageHeader title="Suscripciones y cobros" lead="Suscripciones registradas por el webhook de Stripe. Solo lectura: los cambios se hacen en el panel de Stripe." />
+      <PageHeader title="Suscripciones y cobros" lead="Suscripciones registradas por el webhook de Stripe. Los cambios de cobro se hacen en el panel de Stripe; aquí se reprocesan sus eventos y se concilia." />
 
       <div className="mb-6">
         {live ? (
@@ -46,6 +74,19 @@ export default async function AdminSubscriptions({ searchParams }: { searchParam
         )}
       </div>
 
+      {message && (
+        <div className="mb-6">
+          <Notice tone={message.tone} title={message.text} />
+        </div>
+      )}
+      {(health.failedEvents > 0 || health.stuckEvents > 0 || health.openDiscrepancies > 0) && (
+        <div className="mb-6">
+          <Notice tone="fail" title="Stripe y la base de datos no coinciden del todo">
+            {health.failedEvents} eventos fallidos, {health.stuckEvents} atascados y {health.openDiscrepancies} desajustes abiertos. Reprocesa y concilia más abajo.
+          </Notice>
+        </div>
+      )}
+
       <KpiGrid>
         <Kpi label="Suscripciones registradas" value={total} />
         {byStatus
@@ -55,6 +96,96 @@ export default async function AdminSubscriptions({ searchParams }: { searchParam
           ))}
         <Kpi label="MRR estimado" value={formatEur(mrr.mrr)} sub="Activas × precio mensual, sin IVA" />
       </KpiGrid>
+
+      <Section title="Conciliación con Stripe" hint="Stripe es la fuente de verdad del cobro. El webhook lo aplica casi siempre; esto reprocesa lo que falló y compara cada suscripción con Stripe.">
+        <div id="conciliacion" className="scroll-mt-6 space-y-4">
+          <KpiGrid>
+            <Kpi label="Eventos fallidos" value={health.failedEvents} sub="Se reintentan solos con espera creciente" />
+            <Kpi label="Eventos atascados" value={health.stuckEvents} sub="Recibidos y sin terminar (más de 15 min)" />
+            <Kpi label="Desajustes abiertos" value={health.openDiscrepancies} />
+            <Kpi label="Última conciliación" value={health.lastRun ? fmtDateTime(health.lastRun.started_at) : "Nunca"} sub={health.lastRun ? `${health.lastRun.checked} comprobadas · ${health.lastRun.discrepancies} desajustes · ${health.lastRun.repaired} corregidos` : "Programa el cron (docs/PRICING.md)"} />
+          </KpiGrid>
+          <div className="flex flex-wrap items-center gap-3 rounded-lg border border-linea bg-blanco p-3">
+            <form action={reconcileAction} className="flex flex-wrap items-center gap-3">
+              <label className="flex min-h-10 items-center gap-2 text-sm">
+                <input type="checkbox" name="repair" defaultChecked className="size-5" />
+                Corregir lo que difiera (si no, solo informa)
+              </label>
+              <button type="submit" className="btn btn-primario min-h-10 px-4 py-1.5 text-sm" disabled={!live}>
+                Conciliar ahora
+              </button>
+            </form>
+            <form action={retryEventsAction}>
+              <button type="submit" className="btn btn-secundario min-h-10 px-4 py-1.5 text-sm" disabled={!live}>
+                Reprocesar eventos pendientes
+              </button>
+            </form>
+          </div>
+
+          <h3 className="text-base font-bold">Eventos sin procesar</h3>
+          {health.events.length === 0 ? (
+            <Empty>No hay eventos pendientes.</Empty>
+          ) : (
+            <DataTable caption="Eventos de Stripe sin procesar" minWidth="52rem" head={[{ label: "Evento" }, { label: "Tipo" }, { label: "Estado" }, { label: "Intentos" }, { label: "Último error" }, { label: "Actualizado" }, { label: "Acción" }]}>
+              {health.events.map((e) => (
+                <Row key={e.event_id}>
+                  <Cell>
+                    <code className="text-xs [overflow-wrap:anywhere]">{e.event_id}</code>
+                  </Cell>
+                  <Cell>{e.type}</Cell>
+                  <Cell>
+                    <Badge tone={e.status === "failed" ? "fail" : "warn"}>{e.status === "failed" ? "Fallido" : e.status === "processing" ? "En proceso" : "Recibido"}</Badge>
+                  </Cell>
+                  <Cell>{e.attempts}</Cell>
+                  <Cell>
+                    <span className="text-xs [overflow-wrap:anywhere]">{e.last_error ?? "—"}</span>
+                  </Cell>
+                  <Cell nowrap>{fmtDateTime(e.updated_at)}</Cell>
+                  <Cell>
+                    <form action={retryEventsAction}>
+                      <input type="hidden" name="event_id" value={e.event_id} />
+                      <button type="submit" className="btn btn-secundario min-h-10 px-3 py-1.5 text-sm" disabled={!live}>
+                        Reprocesar<span className="sr-only"> {e.event_id}</span>
+                      </button>
+                    </form>
+                  </Cell>
+                </Row>
+              ))}
+            </DataTable>
+          )}
+
+          <h3 className="pt-2 text-base font-bold">Informe de discrepancias</h3>
+          {health.discrepancies.length === 0 ? (
+            <Empty>No hay desajustes abiertos entre Stripe y las suscripciones.</Empty>
+          ) : (
+            <DataTable caption="Desajustes abiertos entre Stripe y la base de datos" minWidth="48rem" head={[{ label: "Tipo" }, { label: "Cliente de Stripe" }, { label: "Suscripción" }, { label: "Qué difiere" }, { label: "Detectado" }]}>
+              {health.discrepancies.map((d) => (
+                <Row key={d.id}>
+                  <Cell>
+                    <Badge tone="warn">{KIND_LABEL[d.kind] ?? d.kind}</Badge>
+                  </Cell>
+                  <Cell>
+                    {d.user_id ? (
+                      <SiteLink href={`/admin/usuarios/${d.user_id}/`} className="font-medium text-cuadra-oscuro underline-offset-4 hover:underline">
+                        <code className="text-xs">{d.stripe_customer_id}</code>
+                      </SiteLink>
+                    ) : (
+                      <code className="text-xs">{d.stripe_customer_id}</code>
+                    )}
+                  </Cell>
+                  <Cell>
+                    <code className="text-xs [overflow-wrap:anywhere]">{d.stripe_subscription_id ?? "—"}</code>
+                  </Cell>
+                  <Cell>
+                    <span className="text-xs [overflow-wrap:anywhere]">{JSON.stringify(d.detail)}</span>
+                  </Cell>
+                  <Cell nowrap>{fmtDateTime(d.detected_at)}</Cell>
+                </Row>
+              ))}
+            </DataTable>
+          )}
+        </div>
+      </Section>
 
       <Section title="Listado">
         <form method="get" action="/admin/suscripciones/" role="search" aria-label="Filtrar suscripciones" className="mb-4 flex flex-wrap items-end gap-3 rounded-lg border border-linea bg-blanco p-3">

@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { PRICING_APPROVED, type PlanId } from "@/content/pricing";
 import { madridIso } from "@/lib/madrid-date";
 import { DEFAULT_MONTHLY_DOCS } from "@/server/documents/config";
+import { loadAddonCredits } from "./addons";
 import { loadEntitlements } from "./entitlements";
 
 /**
@@ -19,6 +20,8 @@ export interface OcrAllowance {
   period: string;
   kind: "month" | "trial";
   plan: PlanId;
+  /** Lecturas extra de paquetes comprados (vigentes). Se gastan cuando se agota `limit`. Ausente = no se han consultado. */
+  credits?: number;
 }
 
 export function ocrAllowance(plan: PlanId, aiDocumentsPerMonth: number, now: Date = new Date(), enforced: boolean = PRICING_APPROVED): OcrAllowance {
@@ -31,7 +34,10 @@ export function ocrAllowance(plan: PlanId, aiDocumentsPerMonth: number, now: Dat
 /** Cupo del usuario según sus derechos efectivos (ante un fallo de lectura, plan gratuito: falla cerrado). */
 export async function ocrAllowanceFor(supabase: SupabaseClient, userId: string, now: Date = new Date(), enforced: boolean = PRICING_APPROVED): Promise<OcrAllowance> {
   const ent = await loadEntitlements(supabase, userId, enforced);
-  return ocrAllowance(ent.plan, ent.limits.aiDocumentsPerMonth, now, enforced);
+  const allowance = ocrAllowance(ent.plan, ent.limits.aiDocumentsPerMonth, now, enforced);
+  // Con el cobro cerrado no se venden paquetes: el cupo prudente es el único.
+  if (!enforced) return allowance;
+  return { ...allowance, credits: (await loadAddonCredits(supabase, userId, now)).remaining };
 }
 
 /** Texto para el usuario cuando no le quedan lecturas. */
