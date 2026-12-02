@@ -68,6 +68,8 @@ test.describe("Accesibilidad (WCAG 2.2 AA)", () => {
   for (const path of ["/", "/calculadora-autonomos/", "/calculadora-iva/", "/calendario-fiscal/", "/precios/", "/mcp/", "/contacto/"]) {
     test(`sin violaciones graves en ${path}`, async ({ page }) => {
       await page.goto(path);
+      // Las animaciones de entrada (.entrada) parten de opacidad baja: se mide el estado final, no un fotograma intermedio.
+      await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running"));
       const r = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze();
       const serious = r.violations.filter((v) => v.impact === "serious" || v.impact === "critical");
       expect(serious.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).slice(0, 3).join(" | ")}`)).toEqual([]);
