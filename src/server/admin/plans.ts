@@ -14,6 +14,9 @@ const PlanConfigRow = z.object({
   yearly_cents: z.number().nullable(),
   limits: z.unknown(),
   updated_at: z.string(),
+  founder_monthly_cents: z.number().nullish(),
+  founder_yearly_cents: z.number().nullish(),
+  founder_until: z.string().nullish(),
 });
 export interface PlanConfigView {
   plan_id: string;
@@ -21,6 +24,9 @@ export interface PlanConfigView {
   yearly_cents: number | null;
   limits: PartialLimits;
   updated_at: string;
+  founder_monthly_cents: number | null;
+  founder_yearly_cents: number | null;
+  founder_until: string | null;
 }
 
 const OverrideRow = z.object({
@@ -51,7 +57,7 @@ export interface OverrideView {
 export async function listPlanConfig(admin: AdminContext): Promise<PlanConfigView[]> {
   const { data, error } = await admin.db.rpc("admin_list_plan_config");
   if (error) throw new Error("No se pudo leer la configuración de planes");
-  return z.array(PlanConfigRow).parse(data ?? []).map((r) => ({ ...r, limits: parseLimits(r.limits) }));
+  return z.array(PlanConfigRow).parse(data ?? []).map((r) => ({ ...r, limits: parseLimits(r.limits), founder_monthly_cents: r.founder_monthly_cents ?? null, founder_yearly_cents: r.founder_yearly_cents ?? null, founder_until: r.founder_until ?? null }));
 }
 
 export async function setPlanConfig(admin: AdminContext, input: { plan: string; monthlyCents: number | null; yearlyCents: number | null; limits: PartialLimits }): Promise<{ ok: boolean }> {
@@ -123,4 +129,77 @@ export async function setOverride(admin: AdminContext, input: OverrideInput): Pr
 export async function deleteOverride(admin: AdminContext, userId: string): Promise<{ ok: boolean }> {
   const { error } = await admin.db.rpc("admin_delete_user_override", { p_admin: admin.user.id, p_admin_email: admin.user.email, p_user: userId });
   return { ok: !error };
+}
+
+/** Precio de fundador y fecha límite de la oferta de un plan (no toca el precio ni los límites). Cualquier precio vacío = sin oferta en ese periodo. */
+export async function setPlanFounder(admin: AdminContext, input: { plan: string; monthlyCents: number | null; yearlyCents: number | null; until: string | null }): Promise<{ ok: boolean }> {
+  const { error } = await admin.db.rpc("admin_set_plan_founder", {
+    p_admin: admin.user.id,
+    p_admin_email: admin.user.email,
+    p_plan: input.plan,
+    p_monthly_cents: input.monthlyCents,
+    p_yearly_cents: input.yearlyCents,
+    p_until: input.until,
+  });
+  return { ok: !error };
+}
+
+const PackRow = z.object({
+  id: z.string(),
+  label: z.string(),
+  metric: z.string(),
+  quantity: z.number(),
+  price_cents: z.number(),
+  validity_days: z.number().nullable(),
+  active: z.boolean(),
+  updated_at: z.string(),
+});
+export type AddonPackView = z.infer<typeof PackRow>;
+
+export async function listAddonPackRows(admin: AdminContext): Promise<AddonPackView[]> {
+  const { data, error } = await admin.db.rpc("admin_list_addon_packs");
+  if (error) throw new Error("No se pudieron leer los paquetes");
+  return z.array(PackRow).parse(data ?? []);
+}
+
+export interface AddonPackInput {
+  id: string;
+  label: string;
+  quantity: number;
+  priceCents: number;
+  validityDays: number | null;
+  active: boolean;
+}
+
+export async function setAddonPack(admin: AdminContext, input: AddonPackInput): Promise<{ ok: boolean }> {
+  const { error } = await admin.db.rpc("admin_set_addon_pack", {
+    p_admin: admin.user.id,
+    p_admin_email: admin.user.email,
+    p_id: input.id,
+    p_label: input.label,
+    p_quantity: input.quantity,
+    p_price_cents: input.priceCents,
+    p_validity_days: input.validityDays,
+    p_active: input.active,
+  });
+  return { ok: !error };
+}
+
+const PurchaseRow = z.object({
+  id: z.string(),
+  user_id: z.string(),
+  email: z.string().nullable(),
+  pack_id: z.string(),
+  quantity: z.number(),
+  remaining: z.number(),
+  purchased_at: z.string(),
+  expires_at: z.string().nullable(),
+  status: z.string(),
+});
+export type AddonPurchaseView = z.infer<typeof PurchaseRow>;
+
+export async function listAddonPurchases(admin: AdminContext): Promise<AddonPurchaseView[]> {
+  const { data, error } = await admin.db.rpc("admin_list_addon_purchases", { p_limit: 100 });
+  if (error) throw new Error("No se pudieron leer las compras de paquetes");
+  return z.array(PurchaseRow).parse(data ?? []);
 }

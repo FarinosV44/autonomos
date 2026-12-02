@@ -72,3 +72,27 @@ export function parseEmail(raw: string): Parsed<{ email: string }> {
   if (v.length > 320 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) return { ok: false, error: "Escribe un correo válido." };
   return { ok: true, email: v };
 }
+
+/** Paquete adicional del formulario: identificador, texto, cantidad, precio en euros (obligatorio), validez en días (vacío = no caduca) y activo. */
+export interface PackFormValues {
+  id: string;
+  label: string;
+  quantity: number;
+  priceCents: number;
+  validityDays: number | null;
+  active: boolean;
+}
+
+export function parsePackForm(form: FormData): Parsed<{ pack: PackFormValues }> {
+  const id = str(form.get("pack_id")).toLowerCase();
+  if (!/^[a-z][a-z0-9_]{1,39}$/.test(id)) return { ok: false, error: "El identificador va en minúsculas, números y guion bajo (2 a 40 caracteres)." };
+  const label = str(form.get("label"));
+  if (label.length < 1 || label.length > 80) return { ok: false, error: "El texto del paquete tiene entre 1 y 80 caracteres." };
+  const qty = str(form.get("quantity"));
+  if (!/^[0-9]{1,6}$/.test(qty) || Number(qty) < 1 || Number(qty) > 100_000) return { ok: false, error: "La cantidad es un entero entre 1 y 100.000." };
+  const price = parseEuroToCents(str(form.get("price")), 10_000);
+  if (!price.ok || price.cents === null || price.cents < 1) return { ok: false, error: "El precio es obligatorio (en euros, sin IVA)." };
+  const v = str(form.get("validity_days"));
+  if (v !== "" && (!/^[0-9]{1,4}$/.test(v) || Number(v) < 1 || Number(v) > 3650)) return { ok: false, error: "La validez son días, entre 1 y 3650 (vacío = no caduca)." };
+  return { ok: true, pack: { id, label, quantity: Number(qty), priceCents: price.cents, validityDays: v === "" ? null : Number(v), active: form.get("active") === "on" } };
+}

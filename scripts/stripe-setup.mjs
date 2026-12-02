@@ -5,6 +5,11 @@
  *
  * - Un producto por plan (Digital, Pro, Con asesor) con precios mensual y anual en EUR (importes = los de src/content/pricing.ts: cámbialos aquí a la vez),
  *   IVA aparte (tax_behavior: exclusive) y lookup_key = la de src/content/pricing.ts.
+ * - Precios de FUNDADOR (opcionales): FOUNDER_PRICES='{"digital":{"monthly":690,"yearly":6900},"pro":{"monthly":1490}}' (céntimos, sin IVA; los
+ *   mismos que en /admin/planes/ → Clientes fundadores). Se crean con lookup_key `<plan>_<periodo>_founder`. Un Price no cambia nunca: si
+ *   cambia el importe se crea otro y el antiguo se archiva a mano (los fundadores actuales conservan el suyo).
+ * - Precios de PAQUETES ADICIONALES (pago único): ADDON_PACKS='{"scans_25":490}' (id → céntimos sin IVA, los de /admin/planes/ → Paquetes).
+ *   lookup_key `addon_<id>`. Sin la variable, usa los valores propuestos de abajo.
  * - Tipo impositivo IVA 21 % (España) para las suscripciones.
  * - Configuración del portal del cliente (cancelar al final del periodo, cambiar de plan,
  *   método de pago, facturas).
@@ -61,6 +66,36 @@ async function price(prod, p, interval) {
   );
 }
 
+/** Precios de fundador pedidos en FOUNDER_PRICES (opcional): { plan: { monthly?: céntimos, yearly?: céntimos } }. */
+const FOUNDER = JSON.parse(process.env.FOUNDER_PRICES ?? "{}");
+
+async function founderPrice(prod, p, interval) {
+  const amount = FOUNDER?.[p.id]?.[interval === "month" ? "monthly" : "yearly"];
+  if (!Number.isInteger(amount) || amount < 1) return null;
+  const lookup = `${p.id}_${interval === "month" ? "monthly" : "yearly"}_founder`;
+  const existing = (await s.prices.list({ lookup_keys: [lookup], active: true, limit: 1 })).data[0];
+  if (existing && existing.unit_amount === amount && existing.product === prod.id && existing.tax_behavior === "exclusive") return existing;
+  return s.prices.create(
+    { product: prod.id, currency: "eur", unit_amount: amount, recurring: { interval }, tax_behavior: "exclusive", lookup_key: lookup, transfer_lookup_key: true, nickname: "Fundador", metadata: { app_plan: p.id, app_founder: "1" } },
+    { idempotencyKey: `afd-price-${lookup}-${amount}` },
+  );
+}
+
+/** Paquetes adicionales: id → céntimos sin IVA (los de /admin/planes/). */
+const PACKS = { scans_25: 490, ...JSON.parse(process.env.ADDON_PACKS ?? "{}") };
+
+async function addonPrice(id, amount) {
+  const lookup = `addon_${id}`;
+  const prod = (await s.products.search({ query: `metadata['app_addon']:'${id}'` })).data[0] ??
+    (await s.products.create({ name: `Asesoría Fiscal Digital · Paquete ${id}`, metadata: { app_addon: id, app: "asesoria-fiscal-digital" } }, { idempotencyKey: `afd-addon-product-${id}` }));
+  const existing = (await s.prices.list({ lookup_keys: [lookup], active: true, limit: 1 })).data[0];
+  if (existing && existing.unit_amount === amount && existing.product === prod.id && existing.tax_behavior === "exclusive") return existing;
+  return s.prices.create(
+    { product: prod.id, currency: "eur", unit_amount: amount, tax_behavior: "exclusive", lookup_key: lookup, transfer_lookup_key: true, metadata: { app_addon: id } },
+    { idempotencyKey: `afd-addon-price-${lookup}-${amount}` },
+  );
+}
+
 async function taxRate() {
   const rates = await s.taxRates.list({ active: true, limit: 100 });
   const r = rates.data.find((t) => t.metadata?.app === "asesoria-fiscal-digital" && t.percentage === 21 && !t.inclusive);
@@ -71,7 +106,7 @@ async function taxRate() {
   );
 }
 
-async function portal(selfServe) {
+async function portal() {
   const list = await s.billingPortal.configurations.list({ limit: 100 });
   const existing = list.data.find((c) => c.metadata?.app === "asesoria-fiscal-digital");
   const params = {
@@ -82,7 +117,8 @@ async function portal(selfServe) {
       invoice_history: { enabled: true },
       payment_method_update: { enabled: true },
       subscription_cancel: { enabled: true, mode: "at_period_end", cancellation_reason: { enabled: true, options: ["too_expensive", "missing_features", "switched_service", "unused", "other"] } },
-      subscription_update: { enabled: true, default_allowed_updates: ["price"], proration_behavior: "create_prorations", products: selfServe },
+      // El cambio de plan se hace en la app (importe con IVA delante, bajadas a fin de periodo, límites): el portal no lo ofrece.
+      subscription_update: { enabled: false },
     },
     metadata: { app: "asesoria-fiscal-digital" },
   };
@@ -97,6 +133,12 @@ const EVENTS = [
   "customer.subscription.deleted",
   "customer.subscription.paused",
   "customer.subscription.resumed",
+  "subscription_schedule.created",
+  "subscription_schedule.updated",
+  "subscription_schedule.released",
+  "subscription_schedule.canceled",
+  "subscription_schedule.completed",
+  "subscription_schedule.aborted",
   "invoice.paid",
   "invoice.payment_failed",
   "charge.refunded",
@@ -117,18 +159,22 @@ async function webhook() {
 }
 
 const out = {};
-const selfServe = [];
+const founder = {};
 for (const p of PLANS) {
   const prod = await product(p);
   const m = await price(prod, p, "month");
   const y = await price(prod, p, "year");
   out[p.id] = { product: prod.id, monthly: m.id, yearly: y.id };
-  if (p.id !== "profesional") selfServe.push({ product: prod.id, prices: [m.id, y.id] });
+  const fm = await founderPrice(prod, p, "month");
+  const fy = await founderPrice(prod, p, "year");
+  if (fm || fy) founder[p.id] = { monthly: fm?.id ?? null, yearly: fy?.id ?? null };
 }
 const rate = await taxRate();
-const conf = await portal(selfServe);
+const addons = {};
+for (const [id, amount] of Object.entries(PACKS)) addons[id] = (await addonPrice(id, amount)).id;
+const conf = await portal();
 const wh = await webhook();
-console.log(JSON.stringify({ plans: out, taxRate: rate.id, portalConfiguration: conf.id, webhookEndpoint: wh.endpoint.id, webhookUrl: wh.endpoint.url }, null, 2));
+console.log(JSON.stringify({ plans: out, founder, addons, taxRate: rate.id, portalConfiguration: conf.id, webhookEndpoint: wh.endpoint.id, webhookUrl: wh.endpoint.url }, null, 2));
 
 const envFile = ".env.stripe.local";
 const prev = existsSync(envFile) ? readFileSync(envFile, "utf8") : "";

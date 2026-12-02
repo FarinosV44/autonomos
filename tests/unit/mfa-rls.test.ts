@@ -67,7 +67,7 @@ describe("segundo factor exigido en la base de datos", () => {
 
   it("el estado de la política existe en todas las tablas esperadas", async () => {
     const r = await db.query<{ n: number }>(`select count(*)::int as n from pg_policies where schemaname = 'public' and policyname = 'mfa_required' and permissive = 'RESTRICTIVE'`);
-    expect(r.rows[0].n).toBe(22); // 15 de core + deadline_alerts (20261201000400) + 3 del asistente (20261201000600) + user_plan_overrides (20261201001200) + document_rules y document_usage (20261201001300)
+    expect(r.rows[0].n).toBe(26); // 15 de core + deadline_alerts (20261201000400) + 3 del asistente (20261201000600) + user_plan_overrides (20261201001200) + document_rules y document_usage (20261201001300) + 4 de 20261201001500 (billing_reconciliation_runs, billing_discrepancies, addon_packs, addon_purchases)
     const s = await db.query<{ n: number }>(`select count(*)::int as n from pg_policies where schemaname = 'storage' and policyname = 'documents_bucket_mfa' and permissive = 'RESTRICTIVE'`);
     expect(s.rows[0].n).toBe(1);
   });

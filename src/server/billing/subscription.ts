@@ -13,7 +13,7 @@ import { auditBillingEvent, syncSubscription } from "./sync";
 /**
  * «Plan y suscripción» (/app/plan/): lectura de la suscripción del usuario, próximo cobro, medidores de uso y las dos
  * operaciones que hacemos nosotros contra Stripe (cancelar al final del periodo y reactivar). Cambiar de plan, método de pago y
- * facturas pasan por el Portal de Stripe (checkout.ts): no programamos cambios futuros por nuestra cuenta.
+ * facturas pasan por el Portal de Stripe (checkout.ts); el cambio de plan lo hace plan-change.ts (con el importe con IVA delante).
  */
 export interface SubscriptionRow {
   plan: PlanId;
@@ -22,12 +22,16 @@ export interface SubscriptionRow {
   cancel_at_period_end: boolean;
   stripe_customer_id: string | null;
   stripe_subscription_id: string | null;
+  /** Cambio programado (bajada a fin de periodo): plan y periodo al que pasa y cuándo. */
+  pending_plan?: PlanId | null;
+  pending_interval?: "month" | "year" | null;
+  pending_change_at?: string | null;
 }
 
 export async function loadSubscriptionRow(supabase: SupabaseClient, userId: string): Promise<SubscriptionRow | null> {
   const { data } = await supabase
     .from("subscriptions")
-    .select("plan,status,current_period_end,cancel_at_period_end,stripe_customer_id,stripe_subscription_id")
+    .select("plan,status,current_period_end,cancel_at_period_end,stripe_customer_id,stripe_subscription_id,pending_plan,pending_interval,pending_change_at")
     .eq("user_id", userId)
     .maybeSingle<SubscriptionRow>();
   return data ?? null;

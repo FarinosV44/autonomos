@@ -6,7 +6,7 @@ import { planLimitMessage } from "@/server/billing/limits";
 let unitAmount = 1000;
 vi.mock("@/server/billing/stripe", () => ({
   CHECKOUT_INTEGRATION_ID: "x",
-  stripe: () => ({ prices: { list: async () => ({ data: [{ id: "price_1", unit_amount: unitAmount, lookup_key: "digital_monthly" }] }) } }),
+  stripe: () => ({ prices: { list: async () => ({ data: [{ id: "price_1", unit_amount: unitAmount, lookup_key: "digital_monthly", currency: "eur", recurring: { interval: "month" } }] }) } }),
 }));
 vi.mock("@/lib/supabase/server", () => ({ createServiceClient: () => null }));
 

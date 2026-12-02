@@ -6,10 +6,11 @@ import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
 import { sameOriginRequest } from "@/server/admin/backup";
 import { requireAdmin } from "@/server/admin/guard";
-import { deleteOverride, resetPlanConfig, setEnforcement, setOverride, setPlanConfig } from "@/server/admin/plans";
-import { parseEmail, parseEuroToCents, parseExpiry, parseLimitsForm } from "@/server/admin/plans-form";
+import { deleteOverride, resetPlanConfig, setAddonPack, setEnforcement, setOverride, setPlanConfig, setPlanFounder } from "@/server/admin/plans";
+import { parseEmail, parseEuroToCents, parseExpiry, parseLimitsForm, parsePackForm } from "@/server/admin/plans-form";
 import { isUuid } from "@/server/admin/query";
 import { clearPlanConfigCache } from "@/server/billing/entitlements";
+import { clearFounderCache } from "@/server/billing/founder";
 
 /**
  * Acciones de /admin/planes/. Cada una: (1) origen propio, (2) requireAdmin() en el servidor (404 si no es admin: una acción
@@ -30,6 +31,7 @@ function back(result: string, anchor = ""): never {
 
 function refresh(): void {
   clearPlanConfigCache();
+  clearFounderCache();
   for (const p of ["/", "/precios/", "/admin/planes/", "/app/plan/"]) revalidatePath(p);
 }
 
@@ -117,4 +119,40 @@ export async function enforcementAction(form: FormData): Promise<void> {
   if (!res.ok) back("error", "#limites");
   refresh();
   back(v === "on" ? "limites-on" : "limites-off");
+}
+
+const FounderPlan = z.enum(["digital", "pro"]);
+
+/** Precio de fundador y fecha límite de la oferta de un plan. El cobro lo fija el Price `<plan>_<periodo>_founder` de Stripe (scripts/stripe-setup.mjs). */
+export async function saveFounderAction(form: FormData): Promise<void> {
+  await assertSameOrigin();
+  const admin = await requireAdmin();
+  const plan = FounderPlan.safeParse(form.get("plan"));
+  if (!plan.success) notFound();
+  const monthly = parseEuroToCents(String(form.get("founder_monthly") ?? ""));
+  const yearly = parseEuroToCents(String(form.get("founder_yearly") ?? ""));
+  if (!monthly.ok || !yearly.ok) back("precio", "#fundadores");
+  const until = parseExpiry(String(form.get("founder_until") ?? "").trim());
+  if (!until.ok) back("fecha", "#fundadores");
+  const res = await setPlanFounder(admin, {
+    plan: plan.data,
+    monthlyCents: monthly.ok ? monthly.cents : null,
+    yearlyCents: yearly.ok ? yearly.cents : null,
+    until: until.ok ? until.iso : null,
+  });
+  if (!res.ok) back("error", "#fundadores");
+  refresh();
+  back("fundador", "#fundadores");
+}
+
+/** Alta o cambio de un paquete adicional (catálogo de compras sueltas). Activarlo lo pone a la venta en «Plan y suscripción». */
+export async function savePackAction(form: FormData): Promise<void> {
+  await assertSameOrigin();
+  const admin = await requireAdmin();
+  const pack = parsePackForm(form);
+  if (!pack.ok) back("paquete-invalido", "#paquetes");
+  const res = await setAddonPack(admin, pack.ok ? pack.pack : { id: "", label: "", quantity: 1, priceCents: 1, validityDays: null, active: false });
+  if (!res.ok) back("error", "#paquetes");
+  refresh();
+  back("paquete", "#paquetes");
 }

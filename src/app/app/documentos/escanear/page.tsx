@@ -14,7 +14,7 @@ export default async function Page() {
   const { supabase, user } = await requireSessionUser("/app/documentos/escanear/");
   const [quota, consents] = await Promise.all([loadQuota(supabase, user.id), documentConsents(supabase, user.id)]);
   const enabled = documentAiAvailable();
-  const left = quota ? Math.max(0, quota.limit - quota.used) : null;
+  const left = quota ? Math.max(0, quota.limit - quota.used) + (quota.credits ?? 0) : null;
   return (
     <div className="mx-auto max-w-2xl space-y-6">
       <PageHeader title="Escanear factura o ticket" back={{ href: "/app/documentos/", label: "Documentos" }} />

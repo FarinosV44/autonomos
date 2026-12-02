@@ -78,6 +78,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const href = (f: StatusFilter) => "/app/documentos/?" + new URLSearchParams({ ...(f !== "todos" ? { estado: f } : {}), ...(q ? { q } : {}) }).toString();
   const quotaText = !quota
     ? null
+    : quota.used >= quota.limit && (quota.credits ?? 0) > 0
+      ? "Has gastado la cuota de tu plan: usas las " + quota.credits + " lecturas que te quedan de paquetes."
     : quota.used >= quota.limit
       ? ocrLimitMessage(quota)
       : quota.kind === "trial"

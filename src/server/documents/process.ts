@@ -120,7 +120,8 @@ export async function processDocument(deps: ProcessDeps, userId: string, docId: 
   let allowance: OcrAllowance;
   try {
     allowance = await deps.allowance(userId);
-    if ((await store.quotaUsed(userId, allowance.period)) >= allowance.limit) {
+    // Agotada la cuota del plan, aún se puede leer mientras queden lecturas de paquetes (las gasta document_consume_ocr).
+    if ((await store.quotaUsed(userId, allowance.period)) >= allowance.limit && !(allowance.credits && allowance.credits > 0)) {
       await store.note(docId, userId, "quota_exceeded").catch(() => {});
       return { status: "skipped", error: "quota_exceeded" };
     }

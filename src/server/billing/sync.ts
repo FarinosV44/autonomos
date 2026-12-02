@@ -1,37 +1,103 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type Stripe from "stripe";
-import { normalizeStatus, planFromLookupKey } from "./plans";
+import type { PlanId } from "@/content/pricing";
+import { isFounderLookupKey, normalizeStatus, planFromLookupKey } from "./plans";
 
 /**
  * Sincroniza la suscripción de Stripe con public.subscriptions (solo service_role).
  * El usuario se resuelve por stripe_customer_id, que se guarda ANTES de abrir el Checkout
  * (src/server/billing/checkout.ts), así que el orden de llegada de los eventos no importa.
- * Nunca se usa metadata como fuente principal.
+ * Nunca se usa metadata como fuente principal (salvo la del tramo programado, que solo escribimos nosotros).
  */
-export async function syncSubscription(db: SupabaseClient, sub: Stripe.Subscription): Promise<void> {
-  const customerId = typeof sub.customer === "string" ? sub.customer : sub.customer.id;
+type Interval = "month" | "year";
+
+/** Lo que la fila local debe decir de una suscripción de Stripe. Función pura: la usan la sincronización y la conciliación. */
+export interface ExpectedState {
+  plan: PlanId;
+  status: string;
+  stripe_subscription_id: string | null;
+  current_period_end: string | null;
+  cancel_at_period_end: boolean;
+  billing_interval: Interval | null;
+}
+
+export function isEnded(sub: Stripe.Subscription): boolean {
+  return normalizeStatus(sub.status) === "canceled";
+}
+
+export function expectedState(sub: Stripe.Subscription): ExpectedState {
   const item = sub.items.data[0];
   const plan = planFromLookupKey(item?.price.lookup_key);
   const status = normalizeStatus(sub.status);
   const ended = status === "canceled";
   const periodEnd = item?.current_period_end ? new Date(item.current_period_end * 1000).toISOString() : null;
+  const raw = item?.price.recurring?.interval;
+  const interval: Interval | null = raw === "month" ? "month" : raw === "year" ? "year" : null;
+  return {
+    plan: ended || !plan ? "free" : plan,
+    status: ended ? "canceled" : status,
+    stripe_subscription_id: ended ? null : sub.id,
+    current_period_end: ended ? null : periodEnd,
+    cancel_at_period_end: ended ? false : Boolean(sub.cancel_at_period_end || sub.cancel_at),
+    billing_interval: ended ? null : interval,
+  };
+}
 
-  const { data: row, error: findErr } = await db.from("subscriptions").select("user_id").eq("stripe_customer_id", customerId).maybeSingle();
+export interface PendingChange {
+  plan: PlanId;
+  interval: Interval;
+  /** ISO: cuándo entra el nuevo plan. */
+  at: string;
+}
+
+/** Cambio programado de un calendario de Stripe: el tramo futuro que lleva nuestra marca (`app_plan`, `app_interval`). */
+export function pendingFromSchedule(schedule: Stripe.SubscriptionSchedule, nowSec: number): PendingChange | null {
+  const next = (schedule.phases ?? []).find((p) => p.start_date > nowSec);
+  const plan = next?.metadata?.app_plan;
+  const interval = next?.metadata?.app_interval;
+  if (!next || (plan !== "digital" && plan !== "pro" && plan !== "profesional") || (interval !== "month" && interval !== "year")) return null;
+  return { plan, interval, at: new Date(next.start_date * 1000).toISOString() };
+}
+
+/** Columnas del cambio programado según lo que sepamos de `sub.schedule` (sin expandir no se toca el cambio pendiente). */
+export function scheduleColumns(sub: Stripe.Subscription, ended: boolean, nowSec: number): Record<string, unknown> {
+  const sched = sub.schedule;
+  if (ended || !sched) return { stripe_schedule_id: null, pending_plan: null, pending_interval: null, pending_change_at: null };
+  if (typeof sched === "string") return { stripe_schedule_id: sched };
+  const pending = pendingFromSchedule(sched, nowSec);
+  return {
+    stripe_schedule_id: sched.id,
+    pending_plan: pending?.plan ?? null,
+    pending_interval: pending?.interval ?? null,
+    pending_change_at: pending?.at ?? null,
+  };
+}
+
+export async function syncSubscription(db: SupabaseClient, sub: Stripe.Subscription, now: Date = new Date()): Promise<void> {
+  const customerId = typeof sub.customer === "string" ? sub.customer : sub.customer.id;
+  const item = sub.items.data[0];
+  const state = expectedState(sub);
+  const ended = state.status === "canceled";
+
+  const { data: row, error: findErr } = await db.from("subscriptions").select("user_id,stripe_subscription_id").eq("stripe_customer_id", customerId).maybeSingle();
   if (findErr) throw new Error(`subscriptions lookup: ${findErr.message}`);
   if (!row) throw new Error(`Cliente de Stripe sin usuario vinculado: ${customerId}`);
+  // Un evento antiguo de una suscripción ya sustituida (cancelada hace tiempo, llegado tarde o reprocesado) no debe borrar la vigente.
+  if (ended && row.stripe_subscription_id && row.stripe_subscription_id !== sub.id) return;
 
   const { error } = await db
     .from("subscriptions")
-    .update({
-      plan: ended || !plan ? "free" : plan,
-      status: ended ? "canceled" : status,
-      stripe_subscription_id: ended ? null : sub.id,
-      current_period_end: ended ? null : periodEnd,
-      cancel_at_period_end: ended ? false : Boolean(sub.cancel_at_period_end || sub.cancel_at),
-    })
+    .update({ ...state, ...scheduleColumns(sub, ended, Math.floor(now.getTime() / 1000)), reconciled_at: now.toISOString() })
     .eq("user_id", row.user_id);
   if (error) throw new Error(`subscriptions update: ${error.message}`);
+
+  // El fundador conserva su precio: contratar con un Price de fundador lo marca (solo se escribe lo que esa suscripción fija).
+  if (!ended && item && isFounderLookupKey(item.price.lookup_key) && typeof item.price.unit_amount === "number") {
+    const column = item.price.recurring?.interval === "year" ? "locked_yearly_cents" : "locked_monthly_cents";
+    const { error: founderErr } = await db.from("user_plan_overrides").upsert({ user_id: row.user_id, founder: true, [column]: item.price.unit_amount }, { onConflict: "user_id" });
+    if (founderErr) throw new Error(`founder mark: ${founderErr.message}`);
+  }
 }
 
 /** Id de suscripción de una factura (API basil y posteriores: invoice.parent.subscription_details). */
