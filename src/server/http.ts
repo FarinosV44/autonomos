@@ -13,6 +13,10 @@ export const limiters = {
   documents: new RateLimiter(UPLOADS_PER_MINUTE, 60_000),
   /** Reanudar y reintentar lecturas: por USUARIO (clave documents-retry:<id>). */
   documentsRetry: new RateLimiter(RETRIES_PER_MINUTE, 60_000),
+  /** Copia completa de los datos (ZIP): por USUARIO (clave data-export:<id>). Es una operación pesada. */
+  dataExport: new RateLimiter(Number(process.env.RATE_LIMIT_DATA_EXPORT_PER_MIN ?? 2), 60_000),
+  /** Borrado de cuenta: por USUARIO (clave account-delete:<id>); frena la adivinación de la contraseña o del código. */
+  accountDelete: new RateLimiter(5, 60_000),
 };
 
 export function checkRate(kind: keyof typeof limiters, req: Request) {

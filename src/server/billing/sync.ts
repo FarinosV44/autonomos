@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type Stripe from "stripe";
 import type { PlanId } from "@/content/pricing";
 import { isFounderPrice, normalizeStatus, planOfPrice } from "./plans";
+import { releaseScheduleOf } from "./schedule";
 
 /**
  * Sincroniza la suscripción de Stripe con public.subscriptions (solo service_role).
@@ -21,6 +22,65 @@ export interface ExpectedState {
   current_period_end: string | null;
   cancel_at_period_end: boolean;
   billing_interval: Interval | null;
+}
+
+/** ¿El cliente de Stripe es de una cuenta ya borrada? (retained_billing, migración 20261202000100: sin acceso para ningún cliente) */
+export async function isErasedCustomer(db: SupabaseClient, customerId: string): Promise<boolean> {
+  return (await erasedCustomerInfo(db, customerId)) !== null;
+}
+
+/** Null si el cliente no es de una cuenta borrada; si lo es, cuándo se borró (null si no consta). */
+export async function erasedCustomerInfo(db: SupabaseClient, customerId: string): Promise<{ at: Date | null } | null> {
+  const { data, error } = await db.from("retained_billing").select("erased_at").eq("stripe_customer_id", customerId).maybeSingle();
+  if (error) throw new Error(`retained_billing lookup: ${error.message}`);
+  if (!data) return null;
+  const at = typeof data.erased_at === "string" ? new Date(data.erased_at) : null;
+  return { at: at && Number.isFinite(at.getTime()) ? at : null };
+}
+
+/** Estados de Stripe en los que una suscripción ya no cobra ni puede volver a hacerlo. */
+const STRIPE_TERMINATED = new Set<string>(["canceled", "incomplete_expired"]);
+
+/**
+ * Anota una discrepancia ABIERTA por un evento de Stripe de un cliente ya borrado (suscripción viva o pago cobrado sin cuenta a la que
+ * aplicarlo): queda para revisión humana en /admin/suscripciones/. Solo metadatos de facturación (ids de Stripe y un motivo), nunca
+ * datos personales ni importes. Idempotente por (cliente, referencia): un reintento del evento no duplica la fila.
+ */
+export async function recordErasedCustomerDiscrepancy(
+  db: SupabaseClient,
+  d: { customerId: string; subscriptionId?: string | null; ref: string; detail: Record<string, string | number | boolean | null> },
+): Promise<void> {
+  const { data: open, error } = await db.from("billing_discrepancies").select("id,detail").eq("stripe_customer_id", d.customerId).eq("kind", "erased_customer").eq("status", "open");
+  if (error) throw new Error(`billing_discrepancies lookup: ${error.message}`);
+  if (((open ?? []) as { detail: { ref?: string } | null }[]).some((r) => r.detail?.ref === d.ref)) return;
+  const { error: insErr } = await db.from("billing_discrepancies").insert({
+    user_id: null,
+    stripe_customer_id: d.customerId,
+    stripe_subscription_id: d.subscriptionId ?? null,
+    kind: "erased_customer",
+    status: "open",
+    detail: { ...d.detail, ref: d.ref },
+  });
+  if (insErr) throw new Error(`billing_discrepancies insert: ${insErr.message}`);
+}
+
+/**
+ * Evento de una suscripción de un cliente ya borrado. Una suscripción terminada es lo esperado (la cancelación que pedimos al borrar):
+ * no hay nada que aplicar. Una VIVA no debería existir: se anota la discrepancia y se cancela de inmediato, sin prorrateo ni factura. Si
+ * no se puede cancelar (sin cliente de Stripe) el evento falla y se reintenta, en lugar de perderse.
+ */
+export async function handleErasedCustomerSubscription(db: SupabaseClient, stripe: Stripe | null, sub: Stripe.Subscription, customerId: string): Promise<void> {
+  if (STRIPE_TERMINATED.has(sub.status)) return;
+  await recordErasedCustomerDiscrepancy(db, { customerId, subscriptionId: sub.id, ref: sub.id, detail: { event: "subscription_alive", status: sub.status } });
+  if (!stripe) throw new Error(`Suscripción viva de un cliente borrado y sin cliente de Stripe: ${sub.id}`);
+  if (sub.schedule) await releaseScheduleOf(stripe, sub.id, Math.floor(Date.now() / 1000));
+  try {
+    await stripe.subscriptions.cancel(sub.id, { prorate: false, invoice_now: false, cancellation_details: { comment: "account_erasure_late_event" } });
+  } catch (e) {
+    const x = e as { code?: string; statusCode?: number } | null;
+    if (x?.code !== "resource_missing" && x?.statusCode !== 404) throw e;
+  }
+  await auditBillingEvent(db, "billing.erased_customer_subscription_canceled", sub.id, { status: sub.status });
 }
 
 export function isEnded(sub: Stripe.Subscription): boolean {
@@ -75,7 +135,7 @@ export function scheduleColumns(sub: Stripe.Subscription, ended: boolean, nowSec
   };
 }
 
-export async function syncSubscription(db: SupabaseClient, sub: Stripe.Subscription, now: Date = new Date()): Promise<void> {
+export async function syncSubscription(db: SupabaseClient, sub: Stripe.Subscription, now: Date = new Date(), stripe: Stripe | null = null): Promise<void> {
   const customerId = typeof sub.customer === "string" ? sub.customer : sub.customer.id;
   const item = sub.items.data[0];
   const state = expectedState(sub);
@@ -83,7 +143,15 @@ export async function syncSubscription(db: SupabaseClient, sub: Stripe.Subscript
 
   const { data: row, error: findErr } = await db.from("subscriptions").select("user_id,stripe_subscription_id").eq("stripe_customer_id", customerId).maybeSingle();
   if (findErr) throw new Error(`subscriptions lookup: ${findErr.message}`);
-  if (!row) throw new Error(`Cliente de Stripe sin usuario vinculado: ${customerId}`);
+  if (!row) {
+    // Cuenta ya borrada (derecho de supresión): sus datos de facturación se conservan desvinculados y el evento no tiene a quién
+    // aplicarse. Si la suscripción sigue viva no se ignora: se anota y se cancela.
+    if (await isErasedCustomer(db, customerId)) {
+      await handleErasedCustomerSubscription(db, stripe, sub, customerId);
+      return;
+    }
+    throw new Error(`Cliente de Stripe sin usuario vinculado: ${customerId}`);
+  }
   // Un evento antiguo de una suscripción ya sustituida (cancelada hace tiempo, llegado tarde o reprocesado) no debe borrar la vigente.
   if (ended && row.stripe_subscription_id && row.stripe_subscription_id !== sub.id) return;
 

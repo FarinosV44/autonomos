@@ -40,7 +40,7 @@ function resultText(sp: Record<string, string | string[] | undefined>): { tone: 
   }
 }
 
-const KIND_LABEL: Record<string, string> = { state_mismatch: "Datos distintos", missing_local: "Falta aquí", orphan_local: "No existe en Stripe" };
+const KIND_LABEL: Record<string, string> = { state_mismatch: "Datos distintos", missing_local: "Falta aquí", orphan_local: "No existe en Stripe", erased_customer: "Cuenta borrada con cobro o suscripción viva" };
 
 export default async function AdminSubscriptions({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const admin = await requireAdmin();

@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type Stripe from "stripe";
 import { grantAddonFromSession, revokeAddonForCharge } from "./addons";
 import { releaseExhaustedSchedule } from "./schedule";
-import { auditBillingEvent, subscriptionIdOfInvoice, syncSubscription } from "./sync";
+import { auditBillingEvent, erasedCustomerInfo, recordErasedCustomerDiscrepancy, subscriptionIdOfInvoice, syncSubscription } from "./sync";
 
 /**
  * Proceso de un evento de Stripe, común al webhook y al reproceso (reintentos automáticos y botón del admin).
@@ -58,7 +58,7 @@ export function retrieveSubscription(s: Stripe, id: string): Promise<Stripe.Subs
 
 /** Si la bajada programada ya se aplicó y el calendario sigue atando la suscripción, se libera (si no, no se podría cancelar ni cambiar). */
 async function releaseIfExhausted(deps: BillingDeps, sub: Stripe.Subscription, now: Date): Promise<void> {
-  if (await releaseExhaustedSchedule(deps.stripe, sub, Math.floor(now.getTime() / 1000))) await syncSubscription(deps.db, await retrieveSubscription(deps.stripe, sub.id), now);
+  if (await releaseExhaustedSchedule(deps.stripe, sub, Math.floor(now.getTime() / 1000))) await syncSubscription(deps.db, await retrieveSubscription(deps.stripe, sub.id), now, deps.stripe);
 }
 
 export async function handleEvent(deps: BillingDeps, event: Stripe.Event): Promise<void> {
@@ -75,7 +75,7 @@ export async function handleEvent(deps: BillingDeps, event: Stripe.Event): Promi
       }
       if (session.mode !== "subscription" || !session.subscription) return;
       const subId = typeof session.subscription === "string" ? session.subscription : session.subscription.id;
-      await syncSubscription(db, await retrieveSubscription(s, subId), now);
+      await syncSubscription(db, await retrieveSubscription(s, subId), now, s);
       return;
     }
     case "customer.subscription.created":
@@ -86,7 +86,7 @@ export async function handleEvent(deps: BillingDeps, event: Stripe.Event): Promi
       // Se relee de Stripe: el evento puede llegar desordenado y el estado actual es el que vale.
       const sub = event.data.object as Stripe.Subscription;
       const fresh = event.type === "customer.subscription.deleted" ? sub : await retrieveSubscription(s, sub.id);
-      await syncSubscription(db, fresh, now);
+      await syncSubscription(db, fresh, now, s);
       await releaseIfExhausted(deps, fresh, now);
       return;
     }
@@ -102,17 +102,28 @@ export async function handleEvent(deps: BillingDeps, event: Stripe.Event): Promi
       const subId = typeof ref === "string" ? ref : ref?.id;
       if (subId) {
         const fresh = await retrieveSubscription(s, subId);
-        await syncSubscription(db, fresh, now);
+        await syncSubscription(db, fresh, now, s);
         await releaseIfExhausted(deps, fresh, now);
       }
       return;
     }
     case "invoice.paid":
     case "invoice.payment_failed": {
-      const subId = subscriptionIdOfInvoice(event.data.object as Stripe.Invoice);
+      const invoice = event.data.object as Stripe.Invoice;
+      const subId = subscriptionIdOfInvoice(invoice);
+      // Un cobro a un cliente ya borrado no se pierde en silencio: queda como discrepancia para revisión (y devolución) humana.
+      if (event.type === "invoice.paid" && invoice.amount_paid > 0) {
+        const customer = typeof invoice.customer === "string" ? invoice.customer : (invoice.customer?.id ?? null);
+        const erased = customer ? await erasedCustomerInfo(db, customer) : null;
+        const paidAt = invoice.status_transitions?.paid_at;
+        // Solo los cobros POSTERIORES al borrado: un evento antiguo reprocesado tarde es un pago legítimo ya registrado.
+        if (customer && erased && (!erased.at || !paidAt || paidAt * 1000 >= erased.at.getTime())) {
+          await recordErasedCustomerDiscrepancy(db, { customerId: customer, subscriptionId: subId, ref: invoice.id ?? event.id, detail: { event: "invoice_paid_after_erasure" } });
+        }
+      }
       if (subId) {
         const fresh = await retrieveSubscription(s, subId);
-        await syncSubscription(db, fresh, now);
+        await syncSubscription(db, fresh, now, s);
         await releaseIfExhausted(deps, fresh, now);
       }
       if (event.type === "invoice.payment_failed") await auditBillingEvent(db, "billing.payment_failed", (event.data.object as Stripe.Invoice).id ?? event.id, { subscription: subId });

@@ -17,6 +17,7 @@ export interface MfaFactor {
   factor_type: string;
   status: "verified" | "unverified";
   friendly_name?: string | null;
+  created_at?: string | null;
 }
 
 export const TOTP_FRIENDLY_NAME = "Aplicación de autenticación";

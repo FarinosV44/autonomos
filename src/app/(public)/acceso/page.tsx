@@ -10,7 +10,8 @@ export const metadata: Metadata = { title: "Entrar", robots: { index: false }, a
 // Dinámica: lleva nonce de CSP por petición (src/proxy.ts); una página estática no puede llevarlo.
 export const dynamic = "force-dynamic";
 
-export default function Page() {
+export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const deleted = (await searchParams).cuenta === "borrada";
   return (
     <AuthShell
       title="Entra en tu cuenta"
@@ -21,6 +22,11 @@ export default function Page() {
         </>
       }
     >
+      {deleted && (
+        <p role="status" data-testid="cuenta-borrada" className="mb-4 rounded-lg border border-cuadra/30 bg-cuadra-claro p-4 text-tinta">
+          Tu cuenta se ha borrado. Hemos cancelado tu suscripción, si la tenías, y eliminado tus datos. Solo conservamos, bloqueado y por obligación legal, lo que exige la normativa de facturación.
+        </p>
+      )}
       {isSupabaseConfigured() ? (
         <Suspense><AuthForm mode="signin" googleEnabled={googleAuthEnabled()} /></Suspense>
       ) : (
