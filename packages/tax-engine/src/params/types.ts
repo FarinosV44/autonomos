@@ -147,6 +147,11 @@ export interface TaxParameters {
     flatRateYearsWithoutAltaRepeat: number;
     /** Base mínima para autónomos societarios (y familiares colaboradores). */
     corporateMinBase: number;
+    /**
+     * Pluriactividad (art. 313 LGSS): cuantía anual de cotizaciones por contingencias comunes (RETA + Régimen
+     * General, empresa y trabajador) por encima de la cual se reintegra el 50 % del exceso. null = no cargada.
+     */
+    pluriactividadRefundThreshold: number | null;
   };
 
   generalRegime: {

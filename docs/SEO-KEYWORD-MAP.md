@@ -24,14 +24,14 @@ Complementa `docs/SEO-STRATEGY.md` (que sigue siendo la referencia de títulos y
 | 6 | autónomo societario | 2.900 | cuota autónomo societario (170) | `/autonomos/autonomo-societario/` | Informativa | Media (Infoautónomos 1.º) | P1 | Nueva |
 | 7 | tarifa plana autónomos | 2.900 | pérdida bonificación tarifa plana (390), cuota autónomos 50 euros (1.000) | `/tarifa-plana-autonomos/` | Herramienta | Media; «pérdida bonificación» débil | P1 | Existe |
 | 8 | calculador de iva e irpf | 2.400 | calculadora iva irpf (1.900), factura con irpf (720), ejemplo factura autónomo (720), irpf en factura (590) | `/calculadora-factura/` | Herramienta | Débil (contasimple, autonomoinfo) | P1 | Existe |
-| 9 | alta iae | 2.400 | cómo darse de alta en el iae (480) | `/autonomos/alta-iae/` | Tarea | Media (TaxDown 3.º) | P2 | Pendiente; hoy lo cubren `/alta-autonomo/` y `/glosario/epigrafe-iae/` |
+| 9 | alta iae | 2.400 | cómo darse de alta en el iae (480) | `/autonomos/alta-iae/` | Tarea | Media (TaxDown 3.º) | P2 | Nueva (02/12/2026): lado de Hacienda (036 como alta en el IAE, epígrafe, exención y plazos); el paso a paso sigue en `/alta-autonomo/` |
 | 10 | cuándo prescriben las deudas con Hacienda | 1.600 | prescripción deudas Hacienda (1.600) | `/glosario/prescripcion-deudas-hacienda/` | Informativa | Media | P1 | Reforzada: título orientado a la pregunta |
 | 11 | factura electrónica obligatoria | 1.600 | obligación factura electrónica (880), verifactu autónomos (110), verifactu precio (110) | `/factura-electronica-obligatoria/` | Informativa | Media | P1 | Nueva |
 | 12 | base de cotización autónomos | 1.300 | cambiar base de cotización, regularización cuota | `/autonomos/base-de-cotizacion/` | Informativa | Media (Infoautónomos 7.º) | P1 | Nueva |
 | 13 | modelo 036 y 037 | 1.300 | modelo 036 | `/modelos/modelo-036/` | Tarea | Media (Declarando 9.º) | P1 | Existe |
 | 14 | declaración trimestral iva | 1.300 | iva trimestral autónomos (170), modelo 303 (49.500) | `/modelos/modelo-303/` | Tarea | Fuerte | P1 | Existe (secundaria del 303, no página propia) |
 | 15 | asesoría autónomos | 1.000 | asesoría autónomos online (480), asesoría fiscal online (390), asesor fiscal (12.100) | `/` (home) | Comercial | Media; «asesor fiscal» fuerte | P1 | Reforzada: la keyword entra en el H1 |
-| 16 | pluriactividad | 1.000 | | `/autonomos/pluriactividad/` | Informativa | Media (TaxDown 4.º) | P2 | Pendiente |
+| 16 | pluriactividad | 1.000 | | `/autonomos/pluriactividad/` | Informativa | Media (TaxDown 4.º) | P2 | Nueva (02/12/2026); la cuantía anual de devolución no está en el motor y no se publica |
 | 17 | gestoría online autónomos | 720 | cuánto cuesta un gestor para autónomos (110), gestoría autónomos (1.900 en SEO-STRATEGY) | `/gestoria-autonomos/` | Comercial / precio | Media (gestorías pequeñas) | P1 | Nueva |
 | 18 | crear una sl | 720 | cómo crear una sl (590), pasar de autónomo a sl (90) | `/autonomos/pasar-a-sociedad-limitada/` | Tarea / decisión | Media | P1 | Nueva |
 | 19 | impuestos autónomos | 720 | qué impuestos paga un autónomo (480) | `/autonomos/impuestos/` | Informativa | Media (Quipu 3.º) | P1 | Reforzada: enlaces a los satélites |
@@ -40,7 +40,7 @@ Complementa `docs/SEO-STRATEGY.md` (que sigue siendo la referencia de títulos y
 | 22 | gastos autónomos deducibles | 880 | gastos deducibles autónomos (390) | `/gastos-deducibles-autonomos/` | Informativa | Media | P1 | Existe |
 | 23 | obligación declaración renta / gestores declaración renta | 1.300 / 1.300 | declaración renta autónomos (390) | `/declaracion-renta-autonomos/` | Informativa + servicio | Fuerte (AEAT) | P2 | Pendiente (estacional: publicar antes de marzo) |
 | 24 | saldo deudor | 880 | saldo deudor y acreedor (1.300) | `/glosario/saldo-deudor-y-acreedor/` | Definición | Media | P1 | Existe |
-| 25 | factura proforma qué es | 590 | | `/glosario/factura-proforma/` | Definición | Media | P2 | Pendiente |
+| 25 | factura proforma qué es | 590 | | `/glosario/factura-proforma/` | Definición | Media | P2 | Nueva (02/12/2026) |
 | 26 | iva devengado y deducible | 390 | | `/glosario/devengo/` (secundaria) | Definición | Media | P2 | Pendiente de reforzar |
 | 27 | autónomo colaborador tiene derecho a paro | 390 | | `/autonomos/autonomo-colaborador/` | Informativa | Media | P3 | Pendiente |
 | 28 | qué es el modelo 200 / calcular impuesto de sociedades | 320 / 260 | | `/modelos/modelo-200/` | Tarea | Media | P3 | Pendiente (microempresas SL) |
@@ -61,6 +61,9 @@ Complementa `docs/SEO-STRATEGY.md` (que sigue siendo la referencia de títulos y
 - «irpf autónomos» (informativa) es de `/autonomos/irpf/`; «calculadora irpf autónomos» sigue en `/calculadora-autonomos/`; la renta anual, en `/simulador-irpf/`; el pilar `/autonomos/impuestos/` se queda con «impuestos autónomos».
 - «base de cotización autónomos» (cómo elegirla y cambiarla) es de `/autonomos/base-de-cotizacion/`; «cuota autónomos» (cuánto pagas) es de `/cuota-autonomos/`. «bases de cotización seguridad social» (8.100) no se ataca: es Régimen General y la SERP es de la Seguridad Social.
 - «autónomo o sociedad limitada» es del comparador; «crear una SL / pasar de autónomo a SL» (trámites) es de la guía. Se enlazan en los dos sentidos.
+- «alta iae» y «cómo darse de alta en el iae» son de `/autonomos/alta-iae/` (Hacienda: epígrafe, exención, 036 en lugar del 840); «darse de alta como autónomo» sigue en `/alta-autonomo/` (los dos trámites en orden), «modelo 036» en `/modelos/modelo-036/` (casillas y plazos de cada declaración; la guía del IAE no repite las casillas) y la definición en `/glosario/epigrafe-iae/`. Se enlazan entre sí.
+- «pluriactividad» es de `/autonomos/pluriactividad/`; `/autonomos/base-de-cotizacion/` no la trata y enlaza a ella, y la guía enlaza a `/cuota-autonomos/` para la cuota.
+- «factura proforma» es una entrada del glosario, no una guía: no compite con `/calculadora-factura/` («ejemplo factura autónomo») ni con `/glosario/factura-rectificativa/`.
 - «gestoría online autónomos» y «asesoría autónomos»: la primera en `/gestoria-autonomos/` (precio y qué incluye), la segunda en la home (marca y servicio). No se crea `/asesoria-fiscal-autonomos/`.
 
 ## Fuera de ámbito (no se crean páginas)

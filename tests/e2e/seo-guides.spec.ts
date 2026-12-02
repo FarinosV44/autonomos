@@ -10,6 +10,8 @@ const GUIDES: Array<[string, string]> = [
   [`/autonomos/pasar-a-sociedad-limitada/`, `Pasar de autónomo a sociedad limitada: cuándo y cómo`],
   [`/factura-electronica-obligatoria/`, `Factura electrónica obligatoria y VeriFactu para autónomos`],
   [`/gestoria-autonomos/`, `Gestoría online para autónomos: qué incluye y cuánto cuesta`],
+  [`/autonomos/alta-iae/`, `Alta en el IAE: cómo darse de alta en Hacienda y elegir epígrafe`],
+  [`/autonomos/pluriactividad/`, `Pluriactividad: autónomo y asalariado a la vez`],
 ];
 
 async function jsonLdTypes(page: Page): Promise<unknown[]> {
@@ -51,4 +53,15 @@ test.describe(`Guías del mapa de keywords`, () => {
     const results = await new AxeBuilder({ page }).withTags([`wcag2a`, `wcag2aa`]).analyze();
     expect(results.violations).toEqual([]);
   });
+
+  for (const path of [`/autonomos/alta-iae/`, `/autonomos/pluriactividad/`]) {
+    test(`${path}: fecha de consulta de las fuentes, sin enlaces a precios y pasa axe`, async ({ page }) => {
+      await page.goto(path);
+      await expect(page.getByText(`Consultadas el 2 de diciembre de 2026`)).toBeVisible();
+      const hrefs = await page.locator(`.prosa a`).evaluateAll((as) => as.map((a) => a.getAttribute(`href`) ?? ``));
+      expect(hrefs.filter((h) => h.startsWith(`/precios`))).toEqual([]);
+      const results = await new AxeBuilder({ page }).withTags([`wcag2a`, `wcag2aa`, `wcag21aa`, `wcag22aa`]).analyze();
+      expect(results.violations).toEqual([]);
+    });
+  }
 });

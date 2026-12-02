@@ -85,7 +85,7 @@ const BASE_GUIDES: GuideDef[] = [
         heading: "Paso a paso",
         body: ["Este es el orden más habitual:"],
         steps: [
-          "Define tu actividad y su epígrafe del IAE. Las actividades empresariales y las profesionales están en secciones distintas de las tarifas, y eso decide, entre otras cosas, si tus clientes te practican retención de IRPF.",
+          "Define tu actividad y su epígrafe del IAE. Las actividades empresariales y las profesionales están en secciones distintas de las tarifas, y eso decide, entre otras cosas, si tus clientes te practican retención de IRPF. Cómo elegirlo está en [alta en el IAE](/autonomos/alta-iae/).",
           "Presenta el modelo 036 de alta antes de empezar: fecha de inicio, epígrafe, domicilio de la actividad, régimen del IVA y método de estimación del IRPF.",
           "Date de alta en el RETA en Import@ss: comunica tu previsión de rendimientos, elige la base de cotización y la mutua colaboradora.",
           "Si cumples los requisitos, pide la cuota reducida (tarifa plana) en la misma solicitud de alta.",
@@ -142,6 +142,8 @@ const BASE_GUIDES: GuideDef[] = [
       { href: "/autonomos/base-de-cotizacion/", label: "Base de cotización de autónomos" },
       { href: "/autonomos/declaracion-trimestral/", label: "Declaración trimestral de autónomos" },
       { href: "/glosario/epigrafe-iae/", label: "Epígrafe del IAE" },
+      { href: "/autonomos/alta-iae/", label: "Alta en el IAE: cómo elegir epígrafe" },
+      { href: "/autonomos/pluriactividad/", label: "Pluriactividad: autónomo y asalariado a la vez" },
     ],
     serviceId: "alta-autonomo",
   },
@@ -303,7 +305,7 @@ const BASE_GUIDES: GuideDef[] = [
         heading: "Qué decides en el alta",
         body: ["En el alta (casillas 110 y 111) no solo informas de que empiezas: eliges cómo vas a tributar. Estas cuatro decisiones condicionan los modelos que presentarás después:"],
         bullets: [
-          "El epígrafe del IAE: describe tu actividad y decide, entre otras cosas, si tus clientes te retienen IRPF. Mira cómo se define en el glosario: [epígrafe del IAE](/glosario/epigrafe-iae/).",
+          "El epígrafe del IAE: describe tu actividad y decide, entre otras cosas, si tus clientes te retienen IRPF. Mira cómo se define en el glosario: [epígrafe del IAE](/glosario/epigrafe-iae/), y cómo elegirlo en [alta en el IAE](/autonomos/alta-iae/).",
           "El régimen del IVA: el general, salvo que tu actividad esté exenta o encaje en un régimen especial. El general te lleva al [modelo 303](/modelos/modelo-303/) cada trimestre.",
           "El método de estimación del IRPF: estimación directa, normal o simplificada, o estimación objetiva. En directa presentas el [modelo 130](/modelos/modelo-130/); en módulos, el [modelo 131](/modelos/modelo-131/). Para entender la diferencia, consulta [estimación directa simplificada](/glosario/estimacion-directa-simplificada/) y [régimen de módulos](/glosario/regimen-de-modulos/).",
           "Las retenciones: si vas a tener trabajadores o a pagar a profesionales o el alquiler de un local, te das de alta también como retenedor y presentarás el [modelo 111](/modelos/modelo-111/) o el [modelo 115](/modelos/modelo-115/).",

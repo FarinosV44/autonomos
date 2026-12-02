@@ -187,6 +187,8 @@ export const PARAMS_2025: TaxParameters = {
     flatRateYearsWithoutAlta: 2,
     flatRateYearsWithoutAltaRepeat: 3,
     corporateMinBase: 1000,
+    // Cuantía de 2025 no contrastada con su Orden de cotización: no se carga.
+    pluriactividadRefundThreshold: null,
   },
 
   generalRegime: {

@@ -44,9 +44,9 @@ export const STATIC_PAGES = {
  * entrar en algún grupo; lo comprueba tests/unit/seo-keyword-map.test.ts (sin páginas huérfanas).
  */
 export const AUTONOMOS_HUB_GROUPS: Array<{ id: string; title: string; paths: string[] }> = [
-  { id: "empezar", title: "Empezar o dejarlo", paths: ["/alta-autonomo/", "/modelos/modelo-036/", "/tarifa-plana-autonomos/", "/alta-baja-cambios-autonomo/", "/baja-autonomo/"] },
+  { id: "empezar", title: "Empezar o dejarlo", paths: ["/alta-autonomo/", "/autonomos/alta-iae/", "/modelos/modelo-036/", "/tarifa-plana-autonomos/", "/alta-baja-cambios-autonomo/", "/baja-autonomo/"] },
   { id: "impuestos", title: "Impuestos", paths: ["/autonomos/impuestos/", "/autonomos/irpf/", "/autonomos/declaracion-trimestral/", "/renta-autonomo/", "/gastos-deducibles-autonomos/", "/factura-electronica-obligatoria/"] },
-  { id: "cotizacion", title: "Seguridad Social", paths: ["/cuota-autonomos/", "/autonomos/base-de-cotizacion/", "/autonomos/autonomo-societario/"] },
+  { id: "cotizacion", title: "Seguridad Social", paths: ["/cuota-autonomos/", "/autonomos/base-de-cotizacion/", "/autonomos/autonomo-societario/", "/autonomos/pluriactividad/"] },
   { id: "crecer", title: "Crecer y delegar", paths: ["/autonomos/pasar-a-sociedad-limitada/", "/autonomo-o-sociedad-limitada/", "/gestoria-autonomos/"] },
 ];
 

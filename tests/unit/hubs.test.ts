@@ -17,7 +17,7 @@ const HUB_SLUGS = [`gastos-deducibles-autonomos`, `autonomos/impuestos`];
 const hubs = HUB_SLUGS.map((s) => getGuide(s)!);
 const OFFICIAL = /^https:\/\/(www\.boe\.es|sede\.agenciatributaria\.gob\.es|portal\.seg-social\.gob\.es|www\.seg-social\.es)\//;
 
-const TERMS = [`base-imponible`, `cuota-tributaria`, `devengo`, `saldo-deudor-y-acreedor`, `prescripcion-deudas-hacienda`, `libros-contables-obligatorios`, `retencion`, `recargo-de-equivalencia`, `prorrata-de-iva`, `rendimiento-neto`, `estimacion-directa-simplificada`, `regimen-de-modulos`, `inversion-del-sujeto-pasivo`, `factura-rectificativa`, `epigrafe-iae`];
+const TERMS = [`base-imponible`, `cuota-tributaria`, `devengo`, `saldo-deudor-y-acreedor`, `prescripcion-deudas-hacienda`, `libros-contables-obligatorios`, `retencion`, `recargo-de-equivalencia`, `prorrata-de-iva`, `rendimiento-neto`, `estimacion-directa-simplificada`, `regimen-de-modulos`, `inversion-del-sujeto-pasivo`, `factura-rectificativa`, `epigrafe-iae`, `factura-proforma`];
 
 /** Todo el texto visible de un pilar o entrada, para revisar enlaces y alcance. */
 const textOf = (v: unknown) => JSON.stringify(v);
@@ -25,7 +25,7 @@ const linksIn = (v: unknown) => inlineLinkPaths(textOf(v));
 
 describe(`Pilares y glosario en el catálogo`, () => {
   const paths = catalog().map((e) => e.path);
-  it(`publica los dos pilares, el índice y las 15 entradas del glosario`, () => {
+  it(`publica los dos pilares, el índice y las 16 entradas del glosario`, () => {
     for (const p of [`/gastos-deducibles-autonomos/`, `/autonomos/impuestos/`, `/glosario/`]) expect(paths).toContain(p);
     expect(GLOSSARY.map((e) => e.slug).sort()).toEqual([...TERMS].sort());
     for (const t of TERMS) expect(paths).toContain(`/glosario/${t}/`);
@@ -181,7 +181,7 @@ describe(`Markdown, llms.txt y JSON-LD de los nuevos contenidos`, () => {
     }
   });
   it(`las guías nuevas siguen la plantilla de las guías existentes`, () => {
-    expect(GUIDES.map((x) => x.slug)).toEqual([`alta-autonomo`, `baja-autonomo`, `modelos/modelo-036`, ...HUB_SLUGS, `alta-baja-cambios-autonomo`, `renta-autonomo`, `autonomos/irpf`, `autonomos/declaracion-trimestral`, `autonomos/base-de-cotizacion`, `autonomos/autonomo-societario`, `autonomos/pasar-a-sociedad-limitada`, `factura-electronica-obligatoria`, `gestoria-autonomos`]);
+    expect(GUIDES.map((x) => x.slug)).toEqual([`alta-autonomo`, `baja-autonomo`, `modelos/modelo-036`, ...HUB_SLUGS, `alta-baja-cambios-autonomo`, `renta-autonomo`, `autonomos/irpf`, `autonomos/declaracion-trimestral`, `autonomos/base-de-cotizacion`, `autonomos/autonomo-societario`, `autonomos/pasar-a-sociedad-limitada`, `factura-electronica-obligatoria`, `gestoria-autonomos`, `autonomos/alta-iae`, `autonomos/pluriactividad`]);
   });
 });
 

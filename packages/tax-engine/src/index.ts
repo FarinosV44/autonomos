@@ -64,6 +64,7 @@ export * from "./modules/liquidez";
 export * from "./modules/invoice";
 export * from "./modules/ledger";
 export * from "./modules/personal";
+export * from "./modules/pluriactividad";
 export * from "./modules/renta";
 export * from "./modules/reta";
 export * from "./modules/retenciones";

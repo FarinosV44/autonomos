@@ -308,26 +308,26 @@ describe("informes por cliente y por categoría", () => {
   });
 
   it("CSV: BOM, «;», coma decimal, cabecera fija y protección frente a fórmulas", () => {
-    const csv = clientReportCsv(2026, null, buildClientReport(rows, 2026, null), "0.11.0");
+    const csv = clientReportCsv(2026, null, buildClientReport(rows, 2026, null), "0.12.0");
     expect(csv.startsWith("﻿")).toBe(true);
     const lines = csv.trim().split("\r\n");
     expect(lines[0].replace("﻿", "")).toBe(CLIENT_HEADERS.join(";"));
-    expect(lines[1]).toBe("2026;Ejercicio;Acme S.L.;B12345678;2;1500,00;315,00;150,00;1815,00;1210,00;0.11.0");
+    expect(lines[1]).toBe("2026;Ejercicio;Acme S.L.;B12345678;2;1500,00;315,00;150,00;1815,00;1210,00;0.12.0");
     // La celda que empieza por «=» se antepone con una comilla: nunca se evalúa en la hoja de cálculo.
     expect(lines[2]).toContain("\"'=HYPERLINK(\"\"http://x\"\")\"");
     expect(lines.at(-1)).toContain("Total");
     const s = summarize(profile, rows, 2026, NOW, [asset()]);
-    const cat = categoryReportCsv(2026, 2, buildCategoryReport(rows, 2026, 2, s.amortization), "0.11.0").trim().split("\r\n");
+    const cat = categoryReportCsv(2026, 2, buildCategoryReport(rows, 2026, 2, s.amortization), "0.12.0").trim().split("\r\n");
     expect(cat[0].replace("﻿", "")).toBe(CATEGORY_HEADERS.join(";"));
     expect(cat.some((l) => l.startsWith("2026;2T;Amortización de bienes;0;0,00;0,00;97,24;0,00"))).toBe(true);
   });
 
   it("CSV del cuadro: una fila por bien y año del calendario, con céntimos exactos", () => {
     const s = summarize(profile, rows, 2026, NOW, [asset()]);
-    const csv = amortizationCsv(s.amortization.calc!.result.assets, "0.11.0").trim().split("\r\n");
+    const csv = amortizationCsv(s.amortization.calc!.result.assets, "0.12.0").trim().split("\r\n");
     expect(csv[0].replace("﻿", "")).toBe(AMORTIZATION_HEADERS.join(";"));
     expect(csv).toHaveLength(1 + 5); // 2026-2030
-    expect(csv[1]).toBe("Portátil;Ordenadores y equipos informáticos;Grupo 5: equipos para tratamiento de la información y sistemas y programas informáticos;15/03/2026;1500,00;Lineal por días;26,00;100,00;2026;292/365;312,00;312,00;312,00;1188,00;0.11.0");
+    expect(csv[1]).toBe("Portátil;Ordenadores y equipos informáticos;Grupo 5: equipos para tratamiento de la información y sistemas y programas informáticos;15/03/2026;1500,00;Lineal por días;26,00;100,00;2026;292/365;312,00;312,00;312,00;1188,00;0.12.0");
     expect(csv[5]).toContain(";2030;");
     expect(csv[5]).toContain(";18,00;18,00;1500,00;0,00;");
   });
