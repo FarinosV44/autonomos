@@ -209,7 +209,7 @@ describe("Modelo 131: casillas, deducciones y resultado", () => {
     expect(a.engineVersion).toBe(ENGINE_VERSION);
     const ids = a.sources.map((s) => s.id);
     expect(ids).toEqual(expect.arrayContaining(["AEAT_131", "ORDEN_130_131", "RIRPF", "AEAT_CALENDARIO"]));
-    expect(a.rulesetVersion).toBe("2026@2026.1.6");
+    expect(a.rulesetVersion).toBe("2026@2026.1.7");
   });
 });
 
@@ -219,6 +219,6 @@ describe("Registro de calculadoras: modelo 131", () => {
     expect(getCalculator("modelo-131")?.mcpName).toBe("calculate_model_131");
   });
   it("la versión del motor es 0.7.0 (decisiones 2027, renta del autónomo y revisión)", () => {
-    expect(ENGINE_VERSION).toBe("0.10.1");
+    expect(ENGINE_VERSION).toBe("0.11.0");
   });
 });

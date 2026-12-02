@@ -8,12 +8,13 @@ import type { TaxParameters } from "./types";
 export const PARAMS_2026: TaxParameters = {
   ...PARAMS_2025,
   year: 2026,
-  version: "2026.1.6",
+  version: "2026.1.7",
   status: "pending_verification",
-  updatedAt: "2026-11-30",
+  updatedAt: "2026-12-02",
   notes: [
     ...PARAMS_2025.notes.filter((n) => !n.startsWith("Valores contrastados")),
     "RETA 2026 (Orden PJC/297/2026): tramos y bases mínimas congelados; base máxima general 5.101,20 €.",
+    "Pluriactividad 2026 (art. 18.8 de la Orden PJC/297/2026, BOE-A-2026-7296, que aplica el art. 3.5 del RDL 3/2026): reintegro del 50 % del exceso sobre 17.323,68 € de cotizaciones por contingencias comunes, con el tope del 50 % de las cuotas por contingencias comunes ingresadas en el RETA.",
     "MEI 2026: 0,9 % (0,75 % empresa, 0,15 % trabajador) según la escala del RDL 2/2023.",
     "SMI 2026: 1.221 €/mes en 14 pagas (RD 126/2026).",
     "Tarifa plana 2026: la DT 5.ª del RDL 13/2022 fija 80 €/mes para altas 2023-2025 y remite a la Ley de Presupuestos desde 2026; sin presupuestos nuevos se mantiene 80 €, PENDIENTE DE CONFIRMAR en norma publicada.",
@@ -37,6 +38,8 @@ export const PARAMS_2026: TaxParameters = {
       ...PARAMS_2025.reta.rateBreakdown,
       "Mecanismo de Equidad Intergeneracional": 0.9,
     },
+    // Orden PJC/297/2026, art. 18.8 (consultada en el BOE el 02/12/2026).
+    pluriactividadRefundThreshold: 17323.68,
   },
   generalRegime: {
     ...PARAMS_2025.generalRegime,

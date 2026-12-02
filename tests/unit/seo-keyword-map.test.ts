@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildCalendar, getParams, retaMonthlyFee } from "@cuadra/tax-engine";
+import { buildCalendar, calculatePluriactividadRefund, getParams, retaMonthlyFee } from "@cuadra/tax-engine";
 import { AUTONOMOS_HUB_GROUPS, catalog } from "@/content/catalog";
 import { GUIDES, getGuide, guidePath } from "@/content/guides";
 import { SEO_GUIDES } from "@/content/guides-seo";
@@ -125,16 +125,25 @@ describe(`Mapa de keywords: ronda P2`, () => {
     }
   });
 
-  it(`pluriactividad: tipos del motor y ninguna cuantía de devolución escrita a mano`, () => {
+  it(`pluriactividad: tipos, cuantía y ejemplo salen del motor; tarifa plana con la advertencia de la Seguridad Social`, () => {
     const t = text(pluri);
     expect(t).toContain(`${es(P.reta.rateBreakdown[`Contingencias comunes`]!)} %`);
     expect(t).toContain(`${es(P.generalRegime.employer.commonContingencies)} %`);
     expect(t).toContain(`${es(P.generalRegime.employee.commonContingencies)} %`);
     expect(t).toContain(`${es(P.reta.totalRate)} %`);
     expect(t).toContain(`art. 313`);
-    // La cuantía anual (Orden PJC/297/2026) no está en el motor: no se reproduce ni se calcula.
-    expect(t).not.toMatch(/\d{2}\.\d{3},\d{2}/);
-    expect(t).toContain(`Todavía no está en nuestro motor`);
+    // Cuantía 2026 (Orden PJC/297/2026, art. 18.8) desde los parámetros del motor, con su fecha de consulta.
+    const eur2 = (v: number) => `${new Intl.NumberFormat(`es-ES`, { useGrouping: `always`, minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v)} €`;
+    expect(P.reta.pluriactividadRefundThreshold).toBe(17323.68);
+    expect(t).toContain(eur2(P.reta.pluriactividadRefundThreshold!));
+    expect(t).toContain(`art. 18.8 de la Orden PJC/297/2026, consultada en el BOE el 2 de diciembre de 2026`);
+    const ex = calculatePluriactividadRefund({ fiscalYear: 2026, retaCommonContributions: 4000, generalRegimeCommonContributions: 16000 }).result;
+    expect(ex.refund).toBe(1338.16);
+    expect(t).toContain(eur2(ex.refund));
+    expect(t).not.toContain(`Todavía no está en nuestro motor`);
+    expect(t).not.toContain(`no el desempleo`);
+    expect(t).toContain(`tendrás que elegir entre los beneficios de la tarifa plana o aquellos que se otorgan en caso de pluriactividad`);
+    expect(t).toContain(`Depende: hay que elegir entre ambos beneficios`);
   });
 
   it(`alta IAE: exención, 036 en lugar del 840, plazos y RETA aparte, sin duplicar las casillas del 036`, () => {

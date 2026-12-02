@@ -4,7 +4,7 @@
  * plazos, de su calendario; lo que no está en el motor lleva su norma al lado. Sin autores
  * inventados: firma la organización.
  */
-import { AutonomoVsSlInputSchema, buildCalendar, calculateAutonomoNetIncome, calculateReta, compareAutonomoVsSl, getParams, retaMonthlyFee } from "@cuadra/tax-engine";
+import { AutonomoVsSlInputSchema, buildCalendar, calculateAutonomoNetIncome, calculatePluriactividadRefund, calculateReta, compareAutonomoVsSl, getParams, retaMonthlyFee } from "@cuadra/tax-engine";
 import { formatDate } from "@/lib/format";
 import type { GuideDef } from "./guides";
 import { PLANS, PRICING_APPROVED } from "./pricing";
@@ -73,7 +73,7 @@ const SRC = {
   LGSS_PLURI: { title: `Real Decreto Legislativo 8/2015, Ley General de la Seguridad Social (arts. 305, 308, 313 y 342)`, url: `https://www.boe.es/eli/es/rdlg/2015/10/30/8/con` },
   RD2064_PLURI: { title: `Real Decreto 2064/1995, Reglamento general sobre cotización y liquidación de la Seguridad Social (arts. 9, 44 y 48)`, url: `https://www.boe.es/eli/es/rd/1995/12/22/2064/con` },
   L28_2022: { title: `Ley 28/2022, de fomento del ecosistema de las empresas emergentes`, url: `https://www.boe.es/eli/es/l/2022/12/21/28/con` },
-  SS_GUIA: { title: `Seguridad Social: guía práctica de trabajo autónomo (Import@ss)`, url: `https://portal.seg-social.gob.es/wps/portal/importass/importass/Colectivos/Trabajo+Autonomo/guia` },
+  SS_GUIA: { title: `Seguridad Social: guía práctica de trabajo autónomo (Import@ss): tarifa plana, pluriactividad y periodos no regularizables`, url: `https://portal.seg-social.gob.es/wps/portal/importass/importass/Colectivos/Trabajo+Autonomo/guia` },
   SS_REGULARIZACION: { title: `Seguridad Social: regularización anual de cuotas de trabajo autónomo (Import@ss)`, url: `https://portal.seg-social.gob.es/wps/portal/importass/importass/Categorias/Consulta+de+pagos+y+deudas/PagosDevoluciones_/RegularizacionRETA` },
   AEAT_COLAB_TIPOS: { title: `Agencia Tributaria: tipos de acuerdo de colaboración social`, url: `https://sede.agenciatributaria.gob.es/Sede/colaborar-agencia-tributaria/colaboracion-social-presentacion-declaraciones/tipos-acuerdo-colaboracion-social.html` },
 };
@@ -699,9 +699,9 @@ const ALTA_IAE: GuideDef = {
         caption: `Secciones de las Tarifas del IAE y qué suponen para un autónomo`,
         head: [`Sección`, `Qué actividades`, `Qué cambia`],
         rows: [
-          [`1.ª`, `Empresariales: comercio, industria, hostelería, construcción y servicios`, `En general, sin retención de IRPF en tus facturas; algunas pueden tributar por módulos`],
-          [`2.ª`, `Profesionales, siempre que las ejerza una persona física: abogados, arquitectos, economistas, psicólogos`, `Tus clientes empresa o autónomos te retienen el ${pct(WH)} % (el ${pct(WH_NEW)} % en el inicio de la actividad)`],
-          [`3.ª`, `Artísticas: músicos, actores, escritores, artistas plásticos`, `Depende de la actividad: compruébalo en el buscador de actividades de la Agencia Tributaria`],
+          [`1.ª`, `Empresariales: comercio, industria, hostelería, construcción y servicios`, `En general, sin retención de IRPF en tus facturas, con excepciones; algunas pueden tributar por módulos`],
+          [`2.ª`, `Profesionales, siempre que las ejerza una persona física: abogados, arquitectos, economistas, psicólogos`, `Tus clientes empresa o autónomos te retienen el ${pct(WH)} %; el ${pct(WH_NEW)} % el año de inicio y los dos siguientes, si no ejerciste antes y se lo comunicas al pagador (art. 95.1 del Reglamento del IRPF)`],
+          [`3.ª`, `Artísticas: músicos, actores, escritores, artistas plásticos`, `En general, retención como profesional (art. 95.2.a del Reglamento del IRPF); el ${pct(WH_NEW)} % si cumples los requisitos del art. 95.1.d`],
         ],
       },
     },
@@ -709,7 +709,7 @@ const ALTA_IAE: GuideDef = {
       heading: `Si no encuentras tu actividad o tienes varias`,
       body: [
         `Antes de presentar el 036, busca tu actividad en el buscador de actividades de la Agencia Tributaria, que además te dice qué obligaciones fiscales lleva asociadas. Si tu actividad no aparece en las Tarifas, se clasifica en el epígrafe de actividades «no clasificadas en otras partes» (n.c.o.p.) más parecido, y si no lo hay, en el de la actividad más parecida (regla 8.ª de la Instrucción).`,
-        `Cada epígrafe faculta solo para la actividad que describe (regla 4.ª). Si vas a ejercer dos actividades distintas, por ejemplo diseño gráfico y venta de láminas, declara las dos en el 036, cada una con su epígrafe. Equivocarse de sección tiene consecuencias: una actividad profesional dada de alta como empresarial lleva a facturar sin la [retención](/glosario/retencion/) que corresponde.`,
+        `Con carácter general, cada epígrafe faculta solo para la actividad que describe (regla 4.ª.1). Hay excepciones en la regla 4.ª.2: por ejemplo, quien tiene una actividad industrial puede vender al por menor sus propios productos. Si vas a ejercer dos actividades distintas, por ejemplo diseño gráfico y venta de láminas, declara las dos en el 036, cada una con su epígrafe. Equivocarse de sección tiene consecuencias: una actividad profesional dada de alta como empresarial lleva a facturar sin la [retención](/glosario/retencion/) que corresponde.`,
       ],
     },
     {
@@ -724,7 +724,7 @@ const ALTA_IAE: GuideDef = {
       body: [`Los plazos de la declaración censal están en los arts. 9 a 11 del Reglamento general de gestión e inspección tributaria (Real Decreto 1065/2007):`],
       bullets: [
         `Alta: antes de iniciar la actividad.`,
-        `Cambio de epígrafe, alta de una segunda actividad o cambio de domicilio: un mes desde el cambio, con una declaración de modificación del 036.`,
+        `Cambio de epígrafe, alta de una segunda actividad o cambio de domicilio: un mes desde el cambio, con una declaración de modificación del 036, salvo plazos especiales; por ejemplo, un nuevo sector diferenciado de actividad en el IVA se declara antes de empezar (art. 10.4.b del Real Decreto 1065/2007). Los plazos de cada caso están en la guía del [modelo 036](/modelos/modelo-036/).`,
         `Baja por cese de toda la actividad: un mes desde el cese. Los detalles están en [cómo darse de baja como autónomo](/baja-autonomo/).`,
       ],
     },
@@ -739,7 +739,7 @@ const ALTA_IAE: GuideDef = {
   faq: [
     { q: `¿Cuánto cuesta darse de alta en el IAE?`, a: `Nada. El modelo 036 es gratuito y una persona física no paga el impuesto, porque está exenta (art. 82.1.c de la Ley Reguladora de las Haciendas Locales). Si te lo tramita un gestor, pagas sus honorarios.` },
     { q: `¿Tengo que presentar el modelo 840 siendo autónomo?`, a: `No. Según la Agencia Tributaria, quienes están exentos del IAE declaran su actividad con el modelo 036 y no presentan el 840. El 840 es para quien no está exento, como una sociedad que factura 1.000.000 € o más.` },
-    { q: `¿Puedo darme de alta en varios epígrafes?`, a: `Sí. Cada epígrafe cubre solo la actividad que describe (regla 4.ª de la Instrucción del IAE), así que declaras en el 036 cada actividad que vayas a ejercer.` },
+    { q: `¿Puedo darme de alta en varios epígrafes?`, a: `Sí. Con carácter general, cada epígrafe cubre solo la actividad que describe (regla 4.ª de la Instrucción del IAE), así que declaras en el 036 cada actividad que vayas a ejercer. La regla 4.ª.2 tiene excepciones, como la venta al por menor de los productos propios de una actividad industrial.` },
     { q: `¿Y si me equivoqué de epígrafe?`, a: `Presenta una declaración de modificación del 036 en el plazo de un mes. Revisa también tus facturas: el cambio de sección puede cambiar la retención que debían aplicar tus clientes.` },
     { q: `¿Darme de alta en Hacienda me hace autónomo en la Seguridad Social?`, a: `No automáticamente: son altas distintas. La Seguridad Social exige el alta en el RETA a quien ejerce una actividad por cuenta propia de forma habitual, personal y directa (art. 305.1 de la Ley General de la Seguridad Social). Si dudas de si tu actividad es habitual, consúltalo antes de empezar.` },
   ],
@@ -760,11 +760,15 @@ const ALTA_IAE: GuideDef = {
 /* ------------------------------------------------------------------ */
 
 const RETA_CC = RETA.rateBreakdown[`Contingencias comunes`]!;
+/** Cuantía del reintegro (art. 18.8 de la Orden PJC/297/2026), desde el motor. */
+const PLURI_THRESHOLD = RETA.pluriactividadRefundThreshold!;
+const PLURI_EX = { fiscalYear: YEAR, retaCommonContributions: 4000, generalRegimeCommonContributions: 16000 } as const;
+const PLURI_EX_R = calculatePluriactividadRefund(PLURI_EX).result;
 const RG = P.generalRegime;
 
 /**
- * Keyword «pluriactividad». La cuantía anual a partir de la cual se devuelve (Orden de cotización)
- * todavía no está en el motor: la guía explica el cálculo sin ella (docs/PROGRESS.md, pendiente).
+ * Keyword «pluriactividad». La cuantía anual del reintegro y el ejemplo salen del motor
+ * (`reta.pluriactividadRefundThreshold` y `calculatePluriactividadRefund`, motor 0.11.0).
  */
 const PLURI: GuideDef = {
   slug: `autonomos/pluriactividad`,
@@ -772,7 +776,7 @@ const PLURI: GuideDef = {
   h1: `Pluriactividad: autónomo y asalariado a la vez`,
   metaTitle: `Pluriactividad de autónomos: cuota y devolución`,
   metaDescription: `Qué es la pluriactividad, cómo cotiza quien es autónomo y asalariado a la vez, cuándo te devuelve la Seguridad Social parte de la cuota y qué ayudas hay.`,
-  lead: `Estás en pluriactividad cuando trabajas por cuenta ajena y, a la vez, como autónomo: cotizas en el Régimen General por tu nómina y en el RETA por tu actividad. La cuota de autónomos no baja por tener nómina, pero si lo que se cotiza por ti en los dos regímenes por contingencias comunes supera la cuantía fijada para ese año, la Seguridad Social te devuelve de oficio la mitad del exceso, con un límite.`,
+  lead: `Estás en pluriactividad cuando trabajas por cuenta ajena y, a la vez, como autónomo: cotizas en el Régimen General por tu nómina y en el RETA por tu actividad. La cuota de autónomos no baja por tener nómina, pero si lo que se cotiza por ti en los dos regímenes por contingencias comunes supera la cuantía fijada para ese año (${eur(PLURI_THRESHOLD)} en ${YEAR}), la Seguridad Social te devuelve de oficio la mitad del exceso, con un límite.`,
   publishedAt: UPDATED_P2,
   updatedAt: UPDATED_P2,
   consultedAt: UPDATED_P2,
@@ -799,8 +803,8 @@ const PLURI: GuideDef = {
         `Si estás en pluriactividad por trabajar por cuenta ajena, tienes derecho a que te devuelvan el 50 % de lo que tus cotizaciones por contingencias comunes superen la cuantía que se fija cada año, con el límite del 50 % de las cuotas por contingencias comunes que pagaste en el RETA (art. 313 de la Ley General de la Seguridad Social y art. 48 del Reglamento general sobre cotización). Se calcula así:`,
       ],
       steps: [
-        `Se suma lo que se cotizó por ti por contingencias comunes en el año: en el RETA, el ${pct(RETA_CC)} % de tu base; en tu nómina, la parte de la empresa (${pct(RG.employer.commonContingencies)} %) y la tuya (${pct(RG.employee.commonContingencies)} %). Se mira solo esta parte, no el desempleo ni la formación ni el Mecanismo de Equidad Intergeneracional.`,
-        `A esa suma se le resta la cuantía fijada para el año.`,
+        `Se suma lo que se cotizó por ti por contingencias comunes en el año: en el RETA, el ${pct(RETA_CC)} % de tu base; en tu nómina, la parte de la empresa (${pct(RG.employer.commonContingencies)} %) y la tuya (${pct(RG.employee.commonContingencies)} %). Se computan las cotizaciones por contingencias comunes (art. 313 de la Ley General de la Seguridad Social).`,
+        `A esa suma se le resta la cuantía del año: ${eur(PLURI_THRESHOLD)} en ${YEAR}.`,
         `Te devuelven la mitad de la diferencia.`,
         `La devolución no puede superar la mitad de lo que pagaste en el RETA por contingencias comunes.`,
       ],
@@ -809,7 +813,8 @@ const PLURI: GuideDef = {
       heading: `Cuándo y cómo te la devuelven`,
       body: [
         `No tienes que pedirla. La Tesorería General de la Seguridad Social la abona de oficio en un plazo máximo de cuatro meses desde la regularización anual de tu cotización, salvo que haya particularidades en tu cotización o necesite datos tuyos; en ese caso, más tarde (art. 313 de la Ley General de la Seguridad Social). La regularización se hace cuando la Agencia Tributaria comunica tus rendimientos reales del año.`,
-        `La cuantía a partir de la cual se devuelve se actualiza cada año; la de ${YEAR} está en el art. 18.8 de la Orden PJC/297/2026. Todavía no está en nuestro motor de cálculo, así que aquí no la reproducimos ni calculamos tu devolución. Comprueba tu caso en Import@ss.`,
+        `La cuantía se actualiza cada año. La de ${YEAR} es de ${eur(PLURI_THRESHOLD)} (art. 18.8 de la Orden PJC/297/2026, consultada en el BOE el ${formatDate(UPDATED_P2)}).`,
+        `Un ejemplo calculado con nuestro motor fiscal: si en ${YEAR} ingresaste ${eur(PLURI_EX.retaCommonContributions)} en el RETA por contingencias comunes y por tu nómina se cotizaron ${eur(PLURI_EX.generalRegimeCommonContributions)} por ese concepto (empresa y trabajador), el total es de ${eur(PLURI_EX_R.totalCommonContributions)}, el exceso de ${eur(PLURI_EX_R.excess)} y te devolverían ${eur(PLURI_EX_R.refund)}, la mitad del exceso, porque no llega al tope de ${eur(PLURI_EX_R.cap)}. La cifra definitiva la calcula la Seguridad Social; tus cotizaciones del año las puedes consultar en Import@ss.`,
       ],
     },
     {
@@ -818,7 +823,7 @@ const PLURI: GuideDef = {
         `Desde 2023 la ley no prevé una rebaja general de la cuota por estar en pluriactividad: el art. 313 de la Ley General de la Seguridad Social solo regula la devolución. Sí puedes tener estas ayudas:`,
       ],
       bullets: [
-        `La [tarifa plana de autónomos](/tarifa-plana-autonomos/): el art. 38 ter de la Ley 20/2007 pide no haber estado de alta en el RETA en los dos años anteriores (tres si ya la disfrutaste) y no excluye a quien tiene una nómina.`,
+        `La [tarifa plana de autónomos](/tarifa-plana-autonomos/), con los requisitos del art. 38 ter de la Ley 20/2007. Ojo: según la guía de trabajo autónomo de la Seguridad Social, si estás de alta en varios regímenes «tendrás que elegir entre los beneficios de la tarifa plana o aquellos que se otorgan en caso de pluriactividad», y los periodos con tarifa plana no se regularizan. Compara antes cuál te compensa.`,
         `Si tienes el control de una empresa emergente acogida a la Ley 28/2022 y trabajas a la vez por cuenta ajena para otro empleador, una bonificación del 100 % de la cuota correspondiente a la base mínima durante los tres primeros años, mientras dure la pluriactividad (art. 38 quinquies de la Ley 20/2007).`,
       ],
     },
@@ -834,8 +839,8 @@ const PLURI: GuideDef = {
   faq: [
     { q: `¿Pago menos cuota de autónomos si también trabajo por cuenta ajena?`, a: `No de entrada. Tu cuota depende de tus rendimientos como autónomo. Lo que tienes es el derecho a que te devuelvan parte de lo cotizado si la suma de los dos regímenes supera la cuantía anual, y la posibilidad de elegir una base que lo tenga en cuenta (art. 44 del Reglamento general sobre cotización).` },
     { q: `¿Tengo que pedir la devolución de cuotas por pluriactividad?`, a: `No. La Seguridad Social la hace de oficio en un plazo máximo de cuatro meses desde la regularización anual, salvo que necesite datos tuyos (art. 313 de la Ley General de la Seguridad Social).` },
-    { q: `¿Cuánto me devuelven?`, a: `La mitad de lo que tus cotizaciones por contingencias comunes en los dos regímenes superen la cuantía del año, con el límite de la mitad de lo que pagaste en el RETA por contingencias comunes. La cuantía de ${YEAR} está en la Orden PJC/297/2026; todavía no la calculamos.` },
-    { q: `¿Puedo tener tarifa plana si soy asalariado?`, a: `Sí, si cumples los requisitos del art. 38 ter de la Ley 20/2007: no haber estado de alta en el RETA en los dos años anteriores, o en los tres anteriores si ya la disfrutaste. Tener una nómina no te excluye.` },
+    { q: `¿Cuánto me devuelven?`, a: `La mitad de lo que tus cotizaciones por contingencias comunes en los dos regímenes superen la cuantía del año, con el límite de la mitad de lo que pagaste en el RETA por contingencias comunes. En ${YEAR} la cuantía es de ${eur(PLURI_THRESHOLD)} (art. 18.8 de la Orden PJC/297/2026).` },
+    { q: `¿Puedo tener tarifa plana si soy asalariado?`, a: `Depende: hay que elegir entre ambos beneficios. La guía de trabajo autónomo de la Seguridad Social indica que, si estás de alta en varios regímenes, «tendrás que elegir entre los beneficios de la tarifa plana o aquellos que se otorgan en caso de pluriactividad», y los periodos con tarifa plana quedan fuera de la regularización. Comprueba cuál te compensa; los requisitos de la tarifa plana están en el art. 38 ter de la Ley 20/2007.` },
     { q: `¿Qué diferencia hay entre pluriactividad y pluriempleo?`, a: `En el pluriempleo trabajas por cuenta ajena para varias empresas, todas en el mismo régimen. En la pluriactividad cotizas en dos regímenes distintos, normalmente el General y el de autónomos (art. 9.1.4.º del Reglamento general sobre cotización).` },
   ],
   sources: [SRC.LGSS_PLURI, SRC.RD2064_PLURI, SRC.ORDEN_COT, SRC.RDL13, SRC.LETA, SRC.L28_2022, SRC.LIRPF, SRC.SS_GUIA, SRC.SS_REGULARIZACION],

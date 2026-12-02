@@ -144,6 +144,16 @@ export const SOURCES = {
     title: "Agencia Tributaria: Formatos de los Libros Registro de IVA e IRPF (Orden HAC/773/2019), especificaciones 2025-2026",
     url: "https://sede.agenciatributaria.gob.es/static_files/Sede/Tema/IVA/Fact_registro/Libros_registro/Formato_Electronico_Comun_Libros_Registro_IVA_IRPF.pdf",
   },
+  ORDEN_PJC_297_2026: {
+    id: "ORDEN_PJC_297_2026",
+    title: "Orden PJC/297/2026, de 30 de marzo, normas de cotización a la Seguridad Social para 2026 (art. 18.8: reintegro en pluriactividad)",
+    url: "https://www.boe.es/buscar/act.php?id=BOE-A-2026-7296",
+  },
+  RGC_2064_1995: {
+    id: "RGC_2064_1995",
+    title: "Real Decreto 2064/1995, Reglamento general sobre cotización y liquidación de la Seguridad Social (art. 48)",
+    url: "https://www.boe.es/buscar/act.php?id=BOE-A-1996-1579",
+  },
   AND_IRPF: {
     id: "AND_IRPF",
     title: "Ley 5/2021 de Andalucía, de Tributos Cedidos",
