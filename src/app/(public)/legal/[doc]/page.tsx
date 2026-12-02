@@ -62,8 +62,22 @@ export default async function Page({ params }: { params: Promise<{ doc: string }
               Ver docs/ASSISTANT.md, apartado «Privacidad». */}
           <h2>Inteligencia artificial</h2>
           <p>Cuando usas la lectura automática de facturas o el asistente, el contenido necesario se envía a proveedores de IA con contrato de encargado del tratamiento y sin uso para entrenamiento.</p>
+          <h2 id="google">Inicio de sesión con Google</h2>
+          <p>Si eliges «Continuar con Google», Google nos envía, con tu permiso, solo estos datos básicos de tu cuenta (ámbitos <code>openid</code>, <code>email</code> y <code>profile</code>):</p>
+          <ul>
+            <li>Tu dirección de correo electrónico y si Google la ha verificado.</li>
+            <li>Tu nombre y, si la tienes, la dirección de tu foto de perfil.</li>
+            <li>Un identificador interno de tu cuenta de Google.</li>
+          </ul>
+          <p><strong>Para qué los usamos:</strong> únicamente para crear tu cuenta, identificarte al entrar y, si nos escribes, responderte. No accedemos a tu Gmail, tu Drive, tus contactos ni a ningún otro servicio de Google, y no pedimos más permisos que esos tres.</p>
+          <p><strong>Con quién los compartimos:</strong> con nadie para fines propios. No los vendemos, no los usamos para publicidad ni para entrenar modelos de inteligencia artificial y no los cedemos a terceros. Solo los tratan, por cuenta nuestra, los proveedores técnicos que alojan el servicio (base de datos y autenticación), con contrato de encargado del tratamiento.</p>
+          <p><strong>Cuánto tiempo:</strong> mientras tengas la cuenta. Si la borras, se eliminan con ella, salvo lo que la ley nos obligue a conservar (por ejemplo, las facturas de tu suscripción).</p>
+          <p><strong>Cómo retirar el permiso o borrar tus datos:</strong> puedes revocar el acceso en cualquier momento desde <a href="https://myaccount.google.com/permissions" rel="noopener noreferrer">la página de permisos de tu cuenta de Google</a>, descargar tus datos o borrar tu cuenta desde Ajustes, dentro de la app, o pedírnoslo en {SITE.contact.email}.</p>
+          <p>El uso que hacemos de la información recibida de las API de Google cumple la <a href="https://developers.google.com/terms/api-services-user-data-policy" rel="noopener noreferrer">Política de datos de usuario de los servicios de las API de Google</a>, incluidos los requisitos de uso limitado.</p>
+          <h2>Seguridad</h2>
+          <p>Las conexiones van cifradas (HTTPS), cada persona solo puede ver sus propios datos por las reglas de acceso de la base de datos, y puedes activar un segundo factor de autenticación en Ajustes → Seguridad.</p>
           <h2>Tus derechos</h2>
-          <p>Acceso, rectificación, supresión, oposición, limitación y portabilidad, y reclamación ante la Agencia Española de Protección de Datos.</p>
+          <p>Acceso, rectificación, supresión, oposición, limitación y portabilidad, y reclamación ante la Agencia Española de Protección de Datos. Puedes descargar todos tus datos o borrar tu cuenta tú mismo desde Ajustes, o escribirnos a {SITE.contact.email}.</p>
         </>
       )}
       {id === "condiciones" && (
