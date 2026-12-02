@@ -32,6 +32,8 @@ function world(): Record<string, Row[]> {
     assistant_conversations: [{ id: "conv-" + tag, owner_id: u, title: "Duda " + tag }],
     assistant_messages: [{ id: 1, conversation_id: "conv-" + tag, owner_id: u, role: "user", content: "hola " + tag }],
     account_balances: [{ id: "bal-" + tag, owner_id: u, balance_cents: 100000, balance_date: "2026-03-01" }],
+    bank_statements: [{ id: "bs-" + tag, owner_id: u, source: "norma43", file_name: "extracto.n43", account_label: "···· 6789", period_from: "2026-03-01", period_to: "2026-03-31", movements_count: 1, created_at: "2026-03-31T10:00:00Z" }],
+    bank_movements: [{ id: "bm-" + tag, owner_id: u, statement_id: "bs-" + tag, booking_date: "2026-03-05", value_date: "2026-03-05", amount_cents: 12100, concept: "TRANSFERENCIA", reference: "", movement_hash: "h".repeat(64), status: "pending", created_at: "2026-03-31T10:00:00Z" }],
     fixed_assets: [{ id: "fa-" + tag, owner_id: u, name: "Portátil", kind: "equipos_informaticos", in_service_date: "2026-03-15", base_cents: 150000, units: 1 }],
     usage_counters: [{ user_id: u, period: "2026-03", metric: "assistant_messages", value: 4 }],
     subscriptions: [{ user_id: u, plan: "digital", status: "active", stripe_customer_id: "cus_" + tag, stripe_subscription_id: "sub_" + tag, current_period_end: null, cancel_at_period_end: false, billing_interval: "month", stripe_schedule_id: "sched_secreto_" + tag, updated_at: "2026-03-01T00:00:00Z" }],
@@ -98,6 +100,9 @@ describe("la exportación incluye todo lo del titular", () => {
     expect(get("asistente_mensajes")[0]).toMatchObject({ content: "hola A" });
     expect(get("suscripcion")[0]).toMatchObject({ stripe_customer_id: "cus_A", stripe_subscription_id: "sub_A" });
     expect(get("saldos")[0]).toMatchObject({ balance_cents: 100000 });
+    expect(get("extractos_bancarios")[0]).toMatchObject({ account_label: "···· 6789" });
+    expect(get("movimientos_bancarios")[0]).toMatchObject({ amount_cents: 12100, concept: "TRANSFERENCIA" });
+    expect(get("movimientos_bancarios")[0]).not.toHaveProperty("movement_hash");
     expect(get("presentaciones")).toHaveLength(1);
     expect(get("registro_actividad")).toHaveLength(1);
     expect(JSON.parse(text("consentimientos.json"))).toMatchObject({ politica_de_privacidad_aceptada: "2026-01-02T00:00:00Z", version_de_la_politica: "2026-01", consentimiento_comercial: null });
