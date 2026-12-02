@@ -15,7 +15,7 @@ export async function GET(req: Request) {
       categoryReportCsv(
         c.year,
         c.quarter,
-        buildCategoryReport(c.invoices, c.year, c.quarter, { linkedInvoiceIds: c.summary.amortization.linkedInvoiceIds, assets: c.summary.amortization.calc?.result.assets ?? [] }),
+        buildCategoryReport(c.invoices, c.year, c.quarter, c.summary.amortization),
         ENGINE_VERSION,
       ),
   });

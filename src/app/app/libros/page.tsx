@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { LedgerRows, QuarterTotals } from "@/components/app/LedgerTables";
 import { madridIso } from "@/lib/madrid-date";
 import { AccountWarnings } from "@/components/app/AccountWarnings";
-import { Alert, AppIcon, Card, EmptyState, FilterBar, LIBROS_TABS, PageHeader, PremiumSelect, RouteTabs } from "@/components/app/ui";
+import { Alert, AppIcon, Card, EmptyState, FilterBar, LIBROS_TABS, PageHeader, PremiumSelect, RouteTabs, formatCents } from "@/components/app/ui";
 import { AppLink } from "@/components/app/ui/AppLink";
 import { UpgradeNotice } from "@/components/app/UpgradeNotice";
 import { createSessionClient } from "@/lib/supabase/server";
@@ -67,7 +67,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
         </Alert>
       ) : null}
 
-      <AccountWarnings warnings={view ? [unrecognisedVatWarning(view.invoices)].filter((w): w is string => w !== null) : []} />
+      <AccountWarnings warnings={view ? [unrecognisedVatWarning(view.invoices), ...view.warnings].filter((w): w is string => w !== null) : []} />
 
       {view && view.skipped > 0 ? (
         <Alert tone="error" title={`${view.skipped === 1 ? "Hay 1 factura" : `Hay ${view.skipped} facturas`} que no aparece${view.skipped === 1 ? "" : "n"} en los libros`}>
@@ -106,6 +106,13 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
               Descargar CSV<span className="sr-only"> del libro de {b.kind}, {scope}</span>
             </a>
           </div>
+          {b.kind === "gastos" && view && (view.amortization.linkedInvoiceIds.size > 0 || view.amortization.yearCents > 0) ? (
+            <Alert tone="info" title="Amortización de bienes">
+              Las facturas de tus bienes amortizables figuran con gasto deducible 0,00 (su IVA sí se deduce): se deducen por amortización. La amortización deducible del {scope} es{" "}
+              <strong>{formatCents(quarter ? view.amortization.quarterCents[quarter - 1] : view.amortization.yearCents)}</strong>
+               y se suma al gasto del modelo 130 y de la renta; no figura como asiento. Detalle en <AppLink className="underline" href="/app/informes/amortizaciones/">Amortizaciones</AppLink>.
+            </Alert>
+          ) : null}
           {b.book.year.count === 0 ? (
             <div className="rounded-2xl border border-linea bg-blanco">
               <EmptyState icon="book" title="Este libro está vacío" action={<AppLink className="btn btn-primario" href="/app/facturas/?nueva=1#nueva-factura">Añadir factura</AppLink>}>
@@ -118,7 +125,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
               {b.book.rows.length === 0 ? (
                 <p className="text-tinta-2">No hay asientos en el {scope}. Prueba con otro trimestre o con todo el ejercicio.</p>
               ) : (
-                <LedgerRows kind={b.kind} book={b.book} invoices={invoices} caption={`Asientos del libro registro de ${b.kind}, ${scope}`} />
+                <LedgerRows kind={b.kind} book={b.book} invoices={invoices} caption={`Asientos del libro registro de ${b.kind}, ${scope}`} amortized={view?.amortization.linkedInvoiceIds} />
               )}
             </>
           )}

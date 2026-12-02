@@ -1,6 +1,7 @@
 import type { AmortizationMode, AmortizationResult, AssetResult, CalculationResult } from "@cuadra/tax-engine";
 import { AMORTIZATION_QUARTER_LABELS } from "@cuadra/tax-engine";
 import { deleteAsset } from "@/app/app/informes/amortizaciones/actions";
+import type { ExcludedAsset } from "@/lib/fixed-assets";
 import { AssetForm, type AssetFormInitial, type AssetFormInvoice } from "@/components/app/AssetForm";
 import { Alert, AppIcon, Card, DataTable, Pill, StatCard, StatGrid, formatCents, shortDate, type Column } from "@/components/app/ui";
 import { AppLink } from "@/components/app/ui/AppLink";
@@ -12,6 +13,18 @@ export interface AmortizationSuggestion {
 }
 
 const pct = (n: number) => `${n.toLocaleString("es-ES")} %`;
+
+function RowActions({ id, name, year }: { id: string; name: string; year: number }) {
+  return (
+    <span className="flex flex-wrap items-center gap-2">
+      <AppLink href={`/app/informes/amortizaciones/?year=${year}&editar=${id}#alta`} className="btn btn-secundario min-h-10 px-3" aria-label={`Editar ${name || "el bien"}`}>Editar</AppLink>
+      <form action={deleteAsset}>
+        <input type="hidden" name="id" value={id} />
+        <button className="btn btn-secundario min-h-10 px-3" aria-label={`Borrar ${name || "el bien"}`}>Borrar</button>
+      </form>
+    </span>
+  );
+}
 
 /**
  * Cuadro de amortización por bien del ejercicio (#28): cifras del motor `calculateAmortization` tal cual, el calendario de cada
@@ -26,6 +39,7 @@ export function AmortizationView({
   suggestions,
   csvHref,
   formEnabled = true,
+  excluded = [],
 }: {
   year: number;
   mode: AmortizationMode;
@@ -35,6 +49,8 @@ export function AmortizationView({
   suggestions: readonly AmortizationSuggestion[];
   csvHref: string;
   formEnabled?: boolean;
+  /** Bienes guardados que no se cuentan (factura anulada, datos fuera de rango, módulos), con su motivo. */
+  excluded?: readonly ExcludedAsset[];
 }) {
   const r = calc?.result;
   const assets = r?.assets ?? [];
@@ -67,15 +83,7 @@ export function AmortizationView({
       key: "acc",
       header: "Acciones",
       hideOnCard: false,
-      cell: (a) => (
-        <span className="flex flex-wrap items-center gap-2">
-          <AppLink href={`/app/informes/amortizaciones/?year=${year}&editar=${a.id}`} className="btn btn-secundario min-h-10 px-3">Editar</AppLink>
-          <form action={deleteAsset}>
-            <input type="hidden" name="id" value={a.id} />
-            <button className="btn btn-secundario min-h-10 px-3" aria-label={`Borrar ${a.name || "el bien"}`}>Borrar</button>
-          </form>
-        </span>
-      ),
+      cell: (a) => <RowActions id={a.id} name={a.name} year={year} />,
     },
   ];
 
@@ -87,6 +95,26 @@ export function AmortizationView({
           Descargar el cuadro en CSV
         </a>
       </div>
+
+      {excluded.length > 0 && (
+        <section aria-labelledby="excluidos-h" className="space-y-3" data-testid="excluded-assets">
+          <h2 id="excluidos-h" className="text-lg font-[700]">Bienes que no se están contando</h2>
+          <p className="max-w-3xl text-tinta-2">Estos bienes están guardados pero no entran en el cuadro ni en el 130 ni en la renta. Corrígelos o bórralos.</p>
+          <DataTable
+            caption="Bienes guardados que no se cuentan"
+            columns={[
+              { key: "n", header: "Bien", primary: true, rowHeader: true, className: "min-w-44", cell: (e: ExcludedAsset) => (<><span className="font-medium">{e.name || "Sin nombre"}</span><span className="block text-sm text-tinta-3">{e.kindLabel}</span></>) },
+              { key: "f", header: "En funcionamiento", className: "whitespace-nowrap", cell: (e) => shortDate(e.inServiceDate) },
+              { key: "c", header: "Coste", align: "right", cell: (e) => formatCents(e.costCents) },
+              { key: "m", header: "Por qué no se cuenta", className: "max-w-80", cell: (e) => e.reason },
+              { key: "a", header: "Acciones", hideOnCard: false, cell: (e) => <RowActions id={e.id} name={e.name} year={year} /> },
+            ]}
+            rows={excluded}
+            rowKey={(e) => e.id}
+            minWidth="min-w-[52rem]"
+          />
+        </section>
+      )}
 
       {suggestions.length > 0 && (
         <Alert tone="warn" title={suggestions.length === 1 ? "Una factura de equipos aún cuenta como gasto corriente" : `${suggestions.length} facturas de equipos aún cuentan como gasto corriente`}>
@@ -165,7 +193,7 @@ export function AmortizationView({
             </div>
           </section>
         </>
-      ) : (
+      ) : excluded.length > 0 ? null : (
         <Card>
           <p className="text-tinta-2">Todavía no has dado de alta ningún bien. Añade un ordenador, mobiliario, una herramienta o un vehículo y verás su amortización de {year}, cómo entra en el 130 y su calendario.</p>
         </Card>

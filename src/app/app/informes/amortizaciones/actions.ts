@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { amortizationModeOf, assetValuesToRow, parseAssetForm, type AssetFormErrors } from "@/lib/fixed-assets";
+import { amortizationApplies, amortizationModeOf, assetValuesToRow, parseAssetForm, type AssetFormErrors } from "@/lib/fixed-assets";
 import { FEATURE_NAME, featureAccess } from "@/server/billing/features";
 import { requireSessionUser } from "@/server/session";
 
@@ -25,7 +25,7 @@ export async function saveAsset(_prev: AssetState, form: FormData): Promise<Asse
   const access = await featureAccess(supabase, user.id, "amortizaciones");
   if (!access.allowed) return { ok: false, message: `${FEATURE_NAME.amortizaciones} está en el plan ${access.requiredPlan}.` };
 
-  const { data: profile } = await supabase.from("profiles").select("irpf_regime,estimation_mode").eq("id", user.id).maybeSingle();
+  const { data: profile } = await supabase.from("profiles").select("entity_type,irpf_regime,estimation_mode").eq("id", user.id).maybeSingle();
   const parsed = parseAssetForm(Object.fromEntries(form.entries()), amortizationModeOf(profile ?? {}));
   if (!parsed.ok) return { ok: false, message: "Revisa los campos marcados.", errors: parsed.errors };
   const row = assetValuesToRow(parsed.values);
@@ -43,16 +43,19 @@ export async function saveAsset(_prev: AssetState, form: FormData): Promise<Asse
     if (other && other.length > 0) return { ok: false, message: "Revisa los campos marcados.", errors: { invoice_id: "Esa factura ya está vinculada a otro bien." } };
   }
 
-  const { error } = id
-    ? await supabase.from("fixed_assets").update(row).eq("id", id).eq("owner_id", user.id)
-    : await supabase.from("fixed_assets").insert({ ...row, owner_id: user.id });
+  // Al editar se piden las filas afectadas: un id inexistente o ajeno no cambia nada y no debe responder «actualizado».
+  const { data: written, error } = id
+    ? await supabase.from("fixed_assets").update(row).eq("id", id).eq("owner_id", user.id).select("id")
+    : await supabase.from("fixed_assets").insert({ ...row, owner_id: user.id }).select("id");
   if (error) {
     if (error.message?.includes("fixed_assets_limit")) return { ok: false, message: "Has llegado al máximo de 500 bienes." };
     if (error.code === "23505") return { ok: false, message: "Revisa los campos marcados.", errors: { invoice_id: "Esa factura ya está vinculada a otro bien." } };
     if (error.code === "42501" || error.message?.includes("mfa")) return { ok: false, message: "Necesitas verificar tu segundo factor para guardar el bien." };
     return { ok: false, message: "No se ha podido guardar el bien. Inténtalo de nuevo." };
   }
+  if (id && (!written || written.length === 0)) return { ok: false, message: "No se ha encontrado ese bien: puede que ya lo hayas borrado." };
   revalidate();
+  if (!amortizationApplies(profile ?? {})) return { ok: true, message: "Bien guardado como registro. En estimación objetiva (módulos) su amortización no entra en tus modelos." };
   return { ok: true, message: id ? "Bien actualizado. El 130 y la renta ya usan la nueva amortización." : "Bien guardado. Su amortización ya cuenta en el 130 y en la renta." };
 }
 

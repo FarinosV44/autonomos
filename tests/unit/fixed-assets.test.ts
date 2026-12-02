@@ -129,12 +129,49 @@ describe("amortizationForAccount y conversión al motor", () => {
     expect(amortizationModeOf({ estimation_mode: "directa_normal" })).toBe("normal");
     expect(amortizationModeOf({ estimation_mode: null })).toBe("simplificada");
     expect(amortizationModeOf({})).toBe("simplificada");
+    // Una sociedad tributa por el IS: tabla del art. 12.1.a LIS (modo normal) aunque el perfil no indique modalidad de IRPF.
+    expect(amortizationModeOf({ entity_type: "sociedad" })).toBe("normal");
+    expect(amortizationModeOf({ entity_type: "sociedad", estimation_mode: "directa_simplificada" })).toBe("normal");
+    expect(amortizationModeOf({ entity_type: "autonomo" })).toBe("simplificada");
   });
 
   it("sin bienes no calcula nada", () => {
     const a = amortizationForAccount(profile, [], [], 2026);
     expect(a.calc).toBeNull();
     expect(a.linkedInvoiceIds.size).toBe(0);
+  });
+});
+
+describe("bienes que no se cuentan y coeficientes que dejan de valer", () => {
+  it("un coeficiente guardado que deja de ser válido al cambiar de modalidad se avisa, no se sustituye en silencio", () => {
+    // 26 % es el máximo de un portátil en la tabla simplificada; en la normal (art. 12.1.a LIS) el máximo es 25 %.
+    const a = asset({ coefficient_percent: 26 });
+    const normal = amortizationForAccount({ ...profile, estimation_mode: "directa_normal" }, [laptopInvoice], [a], 2026);
+    expect(normal.calc!.result.assets[0].coefficientPercent).toBe(25);
+    expect(normal.warnings.join(" ")).toContain("Portátil");
+    expect(normal.warnings.join(" ")).toContain("26 %");
+    expect(normal.warnings.join(" ")).toContain("25 %");
+    expect(normal.calc!.warnings.join(" ")).toContain("26 %");
+    // Con un coeficiente válido no hay aviso.
+    expect(amortizationForAccount(profile, [laptopInvoice], [asset({ coefficient_percent: 20 })], 2026).warnings).toEqual([]);
+  });
+
+  it("los bienes excluidos (factura anulada, datos fuera de rango) se listan con su motivo para poder editarlos o borrarlos", () => {
+    const voided = { ...laptopInvoice, status: "void" };
+    const a = amortizationForAccount(profile, [voided], [asset(), asset({ id: "a2", invoice_id: null, name: "Fuera de rango", base_cents: 0 })], 2026);
+    expect(a.calc).toBeNull();
+    expect(a.excluded.map((e) => [e.id, e.reason])).toEqual([
+      ["a1", expect.stringContaining("anulada o sin confirmar")],
+      ["a2", expect.stringContaining("fuera de rango")],
+    ]);
+    expect(a.excluded[0]).toMatchObject({ name: "Portátil", costCents: 150_000, inServiceDate: "2026-03-15" });
+  });
+
+  it("en módulos (sin cálculo) se lista lo guardado, con su motivo", () => {
+    const a = amortizationForAccount({ ...profile, irpf_regime: "modulos" }, [laptopInvoice], [asset()], 2026);
+    expect(a.calc).toBeNull();
+    expect(a.excluded).toHaveLength(1);
+    expect(a.excluded[0].reason).toContain("módulos");
   });
 });
 
@@ -232,7 +269,7 @@ describe("informes por cliente y por categoría", () => {
 
   it("categorías: parte deducible por factura, la vinculada a un bien en 0 y la amortización en su fila", () => {
     const s = summarize(profile, rows, 2026, NOW, [asset()]);
-    const r = buildCategoryReport(rows, 2026, null, { linkedInvoiceIds: s.amortization.linkedInvoiceIds, assets: s.amortization.calc!.result.assets });
+    const r = buildCategoryReport(rows, 2026, null, s.amortization);
     const by = Object.fromEntries(r.rows.map((x) => [x.key, x]));
     // Material: 100 € al 50 % = 50 € (el de 40 € por revisar no deduce); IVA: 21 × 50 % = 10,50 € y 0.
     expect(by.material).toMatchObject({ invoiceCount: 2, baseCents: 14_000, deductibleBaseCents: 5_000, deductibleVatCents: 1_050 });
@@ -246,10 +283,28 @@ describe("informes por cliente y por categoría", () => {
 
   it("categorías por trimestre: la amortización del trimestre es la diferencia de acumulados (97,24 € en el 2T)", () => {
     const s = summarize(profile, rows, 2026, NOW, [asset()]);
-    const assets = s.amortization.calc!.result.assets;
-    const ids = s.amortization.linkedInvoiceIds;
-    expect(buildCategoryReport(rows, 2026, 1, { linkedInvoiceIds: ids, assets }).rows.find((x) => x.key === "amortizacion")!.deductibleBaseCents).toBe(1_816);
-    expect(buildCategoryReport(rows, 2026, 2, { linkedInvoiceIds: ids, assets }).rows.find((x) => x.key === "amortizacion")!.deductibleBaseCents).toBe(9_724);
+    expect(buildCategoryReport(rows, 2026, 1, s.amortization).rows.find((x) => x.key === "amortizacion")!.deductibleBaseCents).toBe(1_816);
+    expect(buildCategoryReport(rows, 2026, 2, s.amortization).rows.find((x) => x.key === "amortizacion")!.deductibleBaseCents).toBe(9_724);
+  });
+
+  it("en el ejercicio en curso, todas las vistas dan la misma amortización: solo hasta el trimestre en curso (hoy 10/05/2026 → 115,40 €)", () => {
+    // Libro con solo la factura del portátil (vinculada: IRPF 0), para que todo el gasto sea amortización.
+    const today = new Date("2026-05-10T10:00:00Z");
+    const only = [...issued, laptopInvoice];
+    const s = summarize(profile, only, 2026, today, [asset()]);
+    expect(s.quarter).toBe(2);
+    // 39.000 × 108/365 = 11.539,73 → 115,40 € acumulados al cierre del 2T (los 312 € son los del año entero).
+    expect(s.expensesYtd).toBe(115.4);
+    expect(s.amortization.ytdCents).toBe(11_540);
+    // Serie mensual: sin amortización en el 3T ni el 4T.
+    expect(s.months.slice(6).reduce((a, m) => a + m.expenses, 0)).toBe(0);
+    expect(s.months.reduce((a, m) => a + m.expenses, 0)).toBeCloseTo(115.4, 2);
+    // Por trimestre natural (informes y CSV): 18,16 + 97,24 y nada en el 3T ni el 4T.
+    expect(s.quarterly.map((q) => q.expenseCents)).toEqual([1_816, 9_724, 0, 0]);
+    // Informe de categorías del ejercicio: su total coincide con el gasto del panel.
+    const cat = buildCategoryReport(only, 2026, null, s.amortization);
+    expect(cat.rows.find((x) => x.key === "amortizacion")!.deductibleBaseCents).toBe(11_540);
+    expect(cat.total.deductibleBaseCents).toBe(Math.round(s.expensesYtd * 100));
   });
 
   it("CSV: BOM, «;», coma decimal, cabecera fija y protección frente a fórmulas", () => {
@@ -262,7 +317,7 @@ describe("informes por cliente y por categoría", () => {
     expect(lines[2]).toContain("\"'=HYPERLINK(\"\"http://x\"\")\"");
     expect(lines.at(-1)).toContain("Total");
     const s = summarize(profile, rows, 2026, NOW, [asset()]);
-    const cat = categoryReportCsv(2026, 2, buildCategoryReport(rows, 2026, 2, { linkedInvoiceIds: s.amortization.linkedInvoiceIds, assets: s.amortization.calc!.result.assets }), "0.11.0").trim().split("\r\n");
+    const cat = categoryReportCsv(2026, 2, buildCategoryReport(rows, 2026, 2, s.amortization), "0.11.0").trim().split("\r\n");
     expect(cat[0].replace("﻿", "")).toBe(CATEGORY_HEADERS.join(";"));
     expect(cat.some((l) => l.startsWith("2026;2T;Amortización de bienes;0;0,00;0,00;97,24;0,00"))).toBe(true);
   });
@@ -281,7 +336,7 @@ describe("informes por cliente y por categoría", () => {
 describe("saveAsset y deleteAsset (servidor)", () => {
   type Call = { table: string; method: string; args: unknown[] };
   let log: Call[];
-  let results: { profile: unknown; invoice: unknown; taken: unknown[]; write: { error: { code?: string; message?: string } | null } };
+  let results: { profile: unknown; invoice: unknown; taken: unknown[]; write: { data?: unknown[]; error: { code?: string; message?: string } | null } };
   let plan: "pro" | "free";
 
   const fake = () => ({
@@ -313,7 +368,7 @@ describe("saveAsset y deleteAsset (servidor)", () => {
   beforeEach(() => {
     log = [];
     plan = "pro";
-    results = { profile: { irpf_regime: "directa", estimation_mode: "directa_simplificada" }, invoice: { id: "11111111-1111-4111-8111-111111111111", direction: "received", status: "confirmed" }, taken: [], write: { error: null } };
+    results = { profile: { irpf_regime: "directa", estimation_mode: "directa_simplificada" }, invoice: { id: "11111111-1111-4111-8111-111111111111", direction: "received", status: "confirmed" }, taken: [], write: { data: [{ id: "x" }], error: null } };
     vi.resetModules();
     vi.doMock("@/server/session", () => ({ requireSessionUser: async () => ({ supabase: fake(), user: { id: "owner-1" } }) }));
     vi.doMock("@/server/billing/features", () => ({ FEATURE_NAME: { amortizaciones: "El cuadro de amortizaciones" }, featureAccess: async () => ({ allowed: plan === "pro", requiredPlan: "Pro" }) }));
@@ -377,6 +432,29 @@ describe("saveAsset y deleteAsset (servidor)", () => {
     expect(eqs).toEqual(expect.arrayContaining([["id", id], ["owner_id", "owner-1"]]));
     expect(log.some((c) => c.table === "fixed_assets" && c.method === "neq" && c.args[1] === id)).toBe(true);
     expect((await saveAsset({ ok: false }, fd({ id: "no-uuid" }))).ok).toBe(false);
+  });
+
+  it("editar un bien inexistente o ajeno (0 filas afectadas) devuelve un error, no «Bien actualizado»", async () => {
+    const saveAsset = await load();
+    const id = "22222222-2222-4222-8222-222222222222";
+    results.write = { data: [], error: null };
+    const r = await saveAsset({ ok: false }, fd({ id }));
+    expect(r.ok).toBe(false);
+    expect(r.message).toContain("No se ha encontrado ese bien");
+    // Con una fila afectada sí se confirma.
+    results.write = { data: [{ id }], error: null };
+    expect((await saveAsset({ ok: false }, fd({ id }))).ok).toBe(true);
+  });
+
+  it("en módulos no dice que el bien «ya cuenta en el 130»", async () => {
+    const saveAsset = await load();
+    results.profile = { irpf_regime: "modulos", estimation_mode: null };
+    const r = await saveAsset({ ok: false }, fd({}));
+    expect(r.ok).toBe(true);
+    expect(r.message).not.toContain("130");
+    expect(r.message).toContain("módulos");
+    results.profile = { irpf_regime: "directa", estimation_mode: "directa_simplificada" };
+    expect((await saveAsset({ ok: false }, fd({}))).message).toContain("130");
   });
 
   it("traduce los errores de la base de datos a mensajes claros", async () => {

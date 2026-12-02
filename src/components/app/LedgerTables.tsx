@@ -1,5 +1,5 @@
 import type { LedgerBook, LedgerQuarter, LedgerTotals } from "@cuadra/tax-engine";
-import { deductibilityLabel, invoiceType, periodOf, type LedgerInvoice, type LedgerKind } from "@/lib/ledger-csv";
+import { AMORTIZED_LABEL, deductibilityLabel, invoiceType, periodOf, type LedgerInvoice, type LedgerKind } from "@/lib/ledger-csv";
 import { formatMoney } from "./ui/money";
 
 /** Mostramos como mucho estas líneas en pantalla; el CSV lleva todas. */
@@ -64,7 +64,7 @@ export function QuarterTotals({ kind, book, year, selected }: { kind: LedgerKind
 }
 
 /** Asientos del libro, en el orden oficial de columnas (ver src/lib/ledger-csv.ts). */
-export function LedgerRows({ kind, book, invoices, caption }: { kind: LedgerKind; book: LedgerBook; invoices: readonly LedgerInvoice[]; caption: string }) {
+export function LedgerRows({ kind, book, invoices, caption, amortized = new Set<string>() }: { kind: LedgerKind; book: LedgerBook; invoices: readonly LedgerInvoice[]; caption: string; amortized?: ReadonlySet<string> }) {
   const gastos = kind === "gastos";
   const byId = new Map(invoices.map((i) => [i.id, i]));
   const shown = book.rows.slice(0, MAX_ROWS_ON_SCREEN);
@@ -106,7 +106,7 @@ export function LedgerRows({ kind, book, invoices, caption }: { kind: LedgerKind
                   <td className={tdR}>{i.vat_rate.toLocaleString("es-ES", { minimumFractionDigits: 2 })} %</td>
                   <td className={tdR}>{eur(r.vatCents)}</td>
                   {gastos ? <td className={tdR}>{eur(r.deductibleVatCents)}</td> : <td className={tdR}>{eur(r.withholdingCents)}</td>}
-                  {gastos ? <td className={td}>{deductibilityLabel(i.deductibility)}</td> : null}
+                  {gastos ? <td className={td}>{amortized.has(i.id) ? AMORTIZED_LABEL : deductibilityLabel(i.deductibility)}</td> : null}
                   <td className={tdR}>{eur(r.totalCents)}</td>
                 </tr>
               );

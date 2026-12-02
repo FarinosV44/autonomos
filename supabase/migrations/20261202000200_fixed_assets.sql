@@ -70,5 +70,11 @@ create policy fixed_assets_delete on public.fixed_assets for delete to authentic
 create policy mfa_required on public.fixed_assets as restrictive for all to authenticated
   using ((select app_private.mfa_ok())) with check ((select app_private.mfa_ok()));
 revoke all on public.fixed_assets from anon, authenticated;
-grant select, insert, update, delete on public.fixed_assets to authenticated;
+-- Grants por columna (como en core.sql): el cliente no escribe id, created_at ni updated_at (los pone la base de datos) y
+-- tampoco cambia el titular de un bien existente.
+grant select, delete on public.fixed_assets to authenticated;
+grant insert (owner_id, invoice_id, name, kind, in_service_date, base_cents, non_deductible_vat_cents, units, is_new,
+  business_use_percent, free_depreciation, double_coefficient, coefficient_percent) on public.fixed_assets to authenticated;
+grant update (invoice_id, name, kind, in_service_date, base_cents, non_deductible_vat_cents, units, is_new,
+  business_use_percent, free_depreciation, double_coefficient, coefficient_percent) on public.fixed_assets to authenticated;
 grant all on public.fixed_assets to service_role;

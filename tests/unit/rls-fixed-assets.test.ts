@@ -74,6 +74,21 @@ describe("fixed_assets: aislamiento por titular", () => {
     await as(A, "aal1", `delete from public.fixed_assets where id = $1`, [mine.id]);
   });
 
+  it("grants por columna: ni id, ni created_at, ni updated_at, ni owner_id se escriben desde el cliente", async () => {
+    // Alta con id, created_at o updated_at propios: sin permiso de columna.
+    for (const col of ["id", "created_at", "updated_at"]) {
+      const value = col === "id" ? "gen_random_uuid()" : "now()";
+      await expect(as(A, "aal1", `insert into public.fixed_assets (owner_id, ${col}, name, kind, in_service_date, base_cents) values ($1, ${value}, 'X', 'otros', '2026-01-01', 100)`, [A]), col).rejects.toThrow(/permission denied/i);
+    }
+    const [mine] = await as<{ id: string }>(A, "aal1", insert(A, { name: "Columnas" }));
+    for (const set of ["id = gen_random_uuid()", "created_at = now()", "updated_at = now()", `owner_id = '${B}'`]) {
+      await expect(as(A, "aal1", `update public.fixed_assets set ${set} where id = $1`, [mine.id]), set).rejects.toThrow(/permission denied/i);
+    }
+    // Lo editable sigue siéndolo.
+    expect(await as(A, "aal1", `update public.fixed_assets set name = 'Renombrado', business_use_percent = 50 where id = $1 returning id`, [mine.id])).toHaveLength(1);
+    await as(A, "aal1", `delete from public.fixed_assets where id = $1`, [mine.id]);
+  });
+
   it("sin sesión (anon) no se lee ni se escribe", async () => {
     await expect(as(null, "aal1", `select * from public.fixed_assets`)).rejects.toThrow();
     await expect(as(null, "aal1", insert(A))).rejects.toThrow();

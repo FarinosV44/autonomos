@@ -1,8 +1,11 @@
 import "server-only";
-import { buildLedger, LedgerEntrySchema, type LedgerEntryInput, type LedgerQuarter, type LedgerResult } from "@cuadra/tax-engine";
+import { buildLedger, LedgerEntrySchema, type FiscalYear, type LedgerEntryInput, type LedgerQuarter, type LedgerResult } from "@cuadra/tax-engine";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { LedgerInvoice } from "@/lib/ledger-csv";
+import { capQuarterCents, amortizationForAccount } from "@/lib/fixed-assets";
 import { toLedgerEntry } from "@/lib/ledger-entry";
+import { madridIso } from "@/lib/madrid-date";
+import { loadFixedAssets } from "./account";
 import { keysetAfter } from "./keyset";
 
 /**
@@ -94,20 +97,57 @@ export interface LedgerView {
   invoices: LedgerInvoice[];
   /** Facturas con importes o fechas fuera de rango que NO están en el libro (no se oculta: se avisa). */
   skipped: number;
+  /**
+   * Bienes amortizables (#28): las facturas vinculadas a un bien figuran con gasto deducible 0 (su amortización las
+   * sustituye, como en el 130 y la renta; su IVA no cambia) y la amortización se informa aparte, del ejercicio y por trimestre.
+   */
+  amortization: LedgerAmortization;
+  /** Avisos de carga de los bienes (no se callan: sin ellos el libro no cuadra con el 130). */
+  warnings: string[];
+}
+
+export interface LedgerAmortization {
+  linkedInvoiceIds: ReadonlySet<string>;
+  /** Amortización deducible de cada trimestre ya empezado (céntimos) y su suma. */
+  quarterCents: [number, number, number, number];
+  yearCents: number;
+}
+
+const NO_AMORTIZATION: LedgerAmortization = { linkedInvoiceIds: new Set(), quarterCents: [0, 0, 0, 0], yearCents: 0 };
+
+/** Amortización del ejercicio con las mismas reglas que el resumen del panel (`amortizationForAccount`). */
+async function loadLedgerAmortization(supabase: SupabaseClient, userId: string, year: number): Promise<{ amortization: LedgerAmortization; warnings: string[] }> {
+  const loaded = await loadFixedAssets(supabase, userId);
+  if (loaded.assets.length === 0) return { amortization: NO_AMORTIZATION, warnings: loaded.warnings };
+  const { data: profile } = await supabase.from("profiles").select("irpf_regime,estimation_mode,entity_type").eq("id", userId).maybeSingle();
+  const ids = [...new Set(loaded.assets.map((a) => a.invoice_id).filter((v): v is string => Boolean(v)))];
+  let statuses: { id: string; status: string }[] = [];
+  if (ids.length > 0) {
+    const { data, error } = await supabase.from("invoices").select("id,status").eq("owner_id", userId).in("id", ids);
+    if (error) throw new Error("No se han podido cargar las facturas");
+    statuses = (data ?? []) as { id: string; status: string }[];
+  }
+  const a = amortizationForAccount(profile ?? {}, statuses, loaded.assets, year as FiscalYear);
+  const today = madridIso();
+  const currentQ = Number(today.slice(0, 4)) === year ? Math.floor((Number(today.slice(5, 7)) - 1) / 3) + 1 : 4;
+  const quarterCents = capQuarterCents(a.calc?.result.quarterDeductibleCents ?? [0, 0, 0, 0], currentQ);
+  return { amortization: { linkedInvoiceIds: a.linkedInvoiceIds, quarterCents, yearCents: quarterCents.reduce((s, c) => s + c, 0) }, warnings: [...loaded.warnings, ...a.warnings] };
 }
 
 /** Carga las facturas del ejercicio y deja que el motor fiscal agrupe y sume. */
 export async function loadLedger(supabase: SupabaseClient, userId: string, year: number, quarter: LedgerQuarter | null): Promise<LedgerView> {
   const invoices = await loadLedgerInvoices(supabase, userId, year);
+  const { amortization, warnings } = await loadLedgerAmortization(supabase, userId, year);
   const entries: LedgerEntryInput[] = [];
   let skipped = 0;
   for (const i of invoices) {
     const e = toLedgerEntry(i);
+    if (amortization.linkedInvoiceIds.has(i.id)) e.deductiblePercent = 0;
     if (LedgerEntrySchema.safeParse(e).success) entries.push(e);
     else skipped += 1;
   }
   const ledger = buildLedger({ year, quarter: quarter ?? undefined, entries });
-  return { year, quarter, ledger, invoices, skipped };
+  return { year, quarter, ledger, invoices, skipped, amortization, warnings };
 }
 
 /** Parámetros de consulta → ejercicio y trimestre válidos, o null si no lo son. */

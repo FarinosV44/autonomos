@@ -87,6 +87,18 @@ test.describe("Cuadro de amortizaciones (vista previa)", () => {
     await axe(page);
   });
 
+  test("los bienes que no se cuentan se listan con su motivo y se pueden editar o borrar", async ({ page }) => {
+    await page.goto("/vista-previa/amortizaciones/?caso=excluidos");
+    const list = page.getByTestId("excluded-assets");
+    await expect(list).toBeVisible();
+    await expect(list.getByText("módulos").locator("visible=true").first()).toBeVisible();
+    await expect(list.getByRole("link", { name: /Editar/ }).first()).toBeVisible();
+    await expect(list.getByRole("button", { name: /Borrar/ }).first()).toBeVisible();
+    await expect(page.getByText("Todavía no has dado de alta ningún bien")).toHaveCount(0);
+    await noHorizontalOverflow(page);
+    await axe(page);
+  });
+
   test("sin bienes invita a añadir el primero", async ({ page }) => {
     await page.goto("/vista-previa/amortizaciones/?caso=vacio");
     await expect(page.getByText("Todavía no has dado de alta ningún bien")).toBeVisible();

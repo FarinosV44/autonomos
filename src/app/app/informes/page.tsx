@@ -46,7 +46,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const started = quarter === null || shown.vat303Cents !== null;
   const generated = formatDate(madridIso());
   const clients = buildClientReport(invoices, year, quarter);
-  const categories = buildCategoryReport(invoices, year, quarter, { linkedInvoiceIds: s.amortization.linkedInvoiceIds, assets: s.amortization.calc?.result.assets ?? [] });
+  const categories = buildCategoryReport(invoices, year, quarter, s.amortization);
   const has130 = profile?.irpf_regime === "directa" || !profile?.irpf_regime;
 
   const cols: Column<ReportRow>[] = [

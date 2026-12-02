@@ -95,8 +95,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
       <FilterBar action="/app/informes/amortizaciones/" label="Elegir ejercicio" submitLabel="Ver cuadro">
         <PremiumSelect name="year" label="Ejercicio" compact submitOnChange defaultValue={String(year)} className="lg:w-40" options={[...SUPPORTED_YEARS].sort((a, b) => b - a).map((y) => ({ value: String(y), label: String(y) }))} />
       </FilterBar>
-      <AccountWarnings warnings={[...loadWarnings, ...s.warnings]} />
-      <AmortizationView year={year} mode={mode} calc={s.amortization.calc} linkable={linkable} editing={initial} suggestions={suggestions} csvHref={`/api/informes/amortizaciones?year=${year}`} />
+      {/* Los avisos que ya enseña el propio cuadro (calc.warnings) no se repiten arriba. */}
+      <AccountWarnings warnings={[...loadWarnings, ...s.warnings.filter((w) => !s.amortization.calc?.warnings.includes(w))]} />
+      <AmortizationView year={year} mode={mode} calc={s.amortization.calc} linkable={linkable} editing={initial} suggestions={suggestions} excluded={s.amortization.excluded} csvHref={`/api/informes/amortizaciones?year=${year}`} />
     </div>
   );
 }

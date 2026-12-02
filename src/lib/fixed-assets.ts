@@ -1,4 +1,4 @@
-import { ASSET_KINDS, AssetInputSchema, calculateAmortization, isCoefficientAllowed, type AmortizationMode, type AmortizationResult, type AssetInput, type AssetKind, type CalculationResult, type FiscalYear } from "@cuadra/tax-engine";
+import { ASSET_KINDS, ASSET_KIND_LABELS, AssetInputSchema, NORMAL_TABLE, SIMPLIFIED_TABLE, calculateAmortization, isCoefficientAllowed, type AmortizationMode, type AmortizationResult, type AssetInput, type AssetKind, type CalculationResult, type FiscalYear } from "@cuadra/tax-engine";
 import { z } from "zod";
 import { parseEsNumber } from "@/lib/es-number";
 
@@ -44,6 +44,11 @@ export function normaliseAssetRow(r: Record<string, unknown>): FixedAssetRow {
   };
 }
 
+/** El coeficiente guardado ya no es válido con la modalidad actual (p. ej. al pasar de simplificada a normal): se aplica el máximo. */
+export function storedCoefficientInvalid(a: FixedAssetRow, mode: AmortizationMode): boolean {
+  return a.coefficient_percent !== null && !isCoefficientAllowed(mode, a.kind, a.double_coefficient && a.is_new, a.coefficient_percent);
+}
+
 export function toEngineAsset(a: FixedAssetRow, mode: AmortizationMode): AssetInput {
   const doubled = a.double_coefficient && a.is_new;
   const coefficient = a.coefficient_percent !== null && isCoefficientAllowed(mode, a.kind, doubled, a.coefficient_percent) ? a.coefficient_percent : undefined;
@@ -64,6 +69,7 @@ export function toEngineAsset(a: FixedAssetRow, mode: AmortizationMode): AssetIn
 }
 
 export interface AssetProfileLike {
+  entity_type?: string | null;
   irpf_regime?: string | null;
   estimation_mode?: "directa_simplificada" | "directa_normal" | "modulos" | null;
 }
@@ -72,10 +78,18 @@ export interface InvoiceStatusLike {
   status: string;
 }
 
-/** Modalidad de la estimación directa: «normal» solo si el perfil la indica; si no, la simplificada (la más habitual). */
-export const amortizationModeOf = (p: AssetProfileLike): AmortizationMode => (p.estimation_mode === "directa_normal" ? "normal" : "simplificada");
+/**
+ * Tabla de amortización: la del art. 12.1.a LIS («normal») si el perfil indica estimación directa normal o es una sociedad
+ * (tributa por el Impuesto sobre Sociedades, sin tabla simplificada); si no, la simplificada (la más habitual en autónomos).
+ */
+export const amortizationModeOf = (p: AssetProfileLike): AmortizationMode => (p.estimation_mode === "directa_normal" || p.entity_type === "sociedad" ? "normal" : "simplificada");
 /** Los módulos no amortizan por bien en el 130/131: el cuadro solo cuenta en estimación directa. */
 export const amortizationApplies = (p: AssetProfileLike): boolean => p.irpf_regime !== "modulos" && p.estimation_mode !== "modulos";
+
+/** Amortización de cada trimestre con los trimestres aún no empezados a cero (en el ejercicio en curso no hay gasto del futuro). */
+export function capQuarterCents(cents: readonly number[], currentQuarter: number): [number, number, number, number] {
+  return [0, 1, 2, 3].map((q) => (q + 1 > currentQuarter ? 0 : (cents[q] ?? 0))) as [number, number, number, number];
+}
 
 export interface AccountAmortization {
   mode: AmortizationMode;
@@ -83,9 +97,25 @@ export interface AccountAmortization {
   calc: CalculationResult<AmortizationResult> | null;
   /** Facturas vinculadas a un bien aplicado: dejan de ser gasto corriente del IRPF (su IVA no cambia). */
   linkedInvoiceIds: Set<string>;
-  /** Bienes que no se han aplicado (factura anulada o sin confirmar, datos fuera de rango). */
+  /** Avisos (bienes no aplicados, coeficientes guardados que ya no valen). */
   warnings: string[];
+  /** Bienes guardados que NO se cuentan, con su motivo: se listan para poder editarlos o borrarlos. */
+  excluded: ExcludedAsset[];
 }
+
+export interface ExcludedAsset {
+  id: string;
+  name: string;
+  kind: AssetKind;
+  kindLabel: string;
+  inServiceDate: string;
+  /** Coste de adquisición sin IVA deducible (céntimos). */
+  costCents: number;
+  reason: string;
+}
+
+const pctText = (n: number) => `${n.toLocaleString("es-ES")} %`;
+const excludedOf = (a: FixedAssetRow, reason: string): ExcludedAsset => ({ id: a.id, name: a.name, kind: a.kind, kindLabel: ASSET_KIND_LABELS[a.kind] ?? a.kind, inServiceDate: a.in_service_date, costCents: a.base_cents + a.non_deductible_vat_cents, reason });
 
 /**
  * Amortización del ejercicio para el resumen de la cuenta. Un bien cuya factura de compra está anulada o sin confirmar no
@@ -93,30 +123,44 @@ export interface AccountAmortization {
  */
 export function amortizationForAccount(profile: AssetProfileLike, invoices: readonly InvoiceStatusLike[], assets: readonly FixedAssetRow[], year: FiscalYear): AccountAmortization {
   const mode = amortizationModeOf(profile);
-  const out: AccountAmortization = { mode, calc: null, linkedInvoiceIds: new Set(), warnings: [] };
-  if (assets.length === 0 || !amortizationApplies(profile)) return out;
+  const out: AccountAmortization = { mode, calc: null, linkedInvoiceIds: new Set(), warnings: [], excluded: [] };
+  if (assets.length === 0) return out;
+  if (!amortizationApplies(profile)) {
+    out.excluded = assets.map((a) => excludedOf(a, "En estimación objetiva (módulos) el cuadro no se aplica a tus modelos: queda solo como registro."));
+    return out;
+  }
   const statusById = new Map(invoices.map((i) => [i.id, i.status]));
   const usable: AssetInput[] = [];
   const skipped: string[] = [];
   const notConfirmed: string[] = [];
+  const coefficientNotices: string[] = [];
   for (const a of assets) {
     if (a.invoice_id && statusById.has(a.invoice_id) && statusById.get(a.invoice_id) !== "confirmed") {
       notConfirmed.push(a.name);
+      out.excluded.push(excludedOf(a, "Su factura de compra está anulada o sin confirmar: no se cuenta hasta que la confirmes."));
       continue;
     }
     const engineAsset = toEngineAsset(a, mode);
     if (!AssetInputSchema.safeParse(engineAsset).success) {
       skipped.push(a.name);
+      out.excluded.push(excludedOf(a, "Tiene datos fuera de rango: corrígelo para que se cuente."));
       continue;
+    }
+    if (storedCoefficientInvalid(a, mode)) {
+      const rate = (mode === "normal" ? NORMAL_TABLE : SIMPLIFIED_TABLE)[a.kind];
+      const max = rate.maxPercent * (a.double_coefficient && a.is_new ? 2 : 1);
+      coefficientNotices.push(`«${a.name}»: el coeficiente guardado (${pctText(Number(a.coefficient_percent))}) ya no es válido con tu modalidad de estimación (máximo ${pctText(max)}); se aplica el máximo de la tabla. Edítalo para elegir otro.`);
     }
     usable.push(engineAsset);
     if (a.invoice_id) out.linkedInvoiceIds.add(a.invoice_id);
   }
   if (notConfirmed.length > 0) out.warnings.push(`${notConfirmed.length === 1 ? "Un bien" : `${notConfirmed.length} bienes`} amortizable${notConfirmed.length === 1 ? "" : "s"} no se cuenta${notConfirmed.length === 1 ? "" : "n"} porque su factura de compra está anulada o sin confirmar (${notConfirmed.slice(0, 3).join(", ")}${notConfirmed.length > 3 ? "…" : ""}).`);
   if (skipped.length > 0) out.warnings.push(`${skipped.length === 1 ? "Un bien amortizable tiene" : `${skipped.length} bienes amortizables tienen`} datos fuera de rango y no se cuenta${skipped.length === 1 ? "" : "n"}: revísalo${skipped.length === 1 ? "" : "s"} en Amortizaciones.`);
+  out.warnings.push(...coefficientNotices);
   if (usable.length === 0) return out;
   try {
-    out.calc = calculateAmortization({ fiscalYear: year, mode, assets: usable });
+    const calc = calculateAmortization({ fiscalYear: year, mode, assets: usable });
+    out.calc = coefficientNotices.length > 0 ? { ...calc, warnings: [...calc.warnings, ...coefficientNotices] } : calc;
   } catch {
     out.warnings.push("No se ha podido calcular la amortización de tus bienes: revisa el cuadro en Amortizaciones.");
     out.linkedInvoiceIds.clear();

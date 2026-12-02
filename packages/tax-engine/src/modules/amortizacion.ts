@@ -267,7 +267,8 @@ export function calculateAmortization(raw: AmortizationInput): CalculationResult
     const startYear = Number(a.inServiceDate.slice(0, 4));
     let method: AmortizationMethod = "linear";
     let denied: string | null = null;
-    if (a.freeDepreciation && unitCostCents <= FREE_UNIT_LIMIT_CENTS) {
+    // Comparación en enteros (coste ≤ 300 € × unidades): el valor unitario redondeado a céntimos daría libertad a 300,003 €.
+    if (a.freeDepreciation && costCents <= FREE_UNIT_LIMIT_CENTS * a.units) {
       if (!a.isNew) denied = "no es un elemento nuevo";
       else if (a.kind === "software") denied = "un programa informático es inmovilizado intangible y la libertad de amortización es solo para el material";
       else {

@@ -2,7 +2,7 @@ import "server-only";
 import { SUPPORTED_YEARS, analyzeReceivables, analyzePayables, isInvestmentGood, buildCalendar, buildLedger, LEDGER_QUARTERS, type LedgerBook, type LedgerQuarter, quarterDueDate, calculateModelo130, calculateModelo303FromInvoices, calculateTaxReserve, calculateMoneySplit, calculateRetaRegularization, retaMonthlyFee, LedgerEntrySchema, type LedgerEntryInput, type FiscalYear, type Region } from "@cuadra/tax-engine";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { toLedgerEntry } from "@/lib/ledger-entry";
-import { FIXED_ASSET_COLUMNS, amortizationForAccount, normaliseAssetRow, type FixedAssetRow } from "@/lib/fixed-assets";
+import { FIXED_ASSET_COLUMNS, amortizationForAccount, capQuarterCents, normaliseAssetRow, type FixedAssetRow } from "@/lib/fixed-assets";
 import { withholdingQuarter } from "@/lib/withholdings";
 import { madridIso } from "@/lib/madrid-date";
 import { unrecognisedVatWarning, vatRateRecognised } from "@/lib/vat-rates";
@@ -233,7 +233,8 @@ export function summarize(profile: ProfileRow, invoices: InvoiceRow[], year: Fis
   };
   // Amortización deducible: acumulada al cierre de cada trimestre (casilla 02 del 130) y la de cada trimestre por separado.
   const amortCum = amortization.calc?.result.quarterCumulativeDeductibleCents ?? [0, 0, 0, 0];
-  const amortQuarter = amortization.calc?.result.quarterDeductibleCents ?? [0, 0, 0, 0];
+  // En el ejercicio en curso solo cuentan los trimestres ya empezados: los posteriores no tienen gasto (todas las vistas dan la misma cifra).
+  const amortQuarter = capQuarterCents(amortization.calc?.result.quarterDeductibleCents ?? [0, 0, 0, 0], currentQ);
   const amortCumToQuarter = (q: number) => amortCum[Math.min(3, Math.max(0, q - 1))];
   const months = Array.from({ length: 12 }, (_, m) => ({ month: m + 1, income: 0, expenses: 0 }));
   // En la serie mensual, la amortización de cada trimestre se anota en su último mes.
@@ -432,9 +433,14 @@ export function summarize(profile: ProfileRow, invoices: InvoiceRow[], year: Fis
       calc: amortization.calc,
       mode: amortization.mode,
       linkedInvoiceIds: amortization.linkedInvoiceIds,
+      /** Bienes guardados que no se cuentan, con su motivo (se listan en Amortizaciones). */
+      excluded: amortization.excluded,
       /** Amortización deducible acumulada hasta el trimestre en curso (céntimos): la que cuenta en el gasto acumulado. */
       ytdCents: amortCumToQuarter(currentQ),
       cumulativeByQuarterCents: amortCum,
+      /** Amortización deducible de cada trimestre (céntimos), a cero en los que aún no han empezado: la que usan los informes. */
+      quarterCents: amortQuarter,
+      hasAssets: amortization.calc !== null && amortization.calc.result.assets.length > 0,
     },
     /** Hoy (aaaa-mm-dd, hora de Madrid), la fecha con la que se calcularon vencimientos y plazos. */
     today: todayIso,

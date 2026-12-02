@@ -96,7 +96,8 @@ export function buildCategoryReport(
   invoices: readonly GroupInvoice[],
   year: number,
   quarter: Quarter,
-  amortization: { linkedInvoiceIds: ReadonlySet<string>; assets: readonly Pick<AssetResult, "yearDeductibleCents" | "quarterCumulativeDeductibleCents">[] },
+  /** `summary.amortization`: la amortización de cada trimestre ya empezado (los futuros, a cero) y las facturas vinculadas. */
+  amortization: { linkedInvoiceIds: ReadonlySet<string>; quarterCents: readonly number[]; hasAssets: boolean },
 ): { rows: CategoryRow[]; total: Omit<CategoryRow, "key" | "label"> } {
   const map = new Map<string, CategoryRow>();
   for (const i of invoices) {
@@ -114,9 +115,9 @@ export function buildCategoryReport(
     map.set(key, row);
   }
   const rows = [...map.values()].sort((a, b) => b.deductibleBaseCents - a.deductibleBaseCents || a.label.localeCompare(b.label, "es"));
-  // Amortización del periodo: la del ejercicio completo, o la del trimestre elegido (acumulado del trimestre − el anterior).
-  const amort = amortization.assets.reduce((s, a) => s + (quarter === null ? a.yearDeductibleCents : a.quarterCumulativeDeductibleCents[quarter - 1] - (quarter === 1 ? 0 : a.quarterCumulativeDeductibleCents[quarter - 2])), 0);
-  if (amort !== 0 || amortization.assets.length > 0) rows.push({ key: AMORTIZATION_KEY, label: "Amortización de bienes", invoiceCount: 0, baseCents: 0, vatCents: 0, deductibleBaseCents: amort, deductibleVatCents: 0 });
+  // Amortización del periodo: la de los trimestres ya empezados del ejercicio, o la del trimestre elegido.
+  const amort = quarter === null ? amortization.quarterCents.reduce((a, c) => a + c, 0) : (amortization.quarterCents[quarter - 1] ?? 0);
+  if (amort !== 0 || amortization.hasAssets) rows.push({ key: AMORTIZATION_KEY, label: "Amortización de bienes", invoiceCount: 0, baseCents: 0, vatCents: 0, deductibleBaseCents: amort, deductibleVatCents: 0 });
   const sum = (pick: (r: CategoryRow) => number) => rows.reduce((s, r) => s + pick(r), 0);
   return { rows, total: { invoiceCount: sum((r) => r.invoiceCount), baseCents: sum((r) => r.baseCents), vatCents: sum((r) => r.vatCents), deductibleBaseCents: sum((r) => r.deductibleBaseCents), deductibleVatCents: sum((r) => r.deductibleVatCents) } };
 }

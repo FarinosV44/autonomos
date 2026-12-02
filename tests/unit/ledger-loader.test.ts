@@ -5,7 +5,7 @@ import { LedgerTooLargeError, MAX_LEDGER_INVOICES, loadLedger, loadLedgerInvoice
 type Call = [string, ...unknown[]];
 
 /** Constructor de consultas falso: registra cada llamada y devuelve las páginas que se le indiquen. */
-function fakeSupabase(pages: Record<string, unknown>[][]) {
+function fakeSupabase(pages: Record<string, unknown>[][], others: Record<string, unknown> = {}) {
   const queries: Call[][] = [];
   let page = 0;
   const client = {
@@ -13,11 +13,17 @@ function fakeSupabase(pages: Record<string, unknown>[][]) {
       const calls: Call[] = [["from", table]];
       queries.push(calls);
       const q: Record<string, unknown> = {};
-      for (const m of ["select", "eq", "gte", "lte", "or", "order", "limit"]) {
+      for (const m of ["select", "eq", "gte", "lte", "or", "order", "limit", "in"]) {
         q[m] = (...args: unknown[]) => (calls.push([m, ...args]), q);
       }
       q.returns = () => q;
-      q.then = (resolve: (v: unknown) => void) => resolve({ data: pages[page++] ?? [], error: null });
+      // Las demás tablas (perfil, bienes amortizables, estado de facturas) responden con lo indicado, o vacío.
+      q.maybeSingle = () => Promise.resolve({ data: others[table] ?? null, error: null });
+      q.then = (resolve: (v: unknown) => void) => {
+        if (table === "fixed_assets" || table === "profiles") return resolve({ data: others[table] ?? [], error: null });
+        if (table === "invoices" && calls.some((c) => c[0] === "in")) return resolve({ data: others.invoice_status ?? [], error: null });
+        return resolve({ data: pages[page++] ?? [], error: null });
+      };
       return q;
     },
   };
@@ -100,5 +106,24 @@ describe("carga de facturas del libro (filtros de seguridad y paginación)", () 
     expect(v.ledger.issued.rows).toHaveLength(1);
     expect(v.ledger.issued.year.baseCents).toBe(200);
     expect(v.ledger.engineVersion).toMatch(/^\d+\.\d+\.\d+$/);
+  });
+
+  it("la factura vinculada a un bien cuenta 0 en el libro de gastos (como en el 130) y la amortización se informa aparte", async () => {
+    const compra = { ...row(7, "2026-03-10"), direction: "received", base_cents: 150_000, vat_cents: 31_500, total_cents: 181_500, deductibility: "deductible", category: "equipos" };
+    const asset = { id: "a1", invoice_id: compra.id, name: "Portátil", kind: "equipos_informaticos", in_service_date: "2026-03-15", base_cents: 150_000, non_deductible_vat_cents: 0, units: 1, is_new: true, business_use_percent: 100, free_depreciation: true, double_coefficient: false, coefficient_percent: null };
+    const { client } = fakeSupabase([[compra]], { fixed_assets: [asset], profiles: { irpf_regime: "directa", estimation_mode: null }, invoice_status: [{ id: compra.id, status: "confirmed" }] });
+    const v = await loadLedger(client, UID, 2026, null);
+    expect(v.ledger.received.rows[0].deductibleBaseCents).toBe(0);
+    expect(v.ledger.received.rows[0].deductibleVatCents).toBe(31_500);
+    expect(v.amortization.linkedInvoiceIds.has(compra.id)).toBe(true);
+    expect(v.amortization.yearCents).toBe(31_200);
+  });
+
+  it("sin bienes el libro no cambia", async () => {
+    const compra = { ...row(7, "2026-03-10"), direction: "received", deductibility: "deductible" };
+    const { client } = fakeSupabase([[compra]]);
+    const v = await loadLedger(client, UID, 2026, null);
+    expect(v.ledger.received.rows[0].deductibleBaseCents).toBe(100);
+    expect(v.amortization.yearCents).toBe(0);
   });
 });

@@ -86,6 +86,17 @@ describe("CSV del libro de gastos", () => {
     expect(col(lines[1], "Serie-Número")).toBe("F-9");
   });
 
+  it("la factura de un bien amortizable figura con gasto deducible 0 y la etiqueta de amortización (el IVA se deduce igual)", () => {
+    const invoices = [g({ base_cents: 150_000, vat_cents: 31_500, total_cents: 181_500 })];
+    const entries = invoices.map((i) => ({ ...toLedgerEntry(i), deductiblePercent: 0 }));
+    const book = buildLedger({ year: 2026, entries }).received;
+    const lines = gastosCsv(2026, book, invoices, new Set([invoices[0].id])).replace("﻿", "").trim().split("\r\n");
+    const col = (l: string, h: (typeof GASTOS_HEADERS)[number]) => l.split(";")[GASTOS_HEADERS.indexOf(h)];
+    expect(col(lines[1], "Gasto Deducible")).toBe("0,00");
+    expect(col(lines[1], "Cuota Deducible")).toBe("315,00");
+    expect(lines[1]).toContain("Bien amortizable");
+  });
+
   it("neutraliza fórmulas también en gastos (proveedor, categoría)", () => {
     const invoices = [g({ counterparty_name: "+cmd", category: "=1+1" })];
     const csv = gastosCsv(2026, ledgerOf(invoices).received, invoices);

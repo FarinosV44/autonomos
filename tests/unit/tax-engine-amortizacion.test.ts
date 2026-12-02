@@ -180,6 +180,14 @@ describe("libertad de amortización (art. 12.3.e LIS)", () => {
     expect(calc([silla({ baseCents: 30_001 })]).result.assets[0].method).toBe("linear");
   });
 
+  it("el valor unitario no se redondea antes de comparar: 3 sillas por 900,01 € son 300,0033 € cada una (por tabla)", () => {
+    // 90.001 c ÷ 3 = 30.000,33 c por unidad > 30.000 c. Redondeado a 30.000 c entraría; comparado con enteros (90.001 > 30.000 × 3) no.
+    const a = calc([silla({ id: "s3", baseCents: 90_001, units: 3 })]).result.assets[0];
+    expect(a.method).toBe("linear");
+    // Justo en el límite (900,00 € entre 3 = 300,00 €) sí es libre.
+    expect(calc([silla({ id: "s3", baseCents: 90_000, units: 3 })]).result.assets[0].method).toBe("free");
+  });
+
   it("no se aplica a un bien usado, a un programa informático ni si se renuncia a ella", () => {
     const usado = calc([silla({ isNew: false })]);
     expect(usado.result.assets[0].method).toBe("linear");
