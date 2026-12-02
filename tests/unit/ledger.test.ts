@@ -9,7 +9,7 @@ const e = (date: string, direction: "issued" | "received", base: number, extra: 
 
 describe("buildLedger (libros registro por trimestre)", () => {
   it("la versión del motor refleja la nueva función", () => {
-    expect(ENGINE_VERSION).toBe("0.12.0");
+    expect(ENGINE_VERSION).toBe("0.14.0");
   });
 
   it("asigna el trimestre natural por fecha, incluidos los límites", () => {

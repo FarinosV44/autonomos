@@ -32,6 +32,10 @@ export interface SheetInvoiceRef {
 }
 
 export interface SheetBox {
+  /** Identificador único de la fila si no hay número de casilla contrastado (hoja anual del 390). */
+  id?: string;
+  /** false: el número de casilla o su papel no se han podido contrastar con las instrucciones de la AEAT (se muestra «sin contrastar»). */
+  verified?: boolean;
   casilla: string;
   concept: string;
   kind: BoxKind;

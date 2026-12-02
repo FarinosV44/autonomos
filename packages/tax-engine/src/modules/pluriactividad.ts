@@ -4,7 +4,7 @@ import { d, eur } from "../money";
 import { getParams } from "../params";
 import { FiscalYearSchema } from "../schemas";
 import { src } from "../sources";
-import type { CalculationResult } from "../types";
+import type { CalculationResult, FiscalYear } from "../types";
 
 /**
  * Reintegro de cuotas en pluriactividad (art. 313 LGSS y art. 48 del Reglamento general sobre cotización):
@@ -32,7 +32,7 @@ export interface PluriactividadRefundResult {
 
 /** Cuantía anual del ejercicio, o null si no está cargada en los parámetros. */
 export function pluriactividadRefundThreshold(fiscalYear: number): number | null {
-  return getParams(fiscalYear as 2025 | 2026).reta.pluriactividadRefundThreshold;
+  return getParams(fiscalYear as FiscalYear).reta.pluriactividadRefundThreshold;
 }
 
 export function calculatePluriactividadRefund(raw: PluriactividadRefundInput): CalculationResult<PluriactividadRefundResult> {

@@ -1,6 +1,6 @@
 "use client";
 
-import { type CalculationResult, type RentaAutonomoResult, calculateRentaAutonomo, explainResult } from "@cuadra/tax-engine";
+import { type CalculationResult, type FiscalYear, type RentaAutonomoResult, calculateRentaAutonomo, explainResult } from "@cuadra/tax-engine";
 import { useMemo, useState } from "react";
 import { SiteLink } from "@/components/layout/SiteLink";
 import { Field } from "@/components/tools/Calculator";
@@ -31,7 +31,7 @@ const FIELDS: FieldDef[] = [
 const TONE = { a_pagar: "text-hacienda-fuerte", a_devolver: "text-cuadra", cero: "text-tinta" } as const;
 
 /** Estimación de la renta con el motor fiscal en el navegador, partiendo de las cifras del libro de facturas. */
-export function RentaForm({ initial, fiscalYear, region, explanations }: { initial: Values; fiscalYear: 2025 | 2026; region: string; explanations: boolean }) {
+export function RentaForm({ initial, fiscalYear, region, explanations }: { initial: Values; fiscalYear: FiscalYear; region: string; explanations: boolean }) {
   const defaults = useMemo(() => ({ ...Object.fromEntries(FIELDS.map((f) => [f.name, f.default])), ...initial }), [initial]);
   const [values, setValues] = useState<Values>(defaults);
 

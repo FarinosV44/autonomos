@@ -130,6 +130,102 @@ export const RULE_DOCS: Record<string, RuleDoc> = {
     sources: [["LIVA", LIVA_DECLARACION + "; arts. 99 y 115 (compensación y devolución)"], ["AEAT_303", INSTR_303]],
   },
 
+  /* ---------------- Modelos anuales (390, 347, 190 y 180) ---------------- */
+  "M390A.DEVENGADO.*": {
+    what: "El IVA que repercutiste a tus clientes en el año con este tipo.",
+    formula: "Suma de las cuotas devengadas de tus cuatro 303 con este tipo.",
+    sources: [["LIVA", "Arts. 75 y 164 (devengo y obligaciones)"], ["AEAT_390_INSTR", "Régimen ordinario"]],
+  },
+  "M390A.C34": {
+    what: "Todo el IVA devengado del año.",
+    formula: "Suma de las cuotas devengadas de todos los tipos (casilla 27 de cada 303).",
+    inputs: ["M390A.DEVENGADO.*"],
+    sources: [["AEAT_390_INSTR", "Casillas 33 y 34"]],
+  },
+  "M390A.C47": {
+    what: "Total de cuotas de IVA y recargo de equivalencia devengadas.",
+    formula: "Casilla 34 (no hay recargo de equivalencia en el panel).",
+    inputs: ["M390A.C34"],
+    sources: [["AEAT_390_INSTR", "Casilla 47"]],
+  },
+  "M390A.DEDUCIBLE.*": {
+    what: "El IVA que pagaste en tus gastos del año con este tipo y que pudiste deducir.",
+    formula: "Suma de las cuotas deducibles de tus cuatro 303 con este tipo (en gastos de uso mixto, solo la parte deducible).",
+    sources: [["LIVA", "Arts. 92 a 114 (deducciones)"], ["AEAT_390_INSTR", "IVA deducible"]],
+  },
+  "M390A.C64": {
+    what: "Todo el IVA que dedujiste en el año.",
+    formula: "Cuotas deducibles de operaciones corrientes (casilla 49) más las de bienes de inversión (casilla 51).",
+    inputs: ["M390A.DEDUCIBLE.*"],
+    sources: [["AEAT_390_INSTR", "Casillas 48 a 51"]],
+  },
+  "M390A.C65": {
+    what: "La diferencia entre el IVA devengado y el deducible del año: el resultado del régimen general.",
+    formula: "Casilla 47 − total a deducir. Es la suma de la casilla 46 de tus cuatro 303.",
+    inputs: ["M390A.C34", "M390A.C64"],
+    sources: [["AEAT_390_INSTR", "Casilla 65"]],
+  },
+  "M390A.C85": {
+    what: "Cuotas de años anteriores que aplicaste a compensar este año.",
+    formula: "Lo indicado (suma de la casilla 78 de tus 303), sin pasar del resultado del año.",
+    inputs: ["M390A.C65"],
+    sources: [["AEAT_390_INSTR", "Casilla 85"], ["LIVA", "Art. 99 (compensación)"]],
+  },
+  "M390A.C86": {
+    what: "Resultado de la liquidación anual: informativo, no se paga nada con el 390.",
+    formula: "Casilla 84 + casilla 659 − casilla 85 (aquí sin régimen simplificado ni IVA de importación diferido).",
+    inputs: ["M390A.C65", "M390A.C85"],
+    sources: [["AEAT_390_INSTR", "Casilla 86"]],
+  },
+  "M347A.ANUAL.*": {
+    what: "Lo que has facturado a esa persona (o te ha facturado ella) en el año, con IVA.",
+    formula: "Suma de base e IVA de tus facturas confirmadas con esa contraparte, ventas y compras por separado, sin las que llevan retención.",
+    sources: [["RGAT", "Arts. 33.1 y 34.2.a"], ["AEAT_347"]],
+  },
+  "M347A.UMBRAL": {
+    what: "El importe a partir del cual hay que declarar a una contraparte.",
+    formula: "Se declara si el total del año con ella supera 3.005,06 € (IVA incluido).",
+    sources: [["RGAT", "Arts. 32.c y 33.1"], ["AEAT_347"]],
+  },
+  "M347A.DECLARABLES": {
+    what: "Cuántas contrapartes entrarían en el 347.",
+    formula: "Las que superan el umbral y tienen un NIF válido.",
+    inputs: ["M347A.ANUAL.*", "M347A.UMBRAL"],
+    sources: [["RGAT", "Arts. 33 y 34"]],
+  },
+  "M190A.PERCEPTORES": {
+    what: "Cuántos profesionales distintos cobraron con retención en el año.",
+    formula: "Perceptores distintos por NIF (sin NIF, por nombre) entre las facturas con retención pagadas en el año.",
+    sources: [["AEAT_190_DR"], ["RIRPF", "Arts. 75, 76 y 95.1"]],
+  },
+  "M190A.BASE": {
+    what: "Lo que pagaste a profesionales en el año con retención, sin IVA.",
+    formula: "Suma de las bases de las facturas con retención de los cuatro 111, por fecha de pago.",
+    sources: [["AEAT_190_DR"], ["RIRPF", "Art. 78.1 (cuándo nace la obligación de retener)"]],
+  },
+  "M190A.RETENCIONES": {
+    what: "Lo que retuviste a profesionales en el año.",
+    formula: "Suma de las retenciones de las facturas, igual que la casilla 09 de tus cuatro 111.",
+    inputs: ["M190A.BASE"],
+    sources: [["AEAT_190_DR"], ["RIRPF", "Art. 95.1 (tipos)"]],
+  },
+  "M180A.PERCEPTORES": {
+    what: "Cuántos arrendadores distintos cobraron con retención en el año.",
+    formula: "Arrendadores distintos por NIF (sin NIF, por nombre) entre las facturas de alquiler con retención pagadas en el año.",
+    sources: [["AEAT_180_DR"], ["ORDEN_115_180"]],
+  },
+  "M180A.BASE": {
+    what: "Lo que pagaste de alquiler con retención en el año, sin IVA.",
+    formula: "Suma de las bases de las facturas de alquiler con retención de los cuatro 115, por fecha de pago.",
+    sources: [["AEAT_180_DR"], ["RIRPF", "Art. 100 (base de la retención)"]],
+  },
+  "M180A.RETENCIONES": {
+    what: "Lo que retuviste por alquiler en el año.",
+    formula: "Suma de las retenciones de las facturas, igual que la casilla 03 de tus cuatro 115.",
+    inputs: ["M180A.BASE"],
+    sources: [["AEAT_180_DR"], ["RIRPF", "Art. 100"]],
+  },
+
   /* ---------------- Reserva fiscal ---------------- */
   "RES.NETO_HOY": {
     what: "Tu beneficio acumulado del año hasta hoy.",

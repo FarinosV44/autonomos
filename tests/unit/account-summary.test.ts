@@ -41,9 +41,11 @@ describe("summarize (panel del cliente)", () => {
   });
 
   it("un ejercicio sin parámetros se indica y no mezcla facturas", () => {
-    const fy = resolveFiscalYear(new Date("2027-03-15T12:00:00Z"));
-    expect(fy).toEqual({ year: 2026, currentYear: 2027, unsupported: true });
-    const s = summarize(profile, [...quarterly, inv("2027-02-01", "issued", 5000)], fy.year, new Date("2027-03-15T12:00:00Z"));
+    // 2027 ya tiene parámetros (provisionales); el primer año sin ellos es 2028 y se sigue enseñando 2027.
+    const fy = resolveFiscalYear(new Date("2028-03-15T12:00:00Z"));
+    expect(fy).toEqual({ year: 2027, currentYear: 2028, unsupported: true, provisional: true });
+    const q27 = ["2027-02-10", "2027-05-10", "2027-08-10", "2027-11-10"].map((d) => inv(d, "issued", 10_000));
+    const s = summarize(profile, [...q27, inv("2028-02-01", "issued", 5000)], fy.year, new Date("2028-03-15T12:00:00Z"));
     expect(s.incomeYtd).toBe(40_000);
     expect(s.outOfYearInvoices).toBe(1);
   });

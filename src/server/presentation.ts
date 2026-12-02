@@ -1,5 +1,5 @@
 import "server-only";
-import { SOURCES, WITHHOLDING_PERIOD_ASSUMPTION, isInvestmentGood, ledgerQuarterOf, portionCents, type CalculationResult } from "@cuadra/tax-engine";
+import { SOURCES, WITHHOLDING_PERIOD_ASSUMPTION, isInvestmentGood, ledgerQuarterOf, portionCents, type CalculationResult, type FiscalYear } from "@cuadra/tax-engine";
 import { deductiblePercent, vatDeductiblePercent } from "@/lib/ledger-entry";
 import { BOX_CONCEPTS, MODEL_TITLE, SHEET_STEPS, copyText, type Sheet, type SheetBox, type SheetInvoiceRef, type SheetModel } from "@/lib/presentation-sheet";
 import { vatRateRecognised } from "@/lib/vat-rates";
@@ -18,7 +18,7 @@ type Summary = ReturnType<typeof summarize>;
 export interface SheetContext {
   profile: Pick<ProfileRow, "irpf_regime" | "has_employees" | "rents_premises">;
   invoices: readonly InvoiceRow[];
-  year: 2025 | 2026;
+  year: FiscalYear;
   quarter: 1 | 2 | 3 | 4;
   summary: Summary;
 }
@@ -29,7 +29,7 @@ export const MAX_REFS = 100;
 const invoiceNumber = (i: InvoiceRow) => (i.number ? `${i.series ? `${i.series} · ` : ""}${i.number}` : null);
 
 /** `amount` es el importe que la factura aporta a la casilla; `full` (opcional), el de la factura entera si es distinto. */
-function refsOf(list: readonly InvoiceRow[], amount: (i: InvoiceRow) => number, note?: (i: InvoiceRow) => string | null, full?: (i: InvoiceRow) => number) {
+export function refsOf(list: readonly InvoiceRow[], amount: (i: InvoiceRow) => number, note?: (i: InvoiceRow) => string | null, full?: (i: InvoiceRow) => number) {
   const sorted = [...list].sort((a, b) => a.issue_date.localeCompare(b.issue_date) || a.id.localeCompare(b.id));
   const invoices: SheetInvoiceRef[] = sorted.slice(0, MAX_REFS).map((i) => ({
     id: i.id,

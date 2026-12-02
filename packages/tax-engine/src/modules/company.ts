@@ -63,6 +63,8 @@ export function calculateCorporateTax(raw: CorporateTaxInput): CalculationResult
     trace: t,
     result: { taxableBase: eur(base), quota: eur(q), effectiveRate: ratio(q, clampZero(base)), result: eur(res) },
     sources: src("LIS", "LEY_7_2024"),
+    // Los tipos de cada ejercicio están en el BOE (art. 29 y DT 44.ª de la LIS): el aviso de «parámetros de 2027 pendientes» no va con ellos.
+    verifiedScope: true,
     assumptions: ["La base imponible ya incluye los ajustes extracontables y la compensación de bases negativas."],
     limitations: ["Sin deducciones ni bonificaciones en cuota, reserva de capitalización o nivelación."],
     warnings: base.lt(0) ? ["Base negativa: no hay cuota y podrás compensarla en ejercicios futuros."] : [],

@@ -4,7 +4,7 @@ import { rateLimitHeaders } from "@cuadra/shared";
 import { parseReportQuery } from "@/lib/report";
 import { sessionMfaState } from "@/lib/supabase/mfa-session";
 import { createSessionClient } from "@/lib/supabase/server";
-import { loadAccount, resolveFiscalYear, summarize } from "@/server/account";
+import { loadAccount, resolveFiscalYear, summarize, type ProfileRow } from "@/server/account";
 import { featureAccess, type FeatureId } from "@/server/billing/features";
 import { limiters } from "@/server/http";
 
@@ -22,6 +22,7 @@ export interface ReportContext {
   year: FiscalYear;
   quarter: 1 | 2 | 3 | 4 | null;
   invoices: Account["invoices"];
+  profile: ProfileRow;
   summary: ReturnType<typeof summarize>;
 }
 
@@ -45,7 +46,7 @@ export async function csvReportRoute(req: Request, opts: { feature: FeatureId; l
     // Un informe calculado con datos truncados no se entrega como si estuviera completo.
     if (warnings.length > 0 || !profile) return fail(422, "No se ha podido cargar el conjunto completo de tus datos; contacta con soporte");
     const year = query.year as FiscalYear;
-    body = opts.build({ year, quarter: query.quarter, invoices, summary: summarize(profile, invoices, year, undefined, assets) });
+    body = opts.build({ year, quarter: query.quarter, invoices, profile, summary: summarize(profile, invoices, year, undefined, assets) });
   } catch {
     return fail(500, "No se ha podido generar el informe");
   }

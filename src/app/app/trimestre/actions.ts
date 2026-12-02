@@ -7,18 +7,21 @@ import { z } from "zod";
 import { madridIso } from "@/lib/madrid-date";
 import { dayAfter, parseFiledOn, parseFilingReference, quarterRange, RECEIPT_MAX_BYTES, sniffReceipt } from "@/lib/quarter-close";
 import { createServiceClient } from "@/lib/supabase/server";
-import { loadAccount } from "@/server/account";
+import { loadAccount, summarize } from "@/server/account";
 import { checkStorage, planLimitMessage } from "@/server/billing/limits";
 import { requireSessionUser } from "@/server/session";
 import { limiters } from "@/server/http";
-import { buildQuarterClose, filingPeriod, isFilingModel, isSupportedYear, loadFilings, loadIssued } from "@/server/trimestre";
+import { ANNUAL_PERIOD, isAnnualModel } from "@/lib/annual-sheet";
+import { annualStatus, buildAnnualSheet } from "@/server/annual";
+import { buildQuarterClose, filingPeriod, isFilingModel, isSupportedYear, loadAnnualFilings, loadFilings, loadIssued } from "@/server/trimestre";
 
 export type FilingState = { ok: boolean; message?: string };
 
 const Form = z.object({
-  model: z.string().refine(isFilingModel, "Modelo no válido"),
+  model: z.string().refine((m) => isFilingModel(m) || isAnnualModel(m), "Modelo no válido"),
   year: z.coerce.number().int(),
-  quarter: z.coerce.number().int().min(1).max(4),
+  // Los modelos anuales (390, 347, 190, 180) llegan con «ANUAL» y no llevan trimestre.
+  quarter: z.union([z.literal("ANUAL"), z.coerce.number().int().min(1).max(4)]),
 });
 
 const fail = (message: string): FilingState => ({ ok: false, message });
@@ -35,15 +38,19 @@ export async function markFiled(_prev: FilingState, form: FormData): Promise<Fil
   if (!limiters.api.check(`filing:${user.id}`).ok) return fail("Demasiadas acciones seguidas; espera un minuto.");
 
   const parsed = Form.safeParse({ model: form.get("model"), year: form.get("year"), quarter: form.get("quarter") });
-  if (!parsed.success || !isFilingModel(parsed.data.model)) return fail("Datos no válidos.");
+  if (!parsed.success) return fail("Datos no válidos.");
   const { year, quarter } = parsed.data;
   const model = parsed.data.model;
-  const q = quarter as 1 | 2 | 3 | 4;
+  // Un modelo anual solo con «ANUAL» y uno trimestral solo con su trimestre: la combinación contraria es un envío manipulado.
+  const annual = isAnnualModel(model);
+  if (annual !== (quarter === "ANUAL")) return fail("Datos no válidos.");
+  const q = (annual ? 4 : quarter) as 1 | 2 | 3 | 4;
   const today = madridIso();
   if (!isSupportedYear(year)) return fail("El motor aún no tiene parámetros de ese ejercicio.");
-  const range = quarterRange(year, q);
-  // Un modelo trimestral solo se presenta cuando el trimestre ha terminado.
-  if (today <= range.to) return fail("Ese trimestre aún no ha terminado: podrás marcarlo como presentado a partir del día siguiente a su cierre.");
+  // Fin del periodo: el trimestre o el año completo. Un modelo solo se presenta cuando el periodo ha terminado.
+  const range = annual ? { from: `${year}-01-01`, to: `${year}-12-31` } : quarterRange(year, q);
+  const periodLabel = annual ? `ejercicio ${year}` : `${q}T ${year}`;
+  if (today <= range.to) return fail(annual ? "Ese ejercicio aún no ha terminado: podrás marcarlo como presentado a partir del día siguiente a su cierre." : "Ese trimestre aún no ha terminado: podrás marcarlo como presentado a partir del día siguiente a su cierre.");
 
   const ref = parseFilingReference(form.get("reference"));
   if (!ref.ok) return fail(ref.reason);
@@ -58,15 +65,28 @@ export async function markFiled(_prev: FilingState, form: FormData): Promise<Fil
     const bytes = Buffer.from(await file.arrayBuffer());
     const kind = sniffReceipt(bytes);
     if (!kind) return fail("El justificante debe ser un PDF, PNG o JPEG.");
-    receipt = { bytes, mime: kind.mime, ext: kind.ext, name: `Justificante modelo ${model} ${q}T ${year}.${kind.ext}` };
+    receipt = { bytes, mime: kind.mime, ext: kind.ext, name: `Justificante modelo ${model} ${annual ? year : `${q}T ${year}`}.${kind.ext}` };
   }
 
   // El modelo debe tocarle este trimestre (mismo cálculo que la pantalla).
-  const [{ profile, invoices, assets }, issued, filings] = await Promise.all([loadAccount(supabase, user.id), loadIssued(supabase, user.id, year), loadFilings(supabase, user.id, year, q)]);
-  if (!profile) return fail("No se ha encontrado tu perfil.");
-  const close = buildQuarterClose({ profile, invoices, assets, issued: issued.rows, issuedTruncated: issued.truncated, filings, year, quarter: q, today });
-  const row = close.models.find((m) => m.model === model);
-  if (!row) return fail("Ese modelo no te toca este trimestre con los datos de tu perfil.");
+  let row: { amount: unknown; due: string; filing: { status: string } | null };
+  if (annual) {
+    // Anual: el plazo sale del calendario del motor para el perfil; el importe no se guarda (la hoja anual es informativa).
+    const [{ profile, invoices, assets }, filings] = await Promise.all([loadAccount(supabase, user.id), loadAnnualFilings(supabase, user.id, year)]);
+    if (!profile) return fail("No se ha encontrado tu perfil.");
+    // Misma decisión que la pantalla: calendario del perfil corregido con el libro (retenciones practicadas, 347 sobre el umbral).
+    const actx = { profile, invoices, year, today, summary: summarize(profile, invoices, year, undefined, assets) };
+    const status = annualStatus(model, actx, buildAnnualSheet(model, actx));
+    if (status.applies === "no" || !status.date) return fail("Ese modelo no te toca este ejercicio con los datos de tu perfil.");
+    row = { amount: null, due: status.date, filing: filings.find((f) => f.model === model) ?? null };
+  } else {
+    const [{ profile, invoices, assets }, issued, filings] = await Promise.all([loadAccount(supabase, user.id), loadIssued(supabase, user.id, year), loadFilings(supabase, user.id, year, q)]);
+    if (!profile) return fail("No se ha encontrado tu perfil.");
+    const close = buildQuarterClose({ profile, invoices, assets, issued: issued.rows, issuedTruncated: issued.truncated, filings, year, quarter: q, today });
+    const found = close.models.find((m) => m.model === model);
+    if (!found) return fail("Ese modelo no te toca este trimestre con los datos de tu perfil.");
+    row = found;
+  }
   if (row.filing && (row.filing.status === "filed" || row.filing.status === "receipt_received")) return fail("Este modelo ya consta como presentado.");
 
   const admin = createServiceClient();
@@ -123,10 +143,10 @@ export async function markFiled(_prev: FilingState, form: FormData): Promise<Fil
       owner_id: user.id,
       model,
       fiscal_year: year,
-      period: filingPeriod(q),
+      period: annual ? ANNUAL_PERIOD : filingPeriod(q),
       status: "filed",
       calculation: {
-        source: "trimestre",
+        source: annual ? "anual" : "trimestre",
         selfDeclared: true,
         note: "Presentado por el propio cliente o su gestor ante la AEAT; esta aplicación no presenta modelos.",
         estimate: row.amount,
@@ -147,6 +167,7 @@ export async function markFiled(_prev: FilingState, form: FormData): Promise<Fil
     return fail("No se ha podido guardar. Inténtalo de nuevo.");
   }
   revalidatePath("/app/trimestre/");
-  return { ok: true, message: `Modelo ${model} del ${q}T ${year} marcado como presentado.` };
+  if (annual) revalidatePath(`/app/impuestos/${model}/`);
+  return { ok: true, message: `Modelo ${model} del ${periodLabel} marcado como presentado.` };
 }
 

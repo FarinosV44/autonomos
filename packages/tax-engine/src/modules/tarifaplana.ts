@@ -10,13 +10,17 @@ import { cents, d, esAmount, esRate, eur, pct } from "../money";
 import { getParams } from "../params";
 import { FiscalYearSchema, MoneySchema } from "../schemas";
 import { src } from "../sources";
-import type { CalculationResult } from "../types";
+import type { CalculationResult, FiscalYear } from "../types";
 import { computeReta } from "./reta";
 
-/** SMI mensual (14 pagas) del año si el motor tiene sus parámetros. */
+/**
+ * SMI mensual (14 pagas) del año si el motor tiene sus parámetros DEFINITIVOS. Un año provisional (2027) copia el SMI del anterior
+ * mientras no se publica el real decreto: no es el SMI de ese año y no puede pasar por tal en el requisito del segundo periodo.
+ */
 function knownSmi(year: number): number | null {
   try {
-    return getParams(year as 2025 | 2026).generalRegime.smiMonthly14;
+    const p = getParams(year as FiscalYear);
+    return p.status === "provisional" ? null : p.generalRegime.smiMonthly14;
   } catch {
     return null;
   }

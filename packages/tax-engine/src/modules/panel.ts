@@ -11,7 +11,7 @@ import { type Dec, ZERO, clampZero, d, esAmount, eur, max } from "../money";
 import { getParams } from "../params";
 import { FiscalYearSchema, MoneySchema } from "../schemas";
 import { src } from "../sources";
-import type { CalculationResult } from "../types";
+import type { CalculationResult, FiscalYear } from "../types";
 import { computeReta } from "./reta";
 
 /* ------------------------------------------------------------------ */
@@ -176,13 +176,13 @@ export function calculateMoneySplit(raw: MoneySplitInput): CalculationResult<Mon
 }
 
 /** Base de cotización mensual mínima y máxima que admite la tabla del ejercicio (para validar lo que elige el cliente). */
-export function retaBaseRange(fiscalYear: 2025 | 2026): { min: number; max: number } {
+export function retaBaseRange(fiscalYear: FiscalYear): { min: number; max: number } {
   const b = getParams(fiscalYear).reta.brackets;
   return { min: Math.min(...b.map((x) => x.baseMin)), max: Math.max(...b.map((x) => x.baseMax)) };
 }
 
 /** Cuota mensual de autónomos de una base de cotización elegida (base × tipo total del ejercicio, o la cuota fija de la tarifa plana), a céntimos. */
-export function retaMonthlyFee(fiscalYear: 2025 | 2026, monthlyBase: number, flatRate = false): number {
+export function retaMonthlyFee(fiscalYear: FiscalYear, monthlyBase: number, flatRate = false): number {
   const p = getParams(fiscalYear);
   // Con la tarifa plana vigente la cuota es la fija del ejercicio, no base × tipo.
   if (flatRate) return p.reta.flatRateMonthly;

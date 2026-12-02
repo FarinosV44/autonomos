@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const USER = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const OTHER = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
@@ -14,6 +14,8 @@ const state = {
   removes: [] as string[],
   collide: false,
   objectExists: false,
+  today: "2026-04-10",
+  annualFilings: [] as unknown[],
 };
 
 function fakeSupabase() {
@@ -77,8 +79,9 @@ vi.mock("@/server/trimestre", async (orig) => ({
   ...(await orig<typeof import("@/server/trimestre")>()),
   loadIssued: async () => ({ rows: [], truncated: false }),
   loadFilings: async () => state.filings,
+  loadAnnualFilings: async () => state.annualFilings,
 }));
-vi.mock("@/lib/madrid-date", () => ({ madridIso: () => "2026-04-10" }));
+vi.mock("@/lib/madrid-date", () => ({ madridIso: () => state.today }));
 
 const profile = { id: USER, full_name: "Ana", region: "madrid", entity_type: "autonomo", irpf_regime: "directa", has_employees: false, rents_premises: false, intra_eu: false, birth_year: 1985, descendants_ages: [], onboarding_step: "done" };
 
@@ -88,6 +91,11 @@ function form(o: Record<string, string | File>) {
   return f;
 }
 const pdf = (size = 2000) => new File([new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, ...new Array(size).fill(65)])], "justificante.pdf", { type: "application/pdf" });
+
+// Calienta el grafo de módulos de la acción (con las hojas anuales pesa más que los 5 s de un test).
+beforeAll(async () => {
+  await import("@/app/app/trimestre/actions");
+}, 60_000);
 
 beforeEach(() => {
   state.upserts = [];
@@ -100,6 +108,8 @@ beforeEach(() => {
   state.removes = [];
   state.collide = false;
   state.objectExists = false;
+  state.today = "2026-04-10";
+  state.annualFilings = [];
 });
 
 async function act(f: FormData) {
@@ -208,5 +218,64 @@ describe("markFiled: «marcar como presentado»", () => {
     state.upsertError = true;
     const r = await act(form({}));
     expect(r).toMatchObject({ ok: false });
+  });
+});
+
+describe("markFiled: modelos anuales (390, 347, 190 y 180)", () => {
+  const annualForm = (o: Record<string, string | File> = {}) => form({ model: "390", year: "2026", quarter: "ANUAL", ...o });
+
+  it("tras cerrar el año guarda el 390 con periodo ANUAL y sin importe", async () => {
+    state.today = "2027-01-20";
+    const r = await act(annualForm({ filed_on: "2027-01-18" }));
+    expect(r).toMatchObject({ ok: true });
+    expect(r.message).toContain("ejercicio 2026");
+    expect(state.upserts).toHaveLength(1);
+    expect(state.upserts[0]).toMatchObject({ owner_id: USER, model: "390", fiscal_year: 2026, period: "ANUAL", status: "filed", filed_at: "2027-01-18T12:00:00Z", calculation: { source: "anual", estimate: null, due: "2027-02-01" } });
+  });
+
+  it("antes de que termine el ejercicio no se puede marcar", async () => {
+    state.today = "2026-12-02";
+    const r = await act(annualForm());
+    expect(r).toMatchObject({ ok: false });
+    expect(r.message).toMatch(/ejercicio aún no ha terminado/);
+    expect(state.upserts).toEqual([]);
+  });
+
+  it("la fecha de presentación no puede ser anterior al cierre del año", async () => {
+    state.today = "2027-01-20";
+    const r = await act(annualForm({ filed_on: "2026-12-30" }));
+    expect(r).toMatchObject({ ok: false });
+    expect(state.upserts).toEqual([]);
+  });
+
+  it("el modelo anual solo con ANUAL y el trimestral solo con su trimestre", async () => {
+    state.today = "2027-01-20";
+    expect((await act(form({ model: "390", year: "2026", quarter: "4" }))).ok).toBe(false);
+    expect((await act(form({ model: "303", year: "2026", quarter: "ANUAL" }))).ok).toBe(false);
+    expect((await act(annualForm({ model: "999" }))).ok).toBe(false);
+    expect(state.upserts).toEqual([]);
+  });
+
+  it("un modelo que no le toca al perfil no se marca (el 180 sin alquiler de local)", async () => {
+    state.today = "2027-01-20";
+    const r = await act(annualForm({ model: "180" }));
+    expect(r).toMatchObject({ ok: false });
+    expect(r.message).toMatch(/no te toca este ejercicio/);
+  });
+
+  it("con empleados sí puede marcar el 190 y un anual ya presentado no se repite", async () => {
+    state.today = "2027-01-20";
+    state.profile = { ...profile, has_employees: true };
+    expect((await act(annualForm({ model: "190" }))).ok).toBe(true);
+    state.annualFilings = [{ model: "190", status: "filed", filed_at: "2027-01-19T12:00:00Z", receipt_csv: "AAAAAAAAAAAA", receipt_document_id: null }];
+    const again = await act(annualForm({ model: "190" }));
+    expect(again.ok).toBe(false);
+    expect(again.message).toMatch(/ya consta/);
+  });
+
+  it("el justificante anual se nombra con el ejercicio", async () => {
+    state.today = "2027-01-20";
+    expect((await act(annualForm({ receipt: pdf() }))).ok).toBe(true);
+    expect(state.docInserts[0]).toMatchObject({ original_name: "Justificante modelo 390 2026.pdf" });
   });
 });

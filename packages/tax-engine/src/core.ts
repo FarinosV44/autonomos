@@ -1,15 +1,16 @@
 import { D, d, type Dec, type Num, ZERO, clampZero, pct } from "./money";
 import type { Bracket, TaxParameters } from "./params/types";
-import type {
-  CalculationResult,
-  FiscalYear,
-  LegalSource,
-  Region,
-  ReviewStatus,
-  TraceStep,
+import {
+  isProvisionalYear,
+  type CalculationResult,
+  type FiscalYear,
+  type LegalSource,
+  type Region,
+  type ReviewStatus,
+  type TraceStep,
 } from "./types";
 
-export const ENGINE_VERSION = "0.12.0";
+export const ENGINE_VERSION = "0.14.0";
 
 /** Aplica una escala progresiva a una base. */
 export function applyScale(base: Num, scale: Bracket[]): Dec {
@@ -83,6 +84,11 @@ export interface EnvelopeInput<R> {
   limitations?: string[];
   warnings?: string[];
   reviewStatus?: ReviewStatus;
+  /**
+   * El cálculo solo usa parámetros VERIFICADOS aunque el conjunto del ejercicio sea provisional (p. ej. el Impuesto sobre Sociedades
+   * de 2027, fijado por la DT 44.ª de la Ley 27/2014): no lleva el aviso de «parámetros pendientes» y su estado es «verified».
+   */
+  verifiedScope?: boolean;
 }
 
 export function rulesetVersion(params: TaxParameters): string {
@@ -91,10 +97,13 @@ export function rulesetVersion(params: TaxParameters): string {
 
 export function envelope<R>(e: EnvelopeInput<R>): CalculationResult<R> {
   const warnings = [...(e.warnings ?? [])];
-  if (e.params.status !== "verified") {
+  const status = e.verifiedScope ? "verified" : e.params.status;
+  if (status !== "verified") {
     warnings.push(
-      e.params.status === "provisional"
-        ? `Parámetros del ejercicio ${e.params.year} provisionales: algunos valores aún no se han contrastado con la norma publicada.`
+      status === "provisional"
+        ? isProvisionalYear(e.params.year)
+          ? `Parámetros de ${e.params.year} pendientes de publicación: este cálculo es provisional y usa los parámetros vigentes de ${e.params.year - 1} (cuota de autónomos, SMI y otros valores del año aún no aprobados).`
+          : `Parámetros del ejercicio ${e.params.year} provisionales: algunos valores aún no se han contrastado con la norma publicada.`
         : `Parámetros del ejercicio ${e.params.year} pendientes de verificación final.`,
     );
   }
@@ -123,7 +132,7 @@ export function envelope<R>(e: EnvelopeInput<R>): CalculationResult<R> {
     assumptions: e.assumptions ?? [],
     limitations: e.limitations ?? [],
     warnings,
-    parameterStatus: e.params.status,
+    parameterStatus: status,
     reviewStatus: e.reviewStatus ?? "pending_professional_review",
     normativeUpdatedAt: e.params.updatedAt,
     isEstimate: true,

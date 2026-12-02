@@ -6,6 +6,7 @@ import type { FixedAssetRow } from "@/lib/fixed-assets";
 import { toLedgerEntry } from "@/lib/ledger-entry";
 import { vatRateRecognised } from "@/lib/vat-rates";
 import { findNumberingGaps, quarterRange, type NumberingGap, type Quarter } from "@/lib/quarter-close";
+import { ANNUAL_PERIOD, type AnnualModel } from "@/lib/annual-sheet";
 import { profileToObligations } from "@/lib/year-plan";
 import { summarize, type InvoiceRow, type ProfileRow } from "./account";
 
@@ -44,6 +45,35 @@ export async function loadIssued(supabase: SupabaseClient, userId: string, year:
     .returns<IssuedRow[]>();
   if (error) throw new Error("No se han podido cargar las facturas emitidas");
   return { rows: data ?? [], truncated: (data?.length ?? 0) >= ISSUED_LIMIT };
+}
+
+/**
+ * Presentaciones anuales (390, 347, 190, 180) de un ejercicio: periodo «ANUAL» en tax_filings. Mismo criterio que `loadFilings`.
+ */
+export async function loadAnnualFilings(supabase: SupabaseClient, userId: string, year: number): Promise<FilingRow[]> {
+  const { data, error } = await supabase
+    .from("tax_filings")
+    .select("model,status,filed_at,receipt_csv,receipt_document_id")
+    .eq("owner_id", userId)
+    .eq("fiscal_year", year)
+    .eq("period", ANNUAL_PERIOD)
+    .returns<FilingRow[]>();
+  if (error) throw new Error("No se han podido cargar las presentaciones");
+  return data ?? [];
+}
+
+/**
+ * Plazo del modelo anual que le toca al perfil en ese ejercicio (el del calendario del motor), o null si no le toca.
+ * El servidor lo recalcula al marcar como presentado: el cliente no decide qué modelos existen.
+ */
+export function annualDeadline(profile: ProfileRow, year: FiscalYear, today: string, model: AnnualModel): { date: string; title: string; applies: "yes" | "maybe" } | null {
+  const plan = obligationsForProfile(profileToObligations(profile, year, today));
+  for (const o of plan.obligations) {
+    if (o.applies === "no") continue;
+    const d = o.deadlines.find((x) => x.model === model && x.period === String(year));
+    if (d) return { date: d.date, title: d.title, applies: o.applies };
+  }
+  return null;
 }
 
 export interface FilingRow {

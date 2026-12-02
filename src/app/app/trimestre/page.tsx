@@ -154,7 +154,12 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
             <h3 className="font-semibold">Tras cerrar el año</h3>
             <ul className="mt-1 space-y-0.5 text-sm text-tinta-2">
               {close.annual.map((a) => (
-                <li key={a.model}>Modelo {a.model} · {a.title}: hasta el {formatDate(a.due)}</li>
+                <li key={a.model}>
+                  Modelo {a.model} · {a.title}: hasta el {formatDate(a.due)} ·{" "}
+                  <AppLink href={`/app/impuestos/${a.model}/?ejercicio=${year}`} className="font-medium text-cuadra underline underline-offset-2" data-testid={`hoja-anual-${a.model}`}>
+                    Hoja de presentación<span className="sr-only"> del modelo {a.model}</span>
+                  </AppLink>
+                </li>
               ))}
             </ul>
           </div>
