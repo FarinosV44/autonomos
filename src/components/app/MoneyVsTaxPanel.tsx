@@ -28,6 +28,9 @@ function parts(split: Split) {
     ...(r.withholdings > 0
       ? [{ id: "retenciones", label: "Retenciones que has practicado (111 y 115)", hint: "Descontadas de lo que pagaste a profesionales y arrendadores: son de Hacienda.", value: r.withholdings, bar: "bg-ss", why: why("SPLIT.RETENCIONES") }]
       : []),
+    ...(r.pendingPayment > 0
+      ? [{ id: "proveedores", label: "Facturas de gastos por pagar", hint: "Sigue en tu cuenta, pero se lo debes a tus proveedores.", value: r.pendingPayment, bar: "bg-ss", why: why("SPLIT.PENDIENTE_PAGO") }]
+      : []),
     { id: "tuyo", label: "Tuyo", hint: "Lo que queda una vez apartado lo de Hacienda.", value: r.yours, bar: "bg-cuadra", why: why("SPLIT.TUYO") },
   ];
 }
@@ -72,7 +75,7 @@ export function MoneyVsTaxPanel({
       id="dinero-hacienda"
       testId="money-vs-tax"
       title="Tu dinero frente a Hacienda"
-      description="De lo que has cobrado según tus facturas, esto es lo que no es tuyo aunque esté en tu cuenta. Es una estimación: no conocemos tu saldo bancario."
+      description="De lo que has cobrado según tus facturas, esto es lo que no es tuyo aunque esté en tu cuenta. Es una estimación con tus facturas; con el saldo real de tu cuenta, mira «Tu liquidez real»."
     >
       {empty ? (
         <p className="text-tinta-2">Cuando registres tus primeras facturas verás aquí cuánto es de Hacienda y cuánto es tuyo.</p>
@@ -92,7 +95,7 @@ export function MoneyVsTaxPanel({
                   <span aria-hidden className={`size-2.5 shrink-0 rounded-sm ${p.bar}`} />
                   {p.label}
                 </dt>
-                <dd className={`cifra romper mt-1 text-2xl font-[750] ${p.id === "tuyo" ? "text-cuadra" : "text-hacienda-fuerte"}`}>{formatMoney(p.value)}</dd>
+                <dd className={`cifra romper mt-1 text-2xl font-[750] ${p.id === "tuyo" ? "text-cuadra" : p.id === "proveedores" ? "text-ss" : "text-hacienda-fuerte"}`}>{formatMoney(p.value)}</dd>
                 <dd className="mt-1 text-sm text-tinta-3">{p.hint}</dd>
                 {p.why && <dd><WhyFigure grouped explanation={p.why} className="mt-2" /></dd>}
               </div>

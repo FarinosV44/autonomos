@@ -43,8 +43,8 @@ export async function createInvoice(_prev: ActionState, form: FormData): Promise
       withholding_kind: v.withholding_kind ?? null,
       payment_date: v.payment_date ?? null,
       deductible_share_iva: v.deductible_share_iva ?? null,
-      due_date: v.direction === "issued" ? (v.due_date ?? null) : undefined,
-      payment_status: v.direction === "issued" ? v.payment_status : undefined,
+      due_date: v.payment_status === "pending" ? (v.due_date ?? null) : null,
+      payment_status: v.payment_status,
       series: v.direction === "issued" ? v.series : undefined,
     }),
   );
