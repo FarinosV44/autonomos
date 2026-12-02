@@ -6,7 +6,7 @@ import { createServiceClient } from "@/lib/supabase/server";
 import { ensureCustomer, PriceMismatchError } from "./checkout";
 import type { BillingDeps } from "./events";
 import { CHECKOUT_INTEGRATION_ID, stripe } from "./stripe";
-import { auditBillingEvent } from "./sync";
+import { auditBillingEvent, isErasedCustomer, recordErasedCustomerDiscrepancy } from "./sync";
 
 /**
  * Paquetes adicionales (compra suelta, p. ej. lecturas de documentos con IA extra). El catálogo está en `addon_packs` (editable en
@@ -106,7 +106,14 @@ export async function grantAddonFromSession(deps: BillingDeps, session: Stripe.C
   if (!customerId) throw new Error("Pago de paquete sin cliente");
   const { data: sub, error: subErr } = await db.from("subscriptions").select("user_id").eq("stripe_customer_id", customerId).maybeSingle();
   if (subErr) throw new Error(`subscriptions lookup: ${subErr.message}`);
-  if (!sub) throw new Error(`Cliente de Stripe sin usuario vinculado: ${customerId}`);
+  if (!sub) {
+    if (await isErasedCustomer(db, customerId)) {
+      // Cuenta borrada: no hay a quién conceder créditos, pero el pago está cobrado. No se ignora: queda para revisión (y devolución) humana.
+      await recordErasedCustomerDiscrepancy(db, { customerId, ref: session.id, detail: { event: "addon_paid_after_erasure", pack: packId } });
+      return;
+    }
+    throw new Error(`Cliente de Stripe sin usuario vinculado: ${customerId}`);
+  }
   const intent = typeof session.payment_intent === "string" ? session.payment_intent : (session.payment_intent?.id ?? null);
   // Reprocesar este evento después de un reembolso total (charge.refunded, que no tenía nada que retirar) no debe conceder créditos de
   // un pago devuelto: se comprueba en Stripe. Un fallo de Stripe aquí hace fallar el evento y se reintenta.

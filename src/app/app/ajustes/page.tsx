@@ -9,6 +9,10 @@ import { formatDate } from "@/lib/format";
 import { billingEnabled } from "@/server/billing/stripe";
 import { loadEntitlements } from "@/server/billing/entitlements";
 import { openPortal } from "../billing-actions";
+import { DataExport, DeleteAccountForm } from "@/components/app/DataRights";
+import { createServiceClient } from "@/lib/supabase/server";
+import { reauthMethod } from "@/server/privacy/reauth";
+import { sessionMfaState } from "@/lib/supabase/mfa-session";
 
 export const metadata: Metadata = { title: "Ajustes", robots: { index: false, follow: false } };
 
@@ -23,6 +27,7 @@ const JUMPS = [
 export default async function Page() {
   const supabase = (await createSessionClient())!;
   const { data } = await supabase.auth.getUser();
+  const amr = (await sessionMfaState(supabase))?.amr; // marca de tiempo de la autenticación de ESTA sesión (JWT verificado)
   const { profile } = await loadAccount(supabase, data.user!.id);
   const { data: sub } = await supabase
     .from("subscriptions")
@@ -30,6 +35,13 @@ export default async function Page() {
     .eq("user_id", data.user!.id)
     .maybeSingle<{ plan: PlanId; status: string; current_period_end: string | null; cancel_at_period_end: boolean; stripe_customer_id: string | null }>();
   const plan = getPlan((await loadEntitlements(supabase, data.user!.id, true)).plan);
+  // ¿Hay un borrado de cuenta interrumpido? (tabla solo legible con service_role)
+  const erasure = await createServiceClient()
+    ?.from("account_erasures")
+    .select("id,last_error")
+    .eq("user_id", data.user!.id)
+    .eq("status", "pending")
+    .maybeSingle();
   return (
     <div className="space-y-6">
       <PageHeader title="Ajustes" description="Tu situación fiscal, tu plan y la seguridad de tu cuenta. Cambiar tus datos recalcula tus impuestos al momento." />
@@ -97,10 +109,17 @@ export default async function Page() {
         </AppLink>
       </Card>
 
-      <Card id="datos" title="Tus datos" description="Son tuyos: puedes pedirnos una copia o el borrado de tu cuenta cuando quieras.">
-        <p className="max-w-3xl text-tinta-2">
-          Muy pronto podrás descargar todos tus datos y borrar tu cuenta desde esta pantalla. Mientras tanto, escríbenos desde <AppLink href="/contacto/" className="font-medium underline underline-offset-2">Contacto</AppLink> y lo gestionamos en un máximo de 30 días.
-        </p>
+      <Card id="datos" title="Tus datos" description="Son tuyos: descarga una copia completa o borra tu cuenta cuando quieras.">
+        <div className="space-y-8">
+          <section aria-labelledby="descargar-h">
+            <h3 id="descargar-h" className="mb-2 text-base font-[700]">Descargar mis datos</h3>
+            <DataExport />
+          </section>
+          <section aria-labelledby="borrar-h" className="border-t border-linea-suave pt-6">
+            <h3 id="borrar-h" className="mb-2 text-base font-[700]">Borrar mi cuenta</h3>
+            <DeleteAccountForm method={reauthMethod(data.user!, amr)} pendingErasure={erasure?.data ? { blockedByCases: erasure.data.last_error === "open_cases" } : null} />
+          </section>
+        </div>
       </Card>
     </div>
   );
