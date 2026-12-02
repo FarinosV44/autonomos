@@ -21,6 +21,33 @@ export function planFromLookupKey(lookupKey: string | null | undefined): PlanId 
   return null;
 }
 
+/** Lo mínimo de un Price de Stripe que hace falta para identificar el plan. */
+export interface PriceLike {
+  lookup_key?: string | null;
+  metadata?: Record<string, string> | null;
+}
+
+const PAID_PLAN_IDS: readonly PlanId[] = ["digital", "pro", "profesional"];
+
+/**
+ * Plan de un Price de Stripe. Manda `metadata.app_plan` (la escribe scripts/stripe-setup.mjs en TODOS los Prices y no se pierde nunca);
+ * la `lookup_key` es solo el respaldo para Prices antiguos sin metadatos. Motivo: al crear un Price nuevo con `transfer_lookup_key` el
+ * antiguo pierde su lookup_key, y las suscripciones que siguen en él no pueden pasar a «free» por eso. null = Price no reconocido.
+ */
+export function planOfPrice(price: PriceLike | null | undefined): PlanId | null {
+  if (!price) return null;
+  const meta = price.metadata?.app_plan;
+  const fromMeta = PAID_PLAN_IDS.find((id) => id === meta);
+  if (fromMeta) return fromMeta;
+  return planFromLookupKey(price.lookup_key);
+}
+
+/** ¿Es un Price de fundador? Por su marca (`app_founder`) o, en su defecto, por el sufijo de la lookup_key. */
+export function isFounderPrice(price: PriceLike | null | undefined): boolean {
+  if (!price) return false;
+  return price.metadata?.app_founder === "1" || isFounderLookupKey(price.lookup_key);
+}
+
 export function lookupKeyFor(plan: PlanId, interval: Interval, opts: { founder?: boolean } = {}): string | null {
   const key = PLANS.find((p) => p.id === plan)?.stripeLookupKey?.[interval] ?? null;
   return key && opts.founder ? key + FOUNDER_SUFFIX : key;

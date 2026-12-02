@@ -2,6 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type Stripe from "stripe";
 import { grantAddonFromSession, revokeAddonForCharge } from "./addons";
+import { releaseExhaustedSchedule } from "./schedule";
 import { auditBillingEvent, subscriptionIdOfInvoice, syncSubscription } from "./sync";
 
 /**
@@ -55,6 +56,11 @@ export function retrieveSubscription(s: Stripe, id: string): Promise<Stripe.Subs
   return s.subscriptions.retrieve(id, { expand: ["schedule"] });
 }
 
+/** Si la bajada programada ya se aplicó y el calendario sigue atando la suscripción, se libera (si no, no se podría cancelar ni cambiar). */
+async function releaseIfExhausted(deps: BillingDeps, sub: Stripe.Subscription, now: Date): Promise<void> {
+  if (await releaseExhaustedSchedule(deps.stripe, sub, Math.floor(now.getTime() / 1000))) await syncSubscription(deps.db, await retrieveSubscription(deps.stripe, sub.id), now);
+}
+
 export async function handleEvent(deps: BillingDeps, event: Stripe.Event): Promise<void> {
   const { stripe: s, db } = deps;
   const now = (deps.now ?? (() => new Date()))();
@@ -81,6 +87,7 @@ export async function handleEvent(deps: BillingDeps, event: Stripe.Event): Promi
       const sub = event.data.object as Stripe.Subscription;
       const fresh = event.type === "customer.subscription.deleted" ? sub : await retrieveSubscription(s, sub.id);
       await syncSubscription(db, fresh, now);
+      await releaseIfExhausted(deps, fresh, now);
       return;
     }
     case "subscription_schedule.created":
@@ -93,13 +100,21 @@ export async function handleEvent(deps: BillingDeps, event: Stripe.Event): Promi
       const sch = event.data.object as Stripe.SubscriptionSchedule;
       const ref = sch.subscription ?? sch.released_subscription;
       const subId = typeof ref === "string" ? ref : ref?.id;
-      if (subId) await syncSubscription(db, await retrieveSubscription(s, subId), now);
+      if (subId) {
+        const fresh = await retrieveSubscription(s, subId);
+        await syncSubscription(db, fresh, now);
+        await releaseIfExhausted(deps, fresh, now);
+      }
       return;
     }
     case "invoice.paid":
     case "invoice.payment_failed": {
       const subId = subscriptionIdOfInvoice(event.data.object as Stripe.Invoice);
-      if (subId) await syncSubscription(db, await retrieveSubscription(s, subId), now);
+      if (subId) {
+        const fresh = await retrieveSubscription(s, subId);
+        await syncSubscription(db, fresh, now);
+        await releaseIfExhausted(deps, fresh, now);
+      }
       if (event.type === "invoice.payment_failed") await auditBillingEvent(db, "billing.payment_failed", (event.data.object as Stripe.Invoice).id ?? event.id, { subscription: subId });
       return;
     }
@@ -161,6 +176,9 @@ export interface RetryReport {
   expired: number;
 }
 
+/** Eventos cuyo efecto repone la conciliación de suscripciones (releyendo Stripe): suscripciones, calendarios y facturas de suscripción. */
+const RECONCILED_EVENT_PREFIXES = ["customer.subscription.", "subscription_schedule.", "invoice."];
+
 /** Reprocesa los eventos pendientes (en orden de creación en Stripe). `force` ignora la espera y el tope de intentos (botón del admin). */
 export async function retryPendingEvents(deps: BillingDeps, opts: { limit?: number; force?: boolean; eventId?: string } = {}): Promise<RetryReport> {
   const { stripe: s, db } = deps;
@@ -179,9 +197,14 @@ export async function retryPendingEvents(deps: BillingDeps, opts: { limit?: numb
       event = await s.events.retrieve(e.event_id);
     } catch (err) {
       const code = (err as { code?: string }).code;
-      if (code === "resource_missing") {
+      if (code === "resource_missing" && RECONCILED_EVENT_PREFIXES.some((p) => e.type.startsWith(p))) {
         await db.from("stripe_webhook_events").update({ status: "processed", processed_at: now.toISOString(), last_error: "expirado en Stripe: cubierto por la conciliación" }).eq("event_id", e.event_id);
         report.expired++;
+      } else if (code === "resource_missing") {
+        // Paquetes (checkout.session.*, charge.refunded) y avisos de riesgo: la conciliación de suscripciones NO los repone. Se deja
+        // fallido y visible para revisarlo a mano, y sin más reintentos automáticos (Stripe ya no tiene el evento).
+        await db.from("stripe_webhook_events").update({ status: "failed", attempts: Math.max(e.attempts, MAX_AUTO_ATTEMPTS), last_error: "expirado en Stripe y no cubierto por la conciliación: revisar a mano" }).eq("event_id", e.event_id);
+        report.failed++;
       } else {
         await db.from("stripe_webhook_events").update({ status: "failed", last_error: "no se pudo recuperar de Stripe" }).eq("event_id", e.event_id);
         report.failed++;

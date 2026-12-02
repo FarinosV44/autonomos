@@ -2,7 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type Stripe from "stripe";
 import type { PlanId } from "@/content/pricing";
-import { isFounderLookupKey, normalizeStatus, planFromLookupKey } from "./plans";
+import { isFounderPrice, normalizeStatus, planOfPrice } from "./plans";
 
 /**
  * Sincroniza la suscripción de Stripe con public.subscriptions (solo service_role).
@@ -14,7 +14,8 @@ type Interval = "month" | "year";
 
 /** Lo que la fila local debe decir de una suscripción de Stripe. Función pura: la usan la sincronización y la conciliación. */
 export interface ExpectedState {
-  plan: PlanId;
+  /** null = suscripción viva con un Price que no reconocemos: el plan local NO se toca (se informa como desajuste). */
+  plan: PlanId | null;
   status: string;
   stripe_subscription_id: string | null;
   current_period_end: string | null;
@@ -28,14 +29,14 @@ export function isEnded(sub: Stripe.Subscription): boolean {
 
 export function expectedState(sub: Stripe.Subscription): ExpectedState {
   const item = sub.items.data[0];
-  const plan = planFromLookupKey(item?.price.lookup_key);
+  const plan = planOfPrice(item?.price);
   const status = normalizeStatus(sub.status);
   const ended = status === "canceled";
   const periodEnd = item?.current_period_end ? new Date(item.current_period_end * 1000).toISOString() : null;
   const raw = item?.price.recurring?.interval;
   const interval: Interval | null = raw === "month" ? "month" : raw === "year" ? "year" : null;
   return {
-    plan: ended || !plan ? "free" : plan,
+    plan: ended ? "free" : plan,
     status: ended ? "canceled" : status,
     stripe_subscription_id: ended ? null : sub.id,
     current_period_end: ended ? null : periodEnd,
@@ -86,18 +87,34 @@ export async function syncSubscription(db: SupabaseClient, sub: Stripe.Subscript
   // Un evento antiguo de una suscripción ya sustituida (cancelada hace tiempo, llegado tarde o reprocesado) no debe borrar la vigente.
   if (ended && row.stripe_subscription_id && row.stripe_subscription_id !== sub.id) return;
 
+  // El fundador conserva su precio: contratar con un Price de fundador lo marca (solo se escribe lo que esa suscripción fija). Va ANTES
+  // de actualizar la fila para que un reintento tras un fallo siga viendo la suscripción como nueva.
+  if (!ended && item && isFounderPrice(item.price) && typeof item.price.unit_amount === "number") {
+    await markFounder(db, row.user_id as string, row.stripe_subscription_id !== sub.id, item.price);
+  }
+
+  // Un Price que no reconocemos nunca degrada una suscripción viva: se deja el plan como estaba y queda para revisión.
+  const { plan, ...rest } = state;
   const { error } = await db
     .from("subscriptions")
-    .update({ ...state, ...scheduleColumns(sub, ended, Math.floor(now.getTime() / 1000)), reconciled_at: now.toISOString() })
+    .update({ ...(plan === null ? rest : state), ...scheduleColumns(sub, ended, Math.floor(now.getTime() / 1000)), reconciled_at: now.toISOString() })
     .eq("user_id", row.user_id);
   if (error) throw new Error(`subscriptions update: ${error.message}`);
+  if (plan === null) await auditBillingEvent(db, "billing.price_unrecognized", sub.id, { price: item?.price.id ?? null, lookup_key: item?.price.lookup_key ?? null });
+}
 
-  // El fundador conserva su precio: contratar con un Price de fundador lo marca (solo se escribe lo que esa suscripción fija).
-  if (!ended && item && isFounderLookupKey(item.price.lookup_key) && typeof item.price.unit_amount === "number") {
-    const column = item.price.recurring?.interval === "year" ? "locked_yearly_cents" : "locked_monthly_cents";
-    const { error: founderErr } = await db.from("user_plan_overrides").upsert({ user_id: row.user_id, founder: true, [column]: item.price.unit_amount }, { onConflict: "user_id" });
-    if (founderErr) throw new Error(`founder mark: ${founderErr.message}`);
-  }
+/**
+ * Marca (o refresca el precio fijado de) un fundador. Solo se marca al CONTRATAR (suscripción nueva para este usuario) o si ya lo es:
+ * si el admin le quitó la marca (fila con `founder = false`) y la suscripción es la de siempre, una sincronización posterior no la repone.
+ */
+async function markFounder(db: SupabaseClient, userId: string, isNewSubscription: boolean, price: Stripe.Price): Promise<void> {
+  const { data: current, error: readErr } = await db.from("user_plan_overrides").select("founder").eq("user_id", userId).maybeSingle();
+  if (readErr) throw new Error(`founder lookup: ${readErr.message}`);
+  const alreadyFounder = current?.founder === true;
+  if (!alreadyFounder && !isNewSubscription) return;
+  const column = price.recurring?.interval === "year" ? "locked_yearly_cents" : "locked_monthly_cents";
+  const { error } = await db.from("user_plan_overrides").upsert({ user_id: userId, founder: true, [column]: price.unit_amount }, { onConflict: "user_id" });
+  if (error) throw new Error(`founder mark: ${error.message}`);
 }
 
 /** Id de suscripción de una factura (API basil y posteriores: invoice.parent.subscription_details). */

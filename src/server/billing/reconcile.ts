@@ -53,7 +53,8 @@ const LIVE_STATUSES = new Set(["active", "trialing", "past_due", "incomplete", "
 export function diffState(local: LocalRow, expected: ExpectedState): { field: string; local: unknown; stripe: unknown }[] {
   const out: { field: string; local: unknown; stripe: unknown }[] = [];
   const ts = (v: string | null) => (v ? new Date(v).getTime() : null);
-  if (local.plan !== expected.plan) out.push({ field: "plan", local: local.plan, stripe: expected.plan });
+  // Price no reconocido (plan null): no hay plan que comparar; se informa aparte (checkRow) y nunca se repara.
+  if (expected.plan !== null && local.plan !== expected.plan) out.push({ field: "plan", local: local.plan, stripe: expected.plan });
   if (local.status !== expected.status) out.push({ field: "status", local: local.status, stripe: expected.status });
   if (local.stripe_subscription_id !== expected.stripe_subscription_id) out.push({ field: "subscription_id", local: local.stripe_subscription_id, stripe: expected.stripe_subscription_id });
   if (ts(local.current_period_end) !== ts(expected.current_period_end)) out.push({ field: "current_period_end", local: local.current_period_end, stripe: expected.current_period_end });
@@ -87,7 +88,7 @@ export interface ReconcileReport {
 const COLUMNS = "user_id,plan,status,stripe_customer_id,stripe_subscription_id,current_period_end,cancel_at_period_end,billing_interval";
 
 /** Comprueba una fila local frente a Stripe. Devuelve el desajuste (si lo hay) y la suscripción de Stripe con la que reparar. */
-async function checkRow(deps: BillingDeps, row: LocalRow): Promise<{ found: Discrepancy | null; remote: Stripe.Subscription | null }> {
+async function checkRow(deps: BillingDeps, row: LocalRow): Promise<{ found: Discrepancy | null; remote: Stripe.Subscription | null; unrecognized?: boolean }> {
   const { stripe: s } = deps;
   if (row.stripe_subscription_id) {
     let remote: Stripe.Subscription;
@@ -100,7 +101,14 @@ async function checkRow(deps: BillingDeps, row: LocalRow): Promise<{ found: Disc
         remote: null,
       };
     }
-    const diff = diffState(row, expectedState(remote));
+    const expected = expectedState(remote);
+    const diff = diffState(row, expected);
+    // Suscripción viva con un Price que no reconocemos: se deja el plan como está y se avisa (no se «repara» a nada).
+    if (expected.plan === null) {
+      const price = remote.items.data[0]?.price;
+      diff.push({ field: "unrecognized_price", local: row.plan, stripe: price ? { price: price.id, lookup_key: price.lookup_key ?? null } : null });
+      return { found: { kind: "state_mismatch", userId: row.user_id, customerId: row.stripe_customer_id, subscriptionId: remote.id, detail: { fields: diff } }, remote, unrecognized: true };
+    }
     if (diff.length === 0) return { found: null, remote };
     return { found: { kind: "state_mismatch", userId: row.user_id, customerId: row.stripe_customer_id, subscriptionId: remote.id, detail: { fields: diff } }, remote };
   }
@@ -109,7 +117,7 @@ async function checkRow(deps: BillingDeps, row: LocalRow): Promise<{ found: Disc
   const live = list.data.find((x) => LIVE_STATUSES.has(x.status));
   if (!live) return { found: null, remote: null };
   const remote = await retrieveSubscription(s, live.id);
-  return { found: { kind: "missing_local", userId: row.user_id, customerId: row.stripe_customer_id, subscriptionId: live.id, detail: { stripe_status: live.status, local_plan: row.plan, local_status: row.status } }, remote };
+  return { found: { kind: "missing_local", userId: row.user_id, customerId: row.stripe_customer_id, subscriptionId: live.id, detail: { stripe_status: live.status, local_plan: row.plan, local_status: row.status } }, remote, unrecognized: expectedState(remote).plan === null };
 }
 
 export async function reconcileSubscriptions(deps: BillingDeps, opts: ReconcileOptions): Promise<ReconcileReport> {
@@ -152,7 +160,7 @@ export async function reconcileSubscriptions(deps: BillingDeps, opts: ReconcileO
           checked++;
           checkedCustomers.add(row.stripe_customer_id);
           let fixed = false;
-          if (r.found && opts.repair) {
+          if (r.found && opts.repair && !r.unrecognized) {
             if (r.remote) await syncSubscription(db, r.remote, now);
             else await db.from("subscriptions").update({ plan: "free", status: "canceled", stripe_subscription_id: null, current_period_end: null, cancel_at_period_end: false, billing_interval: null, stripe_schedule_id: null, pending_plan: null, pending_interval: null, pending_change_at: null, reconciled_at: now.toISOString() }).eq("user_id", row.user_id);
             fixed = true;

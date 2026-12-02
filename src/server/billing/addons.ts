@@ -108,6 +108,16 @@ export async function grantAddonFromSession(deps: BillingDeps, session: Stripe.C
   if (subErr) throw new Error(`subscriptions lookup: ${subErr.message}`);
   if (!sub) throw new Error(`Cliente de Stripe sin usuario vinculado: ${customerId}`);
   const intent = typeof session.payment_intent === "string" ? session.payment_intent : (session.payment_intent?.id ?? null);
+  // Reprocesar este evento después de un reembolso total (charge.refunded, que no tenía nada que retirar) no debe conceder créditos de
+  // un pago devuelto: se comprueba en Stripe. Un fallo de Stripe aquí hace fallar el evento y se reintenta.
+  if (intent) {
+    const pi = await s.paymentIntents.retrieve(intent, { expand: ["latest_charge"] });
+    const charge = pi.latest_charge;
+    if (charge && typeof charge !== "string" && charge.refunded) {
+      await auditBillingEvent(db, "addon.skipped_refunded", intent, { pack: packId, session: session.id });
+      return;
+    }
+  }
 
   const packs = await loadAddonPacks(db);
   const pack = packs.find((p) => p.id === packId);

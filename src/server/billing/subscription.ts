@@ -7,6 +7,7 @@ import { createServiceClient } from "@/lib/supabase/server";
 import { assistantConfigured } from "@/server/assistant/config";
 import { storageUsedBytes } from "./limits";
 import type { UserEntitlements } from "./entitlements";
+import { releaseScheduleOf } from "./schedule";
 import { stripe } from "./stripe";
 import { auditBillingEvent, syncSubscription } from "./sync";
 
@@ -192,6 +193,9 @@ export async function cancelAtPeriodEnd(userId: string, reason: CancelReason, co
   const db = createServiceClient();
   if (!s || !db) throw new Error("Pagos no configurados");
   const id = await ownSubscriptionId(userId);
+  // Con una bajada programada (o su tramo) la suscripción la gobierna un calendario y Stripe rechaza cancelarla: se libera antes. Al
+  // cancelar, la bajada pendiente deja de tener sentido (el plan acaba al final del periodo pagado).
+  await releaseScheduleOf(s, id);
   const updated = await s.subscriptions.update(id, {
     cancel_at_period_end: true,
     cancellation_details: { feedback: STRIPE_FEEDBACK[reason], ...(comment ? { comment: comment.slice(0, 500) } : {}) },
@@ -206,6 +210,7 @@ export async function reactivate(userId: string): Promise<void> {
   const db = createServiceClient();
   if (!s || !db) throw new Error("Pagos no configurados");
   const id = await ownSubscriptionId(userId);
+  await releaseScheduleOf(s, id);
   const updated = await s.subscriptions.update(id, { cancel_at_period_end: false });
   await syncSubscription(db, updated as Stripe.Subscription);
   await auditBillingEvent(db, "subscription.reactivated", userId, {});

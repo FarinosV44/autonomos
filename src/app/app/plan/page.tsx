@@ -30,7 +30,8 @@ const ERRORS: Record<string, string> = {
   suscrito: "Ya tienes una suscripción activa: para cambiar de plan o de periodo usa «Cambiar a…» en los planes de abajo.",
   precio: "El precio de este plan se está actualizando y no podemos cobrarlo ahora. Inténtalo más tarde o escríbenos.",
   pack: "No hemos podido abrir la compra del paquete. Inténtalo de nuevo en unos minutos.",
-  "cambio-unavailable": "No hemos podido hacer el cambio de plan. No se ha cobrado nada; inténtalo de nuevo o escríbenos.",
+  "cambio-unavailable": "No hemos podido hacer el cambio de plan. Comprueba tu plan y tus facturas antes de repetirlo: si no ha cambiado, inténtalo de nuevo en unos minutos o escríbenos.",
+  "cambio-sync_failed": "El cambio de plan se ha hecho en Stripe, pero tu cuenta tarda en reflejarlo. No lo repitas: en unos minutos aparecerá; si no, escríbenos.",
   "cambio-price": "El precio de este plan se está actualizando y no podemos cobrarlo ahora. Inténtalo más tarde o escríbenos.",
   "cambio-cancelling": "Tu suscripción está programada para cancelarse: reactívala antes de cambiar de plan.",
   "cambio-not_subscribed": "No tienes una suscripción activa que cambiar.",
@@ -85,7 +86,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   if (live) {
     for (const id of SELF_SERVE_PLANS) {
       try {
-        const [m, y] = await Promise.all([resolveSelfServePrice(supabase, user.id, id, "monthly"), resolveSelfServePrice(supabase, user.id, id, "yearly")]);
+        const [m, y] = await Promise.all([resolveSelfServePrice(supabase, user.id, id, "monthly", new Date(), { firstPurchase: !paidRow }), resolveSelfServePrice(supabase, user.id, id, "yearly", new Date(), { firstPurchase: !paidRow })]);
         shownPrices.set(id, { monthly: { net: m.shownCents / 100, founder: m.founder }, yearly: { net: y.shownCents / 100, founder: y.founder } });
       } catch {
         /* sin precio resuelto: se usa el del plan */

@@ -11,6 +11,7 @@ const fake = vi.hoisted(() => ({ db: null as unknown }));
 const stripeMock = vi.hoisted(() => ({
   prices: { list: vi.fn() },
   customers: { create: vi.fn(async () => ({ id: "cus_new" })) },
+  paymentIntents: { retrieve: vi.fn(async () => ({ latest_charge: { id: "ch_1", refunded: false } })) },
   checkout: { sessions: { create: vi.fn(async () => ({ url: "https://checkout.stripe.test/s" })), listLineItems: vi.fn() } },
 }));
 vi.mock("@/lib/supabase/server", () => ({ createServiceClient: () => fake.db }));

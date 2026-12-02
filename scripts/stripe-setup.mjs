@@ -7,7 +7,8 @@
  *   IVA aparte (tax_behavior: exclusive) y lookup_key = la de src/content/pricing.ts.
  * - Precios de FUNDADOR (opcionales): FOUNDER_PRICES='{"digital":{"monthly":690,"yearly":6900},"pro":{"monthly":1490}}' (céntimos, sin IVA; los
  *   mismos que en /admin/planes/ → Clientes fundadores). Se crean con lookup_key `<plan>_<periodo>_founder`. Un Price no cambia nunca: si
- *   cambia el importe se crea otro y el antiguo se archiva a mano (los fundadores actuales conservan el suyo).
+ *   cambia el importe se crea otro (la lookup_key pasa al nuevo) y el antiguo se archiva a mano (los fundadores actuales conservan el suyo: la app
+ *   los reconoce por la metadata del Price, no por la lookup_key).
  * - Precios de PAQUETES ADICIONALES (pago único): ADDON_PACKS='{"scans_25":490}' (id → céntimos sin IVA, los de /admin/planes/ → Paquetes).
  *   lookup_key `addon_<id>`. Sin la variable, usa los valores propuestos de abajo.
  * - Tipo impositivo IVA 21 % (España) para las suscripciones.
@@ -37,6 +38,16 @@ const PLANS = [
   { id: "profesional", name: "Asesoría Fiscal Digital · Plan Con asesor", desc: "Revisión y presentación profesional de tus trimestrales con tu autorización.", monthly: 3990, yearly: 43900 },
 ];
 
+/**
+ * La app identifica el plan de un Price por su metadata (`app_plan`, `app_interval`, `app_founder`; `app_addon` en los paquetes), NO por la
+ * lookup_key: al crear un Price nuevo con `transfer_lookup_key` el antiguo la pierde y las suscripciones que siguen en él
+ * dejarían de reconocerse. Por eso TODOS los Prices llevan su metadata, y los existentes a los que falte se completan.
+ */
+async function withMetadata(price, meta) {
+  const missing = Object.entries(meta).some(([k, v]) => price.metadata?.[k] !== v);
+  return missing ? s.prices.update(price.id, { metadata: { ...price.metadata, ...meta } }) : price;
+}
+
 async function product(p) {
   const found = await s.products.search({ query: `metadata['app_plan']:'${p.id}'` });
   if (found.data[0]) return found.data[0];
@@ -50,7 +61,8 @@ async function price(prod, p, interval) {
   const lookup = `${p.id}_${interval === "month" ? "monthly" : "yearly"}`;
   const amount = interval === "month" ? p.monthly : p.yearly;
   const existing = (await s.prices.list({ lookup_keys: [lookup], active: true, limit: 1 })).data[0];
-  if (existing && existing.unit_amount === amount && existing.product === prod.id && existing.tax_behavior === "exclusive") return existing;
+  const meta = { app_plan: p.id, app_interval: interval };
+  if (existing && existing.unit_amount === amount && existing.product === prod.id && existing.tax_behavior === "exclusive") return withMetadata(existing, meta);
   return s.prices.create(
     {
       product: prod.id,
@@ -60,7 +72,7 @@ async function price(prod, p, interval) {
       tax_behavior: "exclusive",
       lookup_key: lookup,
       transfer_lookup_key: true,
-      metadata: { app_plan: p.id },
+      metadata: meta,
     },
     { idempotencyKey: `afd-price-${lookup}-${amount}` },
   );
@@ -74,9 +86,10 @@ async function founderPrice(prod, p, interval) {
   if (!Number.isInteger(amount) || amount < 1) return null;
   const lookup = `${p.id}_${interval === "month" ? "monthly" : "yearly"}_founder`;
   const existing = (await s.prices.list({ lookup_keys: [lookup], active: true, limit: 1 })).data[0];
-  if (existing && existing.unit_amount === amount && existing.product === prod.id && existing.tax_behavior === "exclusive") return existing;
+  const meta = { app_plan: p.id, app_interval: interval, app_founder: "1" };
+  if (existing && existing.unit_amount === amount && existing.product === prod.id && existing.tax_behavior === "exclusive") return withMetadata(existing, meta);
   return s.prices.create(
-    { product: prod.id, currency: "eur", unit_amount: amount, recurring: { interval }, tax_behavior: "exclusive", lookup_key: lookup, transfer_lookup_key: true, nickname: "Fundador", metadata: { app_plan: p.id, app_founder: "1" } },
+    { product: prod.id, currency: "eur", unit_amount: amount, recurring: { interval }, tax_behavior: "exclusive", lookup_key: lookup, transfer_lookup_key: true, nickname: "Fundador", metadata: meta },
     { idempotencyKey: `afd-price-${lookup}-${amount}` },
   );
 }
@@ -89,7 +102,7 @@ async function addonPrice(id, amount) {
   const prod = (await s.products.search({ query: `metadata['app_addon']:'${id}'` })).data[0] ??
     (await s.products.create({ name: `Asesoría Fiscal Digital · Paquete ${id}`, metadata: { app_addon: id, app: "asesoria-fiscal-digital" } }, { idempotencyKey: `afd-addon-product-${id}` }));
   const existing = (await s.prices.list({ lookup_keys: [lookup], active: true, limit: 1 })).data[0];
-  if (existing && existing.unit_amount === amount && existing.product === prod.id && existing.tax_behavior === "exclusive") return existing;
+  if (existing && existing.unit_amount === amount && existing.product === prod.id && existing.tax_behavior === "exclusive") return withMetadata(existing, { app_addon: id });
   return s.prices.create(
     { product: prod.id, currency: "eur", unit_amount: amount, tax_behavior: "exclusive", lookup_key: lookup, transfer_lookup_key: true, metadata: { app_addon: id } },
     { idempotencyKey: `afd-addon-price-${lookup}-${amount}` },

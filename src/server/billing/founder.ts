@@ -8,7 +8,7 @@ import { lookupKeyFor, type Interval } from "./plans";
 /**
  * Clientes fundadores: precio de lanzamiento por plan (céntimos, sin IVA) y fecha límite de la oferta, en `plan_config`
  * (editable en /admin/planes/). Reglas:
- *  - Mientras la fecha límite no ha pasado, quien contrata por primera vez paga el Price de fundador y queda marcado como fundador
+ *  - Mientras la fecha límite no ha pasado, quien contrata por primera vez (no quien ya tiene suscripción y cambia de plan o de periodo) paga el Price de fundador y queda marcado como fundador
  *    al confirmarse el pago (sync.ts).
  *  - Quien ya es fundador (marca en user_plan_overrides, vigente) lo es siempre: sus cambios de plan usan el Price de fundador del
  *    plan destino si existe. Su suscripción actual conserva el suyo porque un Price de Stripe nunca cambia.
@@ -64,13 +64,14 @@ export async function loadFounderOffers(): Promise<FounderOffer[]> {
 }
 
 /** Precio de fundador (céntimos) que corresponde a este usuario para plan y periodo, o null si le toca el normal. Función pura. */
-export function founderPriceCents(offers: readonly FounderOffer[], plan: PlanId, interval: Interval, isFounder: boolean, now: Date): number | null {
+export function founderPriceCents(offers: readonly FounderOffer[], plan: PlanId, interval: Interval, isFounder: boolean, now: Date, firstPurchase = true): number | null {
   const o = offers.find((x) => x.plan === plan);
   if (!o) return null;
   const cents = interval === "monthly" ? o.monthlyCents : o.yearlyCents;
   if (cents === null) return null;
   const windowOpen = o.until !== null && new Date(o.until).getTime() > now.getTime();
-  return isFounder || windowOpen ? cents : null;
+  // La ventana de la oferta es solo para quien contrata por primera vez: un suscriptor que cambia de plan o de periodo no se hace fundador.
+  return isFounder || (firstPurchase && windowOpen) ? cents : null;
 }
 
 /** ¿Es cliente fundador (marca vigente)? Sin cliente de base de datos o ante un fallo, no. */
@@ -93,12 +94,12 @@ export interface ResolvedPrice {
 }
 
 /** Price que se le muestra y se le cobra a este usuario por un plan y periodo (fundador si procede). */
-export async function resolveSelfServePrice(supabase: SupabaseClient | null, userId: string, plan: PlanId, interval: Interval, now: Date = new Date()): Promise<ResolvedPrice> {
+export async function resolveSelfServePrice(supabase: SupabaseClient | null, userId: string, plan: PlanId, interval: Interval, now: Date = new Date(), opts: { firstPurchase?: boolean } = {}): Promise<ResolvedPrice> {
   const [plans, offers, founder] = await Promise.all([loadPlans(), loadFounderOffers(), isFounderUser(supabase, userId)]);
   const p = plans.find((x) => x.id === plan);
   const normal = lookupKeyFor(plan, interval);
   if (!p || !normal) throw new Error("Plan no disponible");
-  const founderCents = founderPriceCents(offers, plan, interval, founder, now);
+  const founderCents = founderPriceCents(offers, plan, interval, founder, now, opts.firstPurchase ?? true);
   if (founderCents !== null) return { plan, interval, lookupKey: lookupKeyFor(plan, interval, { founder: true })!, shownCents: founderCents, founder: true };
   return { plan, interval, lookupKey: normal, shownCents: Math.round((interval === "monthly" ? p.monthly : p.yearly) * 100), founder: false };
 }
