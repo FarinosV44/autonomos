@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AppNav, MobileMenu } from "@/components/app/AppNav";
-import { AppLink } from "@/components/app/ui/AppLink";
 import { AppIcon } from "@/components/app/ui/icons";
 import { Logo } from "@/components/brand/Logo";
 import { InstallApp } from "@/components/pwa/InstallApp";
@@ -19,10 +18,6 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const initial = (user.email ?? "?").trim().charAt(0).toUpperCase();
   const account = (
     <div className="space-y-3">
-      <AppLink href="/app/plan/" data-testid="account-plan-link" className="flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-medium text-tinta-2 hover:bg-linea-suave hover:text-tinta">
-        <AppIcon name="card" className="size-4" />
-        Plan y suscripción
-      </AppLink>
       <InstallApp className="w-full" />
       <form action={signOut} className="flex items-center gap-3 rounded-xl bg-papel p-3">
         <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-full bg-marino text-sm font-bold text-white">
