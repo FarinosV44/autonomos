@@ -25,9 +25,9 @@ export default async function Page() {
     );
   }
   const why = (await featureAccess(supabase, user.id, "explicaciones")).allowed;
-  const { profile, invoices, warnings: loadWarnings } = await loadAccount(supabase, user.id);
+  const { profile, invoices, warnings: loadWarnings, assets } = await loadAccount(supabase, user.id);
   const fy = resolveFiscalYear();
-  const s = summarize(profile!, invoices, fy.year);
+  const s = summarize(profile!, invoices, fy.year, undefined, assets);
   // En estimación objetiva (módulos) el rendimiento no sale de ingresos menos gastos: esta estimación no sirve.
   if (profile!.irpf_regime === "modulos") {
     return (

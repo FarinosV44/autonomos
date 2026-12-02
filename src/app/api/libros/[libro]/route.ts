@@ -58,7 +58,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ libro: string }
   // Un libro al que le faltan facturas no se entrega como si estuviera completo.
   if (view.skipped > 0) return fail(422, "Hay facturas con importes o fechas fuera de rango y el libro estaría incompleto; revísalas o contacta con soporte");
 
-  const body = kind === "ingresos" ? ingresosCsv(view.year, view.ledger.issued, view.invoices) : gastosCsv(view.year, view.ledger.received, view.invoices);
+  const body = kind === "ingresos" ? ingresosCsv(view.year, view.ledger.issued, view.invoices) : gastosCsv(view.year, view.ledger.received, view.invoices, view.amortization.linkedInvoiceIds);
   const filename = `${LEDGER_FILE_LABEL[kind]}-${view.year}${view.quarter ? `-${view.quarter}T` : ""}.csv`;
   return new Response(body, {
     headers: {

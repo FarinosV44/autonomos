@@ -209,9 +209,9 @@ export function suggestDeductibility(raw: DeductibilityInput): DeductibilitySugg
         basis: "norma",
         reason: investment
           ? "Bien de inversión (más de 3.005,06 €): su IRPF se deduce por amortización en varios años, no como gasto del trimestre, y su IVA va a las casillas 30 y 31 del 303 con regularización posterior."
-          : "Equipo informático de más de 300 € por unidad (o de importe no indicado): se deduce por amortización (en simplificada, hasta el 26 % anual de un ordenador), no como gasto entero del trimestre.",
-        conditions: [...GENERAL_CONDITIONS, "Se excluye del gasto del trimestre en el modelo 130 hasta que lo trates como amortización en la renta."],
-        caution: "El motor no calcula la amortización: no lo cuentes entero como gasto del trimestre si cada unidad cuesta más de 300 €.",
+          : "Equipo informático de más de 300 € por unidad (o de importe no indicado): se deduce por amortización (en estimación directa simplificada, hasta el 26 % anual de un ordenador; en la normal, el 25 %), no como gasto entero del trimestre.",
+        conditions: [...GENERAL_CONDITIONS, "Da de alta el bien en Informes → Amortizaciones y vincula su factura: el 130 y la renta cuentan su amortización y la factura deja de contar como gasto corriente."],
+        caution: "Si cada unidad cuesta más de 300 €, no lo cuentes entero como gasto del trimestre: regístralo como bien amortizable (el cuadro de amortización lo calcula el motor).",
         individual: true,
         amortization: true,
         investment,

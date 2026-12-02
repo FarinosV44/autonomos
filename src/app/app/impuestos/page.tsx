@@ -16,11 +16,11 @@ export const metadata: Metadata = { title: "Impuestos", robots: { index: false, 
 export default async function Page() {
   const supabase = (await createSessionClient())!;
   const { data } = await supabase.auth.getUser();
-  const { profile, invoices, warnings: loadWarnings } = await loadAccount(supabase, data.user!.id);
+  const { profile, invoices, warnings: loadWarnings, assets } = await loadAccount(supabase, data.user!.id);
   const why = (await featureAccess(supabase, data.user!.id, "explicaciones")).allowed;
   const fy = resolveFiscalYear();
   const year = fy.year;
-  const s = summarize(profile!, invoices, year);
+  const s = summarize(profile!, invoices, year, undefined, assets);
   const items = [
     { model: "303", title: "IVA trimestral", calc: s.modelo303, amount: s.modelo303.result.finalResult, due: s.modelo303.result.dueDate },
     ...(s.modelo130 ? [{ model: "130", title: "Pago fraccionado del IRPF", calc: s.modelo130, amount: s.modelo130.result.amountToPay, due: s.modelo130.result.dueDate }] : []),

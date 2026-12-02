@@ -2,6 +2,7 @@ import "server-only";
 import { obligationsForProfile, SUPPORTED_YEARS, type FiscalYear } from "@cuadra/tax-engine";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { LedgerEntrySchema } from "@cuadra/tax-engine";
+import type { FixedAssetRow } from "@/lib/fixed-assets";
 import { toLedgerEntry } from "@/lib/ledger-entry";
 import { vatRateRecognised } from "@/lib/vat-rates";
 import { findNumberingGaps, quarterRange, type NumberingGap, type Quarter } from "@/lib/quarter-close";
@@ -114,6 +115,8 @@ const CALCULATOR: Partial<Record<FilingModel, string>> = {
 export function buildQuarterClose(input: {
   profile: ProfileRow;
   invoices: InvoiceRow[];
+  /** Bienes amortizables (su amortización entra en el 130 del trimestre). */
+  assets?: FixedAssetRow[];
   issued: IssuedRow[];
   issuedTruncated: boolean;
   filings: FilingRow[];
@@ -121,10 +124,10 @@ export function buildQuarterClose(input: {
   quarter: Quarter;
   today: string;
 }): QuarterClose {
-  const { profile, invoices, issued, filings, year, quarter, today } = input;
+  const { profile, invoices, assets, issued, filings, year, quarter, today } = input;
   const range = quarterRange(year, quarter);
   const inQuarter = (d: string) => d >= range.from && d <= range.to;
-  const s = summarize(profile, invoices, year, new Date(`${today}T12:00:00Z`));
+  const s = summarize(profile, invoices, year, new Date(`${today}T12:00:00Z`), assets);
   const items: CloseItem[] = [];
   const warnings: string[] = [];
 

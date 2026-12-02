@@ -47,6 +47,7 @@ export { ENGINE_VERSION, rulesetVersion, canonicalJson } from "./core";
 export { getParams, listParamSets } from "./params";
 export type { TaxParameters } from "./params";
 export { SOURCES } from "./sources";
+export * from "./modules/amortizacion";
 export * from "./modules/autonomo";
 export * from "./modules/calendar";
 export * from "./modules/company";

@@ -28,6 +28,7 @@ export async function seedUserData(db: PGlite, u: string, nif: string): Promise<
   await db.query("insert into public.deadline_alerts (owner_id, model, days_before) values ($1, '303', 5)", [u]);
   await db.query("insert into public.document_rules (owner_id, issuer_tax_id, category) values ($1, 'B12345674', 'software')", [u]);
   await db.query("insert into public.account_balances (owner_id, balance_cents, balance_date) values ($1, 100000, '2026-03-01')", [u]);
+  await db.query("insert into public.fixed_assets (owner_id, name, kind, in_service_date, base_cents) values ($1, 'Portátil', 'equipos_informaticos', '2026-03-15', 150000)", [u]);
   await db.query("insert into public.usage_counters (user_id, period, metric, value) values ($1, '2026-03', 'assistant_messages', 4)", [u]);
   await db.query("insert into public.tax_filings (owner_id, model, fiscal_year, period, status, calculation, ruleset_version) values ($1, '303', 2026, '1T', 'draft', '{}', 'v1')", [u]);
   const conv = (await db.query<{ id: string }>("insert into public.assistant_conversations (owner_id, title) values ($1, 'Mi duda') returning id", [u])).rows[0].id;

@@ -62,9 +62,9 @@ export async function markFiled(_prev: FilingState, form: FormData): Promise<Fil
   }
 
   // El modelo debe tocarle este trimestre (mismo cálculo que la pantalla).
-  const [{ profile, invoices }, issued, filings] = await Promise.all([loadAccount(supabase, user.id), loadIssued(supabase, user.id, year), loadFilings(supabase, user.id, year, q)]);
+  const [{ profile, invoices, assets }, issued, filings] = await Promise.all([loadAccount(supabase, user.id), loadIssued(supabase, user.id, year), loadFilings(supabase, user.id, year, q)]);
   if (!profile) return fail("No se ha encontrado tu perfil.");
-  const close = buildQuarterClose({ profile, invoices, issued: issued.rows, issuedTruncated: issued.truncated, filings, year, quarter: q, today });
+  const close = buildQuarterClose({ profile, invoices, assets, issued: issued.rows, issuedTruncated: issued.truncated, filings, year, quarter: q, today });
   const row = close.models.find((m) => m.model === model);
   if (!row) return fail("Ese modelo no te toca este trimestre con los datos de tu perfil.");
   if (row.filing && (row.filing.status === "filed" || row.filing.status === "receipt_received")) return fail("Este modelo ya consta como presentado.");

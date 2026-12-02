@@ -22,7 +22,7 @@ describe("PlanMatrix (HTML real)", () => {
 
   it("en las filas sin construir no hay ni un tic (data-state=yes) y sí «Próximamente»", () => {
     const h = html(true);
-    for (const id of ["escaneos-ia", "autocompletado", "amortizaciones", "masiva", "buzon", "conciliacion", "tesoreria", "mcp-privado", "revision", "presentacion"]) {
+    for (const id of ["escaneos-ia", "autocompletado", "masiva", "buzon", "conciliacion", "tesoreria", "mcp-privado", "revision", "presentacion"]) {
       const row = h.match(new RegExp(`<tr data-row="${id}".*?</tr>`, "s"))![0];
       expect(row, id).not.toContain('data-state="yes"');
     }

@@ -36,10 +36,10 @@ export async function GET(req: Request) {
 
   let body: string;
   try {
-    const { profile, invoices, warnings } = await loadAccount(supabase, data.user.id);
+    const { profile, invoices, warnings, assets } = await loadAccount(supabase, data.user.id);
     // Un resumen calculado con facturas truncadas no se entrega como si estuviera completo.
     if (warnings.length > 0 || !profile) return fail(422, "No se ha podido cargar el conjunto completo de facturas; contacta con soporte");
-    body = reportCsv(query.year, buildReport(summarize(profile, invoices, query.year as FiscalYear)), ENGINE_VERSION, query.quarter);
+    body = reportCsv(query.year, buildReport(summarize(profile, invoices, query.year as FiscalYear, undefined, assets)), ENGINE_VERSION, query.quarter);
   } catch {
     return fail(500, "No se ha podido generar el informe");
   }

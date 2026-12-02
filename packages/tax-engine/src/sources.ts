@@ -144,6 +144,16 @@ export const SOURCES = {
     title: "Agencia Tributaria: Formatos de los Libros Registro de IVA e IRPF (Orden HAC/773/2019), especificaciones 2025-2026",
     url: "https://sede.agenciatributaria.gob.es/static_files/Sede/Tema/IVA/Fact_registro/Libros_registro/Formato_Electronico_Comun_Libros_Registro_IVA_IRPF.pdf",
   },
+  ORDEN_AMORT_1998: {
+    id: "ORDEN_AMORT_1998",
+    title: "Orden de 27 de marzo de 1998 por la que se aprueba la Tabla de Amortización Simplificada del IRPF (estimación directa simplificada), BOE núm. 75, de 28/03/1998",
+    url: "https://www.boe.es/buscar/act.php?id=BOE-A-1998-7200",
+  },
+  AEAT_TABLA_AMORT: {
+    id: "AEAT_TABLA_AMORT",
+    title: "Agencia Tributaria: tabla de amortización simplificada (estimación directa simplificada)",
+    url: "https://sede.agenciatributaria.gob.es/Sede/ayuda/manuales-videos-folletos/manuales-practicos/folleto-actividades-economicas/3-impuesto-sobre-renta-personas-fisicas/3_5-estimacion-directa-simplificada/3_5_4-tabla-amortizacion-simplificada.html",
+  },
   AND_IRPF: {
     id: "AND_IRPF",
     title: "Ley 5/2021 de Andalucía, de Tributos Cedidos",

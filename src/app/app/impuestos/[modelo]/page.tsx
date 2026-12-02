@@ -35,9 +35,9 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       </div>
     );
   }
-  const { profile, invoices, warnings: loadWarnings } = await loadAccount(supabase, data.user!.id);
+  const { profile, invoices, warnings: loadWarnings, assets } = await loadAccount(supabase, data.user!.id);
   const fy = resolveFiscalYear();
-  const s = summarize(profile!, invoices, fy.year);
+  const s = summarize(profile!, invoices, fy.year, undefined, assets);
   const asked = Number.parseInt(first(sp.trimestre) ?? "", 10);
   const quarter = ([1, 2, 3, 4] as const).find((n) => n === asked) ?? s.quarter;
 

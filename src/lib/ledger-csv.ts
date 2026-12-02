@@ -55,6 +55,8 @@ const DEDUCTIBILITY_LABEL: Record<string, string> = {
   not_applicable: "No aplica",
 };
 export const deductibilityLabel = (d: string) => DEDUCTIBILITY_LABEL[d] ?? d;
+/** Etiqueta de la factura de compra de un bien amortizable: no es gasto corriente, se deduce por su amortización (#28). */
+export const AMORTIZED_LABEL = "Bien amortizable (se deduce por amortización)";
 
 /** «F1» con destinatario identificado, «F2» sin identificar, «R4» rectificativa (resto de casos). */
 export function invoiceType(i: Pick<LedgerInvoice, "direction" | "counterparty_tax_id" | "is_rectifying">): string {
@@ -140,7 +142,7 @@ export function ingresosCsv(year: number, book: LedgerBook, invoices: readonly L
 }
 
 /** CSV del libro de gastos (facturas recibidas). */
-export function gastosCsv(year: number, book: LedgerBook, invoices: readonly LedgerInvoice[]): string {
+export function gastosCsv(year: number, book: LedgerBook, invoices: readonly LedgerInvoice[], amortized: ReadonlySet<string> = new Set()): string {
   const byId = indexById(invoices);
   const rows: CsvCell[][] = [];
   for (const r of book.rows) {
@@ -165,8 +167,8 @@ export function gastosCsv(year: number, book: LedgerBook, invoices: readonly Led
       i.withholding_cents !== 0 ? cents(r.withholdingCents) : text(""),
       text(i.concept),
       text(i.category),
-      text(deductibilityLabel(i.deductibility)),
-      percent(deductiblePercent(i)),
+      text(amortized.has(i.id) ? AMORTIZED_LABEL : deductibilityLabel(i.deductibility)),
+      percent(amortized.has(i.id) ? 0 : deductiblePercent(i)),
     ]);
   }
   return toCsv(GASTOS_HEADERS, rows);

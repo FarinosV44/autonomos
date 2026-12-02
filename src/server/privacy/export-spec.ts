@@ -44,6 +44,7 @@ export const EXPORT_SPECS: readonly TableSpec[] = [
   { section: "reglas_clasificacion", table: "document_rules", columns: "*", ownerColumn: "owner_id", order: "issuer_tax_id", title: "Reglas de clasificación por proveedor" },
   { section: "asistente_conversaciones", table: "assistant_conversations", columns: "*", ownerColumn: "owner_id", order: "created_at,id", title: "Conversaciones con el asistente" },
   { section: "asistente_mensajes", table: "assistant_messages", columns: "*", ownerColumn: "owner_id", order: "conversation_id,id", title: "Mensajes del asistente" },
+  { section: "bienes_amortizables", table: "fixed_assets", columns: "*", ownerColumn: "owner_id", order: "in_service_date,id", title: "Bienes de inversión y su amortización" },
   { section: "saldos", table: "account_balances", columns: "*", ownerColumn: "owner_id", order: "balance_date", title: "Saldos de cuenta indicados por ti" },
   { section: "uso_mensual", table: "usage_counters", columns: "*", ownerColumn: "user_id", order: "period,metric", title: "Uso por mes (lecturas, mensajes, llamadas)" },
   {

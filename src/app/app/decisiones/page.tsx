@@ -24,9 +24,9 @@ export default async function Page() {
     );
   }
   const why = (await featureAccess(supabase, user.id, "explicaciones")).allowed;
-  const { profile, invoices, warnings: loadWarnings } = await loadAccount(supabase, user.id);
+  const { profile, invoices, warnings: loadWarnings, assets } = await loadAccount(supabase, user.id);
   // El ejercicio de referencia de las decisiones de 2027 es 2026.
-  const s = summarize(profile!, invoices, 2026);
+  const s = summarize(profile!, invoices, 2026, undefined, assets);
   return (
     <div>
       <h1 className="text-3xl font-[750]">Decisiones fiscales de 2027</h1>

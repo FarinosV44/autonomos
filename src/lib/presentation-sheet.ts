@@ -27,6 +27,8 @@ export interface SheetInvoiceRef {
   fullAmountCents: number | null;
   /** Matiz corto («Deducible 50 %», «Retención 15 %»). */
   note: string | null;
+  /** Enlace propio si no es una factura (p. ej. la amortización de un bien); por defecto, la ficha de la factura. */
+  href?: string;
 }
 
 export interface SheetBox {
