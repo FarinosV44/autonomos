@@ -350,3 +350,15 @@ Documento vivo para retomar el trabajo tras una interrupción. Encargo completo 
 - Migración **sin aplicar** `20261201001500_billing_reconciliation_founders_addons.sql` (aplicar antes de desplegar). Detalle y decisiones pendientes en `docs/PRICING.md`.
 - **No verificado**: nada contra Stripe real (todo simulado); cron sin programar.
 - **Tras la revisión de seguridad** (c9300d5, fef358a): plan por `price.metadata.app_plan` (un Price no reconocido nunca degrada a free; se marca discrepancia), calendario liberado al cancelar/reactivar y restaurado si falla una subida o la cancelación, bajada retirada al cancelar guardada en la metadata y reprogramada al reactivar, precio de fundador solo en la primera compra real y sin reponer la marca que quite el admin, créditos de paquetes no concedidos si el pago está reembolsado, error `sync_failed` propio, descuentos copiados a las fases. Pruebas en `tests/unit/billing-hardening.test.ts`. Al reactivar no se recomprueba que lo guardado quepa en el plan inferior.
+
+## Activación al volver del pago y diagnóstico de cobros (2026-12-02, main)
+
+- **Recuperación tras cierre brusco:** el índice de git quedó a ceros (copia en `.git/index.corrupt.bak`, se reconstruyó con `git reset`) y tres archivos de esta unidad también (`checkout.ts`, `/app/plan/page.tsx`, `/admin/sistema/page.tsx`); se restauraron de HEAD y se rehicieron sus cambios a partir de `confirm.ts`, `diagnostics.ts` y sus pruebas, que sobrevivieron.
+- **Activación sin webhook** (`src/server/billing/confirm.ts`): `success_url` lleva `session_id={CHECKOUT_SESSION_ID}`; `/app/plan/` lee la sesión en Stripe (solo con el cobro abierto) y la aplica con la misma `syncSubscription` del webhook si es del usuario (`client_reference_id` y cliente vinculado), de suscripción, completa y pagada. Idempotente; «plan activo» solo si el Price se reconoce. Nunca rompe la página.
+- **Diagnóstico de cobros** en `/admin/sistema/` (`src/server/billing/diagnostics.ts`, en `Suspense`): `BILLING_ENABLED`, modo de la clave, secreto del webhook, clave de servicio, Prices normales y de fundador (importe = mostrado, moneda, periodo, `app_plan`), IVA 21 % añadido, endpoint del webhook (URL, estado, eventos, duplicados), migración y eventos de 7 días (fallidos y atascados > 15 min). Llamadas en paralelo, 5 s y sin reintentos. Solo lee; no muestra valores.
+- Revisión independiente aplicada (latencia, Price de fundador, «activado» con Price desconocido, eventos atascados, pruebas). Pruebas: `tests/unit/billing-confirm-diagnostics.test.ts` (16).
+- **No verificado:** contra Stripe real; la rama de «migración que falta» (el `FakeDb` no simula columnas inexistentes).
+
+### Trabajo a medias que dejó el cierre (sin integrar, sin revisar)
+- Worktree `agent-a478cb4859bed779c`: exportación y borrado de datos (#34), documentado en su PROGRESS, sin confirmar.
+- Worktree `agent-a1aaa9ccf6d280d55`: amortizaciones (inmovilizado), informes por categoría/cliente, motor 0.11.0 y migración `20261202000200_fixed_assets.sql`; sin nota de progreso.

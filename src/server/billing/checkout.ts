@@ -74,7 +74,7 @@ export async function createCheckout(userId: string, email: string | undefined, 
         message: "Al suscribirte aceptas las condiciones de contratación. Puedes cancelar cuando quieras desde tu cuenta; el plan sigue activo hasta el final del periodo pagado.",
       },
     },
-    success_url: `${SITE.url}/app/plan/?pago=ok`,
+    success_url: `${SITE.url}/app/plan/?pago=ok&session_id={CHECKOUT_SESSION_ID}`,
     cancel_url: `${SITE.url}/app/plan/?pago=cancelado`,
   } as Parameters<typeof s.checkout.sessions.create>[0]);
   if (!session.url) throw new Error("Stripe no devolvió la URL de pago");

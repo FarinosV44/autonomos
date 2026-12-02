@@ -11,7 +11,8 @@ import { loadAddonCredits, loadAddonPacks, validityText } from "@/server/billing
 import { loadEntitlements, loadPlans, PLAN_ORDER } from "@/server/billing/entitlements";
 import { hadSubscriptionRow, resolveSelfServePrice } from "@/server/billing/founder";
 import { ourInterval, SELF_SERVE_PLANS } from "@/server/billing/plans";
-import { billingEnabled } from "@/server/billing/stripe";
+import { confirmCheckoutReturn, type ConfirmOutcome } from "@/server/billing/confirm";
+import { billingEnabled, stripe } from "@/server/billing/stripe";
 import { CANCEL_REASON_LABEL, CANCEL_REASONS, loadNextCharge, loadStripePrice, loadSubscriptionRow, loadUsage } from "@/server/billing/subscription";
 import { requireSessionUser } from "@/server/session";
 import { buyAddon, cancelScheduledChange, cancelSubscription, changePlan, openPortal, reactivateSubscription, startCheckout } from "../billing-actions";
@@ -70,6 +71,15 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const { supabase, user } = await requireSessionUser("/app/plan/");
   const live = billingEnabled();
 
+  // Al volver del Checkout se confirma el pago leyendo la sesión en Stripe, sin esperar al webhook (confirm.ts; idempotente).
+  let confirmed: ConfirmOutcome | null = null;
+  const sessionId = first(sp.session_id);
+  if (live && first(sp.pago) === "ok" && sessionId) {
+    const s = stripe();
+    const db = createServiceClient();
+    if (s && db) confirmed = await confirmCheckoutReturn({ stripe: s, db }, user.id, sessionId);
+  }
+
   // Los límites se muestran SIEMPRE con el plan real de la cuenta (con el cobro cerrado hoy se aplican a nadie, y se avisa).
   const [plans, ent, row] = await Promise.all([loadPlans(), loadEntitlements(supabase, user.id, true), loadSubscriptionRow(supabase, user.id)]);
   const plan = plans.find((p) => p.id === ent.plan)!;
@@ -117,7 +127,12 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
       <PageHeader back={{ href: "/app/ajustes/", label: "Ajustes" }} title="Plan y suscripción" description="Tu plan, lo que llevas usado, el próximo cobro y cómo cambiar o cancelar. Sin permanencia." />
 
       {error && <Alert tone="error">{error}</Alert>}
-      {pago === "ok" && (
+      {pago === "ok" && confirmed === "activated" && (
+        <Alert tone="success" title="Gracias: tu plan ya está activo" testId="checkout-return-activated">
+          Hemos confirmado el pago con Stripe. Ya puedes usar todo lo que incluye tu plan.
+        </Alert>
+      )}
+      {pago === "ok" && confirmed !== "activated" && (
         <Alert tone="success" title="Gracias: estamos confirmando tu pago" testId="checkout-return-ok">
           Tu plan se actualiza en cuanto Stripe nos lo confirma (suele tardar unos segundos). Si no ves el cambio, recarga la página en un minuto.
         </Alert>

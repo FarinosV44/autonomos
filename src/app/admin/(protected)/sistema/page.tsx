@@ -3,6 +3,33 @@ import { logAdmin } from "@/server/admin/audit";
 import { fmtDateTime } from "@/server/admin/format";
 import { adminMetadata, requireAdmin } from "@/server/admin/guard";
 import { systemInfo } from "@/server/admin/system";
+import { SITE } from "@/content/site";
+import { createServiceClient } from "@/lib/supabase/server";
+import { billingDiagnostics } from "@/server/billing/diagnostics";
+import { shownCents } from "@/server/billing/checkout";
+import { loadFounderOffers } from "@/server/billing/founder";
+import { stripe } from "@/server/billing/stripe";
+import { Suspense } from "react";
+
+const CHECK_LABEL = { ok: "Correcto", warn: "Revisar", fail: "Fallo" } as const;
+
+/** Se pinta aparte (Suspense): si Stripe va lento, el resto de la página no espera. Solo lee; nunca muestra claves ni datos de clientes. */
+async function BillingChecks() {
+  const checks = await billingDiagnostics({ stripe: stripe(), db: createServiceClient(), env: process.env, siteUrl: SITE.url, shownCents, founderOffers: await loadFounderOffers() });
+  return (
+    <DataTable caption="Comprobaciones de cobros" minWidth="40rem" head={[{ label: "Comprobación" }, { label: "Estado" }, { label: "Detalle" }]}>
+      {checks.map((c) => (
+        <Row key={c.id}>
+          <Cell>{c.label}</Cell>
+          <Cell>
+            <Badge tone={c.status}>{CHECK_LABEL[c.status]}</Badge>
+          </Cell>
+          <Cell>{c.detail}</Cell>
+        </Row>
+      ))}
+    </DataTable>
+  );
+}
 
 export const dynamic = "force-dynamic";
 export const generateMetadata = adminMetadata("Estado del sistema");
@@ -59,6 +86,12 @@ export default async function AdminSystem() {
             </Notice>
           )}
         </div>
+      </Section>
+
+      <Section title="Diagnóstico de cobros" hint="Todo lo necesario para que un pago active el plan: precios, IVA, webhook, migración y eventos recibidos. Se comprueba al abrir esta página.">
+        <Suspense fallback={<p className="text-sm text-tinta-2">Comprobando con Stripe y la base de datos…</p>}>
+          <BillingChecks />
+        </Suspense>
       </Section>
 
       <Section title="Aplicación">
