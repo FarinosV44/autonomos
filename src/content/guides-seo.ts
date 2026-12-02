@@ -246,6 +246,7 @@ const BASE: GuideDef = {
   ],
   sources: [SRC.LGSS, SRC.RDL13, SRC.RD2064, SRC.ORDEN_COT, SRC.IMPORTASS],
   links: [
+    { href: `/blog/regularizacion-cuota-autonomos/`, label: `Blog: regularización de la cuota de autónomos` },
     { href: `/autonomos/autonomo-societario/`, label: `Autónomo societario: cuota y base mínima` },
     { href: `/tarifa-plana-autonomos/`, label: `Tarifa plana de autónomos` },
     { href: `/alta-autonomo/`, label: `Cómo darse de alta como autónomo` },
@@ -405,6 +406,7 @@ const TRIMESTRAL: GuideDef = {
   sources: [SRC.RIVA, SRC.LIVA, SRC.RIRPF, SRC.LGT, SRC.AEAT_CAL],
   links: [
     { href: `/calendario-fiscal/`, label: `Calendario fiscal con todos los plazos` },
+    { href: `/blog/declaraciones-enero-cuarto-trimestre/`, label: `Blog: declaraciones de enero del cuarto trimestre` },
     { href: `/modelos/`, label: `Modelos de Hacienda para autónomos` },
     { href: `/autonomos/irpf/`, label: `IRPF de autónomos` },
     { href: `/autonomos/impuestos/`, label: `Qué impuestos paga un autónomo` },
@@ -561,6 +563,7 @@ const FACTURA_E: GuideDef = {
   ],
   sources: [SRC.L18_2022, SRC.RD238, SRC.AEAT_ORDEN, SRC.RD1007, SRC.RDL43, SRC.AEAT_SIF, SRC.AEAT_VERIFACTU_APP, SRC.L25_2013],
   links: [
+    { href: `/blog/verifactu-2027/`, label: `Blog: VeriFactu en 2027, qué plazos te afectan` },
     { href: `/glosario/factura-rectificativa/`, label: `Factura rectificativa` },
     { href: `/glosario/libros-contables-obligatorios/`, label: `Libros contables obligatorios` },
     { href: `/autonomos/declaracion-trimestral/`, label: `Declaración trimestral de autónomos` },

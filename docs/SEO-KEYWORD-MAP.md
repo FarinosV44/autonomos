@@ -27,7 +27,7 @@ Complementa `docs/SEO-STRATEGY.md` (que sigue siendo la referencia de títulos y
 | 9 | alta iae | 2.400 | cómo darse de alta en el iae (480) | `/autonomos/alta-iae/` | Tarea | Media (TaxDown 3.º) | P2 | Pendiente; hoy lo cubren `/alta-autonomo/` y `/glosario/epigrafe-iae/` |
 | 10 | cuándo prescriben las deudas con Hacienda | 1.600 | prescripción deudas Hacienda (1.600) | `/glosario/prescripcion-deudas-hacienda/` | Informativa | Media | P1 | Reforzada: título orientado a la pregunta |
 | 11 | factura electrónica obligatoria | 1.600 | obligación factura electrónica (880), verifactu autónomos (110), verifactu precio (110) | `/factura-electronica-obligatoria/` | Informativa | Media | P1 | Nueva |
-| 12 | base de cotización autónomos | 1.300 | cambiar base de cotización, regularización cuota | `/autonomos/base-de-cotizacion/` | Informativa | Media (Infoautónomos 7.º) | P1 | Nueva |
+| 12 | base de cotización autónomos | 1.300 | cambiar base de cotización (la regularización pasa al blog, 02/12/2026) | `/autonomos/base-de-cotizacion/` | Informativa | Media (Infoautónomos 7.º) | P1 | Nueva |
 | 13 | modelo 036 y 037 | 1.300 | modelo 036 | `/modelos/modelo-036/` | Tarea | Media (Declarando 9.º) | P1 | Existe |
 | 14 | declaración trimestral iva | 1.300 | iva trimestral autónomos (170), modelo 303 (49.500) | `/modelos/modelo-303/` | Tarea | Fuerte | P1 | Existe (secundaria del 303, no página propia) |
 | 15 | asesoría autónomos | 1.000 | asesoría autónomos online (480), asesoría fiscal online (390), asesor fiscal (12.100) | `/` (home) | Comercial | Media; «asesor fiscal» fuerte | P1 | Reforzada: la keyword entra en el H1 |
@@ -45,6 +45,21 @@ Complementa `docs/SEO-STRATEGY.md` (que sigue siendo la referencia de títulos y
 | 27 | autónomo colaborador tiene derecho a paro | 390 | | `/autonomos/autonomo-colaborador/` | Informativa | Media | P3 | Pendiente |
 | 28 | qué es el modelo 200 / calcular impuesto de sociedades | 320 / 260 | | `/modelos/modelo-200/` | Tarea | Media | P3 | Pendiente (microempresas SL) |
 | 29 | comunidad de bienes ventajas y desventajas | 260 | | `/autonomos/comunidad-de-bienes/` | Decisión | Media | P3 | Pendiente |
+
+## Blog de temporada (02/12/2026)
+
+DinoRANK (ES/es), consultado el 02/12/2026. Cada entrada trabaja una intención estacional que ninguna guía o herramienta tenía como principal y enlaza a la página que sí es dueña de la keyword grande.
+
+| Keyword principal | Vol. | URL | Página dueña de la keyword vecina (no se canibaliza) |
+|---|---|---|---|
+| cierre año fiscal (cierre fiscal 50) | 50 | `/blog/cierre-ano-fiscal-autonomos/` | — (SERP de software y despachos) |
+| cuándo se paga el IVA del cuarto trimestre (pico 1.600 en enero) | 170 | `/blog/declaraciones-enero-cuarto-trimestre/` | «modelo 303» y «declaración trimestral iva» → `/modelos/modelo-303/`; «declaración trimestral autónomos» → `/autonomos/declaracion-trimestral/` |
+| gastos deducibles antes de fin de año | sin volumen medible | `/blog/gastos-antes-fin-de-ano-autonomos/` | «gastos autónomos deducibles» (880) → `/gastos-deducibles-autonomos/` |
+| regularización autónomos (regularización cuotas autónomos 2024: 590; pico 1.300–1.600 dic–ene) | 480 | `/blog/regularizacion-cuota-autonomos/` | «base de cotización autónomos» → `/autonomos/base-de-cotizacion/`; «cuota autónomos 2026/2027» → `/cuota-autonomos/` (URL perenne). La secundaria «regularización cuota» pasa de la guía de la base al blog |
+| renuncia a módulos (pasar de estimación directa a módulos: 70) | 30 (pico 90 en dic) | `/blog/renuncia-modulos-2027/` | «autónomos 2027 IVA anual / pago fraccionado» → `/decisiones-autonomo-2027/` |
+| verifactu 2027 (pico 18.100 en nov) | 1.900 | `/blog/verifactu-2027/` | «factura electrónica obligatoria» y «verifactu autónomos» → `/factura-electronica-obligatoria/` |
+
+Ajustes sobre la propuesta inicial: **«Cuota de autónomos en 2027»** se reorientó a la regularización (SEO-STRATEGY §5 prohíbe páginas por año que compitan con `/cuota-autonomos/`, y la tabla de 2027 no está publicada en el BOE). **«Modelo 347»** se sustituyó por la renuncia a módulos: SEO-STRATEGY §5 reserva todo lo del modelo a `/modelos/modelo-347/`, que ya cubre quién lo presenta y qué operaciones se excluyen («qué operaciones se declaran en el modelo 347» solo tiene 50 búsquedas), mientras que la renuncia a módulos tiene plazo el 31/12/2026 (RDL 43/2026).
 
 ## Por qué este orden
 

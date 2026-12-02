@@ -3,11 +3,12 @@
  * y la versión Markdown de cada página (patrón de European Commerce Compliance, ver
  * docs/BUSINESS-SCOPE.md). Una página que no está aquí no se anuncia a buscadores ni a agentes.
  */
+import { BLOG, BLOG_DESCRIPTION, BLOG_PATH, BLOG_TITLE, BLOG_UPDATED, blogPostPath } from "./blog";
 import { GLOSSARY, GLOSSARY_PATH, glossaryEntryPath } from "./glossary";
 import { GUIDES, guidePath } from "./guides";
 import { MODEL_TOOLS, ROOT_TOOLS, toolPath } from "./tools";
 
-export type CatalogKind = "inicio" | "herramienta" | "modelo" | "guia" | "glosario" | "seccion" | "desarrolladores" | "pagina";
+export type CatalogKind = "inicio" | "herramienta" | "modelo" | "guia" | "glosario" | "blog" | "seccion" | "desarrolladores" | "pagina";
 
 export interface CatalogEntry {
   path: string;
@@ -29,6 +30,7 @@ export const STATIC_PAGES = {
   calendario: { path: "/calendario-fiscal/", title: "Calendario fiscal 2026 para autónomos: plazos de cada modelo", description: "Calendario fiscal del contribuyente personalizado: fechas del 303, 130, 111, 115, 390, 190, 347 y la renta, descargable para tu agenda.", kind: "herramienta" },
   autonomos: { path: "/autonomos/", title: "Guías para autónomos: impuestos, cuota, alta y trámites", description: "Guías para autónomos en España: alta, cuota y base de cotización, IRPF, IVA y declaración trimestral, gastos deducibles, factura electrónica y paso a SL.", kind: "seccion" },
   glosario: { path: GLOSSARY_PATH, title: "Glosario fiscal para autónomos: términos clave", description: "Definiciones cortas de los términos fiscales que más usa un autónomo: base imponible, devengo, retención, prorrata, módulos y más, con su artículo.", kind: "seccion" },
+  blog: { path: BLOG_PATH, title: BLOG_TITLE, description: BLOG_DESCRIPTION, kind: "seccion" },
   decisiones: { path: "/decisiones-autonomo-2027/", title: "Autónomos 2027: IVA anual y pago fraccionado al 19 %", description: "Compara con tus cifras el IVA anual (hasta 85.000 €), el pago fraccionado del IRPF, módulos o directa y SL según el RDL 43/2026. Con plazos y fuentes.", kind: "herramienta" },
   servicios: { path: "/servicios/", title: "Servicios fiscales y jurídicos para autónomos", description: "Alta y baja de autónomo, trimestrales, renta, requerimientos de Hacienda, recursos, planificación fiscal y constitución de sociedades.", kind: "pagina" },
   precios: { path: "/precios/", title: "Precios", description: "Planes de Asesoría Fiscal Digital para autónomos.", kind: "pagina" },
@@ -51,12 +53,13 @@ export const AUTONOMOS_HUB_GROUPS: Array<{ id: string; title: string; paths: str
 ];
 
 export function catalog(): CatalogEntry[] {
-  const fixed = Object.values(STATIC_PAGES).map((p) => ({ ...p, updatedAt: SITE_UPDATED }) as CatalogEntry);
+  const fixed = Object.values(STATIC_PAGES).map((p) => ({ ...p, updatedAt: p.path === BLOG_PATH ? BLOG_UPDATED : SITE_UPDATED }) as CatalogEntry);
   const tools = ROOT_TOOLS().map<CatalogEntry>((t) => ({ path: toolPath(t.slug), title: t.metaTitle, description: t.metaDescription, kind: "herramienta", updatedAt: t.updatedAt, ref: t.slug }));
   const models = MODEL_TOOLS().map<CatalogEntry>((t) => ({ path: toolPath(t.slug), title: t.metaTitle, description: t.metaDescription, kind: "modelo", updatedAt: t.updatedAt, ref: t.slug }));
   const guides = GUIDES.map<CatalogEntry>((g) => ({ path: guidePath(g.slug), title: g.metaTitle, description: g.metaDescription, kind: "guia", updatedAt: g.updatedAt, ref: g.slug }));
   const glossary = GLOSSARY.map<CatalogEntry>((g) => ({ path: glossaryEntryPath(g.slug), title: g.metaTitle, description: g.metaDescription, kind: "glosario", updatedAt: g.updatedAt, ref: g.slug }));
-  return [...fixed, ...tools, ...models, ...guides, ...glossary];
+  const posts = BLOG.map<CatalogEntry>((p) => ({ path: blogPostPath(p.slug), title: p.metaTitle, description: p.metaDescription, kind: "blog", updatedAt: p.reviewedAt, ref: p.slug }));
+  return [...fixed, ...tools, ...models, ...guides, ...glossary, ...posts];
 }
 
 export function catalogEntry(path: string): CatalogEntry | undefined {

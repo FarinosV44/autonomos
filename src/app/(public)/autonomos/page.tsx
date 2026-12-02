@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Breadcrumbs } from "@/components/content/Sections";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { breadcrumbLd } from "@/components/seo/structured-data";
+import { BLOG, blogPostPath } from "@/content/blog";
 import { AUTONOMOS_HUB_GROUPS, STATIC_PAGES } from "@/content/catalog";
 import { getGuide, guidePath } from "@/content/guides";
 import { SITE } from "@/content/site";
@@ -74,6 +75,26 @@ export default function Page() {
           </ul>
         </section>
       ))}
+      <section className="mt-12" aria-labelledby="g-blog">
+        <h2 id="g-blog" className="text-2xl font-[720]">
+          Del blog: lo que toca ahora
+        </h2>
+        <ul className="mt-5 grid gap-4 sm:grid-cols-2">
+          {BLOG.map((p) => (
+            <li key={p.slug}>
+              <Link href={blogPostPath(p.slug)} className="flex h-full flex-col rounded-lg border border-linea bg-blanco p-5 transition-colors hover:border-cuadra">
+                <span className="text-lg font-semibold">{p.title}</span>
+                <span className="mt-2 text-sm text-tinta-2">{p.metaDescription}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+        <p className="mt-4">
+          <Link href="/blog/" className="text-cuadra underline-offset-4 hover:underline">
+            Todas las entradas del blog
+          </Link>
+        </p>
+      </section>
       <section className="prosa mt-12">
         <h2>Más recursos</h2>
         <p>

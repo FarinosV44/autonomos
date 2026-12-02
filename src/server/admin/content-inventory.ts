@@ -12,12 +12,13 @@ export const KIND_LABEL: Record<CatalogKind, string> = {
   modelo: "Modelos de Hacienda",
   guia: "Guías",
   glosario: "Glosario",
+  blog: "Blog",
   seccion: "Secciones",
   desarrolladores: "Desarrolladores",
   pagina: "Páginas",
 };
 
-export const KIND_ORDER: CatalogKind[] = ["inicio", "seccion", "herramienta", "modelo", "guia", "glosario", "desarrolladores", "pagina"];
+export const KIND_ORDER: CatalogKind[] = ["inicio", "seccion", "herramienta", "modelo", "guia", "glosario", "blog", "desarrolladores", "pagina"];
 
 export interface ContentInventory {
   total: number;

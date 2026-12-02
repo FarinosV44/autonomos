@@ -197,6 +197,7 @@ const GASTOS: GuideDef = {
   ],
   sources: [SRC.LIRPF, SRC.RIRPF, SRC.LIVA, SRC.LIS, SRC.FACTURA, SRC.RDL43, SRC.TABLA, SRC.AEAT_TITULAR, SRC.AEAT_TABLA],
   links: [
+    { href: `/blog/gastos-antes-fin-de-ano-autonomos/`, label: `Blog: gastos que puedes adelantar antes del 31 de diciembre` },
     { href: `/autonomos/impuestos/`, label: `Qué impuestos paga un autónomo` },
     { href: `/modelos/modelo-130/`, label: `Modelo 130: pago fraccionado del IRPF` },
     { href: `/renta-autonomo/`, label: `La renta del autónomo` },
@@ -321,6 +322,8 @@ const IMPUESTOS: GuideDef = {
   ],
   sources: [SRC.LIRPF, SRC.RIRPF, SRC.LIVA, SRC.RIVA, SRC.RGAT, SRC.TRLRHL, SRC.ORDEN_COT, SRC.RDL43],
   links: [
+    { href: `/blog/cierre-ano-fiscal-autonomos/`, label: `Blog: cierre del año fiscal para autónomos` },
+    { href: `/blog/renuncia-modulos-2027/`, label: `Blog: renunciar a módulos para 2027` },
     { href: `/autonomos/irpf/`, label: `IRPF de autónomos: tramos y retención` },
     { href: `/autonomos/declaracion-trimestral/`, label: `Declaración trimestral de autónomos` },
     { href: `/autonomos/base-de-cotizacion/`, label: `Base de cotización de autónomos` },

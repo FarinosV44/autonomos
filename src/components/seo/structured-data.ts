@@ -89,6 +89,55 @@ export function articleLd({ headline, description, path, datePublished, dateModi
   };
 }
 
+/** Entrada del blog. Autor y editor: la organización (sin personas inventadas). */
+export function blogPostingLd(p: {
+  headline: string;
+  description: string;
+  path: string;
+  datePublished: string;
+  dateModified: string;
+  section: string;
+  wordCount: number;
+  readingMinutes: number;
+  keywords: string[];
+  blog: { name: string; path: string };
+}) {
+  const url = `${SITE.url}${p.path}`;
+  return {
+    "@context": "https://schema.org",
+    "@type": "BlogPosting",
+    headline: p.headline,
+    description: p.description,
+    url,
+    mainEntityOfPage: { "@type": "WebPage", "@id": url },
+    inLanguage: "es-ES",
+    datePublished: p.datePublished,
+    dateModified: p.dateModified,
+    articleSection: p.section,
+    wordCount: p.wordCount,
+    timeRequired: `PT${p.readingMinutes}M`,
+    keywords: p.keywords,
+    image: `${SITE.url}/opengraph-image`,
+    author: ORG,
+    publisher: ORG,
+    isPartOf: { "@type": "Blog", name: p.blog.name, url: `${SITE.url}${p.blog.path}` },
+  };
+}
+
+/** Índice del blog con sus entradas. */
+export function blogLd(b: { name: string; description: string; path: string; posts: Array<{ headline: string; path: string; datePublished: string }> }) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "Blog",
+    name: b.name,
+    description: b.description,
+    url: `${SITE.url}${b.path}`,
+    inLanguage: "es-ES",
+    publisher: ORG,
+    blogPost: b.posts.map((x) => ({ "@type": "BlogPosting", headline: x.headline, url: `${SITE.url}${x.path}`, datePublished: x.datePublished, author: ORG })),
+  };
+}
+
 /** Quita los enlaces internos `[ancla](/ruta/)` de un texto y deja solo el ancla (JSON-LD y texto plano). */
 export function plainText(text: string): string {
   return stripInlineLinks(text);
