@@ -49,6 +49,7 @@ const OWNED: [string, string][] = [
   ["reminders", "owner_id"], ["subscriptions", "user_id"], ["usage_counters", "user_id"], ["ai_connections", "user_id"], ["api_keys", "user_id"],
   ["deadline_alerts", "owner_id"], ["assistant_conversations", "owner_id"], ["assistant_messages", "owner_id"], ["user_plan_overrides", "user_id"],
   ["document_rules", "owner_id"], ["account_balances", "owner_id"], ["addon_purchases", "user_id"], ["cases", "client_id"],
+  ["bank_statements", "owner_id"], ["bank_movements", "owner_id"],
 ];
 
 async function seed(u: string, opts: { full: boolean }) {

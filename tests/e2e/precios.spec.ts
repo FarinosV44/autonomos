@@ -38,12 +38,15 @@ test.describe("Planes y precios", () => {
     await expect(row("operaciones")).toContainText("20/mes");
     await expect(row("almacenamiento")).toContainText("2 GB");
     // No existe: ni un solo tic.
-    for (const id of ["escaneos-ia", "autocompletado", "masiva", "buzon", "conciliacion", "tesoreria", "mcp-privado"]) {
+    for (const id of ["escaneos-ia", "autocompletado", "masiva", "buzon", "tesoreria", "mcp-privado"]) {
       await expect(row(id).locator("[data-state=yes]"), id).toHaveCount(0);
       await expect(row(id).locator("[data-state=soon]").first(), id).toContainText("Próximamente");
     }
     // Amortizaciones sí existe (cuadro por bien, #28): tic en Pro y Con asesor.
     await expect(row("amortizaciones").locator("[data-state=yes]").first()).toBeVisible();
+    // La conciliación bancaria sí existe (extractos Norma 43 y CSV, #26): tic en Pro y Con asesor.
+    await expect(row("conciliacion").locator("[data-state=yes]").first()).toBeVisible();
+    await expect(row("conciliacion").locator("[data-state=soon]")).toHaveCount(0);
     await expect(row("revision")).toContainText("Bajo encargo · próximamente");
     await expect(row("presentacion").locator("[data-state=yes]")).toHaveCount(0);
   });

@@ -42,11 +42,22 @@ function detectDelimiter(text: string): ";" | "," | "\t" {
   return best[0][1] === 0 ? ";" : best[0][0];
 }
 
-export function parseCsv(input: string): ParsedCsv {
+export interface ParseCsvOptions {
+  /** Separador fijado por quien llama (si no, se detecta en la primera línea). */
+  delimiter?: ";" | "," | "	";
+  /** Filas de datos admitidas (por defecto las del importador de facturas). */
+  maxRows?: number;
+  /** Qué contiene el archivo, para los mensajes («facturas» por defecto). */
+  noun?: string;
+}
+
+export function parseCsv(input: string, opts: ParseCsvOptions = {}): ParsedCsv {
+  const maxRows = opts.maxRows ?? IMPORT_LIMITS.maxRows;
+  const noun = opts.noun ?? "facturas";
   const text = input.charCodeAt(0) === 0xfeff ? input.slice(1) : input;
   if (text.trim() === "") return { ok: false, error: "El archivo está vacío." };
   if (text.includes("\0")) return { ok: false, error: "El archivo no parece un CSV de texto." };
-  const delimiter = detectDelimiter(text);
+  const delimiter = opts.delimiter ?? detectDelimiter(text);
   const records: string[][] = [];
   let row: string[] = [];
   let cell = "";
@@ -84,8 +95,8 @@ export function parseCsv(input: string): ParsedCsv {
       cell += ch;
       atCellStart = false;
     }
-    if (cell.length > IMPORT_LIMITS.maxCell) return { ok: false, error: `Hay una celda de más de ${IMPORT_LIMITS.maxCell} caracteres: el archivo no parece una exportación de facturas.` };
-    if (records.length > IMPORT_LIMITS.maxRows + 1) return { ok: false, error: `El archivo tiene más de ${IMPORT_LIMITS.maxRows} filas. Divídelo en partes más pequeñas.` };
+    if (cell.length > IMPORT_LIMITS.maxCell) return { ok: false, error: `Hay una celda de más de ${IMPORT_LIMITS.maxCell} caracteres: el archivo no parece una exportación de ${noun}.` };
+    if (records.length > maxRows + 1) return { ok: false, error: `El archivo tiene más de ${maxRows} filas. Divídelo en partes más pequeñas.` };
   }
   if (inQuotes) return { ok: false, error: "Hay unas comillas sin cerrar: revisa el archivo." };
   if (cell !== "" || row.length > 0) pushRow();
@@ -94,8 +105,8 @@ export function parseCsv(input: string): ParsedCsv {
   if (headers.length > IMPORT_LIMITS.maxColumns) return { ok: false, error: `El archivo tiene más de ${IMPORT_LIMITS.maxColumns} columnas.` };
   if (headers.every((h) => h === "")) return { ok: false, error: "No se encuentra la fila de cabecera con los nombres de las columnas." };
   const rows = records.slice(1);
-  if (rows.length === 0) return { ok: false, error: "El archivo solo tiene la cabecera, sin facturas." };
-  if (rows.length > IMPORT_LIMITS.maxRows) return { ok: false, error: `El archivo tiene ${rows.length} filas; el máximo es ${IMPORT_LIMITS.maxRows}. Divídelo en partes más pequeñas.` };
+  if (rows.length === 0) return { ok: false, error: `El archivo solo tiene la cabecera, sin ${noun}.` };
+  if (rows.length > maxRows) return { ok: false, error: `El archivo tiene ${rows.length} filas; el máximo es ${maxRows}. Divídelo en partes más pequeñas.` };
   return { ok: true, delimiter, headers, rows };
 }
 

@@ -45,6 +45,16 @@ export const EXPORT_SPECS: readonly TableSpec[] = [
   { section: "asistente_conversaciones", table: "assistant_conversations", columns: "*", ownerColumn: "owner_id", order: "created_at,id", title: "Conversaciones con el asistente" },
   { section: "asistente_mensajes", table: "assistant_messages", columns: "*", ownerColumn: "owner_id", order: "conversation_id,id", title: "Mensajes del asistente" },
   { section: "bienes_amortizables", table: "fixed_assets", columns: "*", ownerColumn: "owner_id", order: "in_service_date,id", title: "Bienes de inversión y su amortización" },
+  { section: "extractos_bancarios", table: "bank_statements", columns: "*", ownerColumn: "owner_id", order: "created_at,id", title: "Extractos bancarios que has subido (solo una etiqueta de la cuenta)" },
+  {
+    section: "movimientos_bancarios",
+    table: "bank_movements",
+    columns: "*",
+    omit: ["movement_hash"],
+    ownerColumn: "owner_id",
+    order: "value_date,id",
+    title: "Movimientos de tus extractos y con qué factura se han casado (importes en céntimos; abono positivo, cargo negativo)",
+  },
   { section: "saldos", table: "account_balances", columns: "*", ownerColumn: "owner_id", order: "balance_date", title: "Saldos de cuenta indicados por ti" },
   { section: "uso_mensual", table: "usage_counters", columns: "*", ownerColumn: "user_id", order: "period,metric", title: "Uso por mes (lecturas, mensajes, llamadas)" },
   {
