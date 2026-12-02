@@ -18,6 +18,9 @@ import { HOME_EXAMPLE, homeExample } from "@/lib/home-example";
 
 const HOME = STATIC_PAGES.inicio;
 
+/** Ticks del hero: funciones reales y disponibles hoy. */
+const HERO_BENEFITS = ["Modelos listos", "Facturas", "Banco N43", "Amortizaciones", "Avisos de plazos", "Fuentes oficiales"] as const;
+
 export const metadata: Metadata = {
   title: { absolute: HOME.title },
   description: HOME.description,
@@ -117,7 +120,16 @@ export default async function Home() {
             <p className="mt-6 max-w-md text-lg text-tinta-2 sm:text-xl">
               Calcula cuánto ganas de verdad, cuánto apartar para Hacienda y qué presentar cada trimestre. Con fuentes oficiales: <strong className="font-semibold text-tinta">calculadoras gratis y planes desde {priceFrom} al mes</strong>.
             </p>
-            <div className="mt-9 flex flex-wrap gap-3">
+            {/* Solo funciones ya construidas (como en la matriz de planes); nada «próximamente». */}
+            <ul data-testid="hero-benefits" aria-label="Qué incluye" className="mt-5 flex max-w-xl flex-wrap gap-x-5 gap-y-1.5 text-sm text-tinta-2">
+              {HERO_BENEFITS.map((b) => (
+                <li key={b} className="flex items-center gap-1.5">
+                  <Icon name="check" className="size-4 shrink-0 text-cuadra" />
+                  {b}
+                </li>
+              ))}
+            </ul>
+            <div className="mt-8 flex flex-wrap gap-3">
               <SiteLink href="/registro/" className="btn btn-primario btn-lg">
                 Empezar gratis
                 <Icon name="arrowRight" className="size-5" />

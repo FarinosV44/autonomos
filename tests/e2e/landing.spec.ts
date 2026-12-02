@@ -15,6 +15,15 @@ test.describe("Landing", () => {
     for (const t of ["Organization", "WebSite", "FAQPage"]) expect(ld).toContain(t);
   });
 
+  test("el hero enseña las funciones con ticks, sin desbordar en móvil", async ({ page }) => {
+    await page.goto("/");
+    const list = page.getByTestId("hero-benefits");
+    await expect(list.getByRole("listitem")).toHaveCount(6);
+    await expect(list).toContainText("Modelos listos");
+    const overflow = await list.evaluate((el) => el.scrollWidth > el.clientWidth + 1);
+    expect(overflow).toBe(false);
+  });
+
   test("las imágenes de la landing cargan y tienen texto alternativo descriptivo", async ({ page }) => {
     await page.goto("/");
     const imgs = page.locator("main img");
