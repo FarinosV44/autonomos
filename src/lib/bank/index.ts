@@ -9,7 +9,7 @@ export { BANK_FIELDS, BANK_FIELD_LABEL, type BankField, type BankMapping } from 
 export interface StatementAccount {
   /** «···· 1234» (solo Norma 43). */
   label: string | null;
-  /** Clave para la huella de deduplicación (cuenta completa en Norma 43; vacía en CSV). No se guarda. */
+  /** Clave para la huella de deduplicación: entidad y 4 últimas cifras en Norma 43 (nunca la cuenta completa); vacía en CSV. No se guarda. */
   key: string;
   periodFrom: string;
   periodTo: string;
@@ -38,7 +38,7 @@ export function analyseBankFile(text: string, overrides: Partial<BankMapping> = 
       ok: true,
       source: "norma43",
       warnings: r.warnings,
-      accounts: r.accounts.map((a) => ({ label: a.label, key: a.key, periodFrom: a.periodFrom, periodTo: a.periodTo, movements: a.movements })),
+      accounts: r.accounts.map((a) => ({ label: a.label, key: a.hashKey, periodFrom: a.periodFrom, periodTo: a.periodTo, movements: a.movements })),
     };
   }
   const r = readBankCsv(text, overrides);

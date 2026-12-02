@@ -150,7 +150,7 @@ export function BankImporter({ maxKb, maxMovements, initialPreview }: { maxKb: n
           )}
 
           {preview.csv && mapping && (
-            <Card title="Columnas del archivo" description="Comprueba que cada dato apunta a la columna correcta. Si hay columnas de cargo y de abono se usan esas; si no, la de importe con signo. Al cambiarlo, la vista previa se recalcula." headingLevel={3}>
+            <Card title="Columnas del archivo" description="Comprueba que cada dato apunta a la columna correcta. Si hay columnas de cargo y de abono se usan esas; si no, la de importe (con signo, o sin signo y con una columna D/H). Solo se admiten cuentas en euros. Al cambiarlo, la vista previa se recalcula." headingLevel={3}>
               <fieldset className="grid gap-x-5 gap-y-4 sm:grid-cols-2 lg:grid-cols-3" disabled={pending}>
                 <legend className="sr-only">Columnas del archivo</legend>
                 {BANK_FIELDS.map((f) => (

@@ -54,7 +54,7 @@ const PREVIEW: Extract<StatementPreview, { ok: true }> = {
   rowErrors: [{ line: 9, message: "«31/02/2026» no es una fecha válida (se espera dd/mm/aaaa)." }],
   rowErrorCount: 1,
   skipped: 0,
-  csv: { headers: ["Fecha operación", "Fecha valor", "Concepto", "Observaciones", "Importe", "Saldo"], mapping: { date: 0, valueDate: 1, concept: 2, concept2: 3, amount: 4, debit: null, credit: null }, split: false },
+  csv: { headers: ["Fecha operación", "Fecha valor", "Concepto", "Observaciones", "Importe", "Saldo"], mapping: { date: 0, valueDate: 1, concept: 2, concept2: 3, amount: 4, debit: null, credit: null, sign: null, currency: null }, split: false },
 };
 
 export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {

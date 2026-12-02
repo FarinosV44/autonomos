@@ -249,6 +249,114 @@ describe("CSV de banco", () => {
     const r = readBankCsv("Fecha;Concepto;Importe\n01/11/2026;\"Pago\u0007  con\ttabs\";-1,00\n");
     expect(r.ok && r.movements[0].concept).toBe("Pago con tabs");
   });
+
+  describe("columna de signo (D/H, Debe/Haber, Cargo/Abono)", () => {
+    const cents = (text: string) => {
+      const r = readBankCsv(text);
+      if (!r.ok) throw new Error(r.error);
+      return r.movements.map((m) => m.amountCents);
+    };
+
+    it("«Importe;D/H»: «121,00;D» es un cargo y «50,00;H» un abono", () => {
+      const r = readBankCsv("Fecha;Concepto;Importe;D/H\n01/11/2026;PAGO PROVEEDOR SOFTWARE;121,00;D\n02/11/2026;COBRO CLIENTE;50,00;H\n");
+      expect(r.ok).toBe(true);
+      if (!r.ok) return;
+      expect(r.mapping).toMatchObject({ amount: 2, sign: 3, debit: null, credit: null });
+      expect(r.split).toBe(false);
+      expect(r.movements.map((m) => m.amountCents)).toEqual([-12_100, 5_000]);
+      expect(r.rowErrors).toEqual([]);
+    });
+
+    it("reconoce las variantes habituales, en mayúsculas y minúsculas, con o sin tildes", () => {
+      for (const [head, debit, credit] of [
+        ["D/H", "d", "h"],
+        ["Debe/Haber", "Debe", "HABER"],
+        ["Cargo/Abono", "cargo", "Abono"],
+        ["Signo", "D", "H"],
+        ["Tipo", "Débito", "Crédito"],
+        ["DH", "D", "H"],
+      ]) {
+        expect(cents(`Fecha;Concepto;Importe;${head}\n01/11/2026;A;10,00;${debit}\n02/11/2026;B;20,00;${credit}\n`), head).toEqual([-1_000, 2_000]);
+      }
+    });
+
+    it("un importe que ya viene con signo negativo y D no se invierte; una contradicción (negativo y H) es un error de fila", () => {
+      expect(cents("Fecha;Concepto;Importe;D/H\n01/11/2026;A;-10,00;D\n02/11/2026;B;20,00;H\n")).toEqual([-1_000, 2_000]);
+      const r = readBankCsv("Fecha;Concepto;Importe;D/H\n01/11/2026;A;-10,00;H\n02/11/2026;B;20,00;H\n");
+      expect(r.ok).toBe(true);
+      if (!r.ok) return;
+      expect(r.movements.map((m) => m.amountCents)).toEqual([2_000]);
+      expect(r.rowErrors).toEqual([{ line: 2, message: expect.stringContaining("contradice") }]);
+    });
+
+    it("un signo vacío o desconocido es un error de fila: nunca se adivina el sentido", () => {
+      const r = readBankCsv("Fecha;Concepto;Importe;D/H\n01/11/2026;A;10,00;\n02/11/2026;B;10,00;X\n03/11/2026;C;10,00;H\n");
+      expect(r.ok).toBe(true);
+      if (!r.ok) return;
+      expect(r.movements.map((m) => m.amountCents)).toEqual([1_000]);
+      expect(r.rowErrors.map((e) => e.line)).toEqual([2, 3]);
+    });
+
+    it("se puede indicar a mano la columna de signo", () => {
+      const r = readBankCsv("Fecha;Concepto;Importe;Naturaleza\n01/11/2026;A;10,00;D\n", { sign: 3 });
+      expect(r.ok && r.movements[0].amountCents).toBe(-1_000);
+    });
+
+    it("con columnas de cargo y abono la de signo no se usa", () => {
+      const r = readBankCsv("Fecha;Concepto;Cargo;Abono;D/H\n01/11/2026;A;10,00;;H\n");
+      expect(r.ok).toBe(true);
+      if (!r.ok) return;
+      expect(r.movements[0].amountCents).toBe(-1_000);
+      expect(r.warnings.join(" ")).toContain("signo");
+    });
+
+    it("«Cargo/Abono» como cabecera de signo no se confunde con las columnas de cargo y de abono", () => {
+      const r = readBankCsv("Fecha;Concepto;Importe;Cargo/Abono\n01/11/2026;A;10,00;Cargo\n");
+      expect(r.ok).toBe(true);
+      if (!r.ok) return;
+      expect(r.mapping).toMatchObject({ amount: 2, sign: 3, debit: null, credit: null });
+      expect(r.movements[0].amountCents).toBe(-1_000);
+    });
+  });
+
+  describe("divisa", () => {
+    it("rechaza las filas que no están en euros (USD) y lo dice", () => {
+      const r = readBankCsv("Date,Amount,Currency,Description\n2026-11-01,121.00,USD,Invoice 7\n2026-11-02,50.00,EUR,Invoice 8\n");
+      expect(r.ok).toBe(true);
+      if (!r.ok) return;
+      expect(r.movements.map((m) => m.amountCents)).toEqual([5_000]);
+      expect(r.rowErrors).toEqual([{ line: 2, message: expect.stringContaining("USD") }]);
+      expect(r.rowErrors[0].message).toContain("euros");
+    });
+
+    it("un extracto entero en otra divisa no se importa", () => {
+      const r = readBankCsv("Date,Amount,Currency,Description\n2026-11-01,121.00,USD,Invoice 7\n");
+      expect(r).toMatchObject({ ok: false, error: expect.stringContaining("USD") });
+    });
+
+    it("acepta EUR, €, 978 y la celda vacía, en cualquier capitalización", () => {
+      const text = "Fecha;Importe;Divisa;Concepto\n01/11/2026;1,00;EUR;A\n02/11/2026;2,00;eur;B\n03/11/2026;3,00;€;C\n04/11/2026;4,00;978;D\n05/11/2026;5,00;;E\n";
+      const r = readBankCsv(text);
+      expect(r.ok && r.movements).toHaveLength(5);
+      expect(r.ok && r.rowErrors).toEqual([]);
+    });
+  });
+
+  describe("todos los movimientos del mismo signo", () => {
+    it("avisa cuando todos son cargos o todos abonos (probable signo mal leído)", () => {
+      const cargos = readBankCsv("Fecha;Concepto;Importe\n01/11/2026;A;-10,00\n02/11/2026;B;-20,00\n");
+      expect(cargos.ok && cargos.warnings.join(" ")).toContain("cargos");
+      const abonos = readBankCsv("Fecha;Concepto;Importe\n01/11/2026;A;10,00\n02/11/2026;B;20,00\n");
+      expect(abonos.ok && abonos.warnings.join(" ")).toContain("abonos");
+    });
+
+    it("no avisa con signos mezclados ni con un solo movimiento", () => {
+      const mixto = readBankCsv("Fecha;Concepto;Importe\n01/11/2026;A;-10,00\n02/11/2026;B;20,00\n");
+      expect(mixto.ok && mixto.warnings.join(" ")).not.toMatch(/todos/i);
+      const uno = readBankCsv("Fecha;Concepto;Importe\n01/11/2026;A;-10,00\n");
+      expect(uno.ok && uno.warnings.join(" ")).not.toMatch(/todos/i);
+    });
+  });
 });
 
 describe("huella de movimientos (deduplicación)", () => {

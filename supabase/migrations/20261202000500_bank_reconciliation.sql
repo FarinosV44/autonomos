@@ -21,6 +21,8 @@
 --        factura ya no está pagada con esa fecha (la persona la cambió a mano), solo separa el movimiento y no toca la factura.
 --    Una factura solo puede casarse con un movimiento (índice único parcial); un movimiento, con una factura (status).
 -- 4. Políticas: RLS de titular y la restrictiva mfa_required de 20261201000300, como en el resto de tablas de cliente.
+-- 5. edit_invoice se redefine al final (sustituye a la de 20261201001600): un gasto con retención al que solo se cambian datos de
+--    pago se bloquea únicamente si el trimestre de la fecha de pago anterior o de la nueva está presentado. Hace posible deshacer.
 -- =====================================================================
 
 create table public.bank_statements (
@@ -273,3 +275,100 @@ begin
 end $$;
 revoke all on function public.undo_bank_match(uuid) from public, anon;
 grant execute on function public.undo_bank_match(uuid) to authenticated;
+
+-- ---------------------------------------------------------------------
+-- edit_invoice: nueva versión (sustituye a la de 20261201001600) para que DESHACER una conciliación no se bloquee sin motivo.
+-- Cuando solo cambian datos de pago (estado, vencimiento, fecha de pago) de una factura RECIBIDA CON RETENCIÓN, lo único que
+-- decide si hay que bloquear es el trimestre en el que cae el pago antes y después (art. 78.1 RIRPF: la fecha de pago fija el
+-- trimestre del 111 o 115). Fecha de pago efectiva = payment_date, o la de emisión si está pagada sin fecha (se asigna a ella);
+-- sin pagar, no hay fecha. Si el trimestre de alguna de las dos está presentado, period_filed; si no, se deja pasar. Antes,
+-- devolver a «pendiente» un gasto del 1T (presentado) pagado en el 2T (abierto) fallaba por la fecha de emisión aunque el
+-- cambio no tocase ningún modelo presentado. Cambia SOLO ese bloque; el resto del cuerpo es idéntico al de 20261201001600.
+-- ---------------------------------------------------------------------
+create or replace function public.edit_invoice(p_id uuid, p_patch jsonb) returns void
+language plpgsql volatile security definer set search_path = public, pg_temp as $$
+declare
+  v_old public.invoices;
+  v_new public.invoices;
+  v_key text;
+  v_allowed text[] := array['series', 'number', 'issue_date', 'counterparty_name', 'counterparty_tax_id', 'concept',
+    'base_cents', 'vat_rate', 'vat_cents', 'withholding_rate', 'withholding_cents', 'withholding_kind', 'total_cents',
+    'category', 'deductibility', 'deductible_share', 'deductible_share_iva', 'payment_status', 'due_date', 'payment_date'];
+  -- Datos de cobro: no cambian ninguna cifra fiscal de una factura emitida.
+  v_collection text[] := array['payment_status', 'due_date', 'payment_date'];
+  v_only_collection boolean := true;
+  v_pay_old date;
+  v_pay_new date;
+begin
+  if auth.uid() is null then
+    raise exception 'not authenticated' using errcode = '42501';
+  end if;
+  if not app_private.mfa_ok() then
+    raise exception 'mfa_required' using errcode = '42501';
+  end if;
+  if p_patch is null or jsonb_typeof(p_patch) <> 'object' then
+    raise exception 'patch must be a json object' using errcode = '22023';
+  end if;
+  for v_key in select jsonb_object_keys(p_patch) loop
+    if not (v_key = any (v_allowed)) then
+      raise exception 'field_not_editable: %', v_key using errcode = '22023';
+    end if;
+    if not (v_key = any (v_collection)) then
+      v_only_collection := false;
+    end if;
+  end loop;
+
+  select * into v_old from public.invoices where id = p_id and owner_id = auth.uid() for update;
+  if not found then
+    raise exception 'invoice_not_found' using errcode = 'P0002';
+  end if;
+  if v_old.status not in ('draft', 'confirmed') then
+    raise exception 'invoice_not_editable' using errcode = '42501';
+  end if;
+  -- Una factura emitida y confirmada, o encadenada (vf_hash), no se corrige: se rectifica con otra factura.
+  -- Solo se pueden actualizar los datos de cobro.
+  if ((v_old.direction = 'issued' and v_old.status = 'confirmed') or v_old.vf_hash is not null) and not v_only_collection then
+    raise exception 'issued_requires_rectification' using errcode = '42501';
+  end if;
+
+  v_new := jsonb_populate_record(v_old, p_patch);
+
+  -- Trimestre ya presentado: las cifras de una factura confirmada no cambian. Los datos de cobro de una emitida y los de pago
+  -- de un gasto SIN retención sí pueden cambiar: no afectan a ningún modelo. Con retención y solo datos de pago, cuentan
+  -- únicamente los trimestres de la fecha de pago anterior y de la nueva (ver la cabecera de esta función).
+  if v_old.status = 'confirmed' and v_only_collection and v_old.direction = 'received' and v_old.withholding_cents <> 0 then
+    v_pay_old := case when v_old.payment_status = 'pending' then v_old.payment_date else coalesce(v_old.payment_date, v_old.issue_date) end;
+    v_pay_new := case when v_new.payment_status = 'pending' then v_new.payment_date else coalesce(v_new.payment_date, v_new.issue_date) end;
+    if app_private.period_is_filed(v_old.owner_id, v_pay_old) or app_private.period_is_filed(v_old.owner_id, v_pay_new) then
+      raise exception 'period_filed' using errcode = '42501';
+    end if;
+  elsif v_old.status = 'confirmed' and not (v_only_collection and (v_old.direction = 'issued' or v_old.withholding_cents = 0)) then
+    if app_private.period_is_filed(v_old.owner_id, v_old.issue_date) or app_private.period_is_filed(v_old.owner_id, v_new.issue_date)
+       or app_private.period_is_filed(v_old.owner_id, v_old.payment_date) or app_private.period_is_filed(v_old.owner_id, v_new.payment_date) then
+      raise exception 'period_filed' using errcode = '42501';
+    end if;
+  end if;
+
+  if v_new.deductibility = 'partial' and (v_new.deductible_share is null or v_new.deductible_share <= 0 or v_new.deductible_share >= 100) then
+    raise exception 'invalid_deductible_share' using errcode = '22023';
+  end if;
+  if v_new.deductible_share is not null and (v_new.deductible_share <= 0 or v_new.deductible_share >= 100) then
+    raise exception 'invalid_deductible_share' using errcode = '22023';
+  end if;
+  if v_new.deductible_share_iva is not null and (v_new.direction <> 'received' or v_new.deductible_share_iva < 0 or v_new.deductible_share_iva > 100) then
+    raise exception 'invalid_deductible_share_iva' using errcode = '22023';
+  end if;
+
+  -- Solo se escriben las columnas de la lista cerrada, con los valores ya combinados.
+  update public.invoices set
+    series = v_new.series, number = v_new.number, issue_date = v_new.issue_date,
+    counterparty_name = v_new.counterparty_name, counterparty_tax_id = v_new.counterparty_tax_id, concept = v_new.concept,
+    base_cents = v_new.base_cents, vat_rate = v_new.vat_rate, vat_cents = v_new.vat_cents,
+    withholding_rate = v_new.withholding_rate, withholding_cents = v_new.withholding_cents, withholding_kind = v_new.withholding_kind,
+    total_cents = v_new.total_cents, category = v_new.category, deductibility = v_new.deductibility,
+    deductible_share = v_new.deductible_share, deductible_share_iva = v_new.deductible_share_iva,
+    payment_status = v_new.payment_status, due_date = v_new.due_date, payment_date = v_new.payment_date
+   where id = p_id and owner_id = auth.uid();
+end $$;
+revoke all on function public.edit_invoice(uuid, jsonb) from public, anon;
+grant execute on function public.edit_invoice(uuid, jsonb) to authenticated;

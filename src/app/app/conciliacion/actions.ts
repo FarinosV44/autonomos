@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { analyseBankFile, BANK_FIELDS, BANK_LIMITS, type BankField, type BankMapping } from "@/lib/bank";
+import { safeFileName } from "@/lib/bank/file-name";
 import { hashMovements } from "@/lib/bank/hash";
 import { proposeMatches } from "@/lib/bank/match";
 import { decodeCsvBytes } from "@/lib/import/csv-parse";
@@ -53,12 +54,6 @@ export type StatementPreview =
 export type ImportOutcome = { ok: false; error: string } | { ok: true; inserted: number; duplicates: number; statements: number };
 
 const Overrides = z.partialRecord(z.enum(BANK_FIELDS), z.number().int().min(0).max(60).nullable());
-
-function safeFileName(name: string): string {
-  // eslint-disable-next-line no-control-regex
-  const base = name.split(/[\\/]/).pop() ?? "";
-  return base.replace(/[\u0000-\u001f\u007f-\u009f]+/g, " ").trim().slice(0, 120) || "extracto";
-}
 
 async function prepare(form: FormData) {
   const supabase = await createSessionClient();

@@ -32,8 +32,10 @@ import { BANK_LIMITS, cleanBankText, isRealIsoDate, pad2, type BankMovementInput
 export interface Norma43Account {
   /** Etiqueta para reconocerla sin guardar el número entero: «···· 1234». */
   label: string;
-  /** Número de cuenta completo (entidad, oficina y cuenta). Solo para el hash; no se almacena. */
+  /** Número de cuenta completo (entidad, oficina y cuenta). Solo para casar el registro 33 con el 11; no se almacena ni se usa en la huella. */
   key: string;
+  /** Entidad y 4 últimas cifras de la cuenta: lo único de la cuenta que entra en la huella (el resto permitiría recuperarla por fuerza bruta). */
+  hashKey: string;
   periodFrom: string;
   periodTo: string;
   openingCents: number;
@@ -157,6 +159,7 @@ export function parseNorma43(input: string): Norma43Result {
         account: {
           label: `···· ${account.slice(-4)}`,
           key: entity + office + account,
+          hashKey: entity + account.slice(-4),
           periodFrom: from,
           periodTo: to,
           openingCents: sign === "1" ? -opening : opening,

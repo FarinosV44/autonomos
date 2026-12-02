@@ -3,7 +3,7 @@
  * src/lib/bank/match.ts: importe 40, número 35/20, NIF 20, nombre 12/6, fecha hasta 10, −15 si es anterior a la emisión).
  */
 import { describe, expect, it } from "vitest";
-import { proposeMatches, type MatchInvoice, type MatchMovement } from "@/lib/bank/match";
+import { MAX_CANDIDATES_PER_AMOUNT, MAX_SCORED_PAIRS, proposeMatches, proposeMatchesDetailed, type MatchInvoice, type MatchMovement } from "@/lib/bank/match";
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const inv = (n: number, p: Partial<MatchInvoice>): MatchInvoice => ({
@@ -167,5 +167,88 @@ describe("emparejamiento", () => {
     const r = inv(1, { totalCents: -5_000, dueDate: "2026-11-03" });
     expect(proposeMatches([mov(1, "2026-11-03", -5_000, "DEVOLUCION")], [r])[0].score).toBe(50);
     expect(proposeMatches([mov(1, "2026-11-03", 5_000, "DEVOLUCION")], [r])).toEqual([]);
+  });
+});
+
+describe("límites de coste", () => {
+  const SAME = { totalCents: 12_100, dueDate: "2026-11-03", counterpartyName: "Cliente Ejemplo SL", counterpartyTaxId: "B12345674" };
+  const bulkInvoices = (n: number, amount = 12_100) => Array.from({ length: n }, (_, i) => inv(i + 1, { ...SAME, totalCents: amount, number: `F-${i + 1}` }));
+  const bulkMovements = (n: number, amount = 12_100) => Array.from({ length: n }, (_, i) => mov(i + 1, "2026-11-03", amount, "TRANSFERENCIA CLIENTE EJEMPLO SL"));
+
+  it("el peor caso (600 movimientos × 5.000 facturas del mismo importe) acaba en menos de 1 s y no puntúa nada", () => {
+    const invoices = bulkInvoices(5_000);
+    const movements = bulkMovements(600);
+    const t0 = performance.now();
+    const r = proposeMatchesDetailed(movements, invoices);
+    const ms = performance.now() - t0;
+    expect(ms).toBeLessThan(1_000);
+    expect(r.proposals).toEqual([]);
+    expect(r.skippedTooMany).toHaveLength(600);
+    expect(r.skippedBudget).toEqual([]);
+  });
+
+  it("con exactamente el tope de candidatos por importe sí se puntúa; con uno más, no", () => {
+    expect(MAX_CANDIDATES_PER_AMOUNT).toBe(20);
+    const at = proposeMatchesDetailed(bulkMovements(1), bulkInvoices(MAX_CANDIDATES_PER_AMOUNT));
+    expect(at.skippedTooMany).toEqual([]);
+    expect(at.proposals).toHaveLength(1);
+    const over = proposeMatchesDetailed(bulkMovements(1), bulkInvoices(MAX_CANDIDATES_PER_AMOUNT + 1));
+    expect(over.skippedTooMany).toEqual([mov(1, "2026-11-03", 12_100, "").id]);
+    expect(over.proposals).toEqual([]);
+    // El tope es por importe: otros importes del mismo extracto siguen emparejándose.
+    const mixed = proposeMatchesDetailed([mov(1, "2026-11-03", 12_100, "X"), mov(2, "2026-11-03", 5_000, "FRA F-9")], [...bulkInvoices(30), inv(900, { number: "F-9", totalCents: 5_000 })]);
+    expect(mixed.proposals.map((p) => p.movementId)).toEqual([mov(2, "", 0, "").id]);
+    expect(mixed.skippedTooMany).toEqual([mov(1, "", 0, "").id]);
+  });
+
+  it("tope total de parejas puntuadas: lo que sobra se avisa, de forma determinista y sin depender del orden de entrada", () => {
+    // Un importe distinto por movimiento, cada uno con 20 candidatas: 1.100 × 20 = 22.000 parejas > tope.
+    const n = Math.floor(MAX_SCORED_PAIRS / MAX_CANDIDATES_PER_AMOUNT) + 100;
+    const invoices: MatchInvoice[] = [];
+    for (let a = 0; a < n; a++) for (let k = 0; k < MAX_CANDIDATES_PER_AMOUNT; k++) invoices.push(inv(a * 100 + k + 1, { ...SAME, totalCents: 1_000 + a, number: `F-${a}-${k}` }));
+    const movements = Array.from({ length: n }, (_, a) => mov(a + 1, `2026-11-${String(1 + (a % 28)).padStart(2, "0")}`, 1_000 + a, "TRANSFERENCIA CLIENTE EJEMPLO SL"));
+    const t0 = performance.now();
+    const r = proposeMatchesDetailed(movements, invoices);
+    expect(performance.now() - t0).toBeLessThan(1_000);
+    expect(r.skippedBudget).toHaveLength(100);
+    expect(r.skippedTooMany).toEqual([]);
+    expect(r.proposals.length + r.skippedBudget.length).toBe(n);
+    const rev = proposeMatchesDetailed([...movements].reverse(), [...invoices].reverse());
+    expect(rev.skippedBudget).toEqual(r.skippedBudget);
+    expect(rev.proposals.map((p) => p.movementId)).toEqual(r.proposals.map((p) => p.movementId));
+  });
+
+  it("proposeMatches devuelve solo las propuestas (misma lista que proposeMatchesDetailed)", () => {
+    expect(proposeMatches([M1, M2, M3, M4], [I1, I2, I3, I4])).toEqual(proposeMatchesDetailed([M1, M2, M3, M4], [I1, I2, I3, I4]).proposals);
+  });
+});
+
+describe("facturas recurrentes del mismo cliente", () => {
+  // Iguala mensual de 121 €: la de octubre vence el 03/11 y la de noviembre el 03/12; el cliente paga la de octubre tarde, el 01/12.
+  const base = { totalCents: 12_100, counterpartyName: "Estudio Marina SL", counterpartyTaxId: "B12345674" };
+  const oct = inv(1, { ...base, number: "2026-0010", issueDate: "2026-10-01", dueDate: "2026-11-03" });
+  const nov = inv(2, { ...base, number: "2026-0011", issueDate: "2026-11-01", dueDate: "2026-12-03" });
+  const pago = mov(1, "2026-12-01", 12_100, "TRANSFERENCIA DE ESTUDIO MARINA SL B12345674 IGUALA");
+
+  it("si dos facturas del mismo cliente solo se distinguen por la fecha, la propuesta es ambigua aunque la diferencia supere 5 puntos", () => {
+    for (const invoices of [[oct, nov], [nov, oct]]) {
+      const [p] = proposeMatches([pago], invoices);
+      // nov: 40 + 20 (NIF) + 12 (nombre) + 10 (2 días del vencimiento) = 82; oct: 40 + 20 + 12 + 4 (28 días) = 76.
+      expect(p).toMatchObject({ invoiceId: nov.id, score: 82, ambiguous: true });
+      expect(p.confidence).not.toBe("alta");
+      expect(p.alternatives).toEqual([{ invoiceId: oct.id, score: 76 }]);
+      expect(p.reasons.at(-1)).toMatch(/mismo cliente/);
+    }
+  });
+
+  it("si el concepto trae el número de una de ellas, deja de ser ambigua", () => {
+    const [p] = proposeMatches([{ ...pago, concept: `${pago.concept} FRA 2026-0010` }], [oct, nov]);
+    expect(p).toMatchObject({ invoiceId: oct.id, ambiguous: false });
+  });
+
+  it("con clientes distintos, una diferencia de fecha de más de 5 puntos no es ambigua", () => {
+    const other = inv(3, { ...base, counterpartyName: "Otro Cliente Distinto SL", counterpartyTaxId: "A58818501", number: "2026-0011", issueDate: "2026-11-01", dueDate: "2026-12-03" });
+    const [p] = proposeMatches([pago], [oct, other]);
+    expect(p).toMatchObject({ invoiceId: oct.id, ambiguous: false });
   });
 });

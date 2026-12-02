@@ -13,6 +13,7 @@ const A = "aaaaaaaa-0000-0000-0000-0000000000a1";
 const B = "bbbbbbbb-0000-0000-0000-0000000000b1";
 const M = "cccccccc-0000-0000-0000-0000000000c1"; // con segundo factor verificado
 const F = "ffffffff-0000-0000-0000-0000000000f1"; // con el 1T presentado
+const G = "99999999-0000-0000-0000-0000000000a9"; // se borra su cuenta con un movimiento ya casado
 let db: PGlite;
 
 async function as<T>(userId: string | null, aal: "aal1" | "aal2", sql: string, params: unknown[] = []): Promise<T[]> {
@@ -61,7 +62,7 @@ beforeAll(async () => {
   db = new PGlite({ extensions: { pgcrypto } });
   await db.exec(fs.readFileSync(path.join(root, "tests/db/supabase-stub.sql"), "utf8"));
   for (const f of fs.readdirSync(path.join(root, "supabase/migrations")).sort()) await db.exec(fs.readFileSync(path.join(root, "supabase/migrations", f), "utf8"));
-  for (const id of [A, B, M, F]) await db.query(`insert into auth.users (id, email) values ($1, $2)`, [id, `${id}@example.test`]);
+  for (const id of [A, B, M, F, G]) await db.query(`insert into auth.users (id, email) values ($1, $2)`, [id, `${id}@example.test`]);
   await db.query(`insert into auth.mfa_factors (user_id, status) values ($1, 'verified')`, [M]);
   await db.query(`insert into public.tax_filings (owner_id, model, fiscal_year, period, status, calculation, ruleset_version, authorized_at, filed_at, receipt_csv) values ($1, '303', 2026, '1T', 'filed', '{}', 'v', now(), now(), 'CSV')`, [F]);
 }, 60_000);
@@ -174,6 +175,25 @@ describe("confirmar emparejamientos", () => {
     expect(await invoice(other)).toEqual({ payment_status: "paid", payment_date: "2026-11-20" });
   });
 
+  it("invoice_already_matched: si la factura vuelve a pendiente a mano mientras sigue vinculada, el índice único impide casarla con otro movimiento", async () => {
+    const inv = await insertInvoice(A, { number: "F-2B" });
+    await importAs(A, [mvOf(140, "2026-11-22", 12_100), mvOf(141, "2026-11-23", 12_100)]);
+    const first = await movementId(A, 140);
+    const second = await movementId(A, 141);
+    expect((await confirm(A, [{ movement_id: first, invoice_id: inv }]))[0].ok).toBe(true);
+    // La persona revierte el cobro a mano: la factura queda pendiente pero el primer movimiento sigue vinculado a ella.
+    await as(A, "aal1", `select public.edit_invoice($1, '{"payment_status":"pending","payment_date":null}')`, [inv]);
+    const r = await confirm(A, [{ movement_id: second, invoice_id: inv }]);
+    expect(r[0]).toMatchObject({ ok: false, error: "invoice_already_matched" });
+    // El elemento fallido no deja nada a medias: ni la factura cobrada ni el segundo movimiento casado.
+    expect(await invoice(inv)).toEqual({ payment_status: "pending", payment_date: null });
+    expect((await movement(second)).status).toBe("pending");
+    expect((await movement(first)).matched_invoice_id).toBe(inv);
+    await undo(A, first);
+    expect((await confirm(A, [{ movement_id: second, invoice_id: inv }]))[0].ok).toBe(true);
+    await undo(A, second);
+  });
+
   it("rechaza importes distintos, sentido contrario, facturas no pendientes o ajenas y movimientos ajenos", async () => {
     const inv = await insertInvoice(A, { number: "F-3" });
     await importAs(A, [mvOf(40, "2026-11-22", 12_099), mvOf(41, "2026-11-22", -12_100), mvOf(42, "2026-11-22", 12_100)]);
@@ -276,6 +296,24 @@ describe("deshacer", () => {
     await db.query(`delete from public.tax_filings where owner_id = $1 and model = '111'`, [A]);
   });
 
+  it("deshacer un gasto con retención de un trimestre presentado pagado en uno abierto: solo cuentan los trimestres de la fecha de pago", async () => {
+    // Factura del 1T (presentado) pagada el 12/05 (2T abierto): al devolverla a pendiente no cambia ningún modelo presentado.
+    const withh = await insertInvoice(F, { direction: "received", number: "R-9", date: "2026-02-14", withholding: true });
+    await importAs(F, [mvOf(201, "2026-05-12", -10_600)]);
+    const mid = await movementId(F, 201);
+    expect((await confirm(F, [{ movement_id: mid, invoice_id: withh }]))[0].ok).toBe(true);
+    expect(await undo(F, mid)).toEqual({ restored: true });
+    expect(await invoice(withh)).toEqual({ payment_status: "pending", payment_date: null });
+    // Con el 2T también presentado, el pago ya entró en el 111/115 de ese trimestre y no se revierte.
+    expect((await confirm(F, [{ movement_id: mid, invoice_id: withh }]))[0].ok).toBe(true);
+    await db.query(`insert into public.tax_filings (owner_id, model, fiscal_year, period, status, calculation, ruleset_version, authorized_at, filed_at, receipt_csv) values ($1, '111', 2026, '2T', 'filed', '{}', 'v', now(), now(), 'CSV')`, [F]);
+    await expect(undo(F, mid)).rejects.toThrow("period_filed");
+    expect((await movement(mid)).status).toBe("matched");
+    expect(await invoice(withh)).toEqual({ payment_status: "paid", payment_date: "2026-05-12" });
+    await db.query(`delete from public.tax_filings where owner_id = $1 and model = '111'`, [F]);
+    expect(await undo(F, mid)).toEqual({ restored: true });
+  });
+
   it("si la factura desaparece, el movimiento sigue casado y se puede deshacer sin restaurar nada", async () => {
     const inv = await insertInvoice(A, { number: "U-4" });
     await importAs(A, [mvOf(80, "2026-11-27", 12_100)]);
@@ -310,6 +348,17 @@ describe("borrar extractos y cuentas", () => {
     await db.query(`delete from public.profiles where id = $1`, [B]);
     expect(Number((await one<{ n: string }>(`select count(*) n from public.bank_movements where owner_id = $1`, [B])).n)).toBe(0);
     expect(Number((await one<{ n: string }>(`select count(*) n from public.bank_statements where owner_id = $1`, [B])).n)).toBe(0);
+  });
+
+  it("al borrar el perfil con un movimiento ya casado se borran extractos y movimientos y no queda nada del titular", async () => {
+    const inv = await insertInvoice(G, { number: "G-1" });
+    await importAs(G, [mvOf(300, "2026-11-10", 12_100), mvOf(301, "2026-11-11", 55)]);
+    expect((await confirm(G, [{ movement_id: await movementId(G, 300), invoice_id: inv }]))[0].ok).toBe(true);
+    expect((await movement(await movementId(G, 300))).status).toBe("matched");
+    await db.query(`delete from public.profiles where id = $1`, [G]);
+    for (const t of ["bank_movements", "bank_statements", "invoices"]) {
+      expect(Number((await one<{ n: string }>(`select count(*) n from public.${t} where owner_id = $1`, [G])).n)).toBe(0);
+    }
   });
 
   it("las políticas restrictivas mfa_required existen en las dos tablas", async () => {

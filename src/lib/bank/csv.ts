@@ -10,11 +10,14 @@ import { BANK_LIMITS, cleanBankText, isRealIsoDate, pad2, type BankMovementInput
  *  - fecha dd/mm/aaaa (también dd-mm-aaaa, dd.mm.aaaa, dd/mm/aa y aaaa-mm-dd) y NUNCA mm/dd: se lee día primero;
  *  - importe con coma decimal («1.234,56»), con punto decimal de uno o dos decimales («1234.56»), con signo delante o detrás,
  *    entre paréntesis (negativo) y con «€» o «EUR»; un importe sin decimales («45») son euros enteros;
- *  - una columna de importe con signo, o dos columnas de cargo y de abono (en cualquiera de los dos se aceptan positivos o negativos).
+ *  - una columna de importe con signo, o dos columnas de cargo y de abono (en cualquiera de los dos se aceptan positivos o negativos),
+ *    o un importe sin signo con una columna de signo (D/H, Debe/Haber, Cargo/Abono; una celda sin signo reconocible es un error);
+ *  - una columna de divisa: solo euros (EUR, €, 978 o vacía); el resto de filas se rechaza con su motivo.
+ * Si todos los movimientos leídos son del mismo signo se avisa: suele ser un signo mal interpretado.
  * El mapeo de columnas se propone por los nombres de la cabecera y la persona lo confirma o lo corrige.
  */
 
-export const BANK_FIELDS = ["date", "valueDate", "concept", "concept2", "amount", "debit", "credit"] as const;
+export const BANK_FIELDS = ["date", "valueDate", "concept", "concept2", "amount", "debit", "credit", "sign", "currency"] as const;
 export type BankField = (typeof BANK_FIELDS)[number];
 export type BankMapping = Record<BankField, number | null>;
 
@@ -26,9 +29,11 @@ export const BANK_FIELD_LABEL: Record<BankField, string> = {
   amount: "Importe (con signo)",
   debit: "Cargo (sale dinero)",
   credit: "Abono (entra dinero)",
+  sign: "Signo del importe (D/H, Debe/Haber)",
+  currency: "Divisa",
 };
 
-export const emptyBankMapping = (): BankMapping => ({ date: null, valueDate: null, concept: null, concept2: null, amount: null, debit: null, credit: null });
+export const emptyBankMapping = (): BankMapping => ({ date: null, valueDate: null, concept: null, concept2: null, amount: null, debit: null, credit: null, sign: null, currency: null });
 
 /** Nombres habituales de cada columna, ya normalizados (sin tildes, en minúsculas), por orden de preferencia. */
 const SYNONYMS: Record<BankField, string[]> = {
@@ -39,9 +44,29 @@ const SYNONYMS: Record<BankField, string[]> = {
   concept2: ["observaciones", "concepto adicional", "concepto complementario", "mas datos", "datos adicionales", "informacion adicional", "detalle adicional", "referencia", "notas", "comentarios"],
   concept: ["concepto", "descripcion", "descripcion movimiento", "concepto movimiento", "detalle", "detalle movimiento", "movimiento", "concepto ampliado", "texto", "description", "concept"],
   date: ["fecha operacion", "fecha de operacion", "fecha contable", "fecha movimiento", "fecha de movimiento", "fecha asiento", "f operacion", "f contable", "fecha", "date", "booking date"],
+  sign: ["d h", "dh", "debe haber", "cargo abono", "cargo o abono", "debe o haber", "signo", "signo importe", "tipo", "tipo movimiento", "tipo de movimiento", "naturaleza", "sentido"],
+  currency: ["divisa", "moneda", "currency", "divisa importe", "moneda importe"],
 };
-/** Orden en que se reparten las columnas: lo más específico primero, para que «Fecha valor» no se lleve «Fecha». */
-const ASSIGN_ORDER: BankField[] = ["valueDate", "debit", "credit", "amount", "concept2", "concept", "date"];
+/**
+ * Orden en que se reparten las columnas: lo más específico primero, para que «Fecha valor» no se lleve «Fecha» y «Cargo/Abono»
+ * (una columna de signo) no se confunda con la de cargos.
+ */
+const ASSIGN_ORDER: BankField[] = ["sign", "valueDate", "debit", "credit", "amount", "currency", "concept2", "concept", "date"];
+
+/** Sentido de un movimiento según la celda de la columna de signo; null si no se reconoce (nunca se adivina, «C» es ambiguo). */
+const DEBIT_WORDS = new Set(["d", "debe", "cargo", "debito", "debit", "dr"]);
+const CREDIT_WORDS = new Set(["h", "haber", "abono", "credito", "credit", "cr"]);
+export function bankSignOf(raw: string): "debit" | "credit" | null {
+  const t = raw.trim();
+  if (t === "-") return "debit";
+  if (t === "+") return "credit";
+  const w = normaliseHeader(t);
+  return DEBIT_WORDS.has(w) ? "debit" : CREDIT_WORDS.has(w) ? "credit" : null;
+}
+
+/** Celdas de divisa que valen como euros (vacía = se da por buena). */
+const EURO_WORDS = new Set(["", "eur", "euro", "euros", "978"]);
+const isEuro = (raw: string) => raw.trim() === "€" || EURO_WORDS.has(normaliseHeader(raw));
 
 export function detectBankMapping(headers: readonly string[]): BankMapping {
   const norm = headers.map(normaliseHeader);
@@ -196,6 +221,13 @@ export function readBankCsv(text: string, overrides: Partial<BankMapping> = {}):
   }
   if (headerIdx < 0) return { ok: false, error: "No encuentro la fila con los nombres de las columnas (fecha e importe, o fecha, cargo y abono). Si tu banco usa otros nombres, descarga el extracto en otro formato." };
   const headers = records[headerIdx];
+  // Una cabecera de signo detectada por el nombre solo vale si la columna trae algún signo reconocible: «Tipo» puede ser un texto
+  // («Transferencia», «Recibo») y tomarlo por signo rechazaría todas las filas. Si la persona la elige a mano, se respeta.
+  if (mapping.sign !== null && overrides.sign === undefined) {
+    const idx = mapping.sign;
+    const cells = records.slice(headerIdx + 1, headerIdx + 61).map((r) => (r[idx] ?? "").trim()).filter((c) => c !== "");
+    if (!cells.some((c) => bankSignOf(c) !== null)) mapping.sign = null;
+  }
   for (const f of BANK_FIELDS) {
     const o = overrides[f];
     if (o !== undefined) mapping[f] = o !== null && (o < 0 || o >= headers.length) ? null : o;
@@ -207,6 +239,7 @@ export function readBankCsv(text: string, overrides: Partial<BankMapping> = {}):
   const split = usesDebitCredit(mapping);
   const warnings: string[] = [];
   if (split && mapping.amount !== null) warnings.push("Hay columna de importe y columnas de cargo y abono: se leen los cargos y los abonos.");
+  if (split && mapping.sign !== null) warnings.push("La columna de signo no se usa porque hay columnas de cargo y de abono.");
   if (headerIdx > 0) warnings.push(`Se han ignorado las ${headerIdx} primeras filas, anteriores a la cabecera.`);
 
   const cell = (row: readonly string[], idx: number | null) => (idx === null ? "" : (row[idx] ?? "").trim());
@@ -234,6 +267,11 @@ export function readBankCsv(text: string, overrides: Partial<BankMapping> = {}):
     }
     if (!booking) {
       err(`«${cleanBankText(dateRaw || valueRaw, 30)}» no es una fecha válida (se espera dd/mm/aaaa).`);
+      continue;
+    }
+    const currencyRaw = cell(row, mapping.currency);
+    if (!isEuro(currencyRaw)) {
+      err(`La divisa «${cleanBankText(currencyRaw, 10)}» no es el euro: solo se admiten cuentas en euros.`);
       continue;
     }
     let value = booking;
@@ -275,6 +313,20 @@ export function readBankCsv(text: string, overrides: Partial<BankMapping> = {}):
         continue;
       }
       cents = a.cents;
+      if (mapping.sign !== null) {
+        // Columna de signo (D/H, Debe/Haber, Cargo/Abono): manda sobre el importe, que suele venir sin signo.
+        const signRaw = cell(row, mapping.sign);
+        const dir = bankSignOf(signRaw);
+        if (!dir) {
+          err(signRaw === "" ? "Falta el signo (D/H, Debe/Haber o Cargo/Abono)." : `«${cleanBankText(signRaw, 20)}» no es un signo conocido (se espera D/H, Debe/Haber o Cargo/Abono).`);
+          continue;
+        }
+        if (dir === "credit" && cents < 0) {
+          err("El importe es negativo pero la columna de signo indica un abono: se contradice.");
+          continue;
+        }
+        cents = dir === "debit" ? -Math.abs(cents) : Math.abs(cents);
+      }
     }
     if (cents === 0) {
       skipped += 1;
@@ -292,5 +344,7 @@ export function readBankCsv(text: string, overrides: Partial<BankMapping> = {}):
   if (movements.length === 0) {
     return { ok: false, error: rowErrors.length > 0 ? `No se ha podido leer ningún movimiento. ${rowErrors[0].message} (fila ${rowErrors[0].line}). Revisa el mapeo de columnas.` : "El extracto no tiene movimientos." };
   }
+  if (movements.length >= 2 && movements.every((m) => m.amountCents < 0)) warnings.push("Todos los movimientos son cargos (salidas de dinero): comprueba que el signo se ha leído bien (columna de signo, o cargos y abonos intercambiados).");
+  if (movements.length >= 2 && movements.every((m) => m.amountCents > 0)) warnings.push("Todos los movimientos son abonos (entradas de dinero): comprueba que el signo se ha leído bien (columna de signo, o cargos y abonos intercambiados).");
   return { ok: true, delimiter, headers, mapping, split, movements, rowErrors, skipped, warnings };
 }

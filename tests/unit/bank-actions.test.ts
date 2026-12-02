@@ -150,6 +150,15 @@ describe("importStatement", () => {
     expect(state.rpc[0].args.p_account_label).toBeNull();
   });
 
+  it("un nombre de archivo con el IBAN se guarda enmascarado y la vista previa tampoco lo devuelve", async () => {
+    state.rpcResult.import_bank_statement = { data: { statement_id: uuid(1), inserted: 4, duplicates: 0 } };
+    await importStatement(fileForm(fx("extracto-sintetico.n43"), "ES9121000418450200051332.n43"));
+    expect(state.rpc[0].args.p_file_name).toBe("····1332.n43");
+    expect(JSON.stringify(state.rpc[0].args)).not.toContain("21000418450200");
+    const preview = await previewStatement(fileForm(fx("extracto-sintetico.n43"), "ES9121000418450200051332.n43"));
+    expect(JSON.stringify(preview)).not.toContain("21000418450200");
+  });
+
   it("suma los duplicados y no cuenta extractos vacíos", async () => {
     state.rpcResult.import_bank_statement = { data: { statement_id: null, inserted: 0, duplicates: 4 } };
     expect(await importStatement(fileForm(fx("extracto-sintetico-importe.csv")))).toEqual({ ok: true, inserted: 0, duplicates: 4, statements: 0 });
