@@ -54,6 +54,14 @@ export default function Page() {
               )}
               {g.id === "autonomos" && (
                 <li>
+                  <Link href="/calculadora-amortizacion/" className="flex h-full flex-col rounded-lg border border-linea bg-blanco p-5 transition-colors hover:border-cuadra">
+                    <span className="font-semibold">Amortización de un bien</span>
+                    <span className="mt-2 text-sm text-tinta-2">Compras un ordenador, un mueble o un coche: cuánto deduces este año y los siguientes, año a año.</span>
+                  </Link>
+                </li>
+              )}
+              {g.id === "autonomos" && (
+                <li>
                   <Link href="/renta-autonomo/" className="flex h-full flex-col rounded-lg border border-linea bg-blanco p-5 transition-colors hover:border-cuadra">
                     <span className="font-semibold">La renta del autónomo</span>
                     <span className="mt-2 text-sm text-tinta-2">Cómo se calcula tu declaración: rendimiento neto, retenciones y pagos del 130.</span>

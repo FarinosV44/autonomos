@@ -3,6 +3,7 @@
  * SOLO desde aquí: así un mismo cálculo da el mismo resultado en cualquier canal.
  */
 import type { z } from "zod";
+import { AmortizationInputSchema, calculateAmortization } from "./modules/amortizacion";
 import { AutonomoInputSchema, RequiredRevenueInputSchema, calculateAutonomoNetIncome, calculateRequiredRevenue } from "./modules/autonomo";
 import { CalendarInputSchema, buildCalendar } from "./modules/calendar";
 import {
@@ -296,6 +297,15 @@ export const CALCULATORS: CalculatorDefinition[] = [
       "Estima la declaración anual del IRPF de un autónomo en estimación directa: rendimiento neto con gastos de difícil justificación, cuota, retenciones y pagos fraccionados ya hechos, y resultado a pagar o a devolver. En 2026 aplica la DA 67.ª LIRPF (RDL 43/2026, pendiente de convalidación) y da también el resultado sin ella. Sin deducciones autonómicas; planes de pensiones con el límite del art. 52 LIRPF.",
     inputSchema: RentaAutonomoInputSchema,
     run: calculateRentaAutonomo,
+  }),
+  def({
+    id: "amortization",
+    mcpName: "calculate_amortization",
+    title: "Amortización de un bien: cuánto deduces este año y los siguientes",
+    description:
+      "Calcula el cuadro de amortización de bienes del inmovilizado de un autónomo (ordenador, mobiliario, vehículo, maquinaria) en estimación directa simplificada o normal: tabla oficial de coeficientes, prorrateo por días desde la puesta en funcionamiento, libertad de amortización de elementos nuevos de hasta 300 € (límite de 25.000 € al año), coeficiente ×2 de empresas de reducida dimensión y afectación parcial a la actividad. Devuelve año a año lo que se deduce y lo que queda pendiente.",
+    inputSchema: AmortizationInputSchema,
+    run: calculateAmortization,
   }),
   def({
     id: "tax-calendar",

@@ -3,6 +3,7 @@
  * y la versión Markdown de cada página (patrón de European Commerce Compliance, ver
  * docs/BUSINESS-SCOPE.md). Una página que no está aquí no se anuncia a buscadores ni a agentes.
  */
+import { AMORT_PAGE, AMORT_PATH } from "./amortizacion";
 import { BLOG, BLOG_DESCRIPTION, BLOG_PATH, BLOG_TITLE, BLOG_UPDATED, blogPostPath } from "./blog";
 import { GLOSSARY, GLOSSARY_PATH, glossaryEntryPath } from "./glossary";
 import { GUIDES, guidePath } from "./guides";
@@ -32,6 +33,7 @@ export const STATIC_PAGES = {
   glosario: { path: GLOSSARY_PATH, title: "Glosario fiscal para autónomos: términos clave", description: "Definiciones cortas de los términos fiscales que más usa un autónomo: base imponible, devengo, retención, prorrata, módulos y más, con su artículo.", kind: "seccion" },
   blog: { path: BLOG_PATH, title: BLOG_TITLE, description: BLOG_DESCRIPTION, kind: "seccion" },
   decisiones: { path: "/decisiones-autonomo-2027/", title: "Autónomos 2027: IVA anual y pago fraccionado al 19 %", description: "Compara con tus cifras el IVA anual (hasta 85.000 €), el pago fraccionado del IRPF, módulos o directa y SL según el RDL 43/2026. Con plazos y fuentes.", kind: "herramienta" },
+  amortizacion: { path: AMORT_PATH, title: AMORT_PAGE.metaTitle, description: AMORT_PAGE.metaDescription, kind: "herramienta" },
   servicios: { path: "/servicios/", title: "Servicios fiscales y jurídicos para autónomos", description: "Alta y baja de autónomo, trimestrales, renta, requerimientos de Hacienda, recursos, planificación fiscal y constitución de sociedades.", kind: "pagina" },
   precios: { path: "/precios/", title: "Precios", description: "Planes de Asesoría Fiscal Digital para autónomos.", kind: "pagina" },
   mcp: { path: "/mcp/", title: "Servidor MCP de fiscalidad española para Claude, ChatGPT y Cursor", description: "Conecta tu asistente de IA a las calculadoras fiscales de Asesoría Fiscal Digital: cálculos deterministas con desglose y fuentes oficiales.", kind: "desarrolladores" },
@@ -47,7 +49,7 @@ export const STATIC_PAGES = {
  */
 export const AUTONOMOS_HUB_GROUPS: Array<{ id: string; title: string; paths: string[] }> = [
   { id: "empezar", title: "Empezar o dejarlo", paths: ["/alta-autonomo/", "/autonomos/alta-iae/", "/modelos/modelo-036/", "/tarifa-plana-autonomos/", "/alta-baja-cambios-autonomo/", "/baja-autonomo/"] },
-  { id: "impuestos", title: "Impuestos", paths: ["/autonomos/impuestos/", "/autonomos/irpf/", "/autonomos/declaracion-trimestral/", "/renta-autonomo/", "/gastos-deducibles-autonomos/", "/factura-electronica-obligatoria/"] },
+  { id: "impuestos", title: "Impuestos", paths: ["/autonomos/impuestos/", "/autonomos/irpf/", "/autonomos/declaracion-trimestral/", "/renta-autonomo/", "/gastos-deducibles-autonomos/", "/cierre-de-ano-autonomos/", "/factura-electronica-obligatoria/"] },
   { id: "cotizacion", title: "Seguridad Social", paths: ["/cuota-autonomos/", "/autonomos/base-de-cotizacion/", "/autonomos/autonomo-societario/", "/autonomos/pluriactividad/"] },
   { id: "crecer", title: "Crecer y delegar", paths: ["/autonomos/pasar-a-sociedad-limitada/", "/autonomo-o-sociedad-limitada/", "/gestoria-autonomos/"] },
 ];
