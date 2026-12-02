@@ -42,6 +42,7 @@ export function SiteFooter() {
             { href: "/calendario-fiscal/", label: "Calendario fiscal" },
             { href: "/modelos/", label: "Modelos de Hacienda" },
             { href: "/autonomos/", label: "Guías para autónomos" },
+            { href: "/blog/", label: "Blog" },
             { href: "/alta-autonomo/", label: "Alta de autónomo" },
             { href: "/baja-autonomo/", label: "Baja de autónomo" },
             { href: "/gastos-deducibles-autonomos/", label: "Gastos deducibles de autónomos" },

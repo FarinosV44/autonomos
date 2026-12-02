@@ -3,6 +3,7 @@ import { type CatalogEntry, catalog, catalogEntry } from "@/content/catalog";
 import { absolutizeInlineLinks } from "@/lib/inline-links";
 import { GLOSSARY_CONSULTED, GLOSSARY_NAME, type GlossaryEntry, getGlossaryEntry, glossaryEntryPath, sortedGlossary } from "@/content/glossary";
 import { DECISIONES_CONSULTED, DECISIONES_FAQ, DECISIONES_PAGE, DECISIONES_PATH, DECISIONES_SECTIONS, DECISIONES_SOURCES, DECISIONES_UPDATED } from "@/content/decisiones-2027";
+import { BLOG, BLOG_AUTHOR, BLOG_CATEGORIES, BLOG_PATH, BLOG_RSS_PATH, type BlogPost, blogPostPath, blogReadingMinutes, getBlogPost, relatedBlogPosts } from "@/content/blog";
 import { GUIDES, type GuideDef, getGuide } from "@/content/guides";
 import { SERVICES } from "@/content/services";
 import { SITE } from "@/content/site";
@@ -110,6 +111,10 @@ export function pageMarkdown(rawPath: string): string | null {
       const term = getGlossaryEntry(entry.ref);
       if (term) return glossaryMarkdown(term);
     }
+    if (entry.kind === `blog`) {
+      const post = getBlogPost(entry.ref);
+      if (post) return blogMarkdown(post);
+    }
     const guide = getGuide(entry.ref);
     if (guide) return guideMarkdown(guide);
   }
@@ -124,6 +129,8 @@ export function pageMarkdown(rawPath: string): string | null {
       return listMd("Guías para autónomos", entry.description, all.filter((e) => e.kind === "guia"), entry.path);
     case `/glosario/`:
       return listMd(GLOSSARY_NAME, entry.description, all.filter((e) => e.kind === `glosario`), entry.path);
+    case BLOG_PATH:
+      return listMd(`Blog para autónomos`, entry.description, all.filter((e) => e.kind === `blog`), entry.path);
     case DECISIONES_PATH:
       return decisionesMarkdown();
     default:
@@ -163,6 +170,12 @@ export function llmsTxt(): string {
     ...all.filter((e) => e.path === "/glosario/").map(line),
     ...by("glosario").map(line),
     "",
+    "## Blog",
+    "",
+    ...all.filter((e) => e.path === BLOG_PATH).map(line),
+    ...by("blog").map(line),
+    `- [RSS del blog](${abs(BLOG_RSS_PATH)}): entradas nuevas en RSS 2.0.`,
+    "",
     "## Para agentes y desarrolladores",
     "",
     ...by("desarrolladores").map(line),
@@ -174,7 +187,7 @@ export function llmsTxt(): string {
     "",
     "## Optional",
     "",
-    ...all.filter((e) => e.kind === "inicio" || e.kind === "pagina" || (e.kind === "seccion" && e.path !== "/modelos/" && e.path !== "/glosario/" && e.path !== "/autonomos/")).map(line),
+    ...all.filter((e) => e.kind === "inicio" || e.kind === "pagina" || (e.kind === "seccion" && e.path !== "/modelos/" && e.path !== "/glosario/" && e.path !== "/autonomos/" && e.path !== BLOG_PATH)).map(line),
     "",
   ].join("\n");
 }
@@ -188,8 +201,23 @@ export function llmsFullTxt(): string {
     decisionesMarkdown(),
     ...GUIDES.map(guideMarkdown),
     ...sortedGlossary().map(glossaryMarkdown),
+    ...BLOG.map(blogMarkdown),
   ];
   return parts.join("\n\n");
+}
+
+/** Markdown de una entrada del blog: categoría, autoría, fechas y fuentes, como en la página. */
+export function blogMarkdown(p: BlogPost): string {
+  const path = blogPostPath(p.slug);
+  const out = [`# ${p.h1}`, ``, `> ${p.lead}`, ``];
+  out.push(`${BLOG_CATEGORIES[p.category].label} · ${BLOG_AUTHOR} · publicado el ${formatDate(p.publishedAt)} · revisado el ${formatDate(p.reviewedAt)} · ${blogReadingMinutes(p)} min de lectura · pendiente de revisión profesional.`, ``);
+  out.push(...sectionsMd(p.sections));
+  out.push(`## Fuentes oficiales`, ``, `Consultadas el ${formatDate(p.consultedAt)}.`, ``, ...p.sources.map((s) => `- [${s.title}](${s.url})`), ``);
+  out.push(`## Guías y herramientas relacionadas`, ``, ...p.relatedLinks.map((l) => `- [${l.label}](${abs(l.href)})`), ``);
+  const more = relatedBlogPosts(p);
+  if (more.length) out.push(`## Más del blog`, ``, ...more.map((r) => `- [${r.title}](${abs(blogPostPath(r.slug))})`), ``);
+  out.push(...FOOTER, `URL: ${abs(path)}`, ``);
+  return out.join(`\n`);
 }
 
 /** Markdown de una entrada del glosario: definición en la primera línea, fuentes oficiales al final. */

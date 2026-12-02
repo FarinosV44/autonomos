@@ -64,9 +64,14 @@ test.describe("Alta, baja y cambios: lista de pasos", () => {
   test("se puede usar con teclado y no tiene problemas de accesibilidad (WCAG 2.2 AA)", async ({ page }) => {
     await page.goto("/alta-baja-cambios-autonomo/");
     const first = page.getByRole("checkbox").first();
-    await first.focus();
-    await page.keyboard.press("Space");
-    await expect(first).toBeChecked();
+    // Si el Espacio llega antes de hidratar, React descarta el cambio: se repite (siempre por teclado) hasta que quede marcado.
+    await expect(async () => {
+      if (!(await first.isChecked())) {
+        await first.focus();
+        await page.keyboard.press("Space");
+      }
+      await expect(first).toBeChecked({ timeout: 1000 });
+    }).toPass({ timeout: 15_000 });
     const r = await new AxeBuilder({ page }).withTags(AXE).analyze();
     expect(r.violations.map((v) => `${v.id}: ${v.nodes[0]?.html}`)).toEqual([]);
   });
