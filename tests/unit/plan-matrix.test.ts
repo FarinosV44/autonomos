@@ -48,7 +48,7 @@ describe("matriz de planes", () => {
 
   it("lo que NO está construido en esta rama sigue marcado como próximamente", () => {
     const rows = Object.fromEntries(buildMatrix(defaultLimits(), { assistantEnabled: false }).map((r) => [r.id, r]));
-    for (const id of ["escaneos-ia", "autocompletado", "amortizaciones", "masiva", "buzon", "conciliacion", "tesoreria", "mcp-privado"]) {
+    for (const id of ["escaneos-ia", "autocompletado", "masiva", "buzon", "conciliacion", "tesoreria", "mcp-privado"]) {
       expect(rows[id].built, id).toBe(false);
       expect(rows[id].cells.pro.state, id).toBe("soon");
     }

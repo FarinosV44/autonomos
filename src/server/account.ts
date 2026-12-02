@@ -2,6 +2,7 @@ import "server-only";
 import { SUPPORTED_YEARS, analyzeReceivables, analyzePayables, isInvestmentGood, buildCalendar, buildLedger, LEDGER_QUARTERS, type LedgerBook, type LedgerQuarter, quarterDueDate, calculateModelo130, calculateModelo303FromInvoices, calculateTaxReserve, calculateMoneySplit, calculateRetaRegularization, retaMonthlyFee, LedgerEntrySchema, type LedgerEntryInput, type FiscalYear, type Region } from "@cuadra/tax-engine";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { toLedgerEntry } from "@/lib/ledger-entry";
+import { FIXED_ASSET_COLUMNS, amortizationForAccount, normaliseAssetRow, type FixedAssetRow } from "@/lib/fixed-assets";
 import { withholdingQuarter } from "@/lib/withholdings";
 import { madridIso } from "@/lib/madrid-date";
 import { unrecognisedVatWarning, vatRateRecognised } from "@/lib/vat-rates";
@@ -178,7 +179,7 @@ const MAX_ENGINE_EUR = 100_000_000;
 const MAX_RESERVE_EUR = 8_000_000;
 
 /** Resumen calculado con el motor fiscal a partir de las facturas confirmadas. */
-export function summarize(profile: ProfileRow, invoices: InvoiceRow[], year: FiscalYear, now = new Date()) {
+export function summarize(profile: ProfileRow, invoices: InvoiceRow[], year: FiscalYear, now = new Date(), assets: readonly FixedAssetRow[] = []) {
   const todayIso = madridIso(now);
   const thisYear = Number(todayIso.slice(0, 4));
   const confirmed = invoices.filter((i) => i.status === "confirmed" && i.issue_date.startsWith(String(year)));
@@ -189,10 +190,14 @@ export function summarize(profile: ProfileRow, invoices: InvoiceRow[], year: Fis
   // Única fuente de las cifras: el libro registro del motor (céntimos por factura). El 130 y el 303
   // se alimentan de sus totales, así que nunca discrepan de lo que ve el cliente en /app/libros/.
   // Filas con importes o fechas fuera de rango: se omiten y se avisa (el panel nunca debe dar error 500).
+  // Bienes amortizables (#28): la amortización del ejercicio es un gasto más del 130 y de la renta, y la factura de compra de un
+  // bien deja de contar como gasto corriente (no se cuenta dos veces); su IVA no cambia.
+  const amortization = amortizationForAccount(profile, invoices, assets, year);
   const valid: { inv: InvoiceRow; entry: LedgerEntryInput }[] = [];
   let skipped = 0;
   for (const inv of confirmed) {
     const entry = toLedgerEntry(inv);
+    if (amortization.linkedInvoiceIds.has(inv.id)) entry.deductiblePercent = 0;
     if (LedgerEntrySchema.safeParse(entry).success) valid.push({ inv, entry });
     else skipped += 1;
   }
@@ -205,7 +210,7 @@ export function summarize(profile: ProfileRow, invoices: InvoiceRow[], year: Fis
   const recognised = valid.filter((v) => vatRateRecognised(v.inv));
   const investmentLedger = buildLedger({ year, entries: recognised.filter(isInvestment).map((v) => v.entry) });
   const ledger303 = unrecognised.length === 0 && investmentLedger.received.year.count === 0 ? ledger : buildLedger({ year, entries: recognised.filter((v) => !isInvestment(v)).map((v) => v.entry) });
-  const warnings: string[] = [];
+  const warnings: string[] = [...amortization.warnings];
   if (skipped > 0) warnings.push(`${skipped === 1 ? "1 factura tiene" : `${skipped} facturas tienen`} importes o fechas fuera de rango y no entra${skipped === 1 ? "" : "n"} en los cálculos: revísa${skipped === 1 ? "la" : "las"}.`);
   const vatWarning = unrecognisedVatWarning(unrecognised.map((v) => v.inv));
   if (vatWarning) warnings.push(vatWarning);
@@ -226,18 +231,24 @@ export function summarize(profile: ProfileRow, invoices: InvoiceRow[], year: Fis
     cappedReserve = true;
     return MAX_RESERVE_EUR;
   };
+  // Amortización deducible: acumulada al cierre de cada trimestre (casilla 02 del 130) y la de cada trimestre por separado.
+  const amortCum = amortization.calc?.result.quarterCumulativeDeductibleCents ?? [0, 0, 0, 0];
+  const amortQuarter = amortization.calc?.result.quarterDeductibleCents ?? [0, 0, 0, 0];
+  const amortCumToQuarter = (q: number) => amortCum[Math.min(3, Math.max(0, q - 1))];
   const months = Array.from({ length: 12 }, (_, m) => ({ month: m + 1, income: 0, expenses: 0 }));
+  // En la serie mensual, la amortización de cada trimestre se anota en su último mes.
+  for (let q = 0; q < 4; q++) months[q * 3 + 2].expenses += eur(amortQuarter[q]);
   for (const r of ledger.issued.rows) months[Number(r.date.slice(5, 7)) - 1].income += eur(r.baseCents);
   for (const r of ledger.received.rows) months[Number(r.date.slice(5, 7)) - 1].expenses += eur(r.deductibleBaseCents);
   const incomeYtd = eur(ledger.issued.year.baseCents);
-  const expensesYtd = eur(ledger.received.year.deductibleBaseCents);
+  const expensesYtd = eur(ledger.received.year.deductibleBaseCents + amortCumToQuarter(currentQ));
   const withholdingsYtd = eur(ledger.issued.year.withholdingCents);
   /** Cifras por trimestre natural en céntimos (informes y exportación). El IVA solo recoge tipos reconocidos, como el 303. */
   const quarterly = LEDGER_QUARTERS.map((q) => ({
     quarter: q,
     invoiceCount: ledger.issued.quarters[q].count + ledger.received.quarters[q].count,
     incomeCents: ledger.issued.quarters[q].baseCents,
-    expenseCents: ledger.received.quarters[q].deductibleBaseCents,
+    expenseCents: ledger.received.quarters[q].deductibleBaseCents + amortQuarter[q - 1],
     vatOutCents: ledger303.issued.quarters[q].vatCents,
     vatInCents: ledger303.received.quarters[q].deductibleVatCents + investmentLedger.received.quarters[q].deductibleVatCents,
     withholdingCents: ledger.issued.quarters[q].withholdingCents,
@@ -268,7 +279,7 @@ export function summarize(profile: ProfileRow, invoices: InvoiceRow[], year: Fis
         fiscalYear: year,
         quarter: q,
         cumulativeIncome: money(eur(cum((k) => ledger.issued.quarters[k].baseCents))),
-        cumulativeExpenses: money(eur(cum((k) => ledger.received.quarters[k].deductibleBaseCents))),
+        cumulativeExpenses: money(eur(cum((k) => ledger.received.quarters[k].deductibleBaseCents) + amortCumToQuarter(q))),
         cumulativeWithholdings: money(eur(cum((k) => ledger.issued.quarters[k].withholdingCents))),
         previousPayments: round2(paid130BeforeCurrent),
       });
@@ -416,6 +427,15 @@ export function summarize(profile: ProfileRow, invoices: InvoiceRow[], year: Fis
     moneySplit,
     /** Facturas emitidas pendientes de cobro y vencidas (motor `analyzeReceivables`). */
     receivables,
+    /** Amortización de bienes del ejercicio (motor `calculateAmortization`) y facturas vinculadas a un bien (ya no son gasto corriente). */
+    amortization: {
+      calc: amortization.calc,
+      mode: amortization.mode,
+      linkedInvoiceIds: amortization.linkedInvoiceIds,
+      /** Amortización deducible acumulada hasta el trimestre en curso (céntimos): la que cuenta en el gasto acumulado. */
+      ytdCents: amortCumToQuarter(currentQ),
+      cumulativeByQuarterCents: amortCum,
+    },
     /** Hoy (aaaa-mm-dd, hora de Madrid), la fecha con la que se calcularon vencimientos y plazos. */
     today: todayIso,
     /** Cobros y pagos pendientes de TODOS los ejercicios (una factura sin cobrar del año pasado sigue pendiente), con sus partidas ordenadas. */
@@ -514,13 +534,32 @@ export async function loadAllInvoices(supabase: SupabaseClient, userId: string):
 export const TRUNCATED_WARNING = `Tienes más de ${MAX_INVOICES.toLocaleString("es-ES")} facturas: solo se han cargado las más recientes y las cifras pueden estar incompletas. Contacta con soporte.`;
 
 export async function loadAccount(supabase: SupabaseClient, userId: string) {
-  const [{ data: profile }, { invoices, truncated }] = await Promise.all([
+  const [{ data: profile }, { invoices, truncated }, loadedAssets] = await Promise.all([
     supabase.from("profiles").select("*").eq("id", userId).single<ProfileRow>(),
     loadAllInvoices(supabase, userId),
+    loadFixedAssets(supabase, userId),
   ]);
   /** Avisos de carga: se suman a los de summarize() en las pantallas. */
-  const warnings = truncated ? [TRUNCATED_WARNING] : [];
-  return { profile, invoices, warnings };
+  const warnings = [...(truncated ? [TRUNCATED_WARNING] : []), ...loadedAssets.warnings];
+  return { profile, invoices, warnings, assets: loadedAssets.assets };
+}
+
+/** Tope de bienes que se cargan (la base de datos limita a 500 por titular). */
+const MAX_ASSETS = 1000;
+/** Códigos de «la tabla no existe» (Postgres y PostgREST): antes de aplicar la migración 20261202000200 no hay bienes y no es un error. */
+const MISSING_TABLE = new Set(["42P01", "PGRST205"]);
+
+/**
+ * Bienes amortizables del titular. Si la tabla aún no existe (migración sin aplicar) devuelve una lista vacía sin avisar; ante
+ * cualquier otro error devuelve un aviso: el 130 y la renta no incluirían la amortización y no se calla.
+ */
+export async function loadFixedAssets(supabase: SupabaseClient, userId: string): Promise<{ assets: FixedAssetRow[]; warnings: string[] }> {
+  const { data, error } = await supabase.from("fixed_assets").select(FIXED_ASSET_COLUMNS).eq("owner_id", userId).order("in_service_date", { ascending: true }).order("id", { ascending: true }).limit(MAX_ASSETS);
+  if (error) {
+    if (error.code && MISSING_TABLE.has(error.code)) return { assets: [], warnings: [] };
+    return { assets: [], warnings: ["No se han podido cargar tus bienes amortizables: el modelo 130 y la renta no incluyen su amortización hasta que se cargue."] };
+  }
+  return { assets: (data ?? []).map((r) => normaliseAssetRow(r as Record<string, unknown>)), warnings: [] };
 }
 
 /**

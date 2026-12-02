@@ -229,7 +229,7 @@ async function runMyData(ctx: ToolContext, input: z.infer<typeof TOOL_INPUTS.mis
     return fail("No se han podido cargar tus datos ahora mismo");
   }
   if (!account.profile) return fail("Tu perfil no está completo: termina la bienvenida en /app/bienvenida/");
-  const s = summarize(account.profile, account.invoices, input.ejercicio as FiscalYear, ctx.now);
+  const s = summarize(account.profile, account.invoices, input.ejercicio as FiscalYear, ctx.now, account.assets);
   const body = {
     ejercicio: s.year,
     trimestreEnCurso: s.quarter,

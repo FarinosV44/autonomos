@@ -60,7 +60,7 @@ export function SheetTable({ model, boxes }: { model: string; boxes: readonly Sh
                         <li key={i.id} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 py-1.5 text-sm">
                           <span className="min-w-0">
                             <span className="text-tinta-3">{shortDate(i.date)}</span> ·{" "}
-                            <AppLink href={`/app/facturas/${i.id}/`} className="font-medium underline underline-offset-2 hover:text-cuadra-oscuro">
+                            <AppLink href={i.href ?? `/app/facturas/${i.id}/`} className="font-medium underline underline-offset-2 hover:text-cuadra-oscuro">
                               {i.who}{i.number ? ` (Nº ${i.number})` : ""}
                             </AppLink>
                             {i.note && <span className="text-tinta-3"> · {i.note}</span>}

@@ -42,8 +42,8 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
     );
   }
 
-  const [{ profile, invoices, warnings: loadWarnings }, issued, filings] = await Promise.all([loadAccount(supabase, userId), loadIssued(supabase, userId, year), loadFilings(supabase, userId, year, quarter)]);
-  const close = buildQuarterClose({ profile: profile!, invoices, issued: issued.rows, issuedTruncated: issued.truncated, filings, year, quarter, today });
+  const [{ profile, invoices, warnings: loadWarnings, assets }, issued, filings] = await Promise.all([loadAccount(supabase, userId), loadIssued(supabase, userId, year), loadFilings(supabase, userId, year, quarter)]);
+  const close = buildQuarterClose({ profile: profile!, invoices, assets, issued: issued.rows, issuedTruncated: issued.truncated, filings, year, quarter, today });
   const todo = close.items.filter((i) => i.status === "todo").length;
   const pendingModels = close.models.filter((m) => !m.filing || !["filed", "receipt_received"].includes(m.filing.status)).length;
 

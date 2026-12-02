@@ -45,5 +45,6 @@ export const MOVIMIENTOS_TABS: readonly TabItem[] = [
 export const LIBROS_TABS: readonly TabItem[] = [
   { id: "libros", href: "/app/libros/", label: "Libros fiscales" },
   { id: "informes", href: "/app/informes/", label: "Informes" },
+  { id: "amortizaciones", href: "/app/informes/amortizaciones/", label: "Amortizaciones" },
   { id: "simulaciones", href: "/app/simulaciones/", label: "Simulaciones" },
 ];

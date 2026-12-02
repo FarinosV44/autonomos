@@ -26,14 +26,14 @@ const MONTHS = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "
 export default async function Dashboard() {
   const supabase = (await createSessionClient())!;
   const { data } = await supabase.auth.getUser();
-  const [{ profile, invoices, warnings: loadWarnings }, alertRows, can] = await Promise.all([loadAccount(supabase, data.user!.id), loadAlerts(supabase, data.user!.id), allFeatureAccess(supabase, data.user!.id)]);
+  const [{ profile, invoices, warnings: loadWarnings, assets }, alertRows, can] = await Promise.all([loadAccount(supabase, data.user!.id), loadAlerts(supabase, data.user!.id), allFeatureAccess(supabase, data.user!.id)]);
   // Con el cobro activo, los avisos son de Pro; con los cobros cerrados no se limita nada.
   const alerts = can.alertas ? alertRows : [];
   if (!profile || profile.onboarding_step !== "done") redirect("/app/bienvenida/");
 
   const fy = resolveFiscalYear();
   const year = fy.year;
-  const s = summarize(profile, invoices, year);
+  const s = summarize(profile, invoices, year, undefined, assets);
   const maxBar = Math.max(1, ...s.months.map((m) => Math.max(m.income, m.expenses)));
   const empty = invoices.length === 0;
   const today = madridIso();

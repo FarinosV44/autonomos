@@ -574,6 +574,57 @@ export const RULE_DOCS: Record<string, RuleDoc> = {
     formula: "Sueldo − cuota − IRPF + dividendos netos + beneficio retenido, tras el Impuesto sobre Sociedades y los costes de la SL.",
     sources: [["LIS"], ["LEY_7_2024"], ["LIRPF"]],
   },
+
+  /* ---------------- Amortización por bien ---------------- */
+  "AMORT.COSTE": {
+    what: "Lo que te ha costado el bien a efectos fiscales: el valor sobre el que se amortiza.",
+    formula: "Base imponible de la factura + IVA soportado que no puedes deducir. El IVA que sí deduces no forma parte del coste.",
+    sources: [["LIS", "Art. 12.1 (amortización del inmovilizado) y art. 13 (valor de adquisición)"], ["LIRPF", "Art. 28.1 (rendimiento neto según las normas del Impuesto sobre Sociedades)"]],
+  },
+  "AMORT.COEFICIENTE": {
+    what: "El porcentaje de la base que se deduce cada año si el bien estuvo todo el año en funcionamiento.",
+    formula: "Coeficiente lineal máximo de la tabla para ese tipo de bien (o el que hayas elegido, sin pasar del máximo). En estimación directa simplificada, la tabla simplificada de la Orden de 27/03/1998; en la normal, la tabla del art. 12.1.a de la Ley del IS. Con el coeficiente ×2 de los elementos nuevos de empresas de reducida dimensión, el doble.",
+    sources: [["ORDEN_AMORT_1998", "Apartado primero"], ["AEAT_TABLA_AMORT"], ["RIRPF", "Art. 30, regla 1.ª"], ["LIS", "Art. 12.1.a (tabla general) y art. 103 (coeficiente ×2)"]],
+  },
+  "AMORT.LIBERTAD": {
+    what: "Un bien nuevo de 300 € o menos por unidad se puede deducir entero en el año en que lo pones en funcionamiento.",
+    formula: "Se deduce el 100 % del coste en el año de puesta en funcionamiento, con un tope de 25.000 € al año entre todos los bienes que lo usan. Es solo para inmovilizado material nuevo.",
+    sources: [["LIS", "Art. 12.3.e (libertad de amortización de elementos nuevos de valor unitario no superior a 300 €, hasta 25.000 € por período impositivo)"]],
+  },
+  "AMORT.DIAS": {
+    what: "Los días del año en que el bien estuvo en funcionamiento. El primer año se cuentan desde la puesta en funcionamiento (ese día incluido) hasta el 31 de diciembre.",
+    formula: "Días en funcionamiento del año ÷ días del año (365 o 366).",
+    sources: [["LIS", "Art. 12.1 (amortización por la depreciación efectiva del período)"], ["RIRPF", "Art. 30, regla 1.ª (amortización lineal)"]],
+  },
+  "AMORT.EJERCICIO": {
+    what: "La amortización de este ejercicio de todo el bien, antes de aplicar la parte que usas en la actividad.",
+    formula: "Coste × coeficiente × días en funcionamiento ÷ días del año, sin pasar de lo que quede por amortizar. En la libertad de amortización, todo el coste.",
+    inputs: ["AMORT.COSTE", "AMORT.COEFICIENTE", "AMORT.LIBERTAD", "AMORT.DIAS"],
+    sources: [["RIRPF", "Art. 30, regla 1.ª"], ["ORDEN_AMORT_1998"], ["LIS", "Art. 12.1 y 12.3.e"]],
+  },
+  "AMORT.AFECTO": {
+    what: "La parte de la amortización que corresponde a la actividad: la que puedes deducir.",
+    formula: "Amortización del bien × porcentaje de afectación (uso en la actividad).",
+    inputs: ["AMORT.EJERCICIO"],
+    sources: [["RIRPF", "Art. 22 (elementos patrimoniales afectos; uso privado accesorio) y art. 22.4"], ["LIRPF", "Art. 29 (elementos patrimoniales afectos a la actividad)"]],
+  },
+  "AMORT.PENDIENTE": {
+    what: "Lo que queda por amortizar del bien al cierre del ejercicio.",
+    formula: "Coste − amortización acumulada hasta el cierre del ejercicio.",
+    inputs: ["AMORT.COSTE", "AMORT.EJERCICIO"],
+    sources: [["LIS", "Art. 12.1"]],
+  },
+  "AMORT.LIBERTAD_USADA": {
+    what: "Cuánto del tope anual de 25.000 € de la libertad de amortización has consumido este año.",
+    formula: "Suma del coste de los bienes del año a los que se aplica la libertad de amortización.",
+    sources: [["LIS", "Art. 12.3.e (límite de 25.000 € referido al período impositivo)"]],
+  },
+  "AMORT.TOTAL": {
+    what: "La amortización de todos tus bienes que se suma a los gastos deducibles del año: entra en el pago fraccionado (modelo 130, acumulado) y en la renta.",
+    formula: "Suma de la amortización deducible de cada bien en el ejercicio.",
+    inputs: ["AMORT.EJERCICIO", "AMORT.AFECTO"],
+    sources: [["LIRPF", "Art. 28 (rendimiento neto)"], ["RIRPF", "Art. 30, regla 1.ª y art. 110 (el 130 parte del rendimiento neto acumulado)"]],
+  },
 };
 
 export interface StepExplanation {

@@ -3,16 +3,20 @@ import { SUPPORTED_YEARS, ENGINE_VERSION, type FiscalYear } from "@cuadra/tax-en
 import { AccountWarnings } from "@/components/app/AccountWarnings";
 import { PrintButton } from "@/components/app/PrintButton";
 import { UpgradeNotice } from "@/components/app/UpgradeNotice";
-import { Alert, AppIcon, DataTable, FilterBar, LIBROS_TABS, PageHeader, PremiumSelect, RouteTabs, StatCard, StatGrid, formatCents, type Column } from "@/components/app/ui";
+import { Alert, AppIcon, DataTable, EmptyState, FilterBar, LIBROS_TABS, PageHeader, PremiumSelect, RouteTabs, StatCard, StatGrid, formatCents, type Column } from "@/components/app/ui";
 import { formatDate } from "@/lib/format";
 import { madridIso } from "@/lib/madrid-date";
 import { buildReport, parseReportQuery, type ReportRow } from "@/lib/report";
+import { buildCategoryReport, buildClientReport, type CategoryRow, type ClientRow } from "@/lib/report-groups";
+import { AppLink } from "@/components/app/ui/AppLink";
 import { createSessionClient } from "@/lib/supabase/server";
 import { loadAccount, resolveFiscalYear, summarize } from "@/server/account";
 import { FEATURE_NAME, featureAccess } from "@/server/billing/features";
 
 export const metadata: Metadata = { title: "Informes", robots: { index: false, follow: false } };
 
+/** Clientes que se muestran en pantalla (el CSV lleva todos). */
+const REPORT_ROWS = 25;
 const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 
 export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -33,14 +37,16 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
       </div>
     );
   }
-  const { profile, invoices, warnings: loadWarnings } = await loadAccount(supabase, data.user!.id);
-  const s = summarize(profile!, invoices, year as FiscalYear);
+  const { profile, invoices, warnings: loadWarnings, assets } = await loadAccount(supabase, data.user!.id);
+  const s = summarize(profile!, invoices, year as FiscalYear, undefined, assets);
   const report = buildReport(s);
   const shown: ReportRow = quarter ? report.rows[quarter - 1] : report.total;
   const qs = `year=${year}${quarter ? `&quarter=${quarter}` : ""}`;
   const scope = quarter ? `${quarter}.º trimestre de ${year}` : `ejercicio ${year}`;
   const started = quarter === null || shown.vat303Cents !== null;
   const generated = formatDate(madridIso());
+  const clients = buildClientReport(invoices, year, quarter);
+  const categories = buildCategoryReport(invoices, year, quarter, { linkedInvoiceIds: s.amortization.linkedInvoiceIds, assets: s.amortization.calc?.result.assets ?? [] });
   const has130 = profile?.irpf_regime === "directa" || !profile?.irpf_regime;
 
   const cols: Column<ReportRow>[] = [
@@ -57,6 +63,24 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
         ["m130", "Modelo 130", (r: ReportRow) => r.irpf130Cents],
       ] as const
     ).map(([key, header, get]) => ({ key, header, align: "right" as const, cell: (r: ReportRow) => formatCents(get(r)) })),
+  ];
+
+  const clientCols: Column<ClientRow>[] = [
+    { key: "cliente", header: "Cliente", primary: true, rowHeader: true, className: "max-w-64 font-medium", cell: (r) => (<>{r.name}{r.taxId ? <span className="block text-sm font-normal text-tinta-3">{r.taxId}</span> : null}</>) },
+    { key: "n", header: "Facturas", align: "right", cell: (r) => String(r.invoiceCount) },
+    { key: "base", header: "Base", align: "right", className: "font-semibold", cell: (r) => formatCents(r.baseCents) },
+    { key: "iva", header: "IVA", align: "right", cell: (r) => formatCents(r.vatCents) },
+    { key: "ret", header: "Retención", align: "right", cell: (r) => formatCents(r.withholdingCents) },
+    { key: "tot", header: "Total", align: "right", cell: (r) => formatCents(r.totalCents) },
+    { key: "pend", header: "Pendiente de cobro", align: "right", cell: (r) => formatCents(r.pendingCents) },
+  ];
+  const categoryCols: Column<CategoryRow>[] = [
+    { key: "cat", header: "Categoría", primary: true, rowHeader: true, className: "font-medium", cell: (r) => r.label },
+    { key: "n", header: "Facturas", align: "right", cell: (r) => (r.key === "amortizacion" ? "—" : String(r.invoiceCount)) },
+    { key: "base", header: "Base", align: "right", cell: (r) => (r.key === "amortizacion" ? "—" : formatCents(r.baseCents)) },
+    { key: "iva", header: "IVA", align: "right", cell: (r) => (r.key === "amortizacion" ? "—" : formatCents(r.vatCents)) },
+    { key: "ded", header: "Gasto deducible", align: "right", className: "font-semibold", cell: (r) => formatCents(r.deductibleBaseCents) },
+    { key: "ivad", header: "IVA deducible", align: "right", cell: (r) => (r.key === "amortizacion" ? "—" : formatCents(r.deductibleVatCents)) },
   ];
 
   return (
@@ -85,6 +109,14 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
           <a className="btn btn-secundario" href={`/api/informes/resumen?${qs}`} download>
             <AppIcon name="download" className="size-4" />
             Descargar CSV del resumen
+          </a>
+          <a className="btn btn-secundario" href={`/api/informes/clientes?${qs}`} download>
+            <AppIcon name="download" className="size-4" />
+            CSV por cliente
+          </a>
+          <a className="btn btn-secundario" href={`/api/informes/categorias?${qs}`} download>
+            <AppIcon name="download" className="size-4" />
+            CSV por categoría
           </a>
         </div>
         <AccountWarnings warnings={[...loadWarnings, ...s.warnings]} />
@@ -122,6 +154,32 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
             rowClassName={(r) => `${r.quarter === null ? "font-semibold" : ""} ${r.quarter === quarter && quarter !== null ? "bg-cuadra-claro/60" : ""}`}
           />
         </section>
+        <section aria-labelledby="clientes-h" className="print-block space-y-3" data-testid="report-clients">
+          <h3 id="clientes-h" className="text-lg font-[700]">Ingresos por cliente</h3>
+          <DataTable
+            caption={`Ingresos por cliente del ${scope}`}
+            columns={clientCols}
+            rows={clients.rows.slice(0, REPORT_ROWS)}
+            rowKey={(r) => r.key}
+            minWidth="min-w-[44rem]"
+            empty={<EmptyState title="Sin ingresos en este periodo">No hay facturas emitidas confirmadas.</EmptyState>}
+          />
+          {clients.rows.length > 0 && <p className="text-sm text-tinta-2">Total: {formatCents(clients.total.baseCents)} de base en {clients.total.invoiceCount} facturas{clients.rows.length > REPORT_ROWS ? `. Se muestran los ${REPORT_ROWS} primeros clientes; el CSV incluye todos.` : "."}</p>}
+        </section>
+
+        <section aria-labelledby="categorias-h" className="print-block space-y-3" data-testid="report-categories">
+          <h3 id="categorias-h" className="text-lg font-[700]">Gastos por categoría</h3>
+          <DataTable
+            caption={`Gastos por categoría del ${scope}`}
+            columns={categoryCols}
+            rows={categories.rows}
+            rowKey={(r) => r.key}
+            minWidth="min-w-[44rem]"
+            empty={<EmptyState title="Sin gastos en este periodo">No hay facturas recibidas confirmadas.</EmptyState>}
+          />
+          {categories.rows.length > 0 && <p className="text-sm text-tinta-2">Gasto deducible total: {formatCents(categories.total.deductibleBaseCents)}. La amortización de bienes sustituye a las facturas de compra vinculadas (<AppLink href="/app/informes/amortizaciones/" className="underline underline-offset-2">ver amortizaciones</AppLink>).</p>}
+        </section>
+
         <p className="max-w-3xl text-sm text-tinta-3">
           Informe orientativo calculado con el motor fiscal a partir de tus facturas confirmadas: no es una declaración ni un justificante de presentación. Los gastos cuentan solo en su parte deducible; los trimestres sin empezar no tienen 303 ni 130. Si registras la cuota de autónomos como gasto, ya está en la columna de gastos.
         </p>

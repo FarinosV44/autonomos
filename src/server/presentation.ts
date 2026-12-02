@@ -43,6 +43,12 @@ function refsOf(list: readonly InvoiceRow[], amount: (i: InvoiceRow) => number, 
   return { invoiceCount: sorted.length, invoices };
 }
 
+/** Suma las amortizaciones de bienes a las facturas que alimentan una casilla de gastos. */
+function withAmortization(refs: { invoiceCount: number; invoices: SheetInvoiceRef[] }, amort: SheetInvoiceRef[]) {
+  if (amort.length === 0) return refs;
+  return { invoiceCount: refs.invoiceCount + amort.length, invoices: [...refs.invoices, ...amort] };
+}
+
 const pct = (n: number) => `${Number(n).toLocaleString("es-ES")} %`;
 /** Matiz de un gasto: porcentaje de IRPF y, si es distinto, el de IVA. */
 const sharedNote = (i: InvoiceRow) => {
@@ -172,11 +178,16 @@ function sheet130(ctx: SheetContext): Sheet {
   if (!calc) return emptySheet("130", ctx, "Este trimestre todavía no ha empezado: no hay nada que presentar.");
   const ytd = ctx.invoices.filter((i) => i.status === "confirmed" && i.issue_date.startsWith(String(year)) && ledgerQuarterOf(i.issue_date) <= q);
   const issued = ytd.filter((i) => i.direction === "issued");
-  const deductible = ytd.filter((i) => i.direction === "received" && deductiblePercent(i) > 0);
+  // Una factura vinculada a un bien ya no es gasto corriente: su amortización la sustituye (casilla 02).
+  const linked = summary.amortization.linkedInvoiceIds;
+  const deductible = ytd.filter((i) => i.direction === "received" && deductiblePercent(i) > 0 && !linked.has(i.id));
+  const amortRefs: SheetInvoiceRef[] = (summary.amortization.calc?.result.assets ?? [])
+    .filter((a) => a.quarterCumulativeDeductibleCents[q - 1] > 0)
+    .map((a) => ({ id: a.id, date: a.inServiceDate, who: a.name || "Bien amortizable", number: "Amortización", amountCents: a.quarterCumulativeDeductibleCents[q - 1], fullAmountCents: null, note: a.method === "free" ? "Libertad de amortización" : `Amortización al ${a.coefficientPercent.toLocaleString("es-ES")} %${a.businessUsePercent < 100 ? ` · afecto ${pct(a.businessUsePercent)}` : ""}`, href: "/app/informes/amortizaciones/" }));
   const b = calc.result.boxes;
   const boxes: SheetBox[] = [
     box("130", "01", b["01"], refsOf(issued, (i) => i.base_cents)),
-    box("130", "02", b["02"], refsOf(deductible, (i) => portionCents(Number(i.base_cents), deductiblePercent(i)), (i) => `Deducible ${pct(deductiblePercent(i))}`, (i) => i.base_cents)),
+    box("130", "02", b["02"], withAmortization(refsOf(deductible, (i) => portionCents(Number(i.base_cents), deductiblePercent(i)), (i) => `Deducible ${pct(deductiblePercent(i))}`, (i) => i.base_cents), amortRefs)),
     box("130", "03", b["03"]),
     box("130", "04", b["04"]),
     box("130", "05", b["05"]),
@@ -189,7 +200,7 @@ function sheet130(ctx: SheetContext): Sheet {
     box("130", "17", b["17"]),
     box("130", "19", b["19"]),
   ];
-  const equipos = ytd.filter((i) => i.direction === "received" && i.category === "equipos" && deductiblePercent(i) > 0 && Number(i.base_cents) > 30_000).length;
+  const equipos = ytd.filter((i) => i.direction === "received" && i.category === "equipos" && deductiblePercent(i) > 0 && Number(i.base_cents) > 30_000 && !linked.has(i.id)).length;
   return finish("130", ctx, calc, {
     boxes,
     result: { label: "A ingresar", amount: calc.result.amountToPay },
@@ -202,7 +213,10 @@ function sheet130(ctx: SheetContext): Sheet {
       ...(equipos > 0 ? [`${equipos === 1 ? "Un equipo de más de 300 €" : `${equipos} equipos de más de 300 €`} están contados enteros como gasto: se deducen por amortización, no de golpe. Revisa su deducibilidad.`] : []),
       ...(q === summary.quarter ? ["El trimestre aún no ha terminado: las cifras cambiarán con las facturas que falten."] : []),
     ],
-    assumptions: ["En el IRPF solo cuenta la parte deducible de cada gasto (el IVA deducible puede ser distinto: un vehículo de uso mixto no deduce IRPF pero sí el 50 % del IVA)."],
+    assumptions: [
+      "En el IRPF solo cuenta la parte deducible de cada gasto (el IVA deducible puede ser distinto: un vehículo de uso mixto no deduce IRPF pero sí el 50 % del IVA).",
+      ...(amortRefs.length > 0 ? ["La casilla 02 incluye la amortización de tus bienes (Informes → Amortizaciones), acumulada hasta el cierre del trimestre; la factura de compra de cada bien no se cuenta como gasto corriente."] : []),
+    ],
   });
 }
 
