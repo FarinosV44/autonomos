@@ -127,6 +127,8 @@ export const PayableSchema = z.object({
   dueDate: IsoDate.nullish(),
   /** unknown se trata como pagada (el panel lo supone así hoy); solo «pending» cuenta como pendiente de pago. */
   paymentStatus: z.enum(["unknown", "pending", "paid"]),
+  /** Retención practicada aún NO asignada a ningún 111/115 (gasto pendiente y sin fecha de pago): al pagar, es de Hacienda. */
+  withholdingCents: Cents.default(0),
   /** Lo que se paga al proveedor: base + IVA − la retención que se le practica (esa parte se ingresa a Hacienda). */
   totalCents: Cents,
 });
@@ -142,6 +144,8 @@ export type PayablesInput = z.input<typeof PayablesInputSchema>;
 export interface PayablesResult {
   engineVersion: string;
   pendingCount: number;
+  /** Retenciones de esos gastos pendientes que aún no figuran en ningún modelo: se deben a Hacienda al pagar. */
+  pendingWithholdingCents: number;
   /** Total de las facturas de gastos pendientes de pago (con IVA y ya sin la retención). */
   pendingTotalCents: number;
   overdueCount: number;
@@ -164,6 +168,7 @@ export interface PayablesResult {
 export function analyzePayables(raw: PayablesInput): PayablesResult {
   const i = PayablesInputSchema.parse(raw);
   let pendingCount = 0;
+  let pendingWithholdingCents = 0;
   let pendingTotalCents = 0;
   let overdueTotalCents = 0;
   let dueSoonTotalCents = 0;
@@ -173,6 +178,7 @@ export function analyzePayables(raw: PayablesInput): PayablesResult {
   for (const e of i.entries) {
     if (e.paymentStatus !== "pending") continue;
     pendingCount += 1;
+    pendingWithholdingCents += e.withholdingCents;
     pendingTotalCents += e.totalCents;
     if (!e.dueDate) continue;
     if (e.dueDate < i.today) {
@@ -188,6 +194,7 @@ export function analyzePayables(raw: PayablesInput): PayablesResult {
     engineVersion: ENGINE_VERSION,
     pendingCount,
     pendingTotalCents,
+    pendingWithholdingCents,
     overdueCount: overdueIds.length,
     overdueTotalCents,
     overdueIds,

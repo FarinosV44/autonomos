@@ -463,7 +463,7 @@ export function pendingItems(invoices: readonly InvoiceRow[], todayIso: string) 
   });
   const payables = analyzePayables({
     today: todayIso,
-    entries: received.map((i) => ({ id: i.id, issueDate: i.issue_date, dueDate: i.due_date ?? null, paymentStatus: "pending" as const, totalCents: Number(i.total_cents) })),
+    entries: received.map((i) => ({ id: i.id, issueDate: i.issue_date, dueDate: i.due_date ?? null, paymentStatus: "pending" as const, totalCents: Number(i.total_cents), withholdingCents: pendingWithholdingCents(i) })),
   });
   return {
     receivables,
@@ -521,4 +521,14 @@ export async function loadAccount(supabase: SupabaseClient, userId: string) {
   /** Avisos de carga: se suman a los de summarize() en las pantallas. */
   const warnings = truncated ? [TRUNCATED_WARNING] : [];
   return { profile, invoices, warnings };
+}
+
+/**
+ * Retención de un gasto pendiente que aún no figura en ningún 111/115: sin fecha de pago, `withholdingQuarter` lo deja
+ * fuera. Al pagarlo se ingresa a Hacienda, así que la liquidez la aparta ya. Con fecha de pago ya cuenta en su trimestre.
+ */
+function pendingWithholdingCents(i: InvoiceRow): number {
+  if (i.payment_date || (i.withholding_kind !== "profesional" && i.withholding_kind !== "alquiler")) return 0;
+  const cents = Number(i.withholding_cents);
+  return Number.isSafeInteger(cents) && cents > 0 && cents <= 1e10 ? cents : 0;
 }

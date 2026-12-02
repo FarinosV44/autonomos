@@ -11,7 +11,8 @@
 --    period_is_filed, y marcar como pagada hoy una factura de un trimestre ya presentado fallaba con period_filed aunque no
 --    cambiase ningún modelo: el pago de una factura sin retención no afecta al 303, al 130 ni al 111/115 (el IVA se deduce al
 --    recibir la factura, art. 99 LIVA). Con retención, la fecha de pago decide el trimestre del 111 o 115 (art. 78.1 RIRPF) y
---    el bloqueo se mantiene. El resto del cuerpo de la función no cambia respecto a 20261201000800.
+--    el bloqueo se mantiene, salvo para un gasto con retención aún pendiente y sin fecha de pago (no entró en ningún modelo
+--    presentado): entonces solo se comprueba el trimestre de la nueva fecha de pago. El resto del cuerpo de la función no cambia respecto a 20261201000800.
 -- =====================================================================
 
 create table public.account_balances (
@@ -115,7 +116,16 @@ begin
 
   -- Trimestre ya presentado: las cifras de una factura confirmada no cambian. Los datos de cobro de una emitida y los de pago
   -- de un gasto SIN retención sí pueden cambiar: no afectan a ningún modelo (con retención, la fecha de pago fija el 111 o 115).
-  if v_old.status = 'confirmed' and not (v_only_collection and (v_old.direction = 'issued' or v_old.withholding_cents = 0)) then
+  -- Un gasto CON retención aún pendiente y sin fecha de pago no entró en ningún 111/115 presentado: al pagarlo solo importa
+  -- el trimestre de la NUEVA fecha de pago (o el de la factura si se marca pagado sin fecha, porque entonces se asigna a ella).
+  if v_old.status = 'confirmed' and v_only_collection and v_old.direction = 'received' and v_old.withholding_cents <> 0
+     and v_old.payment_status = 'pending' and v_old.payment_date is null then
+    if app_private.period_is_filed(v_old.owner_id, v_new.payment_date)
+       or (v_new.payment_date is null and v_new.payment_status is distinct from 'pending'
+           and app_private.period_is_filed(v_old.owner_id, v_old.issue_date)) then
+      raise exception 'period_filed' using errcode = '42501';
+    end if;
+  elsif v_old.status = 'confirmed' and not (v_only_collection and (v_old.direction = 'issued' or v_old.withholding_cents = 0)) then
     if app_private.period_is_filed(v_old.owner_id, v_old.issue_date) or app_private.period_is_filed(v_old.owner_id, v_new.issue_date)
        or app_private.period_is_filed(v_old.owner_id, v_old.payment_date) or app_private.period_is_filed(v_old.owner_id, v_new.payment_date) then
       raise exception 'period_filed' using errcode = '42501';

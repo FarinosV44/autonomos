@@ -69,11 +69,26 @@ describe("calculateLiquidity: saldo frente a beneficio y reserva", () => {
     expect(old.result.stale).toBe(true);
     expect(old.warnings.some((w) => w.includes("62 días"))).toBe(true);
     expect(calculateLiquidity({ ...base, balanceDate: "2026-11-02" }).result.stale).toBe(false); // 30 días: aún vale
-    const gap = calculateLiquidity({ ...base, cashEstimate: 12_000 });
-    expect(gap.result.estimateGap).toBe(8_000);
+    const gap = calculateLiquidity({ ...base, cashEstimate: 28_000 });
+    expect(gap.result.estimateGap).toBe(-8_000);
     expect(gap.result.gapIsLarge).toBe(true);
+    // Un saldo MAYOR que lo estimado no avisa: la estimación no incluye el saldo a 1 de enero (ahorros previos).
+    const savings = calculateLiquidity({ ...base, cashEstimate: 12_000 });
+    expect(savings.result.estimateGap).toBe(8_000);
+    expect(savings.result.gapIsLarge).toBe(false);
     // Una diferencia pequeña (menos de 100 €) nunca avisa.
     expect(calculateLiquidity({ ...base, balance: 120, cashEstimate: 40, haciendaTotal: 0, profitYtd: 0 }).result.gapIsLarge).toBe(false);
+  });
+
+  it("la retención de un gasto aún sin pagar se aparta para Hacienda: el dinero libre no cambia al pagarlo (cálculo a mano)", () => {
+    // Gasto de 1.000 € + 21 % IVA con 15 % de retención: al proveedor 1.060 €, a Hacienda 150 € cuando se pague.
+    const before = calculateLiquidity({ ...base, pendingPayables: 1_060, pendingWithholdings: 150 });
+    expect(before.result.haciendaReserve).toBe(7_650);
+    expect(before.result.free).toBe(20_000 - 7_650 - 1_060); // 11.290
+    // Pagado: el saldo baja 1.060 y la retención pasa a la reserva del 111 (haciendaTotal).
+    const after = calculateLiquidity({ ...base, balance: 20_000 - 1_060, haciendaTotal: 7_650 });
+    expect(after.result.free).toBe(before.result.free);
+    expect(explainResult(before).every((x) => x !== null)).toBe(true);
   });
 
   it("rechaza fechas futuras o mal formadas e importes fuera de rango", () => {
@@ -113,6 +128,21 @@ describe("calculateMoneySplit con gastos pendientes de pago", () => {
     expect(r.result.yours).toBe(7_180);
     expect(r.breakdown.some((s) => s.ruleId === "SPLIT.PENDIENTE_PAGO")).toBe(true);
     expect(explainResult(r).every((x) => x !== null)).toBe(true);
+  });
+});
+
+describe("analyzePayables: retenciones de gastos pendientes", () => {
+  it("suma la retención solo de los pendientes", () => {
+    const r = analyzePayables({
+      today: "2026-12-02",
+      entries: [
+        { id: "a", issueDate: "2026-11-01", paymentStatus: "pending", totalCents: 106_000, withholdingCents: 15_000 },
+        { id: "b", issueDate: "2026-11-01", paymentStatus: "paid", totalCents: 106_000, withholdingCents: 15_000 },
+        { id: "c", issueDate: "2026-11-01", paymentStatus: "pending", totalCents: 12_100 },
+      ],
+    });
+    expect(r.pendingWithholdingCents).toBe(15_000);
+    expect(r.pendingTotalCents).toBe(118_100);
   });
 });
 

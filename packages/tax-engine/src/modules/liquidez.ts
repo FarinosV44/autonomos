@@ -41,6 +41,8 @@ export const LiquidityInputSchema = z
     haciendaTotal: MoneySchema.default(0),
     /** Facturas de gastos pendientes de pago (total con IVA y sin la retención): lo que debes a proveedores. */
     pendingPayables: MoneySchema.default(0),
+    /** Retenciones de gastos pendientes y sin fecha de pago (aún en ningún 111/115): al pagar se ingresan a Hacienda. */
+    pendingWithholdings: MoneySchema.default(0),
     /** Facturas emitidas pendientes de cobro (total con IVA): dinero que aún no está en la cuenta. */
     pendingReceivables: MoneySchema.default(0),
     /** Cuota mensual de autónomos de la base elegida (0 si no se conoce). */
@@ -98,8 +100,9 @@ export function calculateLiquidity(raw: LiquidityInput): CalculationResult<Liqui
   const balance = d(i.balance);
   const age = daysBetween(i.balanceDate, i.today);
   t.add("LIQ.SALDO", `Saldo de tu cuenta a ${i.balanceDate.split("-").reverse().join("/")} (indicado por ti)`, balance);
-  const hacienda = d(i.haciendaTotal);
+  const hacienda = d(i.haciendaTotal).plus(i.pendingWithholdings);
   t.add("LIQ.RESERVA", "Reserva fiscal: lo que es de Hacienda (IVA, IRPF y retenciones practicadas)", hacienda.neg());
+  if (i.pendingWithholdings > 0) t.add("LIQ.RETENCION_PENDIENTE", "De ella, retenciones de gastos aún sin pagar (se ingresan cuando pagues)", d(i.pendingWithholdings).neg());
   const payables = d(i.pendingPayables);
   if (payables.gt(0)) t.add("LIQ.PAGOS_PENDIENTES", "Facturas de gastos pendientes de pago a proveedores", payables.neg());
   const free = balance.minus(hacienda).minus(payables);
@@ -117,13 +120,15 @@ export function calculateLiquidity(raw: LiquidityInput): CalculationResult<Liqui
   const shortfall = clampZero(free.neg());
   const coverage: LiquidityCoverage = free.lt(0) ? "insuficiente" : fee.gt(0) && afterSs.lt(0) ? "justa" : "holgada";
   const stale = age > BALANCE_STALE_DAYS;
-  const gapIsLarge = gap.abs().gte(GAP_MIN_EUR) && gap.abs().gte(max(cash.abs(), balance.abs()).times(GAP_MIN_SHARE));
+  // Solo cuando el saldo es MENOR que lo estimado: la estimación no incluye el saldo a 1 de enero, así que un saldo mayor
+  // se explica por ahorros previos y no indica que falte nada por registrar.
+  const gapIsLarge = gap.lt(0) && gap.abs().gte(GAP_MIN_EUR) && gap.abs().gte(max(cash.abs(), balance.abs()).times(GAP_MIN_SHARE));
 
   const warnings: string[] = [];
   if (coverage === "insuficiente") warnings.push("Tu saldo no cubre lo que debes a Hacienda y a tus proveedores: faltan " + esAmount(shortfall) + " €. Conviene apartar dinero antes de los próximos plazos.");
   else if (coverage === "justa") warnings.push("Tu saldo cubre lo que debes, pero no alcanza para la próxima cuota de autónomos una vez apartado todo lo demás.");
   if (stale) warnings.push(`El saldo que indicaste tiene ${age} días: actualízalo para que la comparación sea fiable.`);
-  if (gapIsLarge) warnings.push("Tu saldo se aleja bastante del dinero estimado con tus facturas: puede faltar algún cobro, gasto o movimiento por registrar, o haber dinero personal en la cuenta.");
+  if (gapIsLarge) warnings.push("Tu saldo es bastante menor que el dinero estimado con tus facturas de este año: puede faltar algún gasto o pago por registrar, o haber retiradas personales de la cuenta.");
 
   return envelope({
     calculation: "liquidity",
@@ -158,6 +163,7 @@ export function calculateLiquidity(raw: LiquidityInput): CalculationResult<Liqui
     ],
     limitations: [
       "El beneficio y el saldo no son lo mismo: el beneficio no incluye el IVA ni lo que aún no has cobrado o pagado, y el saldo puede incluir dinero personal.",
+      "La estimación con facturas solo cuenta los movimientos de este año (no el saldo a 1 de enero): solo se avisa si tu saldo es bastante menor.",
       "No incluye otras deudas (préstamos, impuestos locales) ni gastos futuros previstos, y no sustituye el consejo de tu asesor.",
     ],
     warnings,

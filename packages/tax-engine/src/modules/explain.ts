@@ -309,9 +309,14 @@ export const RULE_DOCS: Record<string, RuleDoc> = {
   },
   "LIQ.RESERVA": {
     what: "Lo que de ese saldo es de Hacienda: IVA pendiente de ingresar, IRPF (130 y renta) y retenciones que descontaste a profesionales y arrendadores.",
-    formula: "Total que es de Hacienda en «Tu dinero frente a Hacienda».",
-    inputs: ["SPLIT.HACIENDA"],
+    formula: "Total que es de Hacienda en «Tu dinero frente a Hacienda» + retenciones de gastos aún sin pagar.",
+    inputs: ["SPLIT.HACIENDA", "LIQ.RETENCION_PENDIENTE"],
     sources: [["LIVA", "Arts. 75, 90 y 91 (devengo y tipos) y 164 (declaración-liquidación)"], ["LIRPF"], ["RIRPF", "Arts. 76, 78 y 100 (obligados a retener, devengo y retención del alquiler)"]],
+  },
+  "LIQ.RETENCION_PENDIENTE": {
+    what: "La retención de las facturas de profesionales o de alquiler que aún no has pagado. No se la pagas al proveedor, pero la ingresarás a Hacienda en el 111 o 115 del trimestre en que pagues.",
+    formula: "Suma de la retención de los gastos pendientes de pago y sin fecha de pago.",
+    sources: [["RIRPF", "Art. 78.1 (la obligación de retener nace al pagar)"]],
   },
   "LIQ.PAGOS_PENDIENTES": {
     what: "Lo que debes a tus proveedores en facturas de gastos que aún no has pagado: está en tu cuenta, pero no es tuyo.",

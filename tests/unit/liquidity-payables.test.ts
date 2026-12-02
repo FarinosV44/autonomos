@@ -113,7 +113,7 @@ describe("saldo manual → liquidez", () => {
     expect(l.result.free).toBeCloseTo(30_000 - hacienda - 605, 2);
     expect(l.result.profitYtd).toBe(s.profitYtd);
     expect(l.result.balanceAgeDays).toBe(2);
-    expect(l.engineVersion).toBe("0.10.0");
+    expect(l.engineVersion).toBe("0.10.1");
   });
 
   it("sin saldo no hay liquidez; una fila futura o rota se descarta", () => {

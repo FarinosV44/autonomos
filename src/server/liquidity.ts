@@ -48,6 +48,7 @@ export function buildLiquidity(s: Pick<ReturnType<typeof summarize>, "year" | "t
       balanceDate: balance.balanceDate,
       today: s.today,
       haciendaTotal: clamp(split.haciendaTotal, 0, MAX_EUR),
+      pendingWithholdings: clamp(s.pending.payables.pendingWithholdingCents / 100, 0, MAX_EUR),
       pendingPayables: clamp(s.pending.payables.pendingTotalCents / 100, 0, MAX_EUR),
       pendingReceivables: clamp(s.pending.receivables.pendingTotalCents / 100, 0, MAX_EUR),
       socialSecurityMonthlyFee: clamp(s.socialSecurityMonthlyFee, 0, MAX_EUR),

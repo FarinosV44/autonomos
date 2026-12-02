@@ -130,4 +130,17 @@ describe("edit_invoice: pagar un gasto en un trimestre ya presentado", () => {
     const id = await insertExpense(F, "P-3", { date: "2026-02-12", withholding: true });
     await failsWith(F, "aal1", `select public.edit_invoice($1, '{"payment_status":"paid","payment_date":"2026-05-02"}')`, [id], "period_filed");
   });
+
+  it("un gasto CON retención aún pendiente y sin fecha de pago se puede pagar en un trimestre abierto", async () => {
+    const id = await insertExpense(F, "P-4", { date: "2026-02-13", withholding: true });
+    await db.query(`update public.invoices set payment_status = 'pending', payment_date = null where id = $1`, [id]);
+    // Pagarlo con fecha del trimestre presentado o sin fecha (se asignaría al de la factura) sigue bloqueado.
+    await failsWith(F, "aal1", `select public.edit_invoice($1, '{"payment_status":"paid","payment_date":"2026-03-20"}')`, [id], "period_filed");
+    await failsWith(F, "aal1", `select public.edit_invoice($1, '{"payment_status":"paid"}')`, [id], "period_filed");
+    // Cambiar solo el vencimiento mientras sigue pendiente, y pagarlo en un trimestre abierto, sí.
+    await as(F, "aal1", `select public.edit_invoice($1, '{"due_date":"2026-05-30"}')`, [id]);
+    await as(F, "aal1", `select public.edit_invoice($1, '{"payment_status":"paid","payment_date":"2026-05-02"}')`, [id]);
+    expect(await one(`select payment_status, payment_date::text from public.invoices where id = $1`, [id])).toEqual({ payment_status: "paid", payment_date: "2026-05-02" });
+    // Una vez pagado (ya cuenta en el 111 del 2T) vuelve la regla general: sus cifras no cambian si ese trimestre se presenta.
+  });
 });
