@@ -7,7 +7,8 @@ import { createServiceClient } from "@/lib/supabase/server";
 import { assistantConfigured } from "@/server/assistant/config";
 import { storageUsedBytes } from "./limits";
 import type { UserEntitlements } from "./entitlements";
-import { releaseScheduleOf } from "./schedule";
+import { reprogramDowngrade } from "./plan-change";
+import { pendingFromMetadata, pendingToMetadata, releaseScheduleOf, type SavedPending } from "./schedule";
 import { stripe } from "./stripe";
 import { auditBillingEvent, syncSubscription } from "./sync";
 
@@ -187,31 +188,78 @@ async function ownSubscriptionId(userId: string): Promise<string> {
   return data.stripe_subscription_id as string;
 }
 
-/** Cancela AL FINAL del periodo pagado (nunca de golpe) y deja el motivo en Stripe y en el registro de auditoría (sin el texto libre). */
-export async function cancelAtPeriodEnd(userId: string, reason: CancelReason, comment: string | null): Promise<void> {
-  const s = stripe();
-  const db = createServiceClient();
-  if (!s || !db) throw new Error("Pagos no configurados");
-  const id = await ownSubscriptionId(userId);
-  // Con una bajada programada (o su tramo) la suscripción la gobierna un calendario y Stripe rechaza cancelarla: se libera antes. Al
-  // cancelar, la bajada pendiente deja de tener sentido (el plan acaba al final del periodo pagado).
-  await releaseScheduleOf(s, id);
-  const updated = await s.subscriptions.update(id, {
-    cancel_at_period_end: true,
-    cancellation_details: { feedback: STRIPE_FEEDBACK[reason], ...(comment ? { comment: comment.slice(0, 500) } : {}) },
-  });
-  await syncSubscription(db, updated as Stripe.Subscription);
-  await auditBillingEvent(db, "subscription.cancel_requested", userId, { reason, comment_chars: comment?.length ?? 0 });
+export interface CancelResult {
+  /** Había una bajada programada y se ha retirado (se vuelve a programar si reactiva). */
+  droppedPending: boolean;
 }
 
-/** Deshace la cancelación programada mientras el periodo pagado siga vigente. */
-export async function reactivate(userId: string): Promise<void> {
+export interface ReactivateResult {
+  /** restored: la bajada programada que tenía se ha vuelto a programar. lost: no se ha podido (sigue en su plan actual). null: no tenía. */
+  pending: "restored" | "lost" | null;
+}
+
+const nowSec = () => Math.floor(Date.now() / 1000);
+
+/**
+ * Cancela AL FINAL del periodo pagado (nunca de golpe) y deja el motivo en Stripe y en el registro de auditoría (sin el texto libre).
+ * Con una bajada programada, el calendario se libera antes (Stripe no deja cancelar una suscripción gobernada por un calendario); la bajada
+ * se guarda en la metadata de la suscripción, en la misma llamada que cancela, para volver a programarla si reactiva, y si la cancelación
+ * falla se vuelve a programar al momento.
+ */
+export async function cancelAtPeriodEnd(userId: string, reason: CancelReason, comment: string | null): Promise<CancelResult> {
   const s = stripe();
   const db = createServiceClient();
   if (!s || !db) throw new Error("Pagos no configurados");
   const id = await ownSubscriptionId(userId);
-  await releaseScheduleOf(s, id);
-  const updated = await s.subscriptions.update(id, { cancel_at_period_end: false });
+  const released = await releaseScheduleOf(s, id, nowSec());
+  let updated: Stripe.Subscription;
+  try {
+    updated = await s.subscriptions.update(id, {
+      cancel_at_period_end: true,
+      cancellation_details: { feedback: STRIPE_FEEDBACK[reason], ...(comment ? { comment: comment.slice(0, 500) } : {}) },
+      ...(released?.saved ? { metadata: pendingToMetadata(released.saved) } : {}),
+    });
+  } catch (e) {
+    if (released?.saved) await restoreAfterFailedCancel(s, id, released.saved, released.id);
+    throw e;
+  }
   await syncSubscription(db, updated as Stripe.Subscription);
-  await auditBillingEvent(db, "subscription.reactivated", userId, {});
+  await auditBillingEvent(db, "subscription.cancel_requested", userId, { reason, comment_chars: comment?.length ?? 0, pending_dropped: Boolean(released?.saved) });
+  return { droppedPending: Boolean(released?.saved) };
+}
+
+async function restoreAfterFailedCancel(s: Stripe, id: string, saved: SavedPending, releasedId: string): Promise<void> {
+  try {
+    const fresh = await s.subscriptions.retrieve(id, { expand: ["schedule"] });
+    if (fresh.schedule || fresh.cancel_at_period_end || fresh.cancel_at) return; // la cancelación llegó a hacerse, o ya hay otro calendario
+    await reprogramDowngrade(s, fresh, saved, `cancel-restore-${releasedId}`);
+  } catch (err) {
+    console.error("[cancel:restore]", err instanceof Error ? err.message : err);
+  }
+}
+
+/** Deshace la cancelación programada mientras el periodo pagado siga vigente y vuelve a programar la bajada que se retiró al cancelar. */
+export async function reactivate(userId: string): Promise<ReactivateResult> {
+  const s = stripe();
+  const db = createServiceClient();
+  if (!s || !db) throw new Error("Pagos no configurados");
+  const id = await ownSubscriptionId(userId);
+  const current = await s.subscriptions.retrieve(id);
+  const saved = pendingFromMetadata(current.metadata);
+  await releaseScheduleOf(s, id, nowSec());
+  let updated = await s.subscriptions.update(id, { cancel_at_period_end: false, ...(saved ? { metadata: pendingToMetadata(null) } : {}) });
+  let pending: ReactivateResult["pending"] = null;
+  if (saved) {
+    try {
+      await reprogramDowngrade(s, updated, saved, `reactivate-${id}-${nowSec()}`);
+      pending = "restored";
+    } catch (e) {
+      console.error("[reactivate:restore]", e instanceof Error ? e.message : e);
+      pending = "lost";
+    }
+    updated = await s.subscriptions.retrieve(id, { expand: ["schedule"] });
+  }
+  await syncSubscription(db, updated as Stripe.Subscription);
+  await auditBillingEvent(db, "subscription.reactivated", userId, { pending });
+  return { pending };
 }

@@ -10,6 +10,7 @@ import { FakeDb } from "./helpers/fake-supabase";
 const fake = vi.hoisted(() => ({ db: null as unknown }));
 const stripeMock = vi.hoisted(() => ({
   prices: { list: vi.fn() },
+  subscriptions: { list: vi.fn(async () => ({ data: [] })) },
   customers: { create: vi.fn(async () => ({ id: "cus_new" })) },
   paymentIntents: { retrieve: vi.fn(async () => ({ latest_charge: { id: "ch_1", refunded: false } })) },
   checkout: { sessions: { create: vi.fn(async () => ({ url: "https://checkout.stripe.test/s" })), listLineItems: vi.fn() } },

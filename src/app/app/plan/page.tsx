@@ -9,7 +9,7 @@ import { IVA_PERCENT, PRICING_APPROVED, priceBreakdown, type Plan, type PlanId }
 import { formatDate, formatEur } from "@/lib/format";
 import { loadAddonCredits, loadAddonPacks, validityText } from "@/server/billing/addons";
 import { loadEntitlements, loadPlans, PLAN_ORDER } from "@/server/billing/entitlements";
-import { resolveSelfServePrice } from "@/server/billing/founder";
+import { hadSubscriptionRow, resolveSelfServePrice } from "@/server/billing/founder";
 import { ourInterval, SELF_SERVE_PLANS } from "@/server/billing/plans";
 import { billingEnabled } from "@/server/billing/stripe";
 import { CANCEL_REASON_LABEL, CANCEL_REASONS, loadNextCharge, loadStripePrice, loadSubscriptionRow, loadUsage } from "@/server/billing/subscription";
@@ -86,7 +86,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   if (live) {
     for (const id of SELF_SERVE_PLANS) {
       try {
-        const [m, y] = await Promise.all([resolveSelfServePrice(supabase, user.id, id, "monthly", new Date(), { firstPurchase: !paidRow }), resolveSelfServePrice(supabase, user.id, id, "yearly", new Date(), { firstPurchase: !paidRow })]);
+        const [m, y] = await Promise.all([resolveSelfServePrice(supabase, user.id, id, "monthly", new Date(), { firstPurchase: !hadSubscriptionRow(row) }), resolveSelfServePrice(supabase, user.id, id, "yearly", new Date(), { firstPurchase: !hadSubscriptionRow(row) })]);
         shownPrices.set(id, { monthly: { net: m.shownCents / 100, founder: m.founder }, yearly: { net: y.shownCents / 100, founder: y.founder } });
       } catch {
         /* sin precio resuelto: se usa el del plan */
@@ -129,7 +129,18 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
       {first(sp.pack) === "ok" && <Alert tone="success" title="Gracias: estamos confirmando tu pago" testId="pack-return-ok">Tus lecturas extra aparecen aquí en cuanto Stripe nos confirma el pago (suele tardar unos segundos).</Alert>}
       {first(sp.pack) === "cancelado" && <Alert tone="info">Has cancelado el pago del paquete: no se ha cobrado nada.</Alert>}
       {result === "cancelada" && <Alert tone="success" title="Suscripción cancelada">Tu plan sigue activo hasta el {periodEnd ?? "final del periodo pagado"}. Puedes reactivarlo antes de esa fecha.</Alert>}
+      {result === "cancelada" && first(sp.pend) === "retirado" && (
+        <Alert tone="info" title="Cambio de plan programado retirado" testId="pending-dropped">
+          Tenías un cambio de plan programado y se ha retirado al cancelar. Si reactivas la suscripción antes de esa fecha, lo volvemos a programar.
+        </Alert>
+      )}
       {result === "reactivada" && <Alert tone="success" title="Suscripción reactivada">Seguirá renovándose con normalidad.</Alert>}
+      {result === "reactivada" && first(sp.pend) === "restored" && <Alert tone="success" testId="pending-restored">Hemos vuelto a programar el cambio de plan que tenías.</Alert>}
+      {result === "reactivada" && first(sp.pend) === "lost" && (
+        <Alert tone="warn" testId="pending-lost">
+          No hemos podido volver a programar el cambio de plan que tenías: sigues con tu plan actual. Puedes programarlo de nuevo desde «Cambiar de plan».
+        </Alert>
+      )}
       {!live && (
         <Alert tone="info" title="Todavía no aceptamos pagos">
           Tu cuenta gratuita incluye todo lo que hay disponible hoy. Los límites que ves abajo son los de cada plan y se aplicarán cuando abramos la contratación.

@@ -133,25 +133,27 @@ export async function cancelSubscription(form: FormData): Promise<void> {
   const u = await user();
   const parsed = Cancel.safeParse({ reason: form.get("reason"), comment: typeof form.get("comment") === "string" ? form.get("comment") : undefined });
   if (!parsed.success) redirect(`${PLAN}?error=motivo`);
+  let dropped = false;
   try {
-    await cancelAtPeriodEnd(u.id, parsed.data.reason, parsed.data.comment || null);
+    dropped = (await cancelAtPeriodEnd(u.id, parsed.data.reason, parsed.data.comment || null)).droppedPending;
   } catch (e) {
     console.error("[cancel]", e instanceof Error ? e.message : e);
     redirect(`${PLAN}?error=cancelar`);
   }
   revalidatePath(PLAN);
-  redirect(`${PLAN}?r=cancelada`);
+  redirect(`${PLAN}?r=cancelada${dropped ? "&pend=retirado" : ""}`);
 }
 
 /** Retira la cancelación programada. */
 export async function reactivateSubscription(): Promise<void> {
   const u = await user();
+  let pending: "restored" | "lost" | null = null;
   try {
-    await reactivate(u.id);
+    pending = (await reactivate(u.id)).pending;
   } catch (e) {
     console.error("[reactivate]", e instanceof Error ? e.message : e);
     redirect(`${PLAN}?error=reactivar`);
   }
   revalidatePath(PLAN);
-  redirect(`${PLAN}?r=reactivada`);
+  redirect(`${PLAN}?r=reactivada${pending ? `&pend=${pending}` : ""}`);
 }

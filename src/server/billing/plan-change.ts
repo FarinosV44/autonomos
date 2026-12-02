@@ -301,7 +301,7 @@ export async function applyPlanChange(deps: BillingDeps, input: ApplyInput): Pro
           { idempotencyKey: `plan-change:${cur.sub.id}:${target.price.id}:${input.prorationDate}` },
         );
       } catch (e) {
-        if (saved) await restorePending(deps, cur, saved, input.prorationDate);
+        if (saved) await restorePending(deps, cur, saved, `${input.prorationDate}-${scheduleId}`);
         throw e;
       }
     } else {
@@ -341,13 +341,14 @@ async function readSavedPending(s: Stripe, ref: Stripe.Subscription["schedule"],
 }
 
 /** Tras un intento de subida fallido (ya liberado el calendario): vuelve a programar la bajada que tenía, si la suscripción sigue como estaba. */
-async function restorePending(deps: BillingDeps, cur: Loaded, saved: SavedPending, operation: number): Promise<void> {
+async function restorePending(deps: BillingDeps, cur: Loaded, saved: SavedPending, operation: string): Promise<void> {
   const { stripe: s, db } = deps;
   try {
     const fresh = await s.subscriptions.retrieve(cur.sub.id, { expand: ["schedule"] });
     // Si el cobro llegó a hacerse (error ambiguo) o ya hay otro calendario, no se toca nada.
     if (fresh.items.data[0]?.price.id !== cur.item.price.id || fresh.schedule) return;
-    await scheduleDowngrade(s, { ...cur, sub: fresh, item: fresh.items.data[0] }, { priceId: saved.priceId, plan: saved.plan, interval: saved.interval, taxRates: saved.taxRates }, null, `restore-${operation}`);
+    // La clave lleva el calendario liberado: reenviar el formulario tras un pago fallido libera OTRO calendario y no debe recibir el anterior.
+    await reprogramDowngrade(s, fresh, saved, `restore-${operation}`);
     await syncSubscription(db, await retrieveSubscription(s, cur.sub.id), nowOf(deps));
   } catch (e) {
     console.error("[plan-change:restore]", e instanceof Error ? e.message : e);
@@ -369,7 +370,14 @@ interface NextPhase {
  * lo libera también al terminar el tramo si el webhook no llegó. `operation` hace única la clave de idempotencia de CADA operación:
  * si se reprograma tras «Retirar» no se recibe el calendario ya liberado de la vez anterior.
  */
-async function scheduleDowngrade(s: Stripe, cur: Loaded, next: NextPhase, scheduleId: string | null, operation: number | string): Promise<void> {
+/** Vuelve a programar una bajada ya conocida sobre una suscripción sin calendario (tras un fallo o al reactivar una cancelación). */
+export async function reprogramDowngrade(s: Stripe, sub: Stripe.Subscription, saved: SavedPending, operation: string): Promise<void> {
+  const item = sub.items.data[0];
+  if (!item) throw new PlanChangeError("unavailable");
+  await scheduleDowngrade(s, { sub, periodEnd: item.current_period_end }, { priceId: saved.priceId, plan: saved.plan, interval: saved.interval, taxRates: saved.taxRates }, null, operation);
+}
+
+async function scheduleDowngrade(s: Stripe, cur: Pick<Loaded, "sub" | "periodEnd">, next: NextPhase, scheduleId: string | null, operation: number | string): Promise<void> {
   const schedule = scheduleId ? await s.subscriptionSchedules.retrieve(scheduleId) : await s.subscriptionSchedules.create({ from_subscription: cur.sub.id }, { idempotencyKey: `schedule:${cur.sub.id}:${cur.periodEnd}:${operation}` });
   const phase = schedule.current_phase;
   if (!phase) throw new PlanChangeError("unavailable");

@@ -1,5 +1,6 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import type Stripe from "stripe";
 import type { PlanId } from "@/content/pricing";
 import { createServiceClient } from "@/lib/supabase/server";
 import { loadEntitlements, loadPlans } from "./entitlements";
@@ -72,6 +73,33 @@ export function founderPriceCents(offers: readonly FounderOffer[], plan: PlanId,
   const windowOpen = o.until !== null && new Date(o.until).getTime() > now.getTime();
   // La ventana de la oferta es solo para quien contrata por primera vez: un suscriptor que cambia de plan o de periodo no se hace fundador.
   return isFounder || (firstPurchase && windowOpen) ? cents : null;
+}
+
+/** ¿Consta en nuestra fila que el usuario tuvo alguna suscripción? Con la fila de un checkout abandonado (solo cliente, plan free) no. Función pura. */
+export function hadSubscriptionRow(row: { plan?: string | null; status?: string | null; stripe_subscription_id?: string | null } | null | undefined): boolean {
+  if (!row) return false;
+  return Boolean(row.stripe_subscription_id) || row.status === "canceled" || (row.plan !== undefined && row.plan !== null && row.plan !== "free");
+}
+
+/**
+ * ¿Es su primera contratación real? Solo entonces cuenta la ventana de la oferta de fundador. No lo es si nuestra fila ya registra una
+ * suscripción (también una cancelada) o si Stripe tiene alguna para su cliente. Ante un fallo se asume que NO (no se regala el precio).
+ */
+export async function isFirstPurchase(db: SupabaseClient | null, s: Stripe | null, userId: string): Promise<boolean> {
+  if (!db) return false;
+  try {
+    const { data: row, error } = await db.from("subscriptions").select("plan,status,stripe_subscription_id,stripe_customer_id").eq("user_id", userId).maybeSingle();
+    if (error || hadSubscriptionRow(row)) return false;
+    const customer = (row as { stripe_customer_id?: string | null } | null)?.stripe_customer_id;
+    if (customer) {
+      if (!s) return false;
+      const list = await s.subscriptions.list({ customer, status: "all", limit: 1 });
+      if (list.data.length > 0) return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /** ¿Es cliente fundador (marca vigente)? Sin cliente de base de datos o ante un fallo, no. */

@@ -6,7 +6,7 @@ import type { PlanId } from "@/content/pricing";
 import { CHECKOUT_INTEGRATION_ID, stripe } from "./stripe";
 import type { Interval } from "./plans";
 import { loadPlans } from "./entitlements";
-import { resolveSelfServePrice } from "./founder";
+import { isFirstPurchase, resolveSelfServePrice } from "./founder";
 
 /** El precio de Stripe no es el que se muestra: no se cobra nada hasta que coincidan (scripts/stripe-setup.mjs). */
 export class PriceMismatchError extends Error {}
@@ -47,7 +47,9 @@ export async function createCheckout(userId: string, email: string | undefined, 
   const s = stripe();
   if (!s) throw new Error("Pagos no configurados");
   // Precio de fundador si le corresponde (founder.ts); el mostrado y el de Stripe han de coincidir.
-  const resolved = await resolveSelfServePrice(createServiceClient(), userId, plan, interval);
+  const db = createServiceClient();
+  // La ventana de la oferta de fundador es solo para quien nunca ha tenido una suscripción (quien cancela y vuelve paga el precio normal).
+  const resolved = await resolveSelfServePrice(db, userId, plan, interval, new Date(), { firstPurchase: await isFirstPurchase(db, s, userId) });
   const prices = await s.prices.list({ lookup_keys: [resolved.lookupKey], active: true, limit: 1 });
   const price = prices.data[0];
   if (!price) throw new Error(`Precio no encontrado en Stripe: ${resolved.lookupKey}`);

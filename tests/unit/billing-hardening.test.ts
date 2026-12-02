@@ -138,21 +138,44 @@ describe("1. Price antiguo de fundador (sin lookup_key) y Price no reconocido", 
 });
 
 describe("2. calendario: cancelar y reactivar con una bajada programada", () => {
-  function stripeWithSchedule(scheduleId: string | null) {
+  const pendingSchedule = () => ({
+    id: "sub_sched_1",
+    status: "active",
+    current_phase: { start_date: NOW_S - 86_400, end_date: PERIOD_END },
+    phases: [
+      { start_date: NOW_S - 86_400, end_date: PERIOD_END, metadata: null, items: [{ price: "price_pm", quantity: 1 }], discounts: [] },
+      { start_date: PERIOD_END, end_date: PERIOD_END + 2_592_000, metadata: { app_plan: "digital", app_interval: "month" }, items: [{ price: "price_dm", quantity: 1 }], discounts: [] },
+    ],
+  });
+  function stripeWithSchedule(scheduleId: string | null, opts: { updateFails?: boolean; metadata?: Record<string, string>; reprogramFails?: boolean } = {}) {
     const calls: string[] = [];
+    let schedule: string | null = scheduleId;
+    let cancelling = false;
+    const current = () => sub(normal("pro_monthly", "price_pm", 1990), { cancel_at_period_end: cancelling, schedule: schedule ? pendingSchedule() : null, metadata: opts.metadata ?? {} });
     const stripe = {
       subscriptions: {
-        retrieve: vi.fn(async () => sub(normal("pro_monthly", "price_pm", 1990), { schedule: scheduleId })),
+        retrieve: vi.fn(async () => current()),
         update: vi.fn(async (_id: string, params: Record<string, unknown>) => {
           calls.push("update");
-          return sub(normal("pro_monthly", "price_pm", 1990), { cancel_at_period_end: Boolean(params.cancel_at_period_end), schedule: null });
+          if (opts.updateFails) throw new Error("Stripe caído");
+          cancelling = Boolean(params.cancel_at_period_end);
+          return current();
         }),
       },
       subscriptionSchedules: {
         release: vi.fn(async () => {
           calls.push("release");
+          schedule = null;
           return {};
         }),
+        retrieve: vi.fn(async () => pendingSchedule()),
+        create: vi.fn(async () => {
+          calls.push("create");
+          if (opts.reprogramFails) throw new Error("no se puede programar");
+          schedule = "sub_sched_new";
+          return { id: "sub_sched_new", current_phase: { start_date: NOW_S - 86_400, end_date: PERIOD_END }, phases: [] };
+        }),
+        update: vi.fn(async () => ({})),
       },
     };
     fake.stripe = stripe;
@@ -166,6 +189,46 @@ describe("2. calendario: cancelar y reactivar con una bajada programada", () => 
     expect(calls).toEqual(["release", "update"]);
     expect(stripe.subscriptionSchedules.release).toHaveBeenCalledWith("sub_sched_1");
     expect(db.table("subscriptions")[0]).toMatchObject({ cancel_at_period_end: true, stripe_schedule_id: null, pending_plan: null });
+  });
+
+  it("cancelar guarda la bajada retirada en la metadata de la suscripción y lo avisa", async () => {
+    db.seed("subscriptions", [localRow({ plan: "pro" })]);
+    const { stripe } = stripeWithSchedule("sub_sched_1");
+    await expect(cancelAtPeriodEnd("u1", "other", null)).resolves.toEqual({ droppedPending: true });
+    const [, params] = stripe.subscriptions.update.mock.calls[0] as unknown as [string, { metadata: Record<string, string> }];
+    expect(params.metadata).toEqual({ app_pending_plan: "digital", app_pending_interval: "month", app_pending_price: "price_dm" });
+  });
+
+  it("si la cancelación falla tras liberar el calendario, la bajada se vuelve a programar", async () => {
+    db.seed("subscriptions", [localRow({ plan: "pro" })]);
+    const { stripe, calls } = stripeWithSchedule("sub_sched_1", { updateFails: true });
+    await expect(cancelAtPeriodEnd("u1", "other", null)).rejects.toThrow(/Stripe caído/);
+    expect(calls).toEqual(["release", "update", "create"]);
+    const [, params] = stripe.subscriptionSchedules.update.mock.calls[0] as unknown as [string, { phases: Record<string, unknown>[] }];
+    expect(params.phases[1]).toMatchObject({ items: [{ price: "price_dm" }], metadata: { app_plan: "digital", app_interval: "month" } });
+  });
+
+  it("reactivar vuelve a programar la bajada guardada al cancelar y borra la metadata", async () => {
+    db.seed("subscriptions", [localRow({ plan: "pro", cancel_at_period_end: true })]);
+    const { stripe, calls } = stripeWithSchedule(null, { metadata: { app_pending_plan: "digital", app_pending_interval: "month", app_pending_price: "price_dm" } });
+    await expect(reactivate("u1")).resolves.toEqual({ pending: "restored" });
+    expect(calls).toEqual(["update", "create"]);
+    const [, params] = stripe.subscriptions.update.mock.calls[0] as unknown as [string, Record<string, unknown>];
+    expect(params).toMatchObject({ cancel_at_period_end: false, metadata: { app_pending_plan: "", app_pending_interval: "", app_pending_price: "" } });
+  });
+
+  it("si no se puede volver a programar, reactivar lo dice (pending: lost) y la suscripción sigue viva", async () => {
+    db.seed("subscriptions", [localRow({ plan: "pro", cancel_at_period_end: true })]);
+    stripeWithSchedule(null, { reprogramFails: true, metadata: { app_pending_plan: "digital", app_pending_interval: "month", app_pending_price: "price_dm" } });
+    await expect(reactivate("u1")).resolves.toEqual({ pending: "lost" });
+    await expect(reactivate("u1")).resolves.toEqual({ pending: "lost" });
+  });
+
+  it("reactivar sin bajada guardada no programa nada", async () => {
+    db.seed("subscriptions", [localRow({ plan: "pro" })]);
+    const { calls } = stripeWithSchedule(null);
+    await expect(reactivate("u1")).resolves.toEqual({ pending: null });
+    expect(calls).toEqual(["update"]);
   });
 
   it("reactivar libera el calendario si lo hubiera; sin calendario no libera nada", async () => {
@@ -412,5 +475,135 @@ describe("6. paquetes: pago reembolsado y eventos caducados", () => {
     expect(byId.evt_refund.status).toBe("failed");
     // Sin más reintentos automáticos (Stripe ya no tiene el evento), pero visible para el admin.
     expect((await retryPendingEvents({ stripe: gone() as never, db: db as never, now: () => NOW })).retried).toBe(0);
+  });
+});
+
+describe("re-revisión: primera compra real y restauración con reenvío del formulario", () => {
+  const plan = { plan_id: "digital", founder_monthly_cents: 690, founder_yearly_cents: 6900, founder_until: "2099-01-01T00:00:00Z" };
+
+  function checkoutStripe(customerSubs: unknown[]) {
+    const stripe = {
+      prices: { list: vi.fn(async ({ lookup_keys }: { lookup_keys: string[] }) => ({ data: [{ id: `price_${lookup_keys[0]}`, lookup_key: lookup_keys[0], unit_amount: lookup_keys[0].endsWith("_founder") ? 690 : 990, currency: "eur", recurring: { interval: "month" } }] })) },
+      subscriptions: { list: vi.fn(async () => ({ data: customerSubs })) },
+      customers: { create: vi.fn(async () => ({ id: "cus_new" })) },
+      checkout: { sessions: { create: vi.fn(async () => ({ url: "https://checkout.stripe.test/s" })) } },
+    };
+    fake.stripe = stripe;
+    return stripe;
+  }
+  const lookupUsed = (st: ReturnType<typeof checkoutStripe>) => (st.prices.list.mock.calls[0] as unknown as [{ lookup_keys: string[] }])[0].lookup_keys[0];
+
+  it("quien nunca ha tenido suscripción (aunque haya abandonado un checkout) con la oferta abierta paga el precio de fundador", async () => {
+    const { createCheckout } = await import("@/server/billing/checkout");
+    db.seed("plan_config", [plan]).seed("subscriptions", [{ user_id: "u1", plan: "free", status: "active", stripe_customer_id: "cus_1", stripe_subscription_id: null }]);
+    const st = checkoutStripe([]);
+    await createCheckout("u1", "a@b.c", "digital", "monthly");
+    expect(lookupUsed(st)).toBe("digital_monthly_founder");
+  });
+
+  it("quien canceló y vuelve a contratar con la oferta abierta paga el precio normal", async () => {
+    const { createCheckout } = await import("@/server/billing/checkout");
+    db.seed("plan_config", [plan]).seed("subscriptions", [{ user_id: "u1", plan: "free", status: "canceled", stripe_customer_id: "cus_1", stripe_subscription_id: null }]);
+    const st = checkoutStripe([]);
+    await createCheckout("u1", "a@b.c", "digital", "monthly");
+    expect(lookupUsed(st)).toBe("digital_monthly");
+  });
+
+  it("si Stripe tiene alguna suscripción del cliente (aunque nuestra fila no la recuerde), paga el normal; y el fundador marcado conserva el suyo", async () => {
+    const { createCheckout } = await import("@/server/billing/checkout");
+    db.seed("plan_config", [plan]).seed("subscriptions", [{ user_id: "u1", plan: "free", status: "active", stripe_customer_id: "cus_1", stripe_subscription_id: null }]);
+    const st = checkoutStripe([{ id: "sub_old", status: "canceled" }]);
+    await createCheckout("u1", "a@b.c", "digital", "monthly");
+    expect(lookupUsed(st)).toBe("digital_monthly");
+    clearFounderCache();
+    db.seed("user_plan_overrides", [{ user_id: "u1", founder: true, plan_override: null, limits: {}, locked_monthly_cents: 690, expires_at: null }]);
+    const st2 = checkoutStripe([{ id: "sub_old", status: "canceled" }]);
+    await createCheckout("u1", "a@b.c", "digital", "monthly");
+    expect(lookupUsed(st2)).toBe("digital_monthly_founder");
+  });
+
+  // Stripe con estado: los calendarios se liberan y la misma clave de idempotencia devuelve la misma respuesta (como el real).
+  function sim() {
+    const state: { schedule: string | null } = { schedule: "sub_sched_9" };
+    const dy = { id: "price_dy", lookup_key: "digital_yearly", unit_amount: 9900, currency: "eur", recurring: { interval: "year" }, metadata: {} };
+    const pm = { id: "price_pm", lookup_key: "pro_monthly", unit_amount: 1990, currency: "eur", recurring: { interval: "month" }, metadata: {} };
+    type Sched = { id: string; status: string; current_phase: { start_date: number; end_date: number }; phases: Record<string, unknown>[] };
+    const schedules = new Map<string, Sched>();
+    schedules.set("sub_sched_9", {
+      id: "sub_sched_9",
+      status: "active",
+      current_phase: { start_date: NOW_S - 86_400, end_date: PERIOD_END },
+      phases: [
+        { start_date: NOW_S - 86_400, end_date: PERIOD_END, items: [{ price: "price_dy" }], discounts: [], metadata: {} },
+        { start_date: PERIOD_END, end_date: PERIOD_END + 31 * 86_400, items: [{ price: "price_dm", tax_rates: [{ id: "txr_1" }] }], discounts: [], metadata: { app_plan: "digital", app_interval: "month" } },
+      ],
+    });
+    const idem = new Map<string, unknown>();
+    const once = async (key: string | undefined, fn: () => Promise<unknown>) => {
+      if (key && idem.has(key)) {
+        const r = idem.get(key);
+        if (r instanceof Error) throw r;
+        return structuredClone(r);
+      }
+      try {
+        const r = await fn();
+        if (key) idem.set(key, structuredClone(r));
+        return r;
+      } catch (e) {
+        if (key) idem.set(key, e);
+        throw e;
+      }
+    };
+    let n = 10;
+    const subObj = () => ({ id: "sub_1", customer: "cus_1", status: "active", cancel_at_period_end: false, cancel_at: null, schedule: state.schedule ? schedules.get(state.schedule) : null, items: { data: [{ id: "si_1", quantity: 1, current_period_end: PERIOD_END, price: dy, tax_rates: [] }] } });
+    const stripe = {
+      subscriptions: {
+        retrieve: vi.fn(async () => subObj()),
+        update: vi.fn(async (_id: string, _p: unknown, o?: { idempotencyKey?: string }) =>
+          once(o?.idempotencyKey, async () => {
+            throw Object.assign(new Error("Your card was declined."), { type: "StripeCardError" });
+          }),
+        ),
+      },
+      prices: { list: vi.fn(async () => ({ data: [pm] })) },
+      invoices: { createPreview: vi.fn(async () => ({ total: 1210, total_excluding_tax: 1000, lines: { data: [] } })) },
+      subscriptionSchedules: {
+        retrieve: vi.fn(async (id: string) => schedules.get(id)),
+        release: vi.fn(async (id: string) => {
+          const sc = schedules.get(id)!;
+          if (sc.status !== "active") throw new Error("already released");
+          sc.status = "released";
+          if (state.schedule === id) state.schedule = null;
+          return sc;
+        }),
+        create: vi.fn(async (_p: unknown, o?: { idempotencyKey?: string }) =>
+          once(o?.idempotencyKey, async () => {
+            const id = `sub_sched_${n++}`;
+            const sc: Sched = { id, status: "active", current_phase: { start_date: NOW_S - 86_400, end_date: PERIOD_END }, phases: [{ start_date: NOW_S - 86_400, end_date: PERIOD_END, items: [{ price: "price_dy" }], discounts: [], metadata: {} }] };
+            schedules.set(id, sc);
+            state.schedule = id;
+            return sc;
+          }),
+        ),
+        update: vi.fn(async (id: string, p: { phases: Record<string, unknown>[] }) => {
+          const sc = schedules.get(id)!;
+          if (sc.status !== "active") throw new Error("You cannot update a subscription schedule that is released");
+          sc.phases = p.phases.map((ph, i) => ({ ...ph, start_date: i === 0 ? ph.start_date : PERIOD_END, metadata: ph.metadata ?? {} }));
+          return sc;
+        }),
+      },
+    };
+    db.seed("subscriptions", [localRow()]);
+    return { state, schedules, deps: { stripe: stripe as never, db: db as never, now: () => NOW }, input: { supabase: db as never, userId: "u1", plan: "pro" as const, interval: "monthly" as const, prorationDate: NOW_S, expectedCents: 1210 } };
+  }
+
+  it("reenviar el mismo formulario tras un pago fallido no pierde la bajada (la clave de restauración es única por calendario liberado)", async () => {
+    const h = sim();
+    await expect(applyPlanChange(h.deps, h.input)).rejects.toMatchObject({ code: "payment_failed" });
+    expect(h.state.schedule).toBe("sub_sched_10");
+    await expect(applyPlanChange(h.deps, h.input)).rejects.toMatchObject({ code: "payment_failed" });
+    expect(h.state.schedule).not.toBeNull();
+    expect(h.schedules.get(h.state.schedule!)!.phases[1]).toMatchObject({ items: [{ price: "price_dm" }], metadata: { app_plan: "digital", app_interval: "month" } });
+    expect(db.table("audit_log").map((r) => r.action)).not.toContain("subscription.plan_change_restore_failed");
   });
 });
