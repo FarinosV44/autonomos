@@ -13,6 +13,7 @@ export const REQUEST_STATUS_TONE: Record<RequestStatus, "ok" | "info" | "warn" |
   contactada: "info",
   encargo_enviado: "info",
   activa: "ok",
+  cerrada: "muted",
   descartada: "muted",
 };
 

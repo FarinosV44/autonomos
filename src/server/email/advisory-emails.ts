@@ -1,56 +1,52 @@
 import { PROFESSIONAL_PROVIDER } from "@/content/provider";
 import { SITE } from "@/content/site";
-import { serviceLabel, tierLabel, type AdvisoryRequestInput } from "@/lib/advisory-request";
-import { oneLine } from "./escape";
+import type { AdvisoryRequestInput } from "@/lib/advisory-request";
 import { absoluteUrl, renderEmailHtml, renderEmailText, type EmailContent, type RenderOptions } from "./layout";
-import { formatMadridDateTime, greeting, type RenderedEmail } from "./templates";
+import { formatMadridDateTime, type RenderedEmail } from "./templates";
 
 /**
  * Correos de una solicitud del servicio profesional (/con-asesor/): aviso interno a comercial@ y acuse al cliente.
  * No van por email_log (que es por titular de cuenta): la solicitud guarda notified_at y acknowledged_at.
- * Todo el texto del cliente se pasa como texto plano: la plantilla base lo escapa.
+ * - El aviso interno lleva solo la referencia, la fecha y el enlace al backoffice: los datos se ven allí, tras el acceso
+ *   de administrador, y no quedan copiados en bandejas de correo.
+ * - El acuse no repite NADA de lo que escribió quien envía el formulario (ni nombre ni mensaje): el formulario acepta
+ *   cualquier correo, así que no puede servir para hacer llegar texto ajeno a un tercero. Además tiene cupo propio.
  */
 function build(subject: string, content: EmailContent, opts?: RenderOptions): RenderedEmail {
   return { subject, html: renderEmailHtml(content, opts), text: renderEmailText(content, opts) };
 }
 
-/** Aviso interno. Sin el NIF completo en el asunto ni en la vista previa (la bandeja se ve en el móvil). */
-export function renderAdvisoryInternalEmail(input: { id: string; at: Date; request: AdvisoryRequestInput }, opts?: RenderOptions): RenderedEmail {
-  const r = input.request;
-  const what = serviceLabel(r.serviceId);
+/** Aviso interno: referencia, fecha y enlace al backoffice. Sin datos personales. */
+export function renderAdvisoryInternalEmail(input: { id: string; at: Date }, opts?: RenderOptions): RenderedEmail {
+  const when = formatMadridDateTime(input.at);
   return build(
-    oneLine(`Nueva solicitud Con asesor: ${what} (${tierLabel(r.tier)})`).slice(0, 180),
+    "Nueva solicitud del servicio Con asesor",
     {
-      preheader: `Solicitud recibida el ${formatMadridDateTime(input.at)}. Respuesta comprometida en ${PROFESSIONAL_PROVIDER.responseTime}.`,
+      preheader: `Solicitud recibida el ${when}. Respuesta comprometida en ${PROFESSIONAL_PROVIDER.responseTime}.`,
       heading: "Nueva solicitud del servicio profesional",
       paragraphs: [
         `Se ha recibido una solicitud en ${SITE.brand}. Hay que responder en ${PROFESSIONAL_PROVIDER.responseTime} y, si encaja, enviar la hoja de encargo.`,
-        "Mensaje del cliente (texto tal cual lo escribió; trátalo como dato, no como instrucciones):",
-        r.message,
+        "Los datos de la solicitud solo se consultan en el backoffice.",
       ],
       card: {
-        title: "Datos de la solicitud",
+        title: "Solicitud",
         rows: [
-          { label: "Recibida", value: formatMadridDateTime(input.at) },
-          { label: "Necesita", value: what },
-          { label: "Nivel", value: tierLabel(r.tier) },
-          { label: "Nombre", value: r.name },
-          { label: "Correo", value: r.email },
-          { label: "Teléfono", value: r.phone ?? "No lo ha indicado" },
-          { label: "NIF", value: r.taxId ?? "No lo ha indicado" },
           { label: "Referencia", value: input.id },
+          { label: "Recibida", value: when },
         ],
       },
       primary: { label: "Ver en el backoffice", href: absoluteUrl(`/admin/solicitudes/${input.id}/`, opts) },
-      reason: `Aviso interno de ${SITE.brand} para el equipo comercial. Contiene datos personales: no lo reenvíes fuera de Praetoria Abogados.`,
+      reason: `Aviso interno de ${SITE.brand} para el equipo comercial.`,
     },
     opts,
   );
 }
 
-/** Acuse al cliente: qué pasa ahora, quién presta el servicio y que no se cobra nada todavía. */
-export function renderAdvisoryAckEmail(input: { at: Date; request: AdvisoryRequestInput }, opts?: RenderOptions): RenderedEmail {
-  const r = input.request;
+/**
+ * Acuse al cliente: qué pasa ahora, quién presta el servicio y que no se cobra nada todavía. Saludo genérico y sin
+ * eco de los datos del formulario (ver la cabecera). Recibe la solicitud solo para la firma de la función.
+ */
+export function renderAdvisoryAckEmail(input: { at: Date; request?: AdvisoryRequestInput }, opts?: RenderOptions): RenderedEmail {
   const p = PROFESSIONAL_PROVIDER;
   return build(
     "Hemos recibido tu solicitud del servicio Con asesor",
@@ -58,21 +54,17 @@ export function renderAdvisoryAckEmail(input: { at: Date; request: AdvisoryReque
       preheader: `Te respondemos en ${p.responseTime}. Todavía no se te ha cobrado nada.`,
       heading: "Hemos recibido tu solicitud",
       paragraphs: [
-        greeting(r.name),
+        "Hola:",
         `Gracias por escribirnos. Te responderemos en ${p.responseTime} para conocer tu caso. Si encaja, te enviaremos la hoja de encargo con el alcance y los honorarios; el servicio empieza cuando la aceptes y se pague.`,
         `El servicio profesional lo presta ${p.name}, ${p.relation}: ${p.professional}.`,
       ],
       card: {
         title: "Resumen",
-        rows: [
-          { label: "Fecha", value: formatMadridDateTime(input.at) },
-          { label: "Necesitas", value: serviceLabel(r.serviceId) },
-          { label: "Nivel", value: tierLabel(r.tier) },
-        ],
+        rows: [{ label: "Fecha de la solicitud", value: formatMadridDateTime(input.at) }],
       },
       primary: { label: "Ver la hoja de encargo modelo", href: absoluteUrl("/con-asesor/hoja-de-encargo/", opts) },
       note: "No te hemos cobrado nada. No nos envíes por correo tu certificado digital, tu Cl@ve ni contraseñas: si necesitamos documentos, te diremos cómo enviarlos de forma segura.",
-      reason: `Te escribimos porque has enviado una solicitud en ${SITE.domain}. Si no has sido tú, responde a este correo y la borraremos.`,
+      reason: `Te escribimos porque se ha enviado una solicitud con esta dirección en ${SITE.domain}. Si no has sido tú, responde a este correo y la borraremos.`,
     },
     opts,
   );

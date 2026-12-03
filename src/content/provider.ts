@@ -11,7 +11,7 @@
  * pruebas ni los commits. Lo comprueba tests/unit/provider-privacy.test.ts.
  *
  * Datos de la colegiación y del seguro facilitados por el titular el 2026-12-03. Lo que falta o hay que confirmar
- * (forma jurídica y NIF de quien firma el encargo, colaboración social, revisión de la hoja de encargo) está en
+ * (ámbito del seguro, habilitaciones ante la AEAT, revisión de la hoja de encargo) está en
  * docs/LEGAL-REVIEW.md.
  */
 
@@ -23,6 +23,9 @@ export interface ProfessionalRule {
 export const PROFESSIONAL_PROVIDER = {
   /** Denominación con la que se identifica al prestador del servicio profesional. */
   name: "Praetoria Abogados",
+  /** Sociedad prestadora (LSSI, art. 10.1.a y e): denominación social y NIF de la empresa, datos públicos. */
+  legalName: "PRAETORIA SL",
+  taxId: "B21810452",
   /** Relación con la plataforma (BUSINESS-SCOPE: mismo grupo, marcas separadas). */
   relation: "despacho del mismo grupo",
   /** Quién ejerce: sin nombre propio (ver la nota de privacidad de arriba). */
@@ -34,10 +37,10 @@ export const PROFESSIONAL_PROVIDER = {
     number: "13.981",
     url: "https://www.icav.es/",
   },
-  /** Título académico oficial y Estado que lo expidió (LSSI, art. 10.1.e). */
+  /** Título académico oficial y Estado que lo expidió (LSSI, art. 10.1.d). */
   degree: "Licenciado en Derecho",
   degreeState: "España",
-  /** Normas profesionales aplicables y medios para conocerlas (LSSI, art. 10.1.e). */
+  /** Normas profesionales aplicables y medios para conocerlas (LSSI, art. 10.1.d). */
   rules: [
     { name: "Estatuto General de la Abogacía Española (Real Decreto 135/2021, de 2 de marzo)", url: "https://www.boe.es/buscar/act.php?id=BOE-A-2021-4568" },
     { name: "Código Deontológico de la Abogacía Española (Consejo General de la Abogacía Española, 2019)", url: "https://www.abogacia.es/wp-content/uploads/2019/05/Codigo-Deontologico-2019.pdf" },
@@ -45,8 +48,13 @@ export const PROFESSIONAL_PROVIDER = {
   /** Seguro de responsabilidad civil profesional (Ley 17/2009, art. 22). Sin número de póliza. */
   insurance: {
     insurer: "XL Insurance Company SE, Sucursal en España (AXA XL)",
+    insurerUrl: "https://axaxl.com/es",
+    /** Póliza individual del letrado (no de la sociedad). */
+    policyHolder: "póliza individual del abogado colegiado n.º 13.981",
     coverage: "500.000 € por siniestro y en el agregado anual",
     scope: "actividad profesional de la abogacía",
+    /** No consta el ámbito territorial: pendiente en docs/LEGAL-REVIEW.md. */
+    territory: "según póliza; a disposición del cliente",
     validUntil: "2027-07-01",
     law: "Ley 17/2009, de 23 de noviembre, art. 22",
   },
@@ -70,18 +78,21 @@ export function providerLine(): string {
 }
 
 /**
- * Datos de profesión regulada (LSSI, art. 10.1.e) y del seguro (Ley 17/2009, art. 22), como pares etiqueta-valor.
+ * Datos de profesión regulada (LSSI, art. 10.1.d) y del seguro (Ley 17/2009, art. 22), como pares etiqueta-valor.
  * Los pinta ProfessionalProviderDetails en el aviso legal, las condiciones, /precios/, /con-asesor/ y la hoja de encargo.
  */
 export function providerFacts(): Array<{ label: string; value: string }> {
   const p = PROFESSIONAL_PROVIDER;
   return [
     { label: "Prestador del servicio profesional", value: `${p.name} (${p.relation})` },
+    { label: "Denominación social y NIF", value: `${p.legalName}, NIF ${p.taxId}` },
     { label: "Profesional", value: `Abogado colegiado n.º ${p.bar.number}` },
     { label: "Colegio profesional", value: p.bar.name },
     { label: "Título académico", value: `${p.degree}, expedido en ${p.degreeState}` },
     { label: "Domicilio profesional", value: p.address },
-    { label: "Seguro de responsabilidad civil profesional", value: `${p.insurance.insurer}: ${p.insurance.coverage}, vigente hasta el ${insuranceValidUntil()} (${p.insurance.law})` },
+    { label: "Seguro de responsabilidad civil profesional", value: `${p.insurance.insurer}, ${p.insurance.policyHolder}: ${p.insurance.coverage}, vigente hasta el ${insuranceValidUntil()} (${p.insurance.law})` },
+    { label: "Ámbito territorial del seguro", value: p.insurance.territory },
+    { label: "Contacto de la aseguradora", value: p.insurance.insurerUrl },
   ];
 }
 

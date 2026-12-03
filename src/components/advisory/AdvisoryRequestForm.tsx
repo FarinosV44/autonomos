@@ -128,7 +128,7 @@ export function AdvisoryRequestForm({ initialTier = "", initialService = "" }: {
       <div className="rounded-lg border border-linea bg-papel p-4 text-sm text-tinta-2" id="info-privacidad">
         <p className="font-semibold text-tinta">Información sobre protección de datos</p>
         <p className="mt-1">
-          Usamos estos datos para estudiar tu solicitud y responderte. Se comunican a {PROFESSIONAL_PROVIDER.name}, que presta el servicio profesional y decide sobre los datos del encargo. Si no hay encargo, se borran a los 12 meses. Puedes ejercer tus derechos escribiendo a {PROFESSIONAL_PROVIDER.email}. Más detalle en la{" "}
+          Responsable: {PROFESSIONAL_PROVIDER.legalName} ({PROFESSIONAL_PROVIDER.name}), NIF {PROFESSIONAL_PROVIDER.taxId}. Usa estos datos solo para estudiar tu solicitud, responderte y preparar la hoja de encargo; no se ceden a otras empresas. Si no hay encargo, se borran 12 meses después del cierre o de la última gestión. Puedes ejercer tus derechos escribiendo a {PROFESSIONAL_PROVIDER.email}. Más detalle en la{" "}
           <a href="/legal/privacidad/#solicitudes" className="font-semibold text-cuadra underline underline-offset-4">
             política de privacidad
           </a>
@@ -137,7 +137,7 @@ export function AdvisoryRequestForm({ initialTier = "", initialService = "" }: {
       </div>
       <div data-field="consent">
         <CheckField
-          label={<>He leído la información sobre protección de datos y acepto que se traten mis datos para atender esta solicitud y que se comuniquen a {PROFESSIONAL_PROVIDER.name} para prestar el servicio.</>}
+          label={<>He leído la información sobre protección de datos y acepto que {PROFESSIONAL_PROVIDER.name} trate mis datos para atender esta solicitud.</>}
           checked={draft.consent}
           onChange={set("consent")}
           error={errors.consent}

@@ -4,8 +4,10 @@
  * no pueden aparecer en el código, los textos, la documentación, las migraciones ni las pruebas.
  *
  * Para no escribir los apellidos ni siquiera aquí, se comparan HUELLAS SHA-256 del texto normalizado (minúsculas, sin
- * tildes, palabras separadas por cualquier carácter que no sea letra o número): cada palabra y cada par de palabras
- * consecutivas de cada archivo se resumen y se buscan entre las huellas prohibidas.
+ * tildes, tokens alfanuméricos). Se buscan también como SUBCADENA dentro de cada token (p. ej. pegados a cifras o a otras
+ * letras): para cada longitud prohibida se recorre el token con una suma de códigos de carácter (filtro barato) y solo
+ * cuando coincide se calcula la huella. Se excluye, por su huella, el identificador público del repositorio en GitHub
+ * (la cuenta del titular), que contiene uno de los apellidos y no identifica a la persona en el servicio.
  */
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync, statSync } from "node:fs";
@@ -16,36 +18,45 @@ import { SITE } from "@/content/site";
 
 const root = path.resolve(import.meta.dirname, "../..");
 
-/** Huellas de los apellidos (cada uno y los dos seguidos). No se pueden revertir a texto desde aquí. */
-const FORBIDDEN_WORDS = new Set([
-  "32292f76eda8ff965ac4a4a9d85ea208be518a5b4e271954541393a234f0aed3",
-  "6ca879b0e26d002e180037ec58c256eb4c8a9e01024299a79779259d4445fd8a",
-]);
-/** Pares prohibidos, indexados por la huella de su primera palabra (así solo se resume el par cuando hace falta). */
-const FORBIDDEN_PAIRS = new Map([["32292f76eda8ff965ac4a4a9d85ea208be518a5b4e271954541393a234f0aed3", new Set(["0c699c38a9130299357ebaf58c34fd4c47c6d7cfbbffcfab08583184e310e31c"])]]);
+interface Forbidden {
+  len: number;
+  /** Suma de los códigos de carácter (filtro previo; no permite reconstruir la palabra). */
+  sum: number;
+  hash: string;
+}
+/** Los dos apellidos, normalizados. */
+const FORBIDDEN: Forbidden[] = [
+  { len: 7, sum: 754, hash: "32292f76eda8ff965ac4a4a9d85ea208be518a5b4e271954541393a234f0aed3" },
+  { len: 6, sum: 633, hash: "6ca879b0e26d002e180037ec58c256eb4c8a9e01024299a79779259d4445fd8a" },
+];
+/** Tokens permitidos aunque contengan un apellido: el identificador del repositorio (usuario de GitHub del titular). */
+const ALLOWED_TOKENS = new Set(["183c71e075713ecaa4d059a50f1d2f0f59778912ff766486705970c00479c429"]);
 
-const memo = new Map<string, string>();
-const sha = (s: string) => {
-  let h = memo.get(s);
-  if (!h) memo.set(s, (h = createHash("sha256").update(s).digest("hex")));
-  return h;
-};
-const words = (text: string) =>
+const sha = (s: string) => createHash("sha256").update(s).digest("hex");
+const tokens = (text: string) =>
   text
     .normalize("NFD")
     .replace(/[̀-ͯ]/g, "")
     .toLowerCase()
     .split(/[^a-z0-9]+/)
-    .filter(Boolean);
+    .filter((t) => t.length >= 4);
 
-/** ¿Contiene el texto alguna palabra o par de palabras cuya huella esté en las listas? */
-function containsForbidden(text: string, single: Set<string>, pairs: Map<string, Set<string>>): boolean {
-  const w = words(text);
-  for (let i = 0; i < w.length; i++) {
-    const h = sha(w[i]);
-    if (single.has(h)) return true;
-    const next = pairs.get(h);
-    if (next && i + 1 < w.length && next.has(createHash("sha256").update(`${w[i]} ${w[i + 1]}`).digest("hex"))) return true;
+function forbiddenFingerprint(word: string): Forbidden {
+  return { len: word.length, sum: [...word].reduce((a, c) => a + c.charCodeAt(0), 0), hash: sha(word) };
+}
+
+/** ¿Contiene el texto, como token o dentro de un token, alguna palabra prohibida? */
+function containsForbidden(text: string, forbidden: Forbidden[], allowed: Set<string> = new Set()): boolean {
+  for (const t of tokens(text)) {
+    for (const f of forbidden) {
+      if (t.length < f.len) continue;
+      let sum = 0;
+      for (let i = 0; i < t.length; i++) {
+        sum += t.charCodeAt(i);
+        if (i >= f.len) sum -= t.charCodeAt(i - f.len);
+        if (i >= f.len - 1 && sum === f.sum && sha(t.slice(i - f.len + 1, i + 1)) === f.hash && !allowed.has(sha(t))) return true;
+      }
+    }
   }
   return false;
 }
@@ -65,13 +76,14 @@ function walk(dir: string, out: string[] = []): string[] {
 }
 
 describe("privacidad: el nombre de la persona colegiada no aparece en el repositorio", () => {
-  it("el detector funciona (control con una huella de prueba, con tildes y mayúsculas)", () => {
-    const single = new Set([sha("perez")]);
-    const pairs = new Map([[sha("garcia"), new Set([sha("garcia lopez")])]]);
-    expect(containsForbidden("Firmado: Ana PÉREZ", single, pairs)).toBe(true);
-    expect(containsForbidden("de García-López, abogada", new Set(), pairs)).toBe(true);
-    expect(containsForbidden("García Martínez", new Set(), pairs)).toBe(false);
-    expect(containsForbidden("Perezoso y garcía", single, pairs)).toBe(false);
+  it("el detector funciona (control con una palabra de prueba: tildes, mayúsculas, subcadenas y excepciones)", () => {
+    const f = [forbiddenFingerprint("perez")];
+    expect(containsForbidden("Firmado: Ana PÉREZ", f)).toBe(true);
+    expect(containsForbidden("usuario anaperez2026 en la web", f)).toBe(true);
+    expect(containsForbidden("Ana_Pérez99", f)).toBe(true);
+    expect(containsForbidden("Pere y Zaragoza", f)).toBe(false);
+    expect(containsForbidden("cuenta perezv44/repo", f, new Set([sha("perezv44")]))).toBe(false);
+    expect(containsForbidden("cuenta perezv44/repo y Ana Pérez", f, new Set([sha("perezv44")]))).toBe(true);
   });
 
   it("ningún archivo de texto de src/, docs/, supabase/, tests/, packages/, scripts/, public/ ni las instrucciones lo contiene", () => {
@@ -80,7 +92,7 @@ describe("privacidad: el nombre de la persona colegiada no aparece en el reposit
       ...["CLAUDE.md", "package.json"].map((f) => path.join(root, f)),
     ];
     expect(files.length).toBeGreaterThan(200);
-    const hits = files.filter((f) => containsForbidden(readFileSync(f, "utf8"), FORBIDDEN_WORDS, FORBIDDEN_PAIRS)).map((f) => path.relative(root, f));
+    const hits = files.filter((f) => containsForbidden(readFileSync(f, "utf8"), FORBIDDEN, ALLOWED_TOKENS)).map((f) => path.relative(root, f));
     expect(hits, "Quita el nombre o los apellidos: identifica al profesional como «abogado colegiado n.º 13.981 del ICAV»").toEqual([]);
   }, 120_000);
 
@@ -92,7 +104,7 @@ describe("privacidad: el nombre de la persona colegiada no aparece en el reposit
   });
 });
 
-describe("prestador del servicio profesional (LSSI art. 10.1.e y Ley 17/2009 art. 22)", () => {
+describe("prestador del servicio profesional (LSSI art. 10.1 y Ley 17/2009 art. 22)", () => {
   const facts = Object.fromEntries(providerFacts().map((f) => [f.label, f.value]));
 
   it("identifica al despacho y la colegiación sin nombre propio", () => {
@@ -109,6 +121,17 @@ describe("prestador del servicio profesional (LSSI art. 10.1.e y Ley 17/2009 art
     expect(urls).toContain("https://www.boe.es/buscar/act.php?id=BOE-A-2021-4568");
     expect(urls.some((u) => u.startsWith("https://www.abogacia.es/"))).toBe(true);
     expect(PROFESSIONAL_PROVIDER.rules.map((r) => r.name).join(" ")).toMatch(/Estatuto General de la Abogacía Española.*Código Deontológico/);
+  });
+
+  it("sociedad prestadora: denominación social y NIF de la empresa (LSSI art. 10.1.a y e)", () => {
+    expect(facts["Denominación social y NIF"]).toBe("PRAETORIA SL, NIF B21810452");
+    expect(PROFESSIONAL_PROVIDER.name).toBe("Praetoria Abogados");
+  });
+
+  it("seguro: póliza individual del letrado, ámbito y contacto oficial de la aseguradora", () => {
+    expect(facts["Seguro de responsabilidad civil profesional"]).toContain("póliza individual del abogado colegiado n.º 13.981");
+    expect(facts["Ámbito territorial del seguro"]).toBe("según póliza; a disposición del cliente");
+    expect(facts["Contacto de la aseguradora"]).toBe("https://axaxl.com/es");
   });
 
   it("seguro de responsabilidad civil: aseguradora, cobertura y vigencia", () => {

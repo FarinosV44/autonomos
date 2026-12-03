@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { BackLink, Badge, DefinitionList, inputClass, Notice, PageHeader, Section } from "@/components/admin/ui";
+import { isValidAddress } from "@/server/email/resend";
 import { REQUEST_STATUS_LABEL, REQUEST_STATUSES, serviceLabel, tierLabel } from "@/lib/advisory-request";
 import { getAdvisoryRequest } from "@/server/admin/advisory";
 import { ADMIN_NOTE_MAX, parseRequestStatus, REQUEST_STATUS_TONE } from "@/server/admin/advisory-query";
@@ -53,14 +54,15 @@ export default async function AdminAdvisoryRequest({ params, searchParams }: { p
             { label: "Estado", value: <Badge tone={s ? REQUEST_STATUS_TONE[s] : "muted"}>{s ? REQUEST_STATUS_LABEL[s] : r.status}</Badge> },
             { label: "Necesita", value: serviceLabel(r.service_id) },
             { label: "Nivel", value: tierLabel(r.tier) },
-            { label: "Correo", value: <a href={`mailto:${r.email}`} className="text-cuadra-oscuro underline-offset-4 hover:underline [overflow-wrap:anywhere]">{r.email}</a> },
+            { label: "Correo", value: isValidAddress(r.email) ? <a href={`mailto:${encodeURIComponent(r.email)}`} className="text-cuadra-oscuro underline-offset-4 hover:underline [overflow-wrap:anywhere]">{r.email}</a> : r.email },
             { label: "Teléfono", value: r.phone ?? "—" },
             { label: "NIF", value: r.tax_id ?? "—" },
             { label: "Recibida", value: fmtDateTime(r.created_at) },
             { label: "Actualizada", value: fmtDateTime(r.updated_at) },
             { label: "Consentimiento", value: `Versión ${r.consent_version}, ${fmtDateTime(r.consent_at)}` },
             { label: "Aviso interno por correo", value: r.notified_at ? fmtDateTime(r.notified_at) : "No enviado (sin Resend o fallo)" },
-            { label: "Acuse al cliente", value: r.acknowledged_at ? fmtDateTime(r.acknowledged_at) : "No enviado (sin Resend o fallo)" },
+            { label: "Acuse al cliente", value: r.acknowledged_at ? fmtDateTime(r.acknowledged_at) : r.ack_claimed_at ? "No enviado (sin Resend o fallo)" : "No enviado (cupo de acuses agotado o sin Resend)" },
+            { label: "Cierre", value: r.closed_at ? `${fmtDateTime(r.closed_at)} (se borra 12 meses después)` : "—" },
             { label: "Identificador", value: <span className="font-mono text-xs">{r.id}</span> },
           ]}
         />
@@ -71,7 +73,7 @@ export default async function AdminAdvisoryRequest({ params, searchParams }: { p
         <p className="max-w-3xl whitespace-pre-wrap rounded-lg border border-linea bg-blanco p-4 text-sm [overflow-wrap:anywhere]">{r.message}</p>
       </Section>
 
-      <Section title="Gestión" hint="Pasos: contactar en 24 horas laborables → enviar la hoja de encargo (/con-asesor/hoja-de-encargo/ completada) → con la hoja aceptada, enviar el enlace de pago → activa. Guardar aquí no envía nada al cliente.">
+      <Section title="Gestión" hint="Pasos: contactar en 24 horas laborables → enviar la hoja de encargo (/con-asesor/hoja-de-encargo/ completada) → con la hoja aceptada, enviar el enlace de pago → activa → cerrada al terminar el encargo. Descartadas y cerradas se borran 12 meses después del cierre. Guardar aquí no envía nada al cliente.">
         <div id="gestion" className="scroll-mt-6">
           <form action={updateAdvisoryRequestAction} className="max-w-3xl space-y-4 rounded-lg border border-linea bg-blanco p-4">
             <input type="hidden" name="request_id" value={r.id} />

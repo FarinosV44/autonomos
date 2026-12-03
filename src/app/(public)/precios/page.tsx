@@ -63,7 +63,7 @@ export default async function Page() {
       </p>
       {!open && (
         <p className="mt-4 max-w-2xl rounded-md border border-hacienda/40 bg-hacienda-claro p-3 text-hacienda-fuerte">
-          Aún no aceptamos pagos: abriremos la contratación en el lanzamiento comercial. Mientras tanto, la cuenta gratuita incluye todo lo disponible.
+          Las suscripciones de la plataforma todavía no se pagan en línea: abriremos el pago en el lanzamiento comercial y, mientras tanto, la cuenta gratuita incluye todo lo disponible. El servicio Con asesor sí se contrata ya, con hoja de encargo y enlace de pago.
         </p>
       )}
 

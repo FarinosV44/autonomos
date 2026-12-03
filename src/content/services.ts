@@ -1,8 +1,8 @@
 /**
  * Catálogo de servicios profesionales. Los presta Praetoria Abogados (abogado colegiado: src/content/provider.ts) con hoja
- * de encargo; se solicitan en /con-asesor/ y no se cobran en el checkout automático. Sin precio aprobado se muestra
- * «presupuesto cerrado». Lo que queda por confirmar (colaboración social, autorización RED) está en docs/LEGAL-REVIEW.md:
- * ningún texto afirma esas habilitaciones.
+ * de encargo; se solicitan en /con-asesor/ y se pagan con enlace de pago, no en el checkout automático. Sin precio aprobado se muestra
+ * «presupuesto cerrado». Lo que queda por confirmar (habilitaciones ante la AEAT y la Seguridad Social) está en
+ * docs/LEGAL-REVIEW.md: ningún texto afirma habilitaciones que no estén acreditadas.
  */
 export interface ServiceDef {
   id: string;
@@ -19,10 +19,10 @@ export interface ServiceDef {
   note?: string;
 }
 
-/** Cómo se presenta ante la AEAT: sin afirmar que el despacho sea colaborador social (pendiente, docs/LEGAL-REVIEW.md). */
-export const AEAT_FILING_NOTE = "La presentación ante la Agencia Tributaria se hace con tu autorización (apoderamiento o colaboración social).";
-/** Seguridad Social: sin afirmar autorización RED (pendiente, docs/LEGAL-REVIEW.md). */
-export const SOCIAL_SECURITY_NOTE = "El alta o la baja en la Seguridad Social (RETA) se hace con tu autorización o con tu certificado digital.";
+/** Cómo se presenta ante la AEAT: solo con apoderamiento del cliente (otras habilitaciones, pendientes: docs/LEGAL-REVIEW.md). */
+export const AEAT_FILING_NOTE = "La presentación ante la Agencia Tributaria se hace con tu autorización (apoderamiento ante la AEAT).";
+/** Seguridad Social: con autorización del cliente, sin afirmar otras habilitaciones (docs/LEGAL-REVIEW.md). */
+export const SOCIAL_SECURITY_NOTE = "El alta o la baja en la Seguridad Social (RETA) se hace con tu autorización.";
 
 export const SERVICES: ServiceDef[] = [
   { id: "alta-autonomo", name: "Alta de autónomo", summary: "Alta censal en Hacienda (modelo 036) y en la Seguridad Social, eligiendo epígrafe, régimen de IVA y base de cotización.", scope: ["Revisión de tu actividad", "Alta censal (modelo 036)", "Alta en el RETA y solicitud de tarifa plana si procede"], documents: ["DNI o NIE", "Datos bancarios", "Descripción de la actividad"], requiresEngagementLetter: true, professional: "abogado", price: null, active: true, note: `${AEAT_FILING_NOTE} ${SOCIAL_SECURITY_NOTE}` },

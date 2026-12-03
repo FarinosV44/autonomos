@@ -156,7 +156,7 @@ export const MATRIX_ROWS: MatrixRow[] = [
     hint: "Niveles Completo y Avanzado, con tu autorización",
     group: "servicio",
     built: true,
-    evidence: "Con hoja de encargo y tu autorización (apoderamiento o colaboración social): servicios activos de src/content/services.ts.",
+    evidence: "Con hoja de encargo y tu autorización (apoderamiento ante la AEAT): servicios activos de src/content/services.ts.",
     cells: () => ({ free: no, digital: no, pro: no, profesional: { k: "service" } }),
   },
 ];

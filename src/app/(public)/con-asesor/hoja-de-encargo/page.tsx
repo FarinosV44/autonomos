@@ -36,7 +36,7 @@ export default function Page() {
 
       <h2 id="partes">1. Partes</h2>
       <p>
-        <strong>El profesional:</strong> {p.name}, {p.relation} de la plataforma, por medio de {p.professional}, con domicilio profesional en {p.address}.
+        <strong>El profesional:</strong> {p.legalName} ({p.name}), NIF {p.taxId}, {p.relation} de la plataforma, por medio de {p.professional}, con domicilio profesional en {p.address}.
       </p>
       <p>
         <strong>El cliente:</strong> la persona o empresa que figure en la hoja definitiva (nombre o razón social, NIF, domicilio y correo electrónico).
@@ -90,7 +90,7 @@ export default function Page() {
       <h2 id="cliente">5. Lo que necesitamos de ti</h2>
       <ul>
         <li>Información completa y veraz, y la documentación a tiempo para cumplir los plazos.</li>
-        <li>La autorización para presentar en tu nombre (apoderamiento o colaboración social) cuando el objeto la requiera.</li>
+        <li>La autorización para presentar en tu nombre (apoderamiento ante la AEAT) cuando el objeto la requiera.</li>
         <li>Revisar y confirmar cada declaración antes de presentarla.</li>
       </ul>
 
@@ -106,12 +106,12 @@ export default function Page() {
 
       <h2 id="seguro">8. Seguro de responsabilidad civil profesional</h2>
       <p>
-        {p.insurance.insurer}, con cobertura de {p.insurance.coverage} para la {p.insurance.scope}, vigente hasta el {insuranceValidUntil()} y renovable ({p.insurance.law}).
+        {p.insurance.insurer}, {p.insurance.policyHolder}, con cobertura de {p.insurance.coverage} para la {p.insurance.scope}, vigente hasta el {insuranceValidUntil()} y renovable ({p.insurance.law}). Ámbito territorial: {p.insurance.territory}. Contacto de la aseguradora: <a href={p.insurance.insurerUrl} rel="noopener noreferrer">{p.insurance.insurerUrl.replace("https://", "")}</a>.
       </p>
 
       <h2 id="datos">9. Protección de datos</h2>
       <p>
-        {p.name} es responsable de los datos del encargo. Los trata para prestar el servicio (ejecución del encargo) y para cumplir sus obligaciones legales, incluidas, cuando proceda, las de prevención del blanqueo de capitales (Ley 10/2010). Los conserva mientras dure el encargo y, después, durante los plazos legales de prescripción de responsabilidades. Solo se comunican a las Administraciones cuando el encargo o la ley lo exigen. Puedes ejercer tus derechos de acceso, rectificación, supresión, oposición, limitación y portabilidad escribiendo a {p.email}, y reclamar ante la Agencia Española de Protección de Datos.
+        {p.legalName} ({p.name}), NIF {p.taxId}, es responsable de los datos del encargo. Los trata para prestar el servicio (ejecución del encargo) y para cumplir sus obligaciones legales, incluidas, cuando proceda, las de prevención del blanqueo de capitales (Ley 10/2010). Los conserva mientras dure el encargo y, después, durante los plazos legales de prescripción de responsabilidades. Solo se comunican a las Administraciones cuando el encargo o la ley lo exigen. Puedes ejercer tus derechos de acceso, rectificación, supresión, oposición, limitación y portabilidad escribiendo a {p.email}, y reclamar ante la Agencia Española de Protección de Datos.
       </p>
       <p>
         Los datos que guardes en tu cuenta de la plataforma siguen bajo la <a href="/legal/privacidad/">política de privacidad</a> de su titular.

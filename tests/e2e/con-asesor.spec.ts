@@ -53,13 +53,13 @@ test.describe("Solicitar Con asesor", () => {
     await expect(page.getByText(/Revisa el NIF/)).toBeVisible();
   });
 
-  test("consentimiento obligatorio, con la información de que los datos se comunican a Praetoria Abogados", async ({ page }) => {
+  test("consentimiento obligatorio, con la información de quién es responsable de los datos", async ({ page }) => {
     await page.goto("/con-asesor/");
     await fillValid(page);
-    await expect(page.locator("#info-privacidad")).toContainText("Se comunican a Praetoria Abogados");
+    await expect(page.locator("#info-privacidad")).toContainText("Responsable: PRAETORIA SL (Praetoria Abogados), NIF B21810452");
     await expect(page.locator("#info-privacidad").getByRole("link", { name: "política de privacidad" })).toHaveAttribute("href", "/legal/privacidad/#solicitudes");
     await page.getByRole("button", { name: "Enviar solicitud" }).click();
-    const consent = page.getByRole("checkbox", { name: /acepto que se traten mis datos/ });
+    const consent = page.getByRole("checkbox", { name: /trate mis datos para atender esta solicitud/ });
     await expect(consent).toBeFocused();
     await expect(page.getByText("Necesitamos tu consentimiento")).toBeVisible();
     await consent.check();
@@ -69,7 +69,7 @@ test.describe("Solicitar Con asesor", () => {
   test("un envío válido llega al servidor (sin base de datos en el e2e: «no disponible» con el correo)", async ({ page }) => {
     await page.goto("/con-asesor/");
     await fillValid(page);
-    await page.getByRole("checkbox", { name: /acepto que se traten mis datos/ }).check();
+    await page.getByRole("checkbox", { name: /trate mis datos para atender esta solicitud/ }).check();
     await page.getByRole("button", { name: "Enviar solicitud" }).click();
     await expect(page.getByRole("alert").filter({ hasText: "comercial@asesoriafiscaldigital.es" })).toBeVisible();
   });
@@ -120,6 +120,6 @@ test.describe("Hoja de encargo modelo y textos legales", () => {
     await page.goto("/servicios/");
     await expect(page.getByRole("link", { name: /^Solicitar presupuesto/ })).toHaveCount(8);
     await expect(page.locator("main")).not.toContainText("Estamos preparando la contratación");
-    await expect(page.locator("main")).toContainText("apoderamiento o colaboración social");
+    await expect(page.locator("main")).toContainText("apoderamiento ante la AEAT");
   });
 });

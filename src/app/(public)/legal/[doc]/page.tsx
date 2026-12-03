@@ -47,7 +47,7 @@ export default async function Page({ params }: { params: Promise<{ doc: string }
           <p>El titular opera la plataforma y sus herramientas (cuenta, calculadoras, suscripciones).</p>
           <h2 id="servicio-profesional">Servicio profesional (profesión regulada)</h2>
           <p>
-            El servicio profesional del plan Con asesor y de los servicios del catálogo no lo presta el titular de la plataforma, sino {PROFESSIONAL_PROVIDER.name}, {PROFESSIONAL_PROVIDER.relation}, por medio de un {PROFESSIONAL_PROVIDER.professional}. Datos exigidos por el artículo 10.1.e) de la Ley 34/2002 (LSSI) y por el artículo 22 de la Ley 17/2009:
+            El servicio profesional del plan Con asesor y de los servicios del catálogo no lo presta el titular de la plataforma, sino {PROFESSIONAL_PROVIDER.name}, {PROFESSIONAL_PROVIDER.relation}, por medio de un {PROFESSIONAL_PROVIDER.professional}. Sociedad prestadora: {PROFESSIONAL_PROVIDER.legalName}, NIF {PROFESSIONAL_PROVIDER.taxId}. Datos exigidos por el artículo 10.1 de la Ley 34/2002 (LSSI), letras a), d) y e), y por el artículo 22 de la Ley 17/2009:
           </p>
           <ProfessionalProviderDetails />
           <h2>Naturaleza de la información</h2>
@@ -74,12 +74,14 @@ export default async function Page({ params }: { params: Promise<{ doc: string }
             Cuando envías el formulario de <a href="/con-asesor/">Con asesor</a> tratamos tu nombre, tu correo, el nivel y el servicio que eliges, tu mensaje y, si los das, tu teléfono y tu NIF.
           </p>
           <ul>
+            <li><strong>Responsable de estas solicitudes:</strong> {PROFESSIONAL_PROVIDER.legalName} ({PROFESSIONAL_PROVIDER.name}), NIF {PROFESSIONAL_PROVIDER.taxId}, {PROFESSIONAL_PROVIDER.address}. Contacto: {PROFESSIONAL_PROVIDER.email}.</li>
             <li><strong>Para qué:</strong> estudiar tu solicitud, responderte y, si hay acuerdo, preparar la hoja de encargo.</li>
             <li><strong>Base:</strong> tu consentimiento, que das al enviar el formulario y puedes retirar cuando quieras, y las medidas precontractuales que nos pides.</li>
-            <li><strong>A quién se comunican:</strong> a {PROFESSIONAL_PROVIDER.name}, {PROFESSIONAL_PROVIDER.relation}, que presta el servicio profesional. Si se firma el encargo, {PROFESSIONAL_PROVIDER.name} es el responsable de los datos del encargo y los trata según la hoja de encargo y sus obligaciones profesionales (secreto profesional).</li>
-            <li><strong>Correos:</strong> enviamos un aviso al equipo comercial ({PROFESSIONAL_PROVIDER.email}) y un acuse de recibo a tu correo, a través de Resend (ver el apartado de <a href="#correos">correos</a>).</li>
-            <li><strong>Cuánto tiempo:</strong> si la solicitud no termina en encargo, la borramos 12 meses después de la última gestión. Si termina en encargo, se conserva mientras dure y, después, durante los plazos legales que correspondan.</li>
-            <li><strong>Tus derechos:</strong> escríbenos a {PROFESSIONAL_PROVIDER.email} para acceder, rectificar, suprimir u oponerte. No compartimos estos datos con European Commerce Compliance ni con otras marcas del grupo.</li>
+            <li><strong>Qué recibe {PROFESSIONAL_PROVIDER.name} y para qué:</strong> todos los datos del formulario (nombre, correo, nivel y servicio elegidos, mensaje y, si los das, teléfono y NIF), solo para estudiar tu solicitud, contactarte, preparar la hoja de encargo y, si la aceptas, prestar el servicio con secreto profesional. No se usan para publicidad ni se ceden a otras empresas.</li>
+            <li><strong>Proveedores técnicos:</strong> el alojamiento de la base de datos y Resend, para los correos, los tratan por encargo y con contrato de encargado del tratamiento (ver el apartado de <a href="#correos">correos</a>).</li>
+            <li><strong>Correos:</strong> el aviso al equipo comercial ({PROFESSIONAL_PROVIDER.email}) solo lleva la referencia de la solicitud; los datos se consultan en el backoffice. A tu correo enviamos un acuse de recibo sin repetir lo que escribiste (como mucho uno al día por dirección).</li>
+            <li><strong>Cuánto tiempo:</strong> si se descarta o el encargo termina, la solicitud se borra 12 meses después del cierre; si queda abierta sin encargo, 12 meses después de la última gestión. Si termina en encargo, pasa al expediente del encargo: se conserva mientras dure y, después, durante los plazos legales de prescripción de las responsabilidades que puedan derivarse.</li>
+            <li><strong>Tus derechos:</strong> escribe a {PROFESSIONAL_PROVIDER.email} para acceder, rectificar, suprimir, oponerte o retirar el consentimiento. También puedes reclamar ante la Agencia Española de Protección de Datos (aepd.es).</li>
           </ul>
           {/* TODO(titular): el asistente fiscal ya funciona con Anthropic (EE. UU.). Revisar con asesoría jurídica antes de
               activarlo en producción: nombrar a Anthropic como encargado del tratamiento, la transferencia internacional
@@ -134,7 +136,7 @@ export default async function Page({ params }: { params: Promise<{ doc: string }
             <li>Se solicita en <a href="/con-asesor/">el formulario de Con asesor</a>. Te respondemos en {PROFESSIONAL_PROVIDER.responseTime} y, si encaja, te enviamos la hoja de encargo con el alcance y los honorarios. Puedes leer antes la <a href="/con-asesor/hoja-de-encargo/">hoja de encargo modelo</a>.</li>
             <li>Nada se cobra con la solicitud. Los honorarios se pagan por adelantado, con un enlace de pago que te enviamos tras aceptar la hoja; no pasan por el pago automático de la web.</li>
             <li>El plan Con asesor es mensual y sin permanencia: la baja tiene efecto al final del mes pagado. Los servicios puntuales tienen presupuesto cerrado.</li>
-            <li>La presentación ante la Agencia Tributaria se hace con tu autorización (apoderamiento o colaboración social) y nada se da por presentado sin el justificante oficial.</li>
+            <li>La presentación ante la Agencia Tributaria se hace con tu autorización (apoderamiento ante la AEAT) y nada se da por presentado sin el justificante oficial.</li>
             <li>Desistimiento: si eres consumidor, tienes 14 días naturales desde que aceptas la hoja de encargo. Si pides que empecemos antes y el servicio se presta por completo dentro de ese plazo, pierdes el derecho a desistir; si se presta en parte, pagas solo lo hecho.</li>
           </ul>
           <ProfessionalProviderDetails />

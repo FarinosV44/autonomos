@@ -3,6 +3,7 @@
  * tabla ni ejecuta sus funciones (ni un admin con MFA); el alta aplica el límite por correo y el global; la purga respeta la
  * retención; el cambio de estado lo hace solo un admin activo y deja la fila de auditoría sin el enlace ni la nota.
  */
+import { createHash } from "node:crypto";
 import { PGlite } from "@electric-sql/pglite";
 import { pgcrypto } from "@electric-sql/pglite/contrib/pgcrypto";
 import fs from "node:fs";
@@ -31,11 +32,15 @@ async function asService<T>(sql: string, params: unknown[] = []): Promise<T[]> {
   });
 }
 
-const create = (email: string, perEmail = 3, global = 200) =>
+/** La clave es la huella del correo normalizado (la calcula el servidor); aquí basta con una cadena de 64 hex. */
+const key = (email: string) => createHash("sha256").update(email.toLowerCase()).digest("hex");
+const create = (email: string, perEmail = 3, k = key(email)) =>
   asService<{ id: string | null; outcome: string }>(
-    `select * from public.advisory_request_create('completo', 'trimestrales', 'Ana Pérez', $1, null, null, 'Quiero delegar mis trimestrales desde enero.', '2026-12-03', $2, $3)`,
-    [email, perEmail, global],
+    `select * from public.advisory_request_create('completo', 'trimestrales', 'Ana Pérez', $1, $2, null, null, 'Quiero delegar mis trimestrales desde enero.', '2026-12-03', $3)`,
+    [email, k, perEmail],
   );
+const claimAck = (id: string, k: string, perKey = 1, global = 50) =>
+  asService<{ ok: boolean }>(`select public.advisory_ack_claim($1, $2, $3, $4) as ok`, [id, k, perKey, global]).then((r) => r[0].ok);
 
 beforeAll(async () => {
   db = new PGlite({ extensions: { pgcrypto } });
@@ -57,7 +62,8 @@ describe("acceso: solo service_role", () => {
   });
   it("ni anónimos, ni clientes, ni un admin con MFA ejecutan sus funciones", async () => {
     const calls = [
-      `select * from public.advisory_request_create('completo', null, 'Ana', 'a@example.test', null, null, 'mensaje suficientemente largo', '2026-12-03')`,
+      `select * from public.advisory_request_create('completo', null, 'Ana', 'a@example.test', '${"a".repeat(64)}', null, null, 'mensaje suficientemente largo', '2026-12-03')`,
+      `select public.advisory_ack_claim('00000000-0000-0000-0000-000000000000', '${"a".repeat(64)}')`,
       `select public.advisory_requests_purge()`,
       `select * from public.admin_list_advisory_requests()`,
       `select public.admin_advisory_request_detail('00000000-0000-0000-0000-000000000000')`,
@@ -85,13 +91,34 @@ describe("alta con límites", () => {
     const [r] = await create("limite@example.test");
     expect(r).toEqual({ id: null, outcome: "limited_email" });
   });
-  it("tope global diario", async () => {
-    const [r] = await create("otro@example.test", 3, 1);
-    expect(r.outcome).toBe("limited_global");
+  it("el límite por correo usa la clave normalizada (alias y puntos de Gmail cuentan como el mismo correo)", async () => {
+    const k = key("alias@gmail.com");
+    await create("al.ias+1@gmail.com", 1, k);
+    const [r] = await create("alias+2@gmail.com", 1, k);
+    expect(r.outcome).toBe("limited_email");
+  });
+  it("sin tope global de guardado: muchas solicitudes de correos distintos se guardan", async () => {
+    for (let i = 0; i < 12; i++) expect((await create(`masivo${i}@example.test`))[0].outcome).toBe("created");
+  });
+  it("cupo de acuses: 1 por correo y día y un tope global; si se supera, la solicitud sigue guardada", async () => {
+    const [a] = await create("acuse@example.test");
+    const [b] = await create("acuse@example.test");
+    expect(await claimAck(a.id!, key("acuse@example.test"))).toBe(true);
+    expect(await claimAck(a.id!, key("acuse@example.test"))).toBe(false); // ya reclamado
+    expect(await claimAck(b.id!, key("acuse@example.test"))).toBe(false); // mismo correo en 24 h
+    const [c] = await create("otro-acuse@example.test");
+    expect(await claimAck(c.id!, key("otro-acuse@example.test"), 1, 1)).toBe(false); // tope global agotado
+    const saved = await asService<{ n: number }>(`select count(*)::int as n from public.advisory_requests where id in ($1, $2, $3)`, [a.id, b.id, c.id]);
+    expect(saved[0].n).toBe(3);
   });
   it("las restricciones de la tabla rechazan datos fuera de formato", async () => {
-    await expect(asService(`select * from public.advisory_request_create('oro', null, 'Ana', 'z@example.test', null, null, 'mensaje suficientemente largo', '2026-12-03')`)).rejects.toThrow(/check/);
-    await expect(asService(`select * from public.advisory_request_create('esencial', null, 'Ana', 'z@example.test', null, 'nif-malo', 'mensaje suficientemente largo', '2026-12-03')`)).rejects.toThrow(/check/);
+    await expect(asService(`select * from public.advisory_request_create('oro', null, 'Ana', 'z@example.test', '${"b".repeat(64)}', null, null, 'mensaje suficientemente largo', '2026-12-03')`)).rejects.toThrow(/check/);
+    const k = "b".repeat(64);
+    await expect(asService(`select * from public.advisory_request_create('esencial', null, 'Ana', 'z@example.test', '${k}', null, 'nif-malo', 'mensaje suficientemente largo', '2026-12-03')`)).rejects.toThrow(/check/);
+    // Correo: misma regla que isValidAddress (sin comillas, comas ni dominios sin punto).
+    for (const bad of ['ana"x@example.test', "ana,x@example.test", "ana@example", "ana@-x.test"]) {
+      await expect(asService(`select * from public.advisory_request_create('esencial', null, 'Ana', $1, '${k}', null, null, 'mensaje suficientemente largo', '2026-12-03')`, [bad]), bad).rejects.toThrow(/check/);
+    }
   });
 });
 
@@ -122,14 +149,25 @@ describe("backoffice: listado, ficha y cambio de estado", () => {
 });
 
 describe("retención", () => {
-  it("borra las no activas sin cambios en 12 meses y conserva las activas", async () => {
-    const [a] = await create("viejo1@example.test");
-    const [b] = await create("viejo2@example.test");
-    await db.query(`update public.advisory_requests set status = 'activa' where id = $1`, [b.id]);
-    await db.query(`update public.advisory_requests set updated_at = now() - interval '13 months' where id in ($1, $2)`, [a.id, b.id]);
-    const [n] = await asService<{ n: number }>(`select public.advisory_requests_purge() as n`);
-    expect(n.n).toBe(1);
-    const left = await asService<{ id: string }>(`select id from public.advisory_requests where id in ($1, $2)`, [a.id, b.id]);
-    expect(left.map((r) => r.id)).toEqual([b.id]);
+  it("al pasar a descartada o cerrada se anota la fecha de cierre; al reabrir, se borra", async () => {
+    const [a] = await create("cierre@example.test");
+    await asService(`select public.admin_update_advisory_request($1, $2, 'a@example.test', 'descartada', null, null)`, [a.id, ADMIN]);
+    const [x] = await asService<{ closed_at: string | null }>(`select closed_at from public.advisory_requests where id = $1`, [a.id]);
+    expect(x.closed_at).not.toBeNull();
+    await asService(`select public.admin_update_advisory_request($1, $2, 'a@example.test', 'contactada', null, null)`, [a.id, ADMIN]);
+    const [y] = await asService<{ closed_at: string | null }>(`select closed_at from public.advisory_requests where id = $1`, [a.id]);
+    expect(y.closed_at).toBeNull();
+  });
+  it("purga a los 12 meses del cierre (descartada o cerrada) y las abiertas sin movimiento en 12 meses; nunca las activas", async () => {
+    const ids: Record<string, string> = {};
+    for (const n of ["descartada", "cerrada", "activa", "nueva", "cerrada_reciente"]) ids[n] = (await create(`purga-${n}@example.test`))[0].id!;
+    await db.query(`update public.advisory_requests set status = 'descartada', closed_at = now() - interval '13 months' where id = $1`, [ids.descartada]);
+    await db.query(`update public.advisory_requests set status = 'cerrada', closed_at = now() - interval '13 months' where id = $1`, [ids.cerrada]);
+    await db.query(`update public.advisory_requests set status = 'activa', updated_at = now() - interval '30 months' where id = $1`, [ids.activa]);
+    await db.query(`update public.advisory_requests set updated_at = now() - interval '13 months' where id = $1`, [ids.nueva]);
+    await db.query(`update public.advisory_requests set status = 'cerrada', closed_at = now() - interval '1 month', updated_at = now() - interval '13 months' where id = $1`, [ids.cerrada_reciente]);
+    await asService(`select public.advisory_requests_purge()`);
+    const left = await asService<{ id: string }>(`select id from public.advisory_requests where id = any($1::uuid[])`, [Object.values(ids)]);
+    expect(left.map((r) => r.id).sort()).toEqual([ids.activa, ids.cerrada_reciente].sort());
   });
 });

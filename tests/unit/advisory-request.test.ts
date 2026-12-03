@@ -7,8 +7,11 @@ import { ADMIN_NAV } from "@/components/admin/nav";
 import { isPrivateAreaPath, isStrictCspPath } from "@/lib/security/csp";
 import { getPlan } from "@/content/pricing";
 import { ACTIVE_SERVICES, SERVICES } from "@/content/services";
-import { ADVISORY_CONSENT_VERSION, EMPTY_DRAFT, parseAdvisory, serviceOptions, tierOptions, validateAdvisory, type AdvisoryDraft } from "@/lib/advisory-request";
-import { GLOBAL_PER_DAY, INTERNAL_RECIPIENT, PER_EMAIL_PER_DAY, PER_IP_PER_HOUR, submitAdvisoryRequest, SUBMIT_MESSAGES, type AdvisoryStore, type CreateOutcome } from "@/server/advisory/submit";
+import { ADVISORY_CONSENT_VERSION, EMPTY_DRAFT, emailKey, parseAdvisory, REQUEST_STATUSES, serviceOptions, tierOptions, validateAdvisory, type AdvisoryDraft } from "@/lib/advisory-request";
+import { ACK_GLOBAL_PER_DAY, ACK_PER_EMAIL_PER_DAY, emailKeyHash, INTERNAL_RECIPIENT, PER_EMAIL_PER_DAY, PER_IP_PER_HOUR, submitAdvisoryRequest, SUBMIT_MESSAGES, type AdvisoryStore, type CreateOutcome } from "@/server/advisory/submit";
+import * as submitModule from "@/server/advisory/submit";
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import path from "node:path";
 import { renderAdvisoryAckEmail, renderAdvisoryInternalEmail, SAMPLE_ADVISORY_REQUEST } from "@/server/email/advisory-emails";
 import type { OutgoingEmail, SendResult } from "@/server/email/resend";
 
@@ -59,6 +62,20 @@ describe("validación del formulario", () => {
     if (!r.ok) return;
     expect(r.value).toMatchObject({ email: "ana@example.test", name: "Ana Pérez", taxId: "12345678Z", serviceId: null, phone: null });
   });
+  it("el correo se valida como en el envío (isValidAddress): sin comillas, comas ni saltos", () => {
+    for (const bad of ['ana"x@example.test', "ana,x@example.test", "ana@example", "ana@-example.test"]) expect(validateAdvisory({ ...good, email: bad }).email, bad).toBeDefined();
+    expect(parseAdvisory({ ...good, email: "ana\n@example.test" }).ok).toBe(false);
+  });
+  it("clave del correo para los límites: sin +alias y, en Gmail, sin puntos", () => {
+    expect(emailKey("Ana.Perez+promo@GoogleMail.com")).toBe("anaperez@gmail.com");
+    expect(emailKey("a.n.a@gmail.com")).toBe("ana@gmail.com");
+    expect(emailKey("ana.perez+x@example.test")).toBe("ana.perez@example.test");
+    expect(emailKeyHash("Ana.Perez+promo@gmail.com")).toBe(emailKeyHash("anaperez@gmail.com"));
+    expect(emailKeyHash("ana@example.test")).toMatch(/^[0-9a-f]{64}$/);
+  });
+  it("estados del backoffice, con «cerrada» para el encargo terminado", () => {
+    expect(REQUEST_STATUSES).toEqual(["nueva", "contactada", "encargo_enviado", "activa", "cerrada", "descartada"]);
+  });
   it("el consentimiento tiene que ser un true real (no «on» ni «true»)", () => {
     expect(parseAdvisory({ ...good, consent: "true" }).ok).toBe(false);
     expect(ADVISORY_CONSENT_VERSION).toMatch(/^\d{4}-\d{2}-\d{2}$/);
@@ -74,20 +91,33 @@ describe("catálogo de servicios activos (encargo del titular, 2026-12-03)", () 
       expect(s.price, id).toBeNull();
     }
   });
-  it("presentación ante la AEAT «con tu autorización (apoderamiento o colaboración social)» sin afirmar que seamos colaboradores sociales", () => {
-    const text = JSON.stringify(SERVICES);
-    expect(text).toContain("con tu autorización (apoderamiento o colaboración social)");
-    expect(text.toLowerCase()).not.toMatch(/somos colaborador|colaborador social de la aeat|despacho colaborador/);
+  it("presentación ante la AEAT «con tu autorización (apoderamiento ante la AEAT)»", () => {
+    expect(JSON.stringify(SERVICES)).toContain("con tu autorización (apoderamiento ante la AEAT)");
   });
-  it("RETA: con autorización del cliente o con su certificado, sin afirmar autorización RED", () => {
+  it("RETA: solo «con tu autorización», sin certificado del cliente ni autorización RED", () => {
     const alta = SERVICES.find((s) => s.id === "alta-autonomo")!;
-    expect(alta.note).toContain("con tu autorización o con tu certificado digital");
-    expect(JSON.stringify(SERVICES)).not.toMatch(/\bRED\b|Sistema RED/);
+    expect(alta.note).toContain("(RETA) se hace con tu autorización.");
+    expect(JSON.stringify(SERVICES)).not.toMatch(/\bRED\b|Sistema RED|con tu certificado digital/);
+  });
+  it("ningún texto público del servicio afirma «colaboración social» ni «colaborador social» (habilitación no acreditada)", () => {
+    const root = path.resolve(import.meta.dirname, "../..");
+    const walk = (d: string): string[] => readdirSync(d).flatMap((n) => (statSync(path.join(d, n)).isDirectory() ? walk(path.join(d, n)) : [path.join(d, n)]));
+    const files = [
+      ...walk(path.join(root, "src/app/(public)/con-asesor")),
+      ...walk(path.join(root, "src/app/(public)/legal")),
+      ...walk(path.join(root, "src/app/(public)/servicios")),
+      ...walk(path.join(root, "src/app/(public)/precios")),
+      ...walk(path.join(root, "src/components/advisory")),
+      ...["src/content/services.ts", "src/content/provider.ts", "src/content/pricing.ts", "src/content/plan-matrix.ts", "src/app/(public)/page.tsx", "src/app/app/plan/page.tsx", "src/components/content/GuidePage.tsx", "src/components/content/ProfessionalProvider.tsx", "src/lib/advisory-request.ts", "src/server/email/advisory-emails.ts", "src/server/agent-markdown.ts"].map((f) => path.join(root, f)),
+    ];
+    const hits = files.filter((f) => /colaboraci[oó]n social|colaborador(es)? social/i.test(readFileSync(f, "utf8"))).map((f) => path.relative(root, f));
+    expect(hits).toEqual([]);
   });
 });
 
-function fakes(outcome: CreateOutcome | Error = { outcome: "created", id: "11111111-1111-4111-8111-111111111111", createdAt: new Date("2026-12-03T10:00:00Z") }, sendResult: SendResult | Error = { status: "sent", id: "re_1" }) {
+function fakes(outcome: CreateOutcome | Error = { outcome: "created", id: "11111111-1111-4111-8111-111111111111", createdAt: new Date("2026-12-03T10:00:00Z") }, sendResult: SendResult | Error = { status: "sent", id: "re_1" }, ackAllowed = true) {
   const created: unknown[] = [];
+  const ackClaims: string[] = [];
   const marked: string[] = [];
   const sent: OutgoingEmail[] = [];
   const store: AdvisoryStore = {
@@ -99,6 +129,10 @@ function fakes(outcome: CreateOutcome | Error = { outcome: "created", id: "11111
     async markEmailed(_id, which) {
       marked.push(which);
     },
+    async claimAck(_id, key) {
+      ackClaims.push(key);
+      return ackAllowed;
+    },
   };
   const send = vi.fn(async (m: OutgoingEmail) => {
     sent.push(m);
@@ -106,12 +140,13 @@ function fakes(outcome: CreateOutcome | Error = { outcome: "created", id: "11111
     return sendResult;
   });
   const logs: Array<[string, Record<string, unknown>]> = [];
-  return { store, send, created, marked, sent, logs, log: (e: string, d: Record<string, unknown>) => logs.push([e, d]) };
+  return { store, send, created, marked, sent, logs, ackClaims, log: (e: string, d: Record<string, unknown>) => logs.push([e, d]) };
 }
 
 describe("alta de la solicitud", () => {
-  it("límites: 5 por IP y hora, 3 por correo y día, 200 en total al día", () => {
-    expect([PER_IP_PER_HOUR, PER_EMAIL_PER_DAY, GLOBAL_PER_DAY]).toEqual([5, 3, 200]);
+  it("límites: 5 por IP y hora y 3 por correo y día para guardar; acuses: 1 por correo y día y 50 al día; sin tope global de guardado", () => {
+    expect([PER_IP_PER_HOUR, PER_EMAIL_PER_DAY, ACK_PER_EMAIL_PER_DAY, ACK_GLOBAL_PER_DAY]).toEqual([5, 3, 1, 50]);
+    expect("GLOBAL_PER_DAY" in submitModule).toBe(false);
   });
 
   it("guarda con la versión del consentimiento y envía el aviso interno a comercial@ y el acuse al cliente", async () => {
@@ -127,6 +162,21 @@ describe("alta de la solicitud", () => {
     expect(f.marked).toEqual(["notified_at", "acknowledged_at"]);
     // El registro no lleva datos personales.
     expect(JSON.stringify(f.logs)).not.toMatch(/ana@example|Pérez/);
+  });
+
+  it("la clave que se guarda para los límites es una huella del correo normalizado, no el correo", async () => {
+    const f = fakes();
+    await submitAdvisoryRequest({ store: f.store, allowIp: () => true, send: f.send, log: f.log }, { ...good, email: "Ana.Perez+x@gmail.com" });
+    expect((f.created[0] as { input: { emailKey: string } }).input.emailKey).toBe(emailKeyHash("anaperez@gmail.com"));
+    expect(f.ackClaims).toEqual([emailKeyHash("anaperez@gmail.com")]);
+  });
+
+  it("cupo de acuses agotado: la solicitud se guarda y se avisa al equipo, pero no se envía acuse al tercero", async () => {
+    const f = fakes(undefined, undefined, false);
+    expect(await submitAdvisoryRequest({ store: f.store, allowIp: () => true, send: f.send, log: f.log }, good)).toEqual({ ok: true });
+    expect(f.created).toHaveLength(1);
+    expect(f.sent.map((m) => m.kind)).toEqual(["advisory_internal"]);
+    expect(f.marked).toEqual(["notified_at"]);
   });
 
   it("sin clave de Resend la solicitud se guarda igual y no se marca como avisada", async () => {
@@ -194,14 +244,19 @@ describe("alta de la solicitud", () => {
 
 describe("correos de la solicitud", () => {
   const at = new Date("2026-12-03T17:42:00Z");
-  it("el aviso interno lleva los datos, escapa el texto del cliente y no lleva el NIF en el asunto", () => {
-    const m = renderAdvisoryInternalEmail({ id: "abc", at, request: { ...SAMPLE_ADVISORY_REQUEST, message: "<script>alert(1)</script> quiero ayuda" } });
-    expect(m.html).not.toContain("<script>alert(1)</script>");
-    expect(m.html).toContain("&lt;script&gt;");
-    expect(m.text).toContain("maria@example.test");
-    expect(m.subject).not.toContain("12345678Z");
-    expect(m.subject).toContain("Declaraciones trimestrales");
+  it("el aviso interno solo lleva la referencia y el enlace al backoffice: ni NIF, ni mensaje, ni nombre, ni correo", () => {
+    const m = renderAdvisoryInternalEmail({ id: "abc", at });
+    for (const part of [m.subject, m.html, m.text]) {
+      for (const leak of ["12345678Z", "diseñadora", "María José", "maria@example.test", "600 000 000"]) expect(part).not.toContain(leak);
+    }
+    expect(m.text).toContain("abc");
     expect(m.html).toContain("/admin/solicitudes/abc/");
+  });
+  it("el acuse no repite nada de lo que escribió el usuario (ni nombre ni mensaje): saludo genérico", () => {
+    const m = renderAdvisoryAckEmail({ at, request: { ...SAMPLE_ADVISORY_REQUEST, name: "Visita http://spam.example ya", message: "Compra en http://spam.example" } });
+    for (const part of [m.subject, m.html, m.text]) expect(part).not.toContain("spam.example");
+    expect(m.text).not.toContain("María José");
+    expect(m.text).toContain("Hola:");
   });
   it("el acuse dice quién presta el servicio, el plazo de respuesta y que no se ha cobrado nada", () => {
     const m = renderAdvisoryAckEmail({ at, request: SAMPLE_ADVISORY_REQUEST });

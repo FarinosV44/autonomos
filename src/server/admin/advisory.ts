@@ -41,6 +41,8 @@ const RequestDetail = z
     admin_note: z.string().nullable(),
     notified_at: z.string().nullable(),
     acknowledged_at: z.string().nullable(),
+    ack_claimed_at: z.string().nullable().optional(),
+    closed_at: z.string().nullable().optional(),
   })
   .nullable();
 export type AdvisoryRequestDetail = NonNullable<z.infer<typeof RequestDetail>>;

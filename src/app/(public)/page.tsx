@@ -57,7 +57,7 @@ const shortDate = (iso: string) => {
 
 const faqList = (priceFrom: string) => [
   { q: "¿Las calculadoras son realmente gratis?", a: "Sí, y no piden registro. Se ejecutan en tu navegador con el mismo motor fiscal que usa la plataforma." },
-  { q: "¿Cuánto cuesta?", a: `Las calculadoras, el calendario fiscal y el registro manual de ingresos y gastos son gratis. Los planes de pago empiezan en ${priceFrom} al mes, sin IVA y sin permanencia${PRICING_APPROVED ? "" : "; los precios están en validación y no se cobra nada hasta el lanzamiento"}.` },
+  { q: "¿Cuánto cuesta?", a: `Las calculadoras, el calendario fiscal y el registro manual de ingresos y gastos son gratis. Los planes de pago empiezan en ${priceFrom} al mes, sin IVA y sin permanencia${PRICING_APPROVED ? "" : "; las suscripciones de la plataforma todavía no se pagan en línea"}.` },
   { q: "¿Presentáis los impuestos por mí?", a: "Si quieres, sí: con el plan Con asesor, un abogado de Praetoria Abogados, despacho del mismo grupo, revisa y presenta tus modelos con tu autorización. Se solicita con un formulario, te respondemos en 24 horas laborables y se contrata con hoja de encargo. Si prefieres hacerlo tú, la plataforma prepara tus cifras y presentas tú en la Agencia Tributaria. Nunca mostramos una declaración como presentada sin el justificante de la Agencia Tributaria." },
   { q: "¿Sirve también para una pyme o una SL?", a: "Para lo básico, sí: comparar autónomo y sociedad limitada, calcular el coste de un trabajador y ordenar los plazos de IVA y retenciones. Todavía no hay calculadora del impuesto de sociedades." },
   { q: "¿De dónde salen los cálculos?", a: "De un motor fiscal determinista y versionado. Cada regla cita su norma (BOE, AEAT, Seguridad Social) y cada resultado enseña su desglose, sus hipótesis y lo que no incluye." },
@@ -480,7 +480,7 @@ export default async function Home() {
           <p className="mt-4 max-w-3xl text-tinta-2">
             Las herramientas son de autoservicio: las usas tú. La revisión y presentación por un profesional es un servicio aparte que presta Praetoria Abogados, despacho del mismo grupo: lo solicitas, te respondemos en 24 horas laborables y se contrata con hoja de encargo.
           </p>
-          {!PRICING_APPROVED && <p className="mt-3 text-sm text-hacienda-fuerte">Precios en validación: no se realizará ningún cobro hasta el lanzamiento.</p>}
+          {!PRICING_APPROVED && <p className="mt-3 text-sm text-hacienda-fuerte">Las suscripciones de la plataforma todavía no se pagan en línea. El servicio Con asesor sí se contrata ya, con hoja de encargo.</p>}
           <ul className="mt-12 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
             {plans.map((p) => (
               <li key={p.id} className={`flex flex-col rounded-md border bg-papel p-6 ${p.highlighted ? "border-cuadra bg-white" : "border-linea"}`}>

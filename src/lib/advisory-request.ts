@@ -6,6 +6,8 @@ import { getPlan } from "@/content/pricing";
 import { ACTIVE_SERVICES } from "@/content/services";
 import { checkSpanishTaxId } from "@/lib/tax-id";
 import { validateEmail } from "@/lib/form-validation";
+// Función pura (sin dependencias de servidor): la misma regla que aplica el envío de correos y la columna en SQL.
+import { isValidAddress } from "@/server/email/resend";
 
 /** Versión del texto de consentimiento que acepta quien envía la solicitud (se guarda con ella). */
 export const ADVISORY_CONSENT_VERSION = "2026-12-03";
@@ -20,13 +22,14 @@ export const PLAN_ONLY = "plan";
 export const LIMITS = { name: 120, email: 254, phone: 30, taxId: 20, message: 2000, messageMin: 15 } as const;
 
 /** Estados de una solicitud en el backoffice (mismo orden que el flujo). */
-export const REQUEST_STATUSES = ["nueva", "contactada", "encargo_enviado", "activa", "descartada"] as const;
+export const REQUEST_STATUSES = ["nueva", "contactada", "encargo_enviado", "activa", "cerrada", "descartada"] as const;
 export type RequestStatus = (typeof REQUEST_STATUSES)[number];
 export const REQUEST_STATUS_LABEL: Record<RequestStatus, string> = {
   nueva: "Nueva",
   contactada: "Contactada",
   encargo_enviado: "Hoja de encargo enviada",
   activa: "Activa",
+  cerrada: "Cerrada (encargo terminado)",
   descartada: "Descartada",
 };
 
@@ -82,7 +85,7 @@ export function validateAdvisory(d: AdvisoryDraft): AdvisoryErrors {
   else if (name.length > LIMITS.name) e.name = `El nombre admite hasta ${LIMITS.name} caracteres.`;
   const email = validateEmail(d.email);
   if (email) e.email = email;
-  else if (d.email.trim().length > LIMITS.email) e.email = "Revisa el correo: es demasiado largo.";
+  else if (d.email.trim().length > LIMITS.email || !isValidAddress(d.email.trim())) e.email = "Revisa el correo: debe tener el formato nombre@dominio.es, sin espacios, comas ni comillas.";
   const phone = oneLine(d.phone);
   if (phone && !PHONE.test(phone)) e.phone = "Revisa el teléfono: solo números, espacios y el prefijo +34 si quieres.";
   const taxId = oneLine(d.taxId);
@@ -124,6 +127,25 @@ export function parseAdvisory(raw: unknown): { ok: true; value: AdvisoryRequestI
       message: d.message.replace(MESSAGE_CONTROL, "").trim(),
     },
   };
+}
+
+const GMAIL = new Set(["gmail.com", "googlemail.com"]);
+
+/**
+ * Clave del correo para los límites (no para escribir al cliente): minúsculas, sin el «+alias» y, en Gmail, sin puntos
+ * en la parte local y con googlemail.com como gmail.com. Así los alias cuentan como el mismo buzón.
+ */
+export function emailKey(email: string): string {
+  const e = email.trim().toLowerCase();
+  const at = e.lastIndexOf("@");
+  if (at < 1) return e;
+  let local = e.slice(0, at).split("+")[0];
+  let domain = e.slice(at + 1);
+  if (GMAIL.has(domain)) {
+    local = local.replaceAll(".", "");
+    domain = "gmail.com";
+  }
+  return `${local}@${domain}`;
 }
 
 export function tierLabel(t: string): string {

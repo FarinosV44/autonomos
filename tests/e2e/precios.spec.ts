@@ -88,9 +88,9 @@ test.describe("Planes y precios", () => {
     expect(r.violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).slice(0, 3).join(" | ")}`)).toEqual([]);
   });
 
-  test("el aviso de que aún no se cobra sigue ahí y no hay botones de contratar", async ({ page }) => {
+  test("el aviso de que las suscripciones aún no se pagan en línea sigue ahí y no hay botones de contratar", async ({ page }) => {
     await page.goto("/precios/");
-    await expect(page.getByText("Aún no aceptamos pagos")).toBeVisible();
+    await expect(page.getByText("Las suscripciones de la plataforma todavía no se pagan en línea")).toBeVisible();
     await expect(page.getByRole("link", { name: /^Contratar/ })).toHaveCount(0);
   });
 });
