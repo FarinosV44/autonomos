@@ -23,6 +23,8 @@ export default async function Page() {
   const { supabase, user, amr } = await requireSessionUser("/app/ajustes/verifactu/");
   const status = await getCertificateStatus(supabase, user.id);
   const hasTotp = reauthMethod(user, amr) === "totp";
+  // Tiene el segundo factor, pero lo activó en esta misma sesión: solo cuenta uno anterior al inicio de sesión.
+  const totpThisSession = !hasTotp && (user.factors ?? []).some((f) => f.factor_type === "totp" && f.status === "verified");
   const configured = certKeyFromEnv() !== null;
   const s = STATE[status.state];
   return (
@@ -56,6 +58,10 @@ export default async function Page() {
       <Card title={status.state === "none" ? "Subir tu certificado" : "Sustituir el certificado"} description="Archivo .p12 o .pfx exportado con la clave privada. Por ahora admitimos certificados de la FNMT: de persona física o de representante de una sociedad.">
         {!configured ? (
           <Alert tone="warn">La subida de certificados no está disponible ahora mismo. Inténtalo más tarde.</Alert>
+        ) : totpThisSession ? (
+          <Alert tone="warn" title="Cierra sesión y vuelve a entrar">
+            Has activado la verificación en dos pasos en esta misma sesión. Por seguridad, el certificado solo se puede gestionar desde una sesión iniciada con ella: cierra sesión, entra de nuevo con el código de tu aplicación y vuelve aquí.
+          </Alert>
         ) : !hasTotp ? (
           <Alert tone="warn" title="Necesitas la verificación en dos pasos">
             Por seguridad, solo puedes gestionar tu certificado con un código de tu aplicación de autenticación.{" "}

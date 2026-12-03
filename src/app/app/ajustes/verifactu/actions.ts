@@ -48,7 +48,13 @@ async function guard(form: FormData): Promise<{ ok: true; userId: string } | { o
   const rate = limiters.verifactuCertificate.check("verifactu-cert:" + user.id);
   if (!rate.ok) return { ok: false, state: { ok: false, message: "Demasiados intentos seguidos. Espera un minuto." } };
   if (reauthMethod(user, amr) !== "totp") {
-    return { ok: false, state: { ok: false, message: "Activa la verificación en dos pasos (Ajustes → Seguridad) y vuelve a entrar: es obligatoria para gestionar el certificado." } };
+    // Solo vale un segundo factor activado ANTES de iniciar esta sesión (así, quien robe una sesión no puede activar el suyo y
+    // subir un certificado). Si ya lo tiene pero lo activó en esta sesión, basta con salir y volver a entrar.
+    const hasTotp = (user.factors ?? []).some((f) => f.factor_type === "totp" && f.status === "verified");
+    const message = hasTotp
+      ? "Por seguridad, cierra sesión y vuelve a entrar (con el código de tu aplicación de autenticación): has activado la verificación en dos pasos en esta misma sesión."
+      : "Activa la verificación en dos pasos (Ajustes → Seguridad) y vuelve a entrar: es obligatoria para gestionar el certificado.";
+    return { ok: false, state: { ok: false, message } };
   }
   const re = await verifyReauth({ mfa: supabase.auth.mfa, checkPassword: async () => null, now: () => new Date() }, user, { code: form.get("codigo") }, amr);
   if (!re.ok) return { ok: false, state: { ok: false, errors: { codigo: re.message } } };
