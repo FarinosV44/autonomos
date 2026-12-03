@@ -127,7 +127,21 @@ test.describe("Pantallas de acceso y registro", () => {
     });
   }
 
-  for (const path of ["/acceso/", "/registro/"]) {
+  test("/registro/: el aviso RGPD de primera capa aparece una sola vez, justo bajo la casilla de términos, y Google anuncia la aceptación posterior", async ({ page }) => {
+    // Diseño aprobado en f03519f (al estilo DECA): en el alta el aviso va bajo la casilla, no junto al botón de Google.
+    await page.goto(`${ON}/registro/`);
+    const notice = page.getByTestId("data-protection-notice");
+    await expect(notice).toHaveCount(1);
+    await expect(notice).toBeVisible();
+    for (const t of ["Responsable", "Finalidad", "Base jurídica", "Derechos"]) await expect(notice).toContainText(t);
+    await expect(page.getByRole("button", { name: "Continuar con Google" })).toHaveAccessibleDescription(/te pediremos que aceptes las condiciones/);
+    const consent = (await page.getByRole("checkbox").first().boundingBox())!;
+    const n = (await notice.boundingBox())!;
+    expect(n.y).toBeGreaterThan(consent.y);
+    expect(n.y - (consent.y + consent.height)).toBeLessThan(160);
+  });
+
+  for (const path of ["/acceso/"]) {
     test(`${path}: el aviso RGPD de primera capa está junto al botón de Google (una sola vez) y anuncia la aceptación posterior`, async ({ page }) => {
       await page.goto(`${ON}${path}`);
       const notice = page.getByTestId("data-protection-notice");
@@ -190,7 +204,9 @@ test.describe("Pantallas de acceso y registro", () => {
     const notice = page.getByTestId("data-protection-notice");
     for (const t of ["Responsable", "Finalidad", "Base jurídica", "Derechos"]) await expect(notice).toContainText(t);
     await expect(notice.getByRole("link", { name: /política de privacidad/ })).toHaveAttribute("href", "/legal/privacidad/");
-    for (const href of ["/legal/condiciones/", "/legal/aviso-legal/", "/legal/privacidad/"]) await expect(page.locator(`label a[href="${href}"]`)).toHaveCount(1);
+    // Casilla única «Acepto los términos y condiciones y la política de privacidad» (f03519f); el aviso legal sigue enlazado en la página.
+    for (const href of ["/legal/condiciones/", "/legal/privacidad/"]) await expect(page.locator(`label a[href="${href}"]`)).toHaveCount(1);
+    await expect(page.locator(`a[href="/legal/aviso-legal/"]`).first()).toBeAttached();
     for (const href of ["/legal/condiciones/", "/legal/aviso-legal/", "/legal/privacidad/"]) {
       const r = await page.request.get(`${OFF}${href}`);
       expect(r.status(), href).toBe(200);
