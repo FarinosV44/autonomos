@@ -201,7 +201,7 @@ describe("remisión: lote, bloqueo, espera y resultado definitivo", () => {
     await asService(`update public.verifactu_records set remission_status = 'accepted' where id = any($1::uuid[])`, [big.map((r) => r.record_id)]);
     await release(A, NIF_A, 3600);
     await expect(claim(A, NIF_A)).rejects.toThrow(/remission_wait/);
-  });
+  }, 30_000); // 1000 inserciones de una en una (con sus disparadores): con la suite entera en paralelo pasa de 5 s
 
   it("otra cadena u otro titular: remission_unverified; sin certificado: remission_no_certificate (la cadena sigue verificada)", async () => {
     await expect(claim(B, NIF_A)).rejects.toThrow(/remission_unverified/);
@@ -225,5 +225,39 @@ describe("remisión: lote, bloqueo, espera y resultado definitivo", () => {
     await save(B, NIF_B);
     await db.query(`delete from public.profiles where id = $1`, [B]);
     expect(await asService(`select 1 from public.verifactu_certificates where owner_id = $1`, [B])).toHaveLength(0);
+  });
+
+  it("BAJO (b): «aceptado sin confirmar» es un estado admitido, no se vuelve a tomar y puede confirmarse después", async () => {
+    await save(A, NIF_A);
+    await seedRecords(NIF_A, A, 1);
+    await elapse(NIF_A);
+    const batch = await claim(A, NIF_A);
+    expect(batch.length).toBeGreaterThan(0);
+    const [first, ...rest] = batch;
+    await asService(`update public.verifactu_records set remission_status = 'accepted_unconfirmed', remission_error_code = '3000' where id = $1`, [first.record_id]);
+    if (rest.length) await asService(`update public.verifactu_records set remission_status = 'accepted' where id = any($1::uuid[])`, [rest.map((r) => r.record_id)]);
+    await release(A, NIF_A, 0);
+    await elapse(NIF_A);
+    expect(await claim(A, NIF_A)).toEqual([]);
+    // No es definitivo: una consulta posterior puede confirmarlo con su CSV.
+    expect(
+      await asService(`update public.verifactu_records set remission_status = 'accepted', remission_csv = 'CSV0000000000009' where id = $1 and remission_status = 'accepted_unconfirmed' returning id`, [first.record_id]),
+    ).toHaveLength(1);
+    await expect(asService(`update public.verifactu_records set remission_status = 'confirmado' where id = $1`, [first.record_id])).rejects.toThrow();
+  });
+});
+
+describe("BAJO (a): encadenar exige un certificado vigente ahora, no solo un verified_at histórico", () => {
+  it("con el certificado caducado o borrado no se encadena nada (issuer_unverified); con uno vigente, sí", async () => {
+    await save(A, NIF_A);
+    await db.query(`update public.verifactu_certificates set not_before = now() - interval '2 days', not_after = now() - interval '1 second' where owner_id = $1`, [A]);
+    await expect(seedRecords(NIF_A, A, 1)).rejects.toThrow(/issuer_unverified/);
+    await asService(`select public.verifactu_certificate_delete($1)`, [A]);
+    await expect(seedRecords(NIF_A, A, 1)).rejects.toThrow(/issuer_unverified/);
+    // La cadena sigue verificada (verified_at), pero eso ya no basta.
+    const [chain] = await asService<{ verified_at: string | null }>(`select verified_at from public.verifactu_chains where issuer_nif = $1`, [NIF_A]);
+    expect(chain.verified_at).not.toBeNull();
+    await save(A, NIF_A);
+    await expect(seedRecords(NIF_A, A, 1)).resolves.toBeUndefined();
   });
 });

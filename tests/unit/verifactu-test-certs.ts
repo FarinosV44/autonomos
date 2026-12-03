@@ -5,6 +5,7 @@
  */
 import { generateKeyPairSync, X509Certificate } from "node:crypto";
 import forge from "node-forge";
+import type { TrustAnchors } from "@/server/verifactu/trust";
 
 export interface TestKey {
   privatePem: string;
@@ -79,3 +80,70 @@ export const representativeSubject = (personNif: string, entityNif: string): Att
   { type: "2.5.4.5", value: `IDCES-${personNif}` },
   { shortName: "CN", value: `${personNif} JUAN ESPAÑOL (R: ${entityNif})`, valueTagClass: forge.asn1.Type.UTF8 },
 ];
+
+/** Subordinada de pruebas firmada por `parent`. */
+export function subCa(parent: { cert: forge.pki.Certificate; key: TestKey }, name: string) {
+  const key = rsaKey();
+  const cert = makeCert({ subject: [{ shortName: "C", value: "ES" }, { shortName: "O", value: "PRUEBAS" }, { shortName: "CN", value: name }], key, issuer: parent, ca: true });
+  return { key, cert, x509: toX509(cert) };
+}
+
+/** Jerarquía de pruebas como la de la FNMT: raíz, una emisora de persona física y otra de representantes. */
+export function testHierarchy() {
+  const root = testCa("AC RAIZ PRUEBAS");
+  const usuarios = subCa(root, "AC USUARIOS PRUEBAS");
+  const representacion = subCa(root, "AC REPRESENTACION PRUEBAS");
+  const anchors: TrustAnchors = {
+    roots: [root.x509],
+    issuers: [
+      { cert: usuarios.x509, kind: "persona_fisica" },
+      { cert: representacion.x509, kind: "representante" },
+    ],
+  };
+  return { root, usuarios, representacion, anchors };
+}
+
+const A = forge.asn1;
+
+/** Cambia las iteraciones del MAC de un PKCS#12 (el MAC deja de cuadrar: da igual, debe rechazarse antes de calcularlo). */
+export function withMacIterations(p12: Buffer, iterations: number): Buffer {
+  const asn = A.fromDer(forge.util.createBuffer(p12.toString("binary")));
+  const macData = (asn.value as forge.asn1.Asn1[])[2];
+  (macData.value as forge.asn1.Asn1[])[2].value = A.integerToDer(iterations).getBytes();
+  return Buffer.from(A.toDer(asn).getBytes(), "binary");
+}
+
+/** El mismo PKCS#12 con la SEQUENCE exterior en BER de longitud indefinida (como exportan algunos programas). */
+export function withIndefiniteOuterLength(p12: Buffer): Buffer {
+  const n = p12[1] & 0x80 ? 2 + (p12[1] & 0x7f) : 2;
+  return Buffer.concat([Buffer.from([0x30, 0x80]), p12.subarray(n), Buffer.from([0, 0])]);
+}
+
+/**
+ * PFX sintético (sin claves de verdad) con `bags` bolsas de clave cifradas: PBES2/PBKDF2 o PBE de PKCS#12 con `iterations`.
+ * El contenido de datos puede ir troceado (OCTET STRING construida, BER). Sirve para medir el coste antes de abrir nada.
+ */
+export function syntheticPfx(o: { kdf: "pbes2" | "pkcs12pbe"; iterations: number; bags?: number; chunked?: boolean; macIterations?: number }): Buffer {
+  const U = A.Class.UNIVERSAL;
+  const T = A.Type;
+  const oid = (s: string) => A.create(U, T.OID, false, A.oidToDer(s).getBytes());
+  const int = (n: number) => A.create(U, T.INTEGER, false, A.integerToDer(n).getBytes());
+  const oct = (s: string) => A.create(U, T.OCTETSTRING, false, s);
+  const seq = (...v: forge.asn1.Asn1[]) => A.create(U, T.SEQUENCE, true, v);
+  const ctx0 = (...v: forge.asn1.Asn1[]) => A.create(A.Class.CONTEXT_SPECIFIC, 0, true, v);
+  const der = (n: forge.asn1.Asn1) => A.toDer(n).getBytes();
+  const DATA = "1.2.840.113549.1.7.1";
+  const alg =
+    o.kdf === "pbes2"
+      ? seq(oid("1.2.840.113549.1.5.13"), seq(seq(oid("1.2.840.113549.1.5.12"), seq(oct("sal-sal-"), int(o.iterations))), seq(oid("2.16.840.1.101.3.4.1.42"), oct("0123456789abcdef"))))
+      : seq(oid("1.2.840.113549.1.12.1.3"), seq(oct("sal-sal-"), int(o.iterations)));
+  const bag = () => seq(oid("1.2.840.113549.1.12.10.1.2"), ctx0(seq(alg, oct("cifrado de mentira"))));
+  const safeContents = der(seq(...Array.from({ length: o.bags ?? 1 }, bag)));
+  const inner = o.chunked ? A.create(U, T.OCTETSTRING, true, [oct(safeContents.slice(0, 7)), oct(safeContents.slice(7))]) : oct(safeContents);
+  const authSafe = der(seq(seq(oid(DATA), ctx0(inner))));
+  const pfx = [int(3), seq(oid(DATA), ctx0(oct(authSafe)))];
+  if (o.macIterations !== undefined) {
+    pfx.push(seq(seq(seq(oid("1.3.14.3.2.26"), A.create(U, T.NULL, false, "")), oct("x".repeat(20))), oct("sal-mac-"), int(o.macIterations)));
+  }
+  return Buffer.from(der(seq(...pfx)), "binary");
+}

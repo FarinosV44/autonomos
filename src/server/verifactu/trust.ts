@@ -12,9 +12,21 @@ import { X509Certificate } from "node:crypto";
  * comprueba la firma de cada subordinada con la raíz, así que un PEM alterado aquí no se acepta. Otros prestadores cualificados
  * (ACCV, Camerfirma, Firmaprofesional, Izenpe…) quedan pendientes (docs/VERIFACTU.md).
  */
+export type CertificateKind = "persona_fisica" | "representante";
+
+/** Subordinada admitida como emisora DIRECTA del certificado, con el único tipo de certificado que puede probar. */
+export interface TrustedIssuer {
+  cert: X509Certificate;
+  kind: CertificateKind;
+}
+
+/**
+ * Solo cuentan estas emisoras: el certificado debe estar firmado directamente por una de ellas, y ella por una raíz. Lo que traiga
+ * el .p12 (otras subordinadas de la misma raíz, p. ej. de componentes o de sede) no se usa para construir la cadena.
+ */
 export interface TrustAnchors {
   roots: X509Certificate[];
-  intermediates: X509Certificate[];
+  issuers: TrustedIssuer[];
 }
 
 export const FNMT_ROOT_SHA256 = "EB:C5:57:0C:29:01:8C:4D:67:B1:AA:12:7B:AF:12:F7:03:B4:61:1E:BC:17:B7:DA:B5:57:38:94:17:9B:93:FA";
@@ -139,10 +151,13 @@ export function fnmtTrustAnchors(): TrustAnchors {
   if (cached) return cached;
   const root = new X509Certificate(AC_RAIZ_FNMT_RCM);
   if (root.fingerprint256 !== FNMT_ROOT_SHA256 || !root.ca || !root.verify(root.publicKey)) throw new Error("verifactu: raíz FNMT no válida");
-  const intermediates = [AC_FNMT_USUARIOS, AC_REPRESENTACION].map((p) => new X509Certificate(p));
-  for (const c of intermediates) {
+  const issuers: TrustedIssuer[] = [
+    { cert: new X509Certificate(AC_FNMT_USUARIOS), kind: "persona_fisica" },
+    { cert: new X509Certificate(AC_REPRESENTACION), kind: "representante" },
+  ];
+  for (const { cert: c } of issuers) {
     if (!c.ca || !c.checkIssued(root) || !c.verify(root.publicKey)) throw new Error("verifactu: subordinada FNMT no válida");
   }
-  cached = { roots: [root], intermediates };
+  cached = { roots: [root], issuers };
   return cached;
 }

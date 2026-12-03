@@ -16,10 +16,11 @@ import { interpretResponse, soapEnvelope, TRANSIENT_FAULT_CODES, type AeatRespon
  *  2. Se envía el sobre SOAP. Errores de red y respuestas 5xx/429 sin SOAP: reintentos con espera creciente.
  *  3. Respuesta de negocio: cada RespuestaLinea se empareja con su registro por operación + IDFactura. Correcto → accepted;
  *     AceptadoConErrores → accepted_with_errors (con código); Incorrecto → rejected (con código). Excepción: «3000 registro
- *     duplicado» de un registro cuyo envío anterior quedó sin respuesta (o ya reintentado en esta pasada), con el duplicado en
- *     Correcta o AceptadaConErrores: es el nuestro, aceptado antes; se anota aceptado sin CSV (la AEAT no lo devuelve después).
- *  4. SOAP Fault (envío entero rechazado): los registros vuelven a 'pending' con el código; espera larga si no es técnico.
- *     Sin respuesta tras los reintentos: se quedan 'sent' (no se sabe si llegaron) y el siguiente envío lo aclara.
+ *     duplicado» con el duplicado en Correcta o AceptadaConErrores → accepted_unconfirmed («aceptado sin confirmar», sin CSV):
+ *     no se reenvía ni queda rechazado; código 3000 si un envío anterior pudo llegar, 3000_no_prior si no nos consta (revisar).
+ *  4. SOAP Fault (envío entero rechazado): los registros vuelven a 'pending' con el código (o siguen 'sent' si un envío anterior
+ *     pudo llegar); espera larga si no es técnico. Sin respuesta tras los reintentos, o con una respuesta HTTP que no es SOAP:
+ *     se quedan 'sent' (no se sabe si llegaron) y el siguiente envío lo aclara.
  *  5. Se libera la cadena con la espera que diga la AEAT (60 s si no la dice).
  * Un registro con resultado definitivo no se vuelve a tomar nunca (la base de datos lo impide: verifactu_remission_final).
  */
@@ -39,7 +40,8 @@ export interface ClaimedRecord {
 
 export type ClaimResult = { kind: "records"; records: ClaimedRecord[] } | { kind: "empty" | "wait" | "busy" | "no_certificate" | "unverified" };
 
-export type RemissionStatus = "pending" | "sent" | "accepted" | "accepted_with_errors" | "rejected";
+/** accepted_unconfirmed: la AEAT dice que ya consta (3000 duplicado aceptado) pero no tenemos su CSV; no se reenvía. */
+export type RemissionStatus = "pending" | "sent" | "accepted" | "accepted_with_errors" | "accepted_unconfirmed" | "rejected";
 
 export interface RemissionOutcome {
   status: RemissionStatus;
@@ -77,6 +79,8 @@ export interface RemissionSummary {
   accepted: number;
   rejected: number;
   errors: number;
+  /** «Aceptado sin confirmar» (3000 duplicado sin CSV): no se cuentan como aceptados. */
+  unconfirmed: number;
 }
 
 export const BATCH_LIMIT = 1000;
@@ -124,12 +128,17 @@ export function outcomeOf(line: RespuestaLinea, csv: string | undefined, maybeSe
   if (line.estado === "Correcto") return { status: "accepted", csv: csv ?? null, code: null, description: null };
   if (line.estado === "AceptadoConErrores") return { status: "accepted_with_errors", csv: csv ?? null, code: line.codigo ?? null, description: line.descripcion ?? null };
   const dup = line.duplicado;
-  if (line.codigo === "3000" && maybeSentBefore && dup && (dup.estado === "Correcta" || dup.estado === "AceptadaConErrores")) {
+  if (line.codigo === "3000" && dup && (dup.estado === "Correcta" || dup.estado === "AceptadaConErrores")) {
+    // Ya consta en la AEAT, pero sin CSV nuestro no está confirmado que sea NUESTRO registro: «aceptado sin confirmar». No se
+    // reenvía (la reclamación solo toma pending/sent) ni queda rechazado para siempre; se aclara con una consulta o a mano.
+    const prefix = maybeSentBefore
+      ? "Ya constaba en la AEAT, seguramente por un envío anterior que quedó sin respuesta; falta confirmarlo (sin CSV)."
+      : "La AEAT dice que ya constaba, pero no nos consta un envío anterior: hay que revisarlo (sin CSV).";
     return {
-      status: dup.estado === "Correcta" ? "accepted" : "accepted_with_errors",
+      status: "accepted_unconfirmed",
       csv: null,
-      code: dup.estado === "Correcta" ? "3000" : (dup.codigo ?? "3000"),
-      description: ("Ya constaba en la AEAT por un envío anterior que quedó sin respuesta." + (dup.descripcion ? " " + dup.descripcion : "")).slice(0, 500),
+      code: !maybeSentBefore ? "3000_no_prior" : dup.estado === "Correcta" ? "3000" : (dup.codigo ?? "3000"),
+      description: (prefix + (dup.descripcion ? " " + dup.descripcion : "")).slice(0, 500),
     };
   }
   return { status: "rejected", csv: null, code: line.codigo ?? null, description: line.descripcion ?? null };
@@ -137,7 +146,7 @@ export function outcomeOf(line: RespuestaLinea, csv: string | undefined, maybeSe
 
 /** Núcleo con dependencias inyectadas (pruebas con dobles). */
 export async function submitPendingRecordsWith(deps: RemissionDeps, userId: string): Promise<RemissionSummary> {
-  const totals: RemissionSummary = { sent: 0, accepted: 0, rejected: 0, errors: 0 };
+  const totals: RemissionSummary = { sent: 0, accepted: 0, rejected: 0, errors: 0, unconfirmed: 0 };
   const creds = await deps.credentials(userId);
   if (!creds) return totals;
   const name = (await deps.store.issuerName(userId))?.trim();
@@ -149,8 +158,8 @@ export async function submitPendingRecordsWith(deps: RemissionDeps, userId: stri
     if (claim.kind !== "records" || claim.records.length === 0) break;
     const records = claim.records;
     const maxAttempts = Math.max(...records.map((r) => r.attempts));
-    const putBack = async (status: RemissionStatus, code: string, description: string | null) => {
-      for (const r of records) await deps.store.saveOutcome(r.id, { status, code, description }, deps.now());
+    const putBack = async (status: RemissionStatus | ((r: ClaimedRecord) => RemissionStatus), code: string, description: string | null) => {
+      for (const r of records) await deps.store.saveOutcome(r.id, { status: typeof status === "function" ? status(r) : status, code, description }, deps.now());
       totals.errors += records.length;
     };
 
@@ -175,7 +184,8 @@ export async function submitPendingRecordsWith(deps: RemissionDeps, userId: stri
       break;
     }
     if (res.kind === "http_error") {
-      await putBack("pending", `http_${res.status}`, `La AEAT respondió con un error HTTP ${res.status}.`);
+      // Respuesta que no es SOAP: no se sabe si la AEAT lo registró, así que se quedan 'sent' (como sin respuesta), con espera larga.
+      await putBack("sent", `http_${res.status}`, `La AEAT respondió con un error HTTP ${res.status}; se reintentará.`);
       await deps.store.release(userId, creds.nif, LONG_WAIT_SECONDS);
       console.error("[verifactu] remisión rechazada por HTTP", { code: `http_${res.status}` });
       break;
@@ -185,7 +195,9 @@ export async function submitPendingRecordsWith(deps: RemissionDeps, userId: stri
       // Envío rechazado entero (esquema, cabecera, certificado sin permiso o error técnico): ningún registro consta en la AEAT.
       const code = answer.code ?? `fault_${answer.faultcode || "unknown"}`;
       const transient = answer.code ? TRANSIENT_FAULT_CODES.has(answer.code) : answer.faultcode === "Server";
-      await putBack("pending", code, answer.message || null);
+      // Si un envío anterior pudo llegar, se sigue marcando 'sent' para que un 3000 posterior se lea bien.
+      const maybeEarlier = res.transportAttempts > 1;
+      await putBack((r) => (maybeEarlier || r.priorStatus === "sent" ? "sent" : "pending"), code, answer.message || null);
       await deps.store.release(userId, creds.nif, transient ? backoffSeconds(maxAttempts) : LONG_WAIT_SECONDS);
       console.error("[verifactu] envío rechazado por la AEAT", { code });
       break;
@@ -203,6 +215,7 @@ export async function submitPendingRecordsWith(deps: RemissionDeps, userId: stri
       const outcome = outcomeOf(line, answer.csv, r.priorStatus === "sent" || res.transportAttempts > 1);
       await deps.store.saveOutcome(r.id, outcome, deps.now());
       if (outcome.status === "rejected") totals.rejected++;
+      else if (outcome.status === "accepted_unconfirmed") totals.unconfirmed++;
       else totals.accepted++;
     }
     await deps.store.release(userId, creds.nif, answer.waitSeconds ?? DEFAULT_WAIT_SECONDS);
@@ -284,7 +297,7 @@ const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
  * service_role o sin certificado vigente, no envía nada y devuelve ceros.
  */
 export async function submitPendingRecords(userId: string): Promise<RemissionSummary> {
-  const zero: RemissionSummary = { sent: 0, accepted: 0, rejected: 0, errors: 0 };
+  const zero: RemissionSummary = { sent: 0, accepted: 0, rejected: 0, errors: 0, unconfirmed: 0 };
   if (!remissionEnabled()) return zero;
   const db = createServiceClient();
   if (!db) return zero;

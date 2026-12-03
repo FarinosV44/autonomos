@@ -38,10 +38,25 @@ export type Transport = (req: TransportRequest) => Promise<TransportResponse>;
 
 const MAX_RESPONSE_BYTES = 5_000_000;
 
-export function httpsTransport(opts: { timeoutMs?: number } = {}): Transport {
-  const timeoutMs = opts.timeoutMs ?? 120_000;
+/**
+ * `idleTimeoutMs`: sin actividad en el socket (por defecto 60 s). `deadlineMs`: plazo total de la petición, de la conexión al
+ * último byte (por defecto 120 s; 3 intentos caben de sobra en el bloqueo de la cadena, LEASE_SECONDS = 600). `ca`: solo para
+ * pruebas con un servidor local; sin él, el almacén de raíces de Node.
+ */
+export function httpsTransport(opts: { idleTimeoutMs?: number; deadlineMs?: number; ca?: string } = {}): Transport {
+  const idleTimeoutMs = opts.idleTimeoutMs ?? 60_000;
+  const deadlineMs = opts.deadlineMs ?? 120_000;
   return (req) =>
-    new Promise<TransportResponse>((resolve, reject) => {
+    new Promise<TransportResponse>((resolveOuter, rejectOuter) => {
+      let deadline: NodeJS.Timeout | undefined;
+      const resolve = (v: TransportResponse) => {
+        clearTimeout(deadline);
+        resolveOuter(v);
+      };
+      const reject = (e: unknown) => {
+        clearTimeout(deadline);
+        rejectOuter(e);
+      };
       const url = new URL(req.url);
       if (url.protocol !== "https:") return reject(new TransportError("not_https"));
       const payload = Buffer.from(req.body, "utf8");
@@ -55,6 +70,7 @@ export function httpsTransport(opts: { timeoutMs?: number } = {}): Transport {
           key: req.keyPem,
           cert: req.certPem,
           minVersion: "TLSv1.2",
+          ...(opts.ca ? { ca: opts.ca } : {}),
           rejectUnauthorized: true,
           agent: false,
           headers: { "Content-Type": "text/xml; charset=utf-8", SOAPAction: '""', "Content-Length": payload.length, Accept: "text/xml" },
@@ -75,7 +91,13 @@ export function httpsTransport(opts: { timeoutMs?: number } = {}): Transport {
           res.on("error", () => reject(new TransportError("response_error")));
         },
       );
-      r.setTimeout(timeoutMs, () => r.destroy(new TransportError("timeout")));
+      r.setTimeout(idleTimeoutMs, () => r.destroy(new TransportError("timeout")));
+      // Plazo total: una respuesta que gotea nunca está inactiva, pero no puede alargar el envío sin fin.
+      deadline = setTimeout(() => {
+        const e = new TransportError("deadline");
+        r.destroy(e);
+        reject(e);
+      }, deadlineMs);
       r.on("error", (e: Error & { code?: string }) => reject(e instanceof TransportError ? e : new TransportError(/^[A-Z_]{3,40}$/.test(e.code ?? "") ? e.code!.toLowerCase() : "network")));
       r.end(payload);
     });

@@ -225,8 +225,10 @@ describe("lectura de respuestas", () => {
     expect(outcomeOf({ ...base, estado: "Correcto" }, "CSV1", false)).toEqual({ status: "accepted", csv: "CSV1", code: null, description: null });
     expect(outcomeOf({ ...base, estado: "AceptadoConErrores", codigo: "2004", descripcion: "x" }, "CSV1", false)).toMatchObject({ status: "accepted_with_errors", code: "2004" });
     const dup = { ...base, estado: "Incorrecto" as const, codigo: "3000", descripcion: "Registro de facturación duplicado.", duplicado: { estado: "Correcta" } };
-    expect(outcomeOf(dup, "CSV2", true)).toMatchObject({ status: "accepted", csv: null, code: "3000" });
-    expect(outcomeOf(dup, "CSV2", false)).toMatchObject({ status: "rejected", code: "3000" });
+    // BAJO (b): un 3000 sin CSV es «aceptado sin confirmar», nunca aceptado sin más ni rechazado para siempre.
+    expect(outcomeOf(dup, "CSV2", true)).toMatchObject({ status: "accepted_unconfirmed", csv: null, code: "3000" });
+    expect(outcomeOf({ ...dup, duplicado: { estado: "AceptadaConErrores", codigo: "2004" } }, "CSV2", true)).toMatchObject({ status: "accepted_unconfirmed", csv: null, code: "2004" });
+    expect(outcomeOf(dup, "CSV2", false)).toMatchObject({ status: "accepted_unconfirmed", csv: null, code: "3000_no_prior" });
     expect(outcomeOf({ ...dup, duplicado: { estado: "Anulada" } }, "CSV2", true)).toMatchObject({ status: "rejected" });
   });
 });
@@ -239,7 +241,7 @@ describe("envío de los pendientes", () => {
       claims: [{ kind: "records", records: recs }, { kind: "wait" }],
       replies: [ok(response({ csv: "CSVPRUEBA0000001", wait: "75", lines: [{ num: "A-1", estado: "Correcto" }, { num: "A-2", estado: "Correcto" }, { op: "Anulacion", num: "A-1", estado: "Correcto" }] }))],
     });
-    expect(await submitPendingRecordsWith(h.deps, OWNER)).toEqual({ sent: 3, accepted: 3, rejected: 0, errors: 0 });
+    expect(await submitPendingRecordsWith(h.deps, OWNER)).toEqual({ sent: 3, accepted: 3, rejected: 0, errors: 0, unconfirmed: 0 });
     expect(h.requests).toHaveLength(1);
     expect(h.requests[0]).toMatchObject({ url: AEAT_VERIFACTU_ENDPOINTS.preproduction, keyPem: "CLAVE-DE-PRUEBA", certPem: "CERT-DE-PRUEBA" });
     expect(h.requests[0].body).toContain(recs[2].xml);
@@ -253,7 +255,7 @@ describe("envío de los pendientes", () => {
       claims: [{ kind: "records", records: recs }],
       replies: [ok(response({ csv: "CSV2", estado: "ParcialmenteCorrecto", lines: [{ op: "Anulacion", num: "A-1", estado: "Incorrecto", codigo: "3002", desc: "No existe el registro de facturación." }, { num: "A-2", estado: "AceptadoConErrores", codigo: "2004", desc: "Hora" }, { num: "A-1", estado: "Correcto" }] }))],
     });
-    expect(await submitPendingRecordsWith(h.deps, OWNER)).toEqual({ sent: 3, accepted: 2, rejected: 1, errors: 0 });
+    expect(await submitPendingRecordsWith(h.deps, OWNER)).toEqual({ sent: 3, accepted: 2, rejected: 1, errors: 0, unconfirmed: 0 });
     expect(last(h, "rec-1")).toMatchObject({ status: "accepted", csv: "CSV2" });
     expect(last(h, "rec-2")).toMatchObject({ status: "accepted_with_errors", code: "2004", description: "Hora" });
     expect(last(h, "rec-3")).toEqual({ status: "rejected", csv: null, code: "3002", description: "No existe el registro de facturación." });
@@ -262,7 +264,7 @@ describe("envío de los pendientes", () => {
 
   it("TiempoEsperaEnvio: si la cadena aún debe esperar, no se envía nada", async () => {
     const h = harness({ claims: [{ kind: "wait" }], replies: [] });
-    expect(await submitPendingRecordsWith(h.deps, OWNER)).toEqual({ sent: 0, accepted: 0, rejected: 0, errors: 0 });
+    expect(await submitPendingRecordsWith(h.deps, OWNER)).toEqual({ sent: 0, accepted: 0, rejected: 0, errors: 0, unconfirmed: 0 });
     expect(h.requests).toHaveLength(0);
     expect(h.releases).toEqual([]);
   });
@@ -282,30 +284,31 @@ describe("envío de los pendientes", () => {
       claims: [{ kind: "records", records: recs }],
       replies: [new TransportError("econnreset"), ok("<html>Service Unavailable</html>", 503), ok(response({ csv: "C3", lines: [{ num: "A-1", estado: "Correcto" }] }))],
     });
-    expect(await submitPendingRecordsWith(h.deps, OWNER)).toEqual({ sent: 1, accepted: 1, rejected: 0, errors: 0 });
+    expect(await submitPendingRecordsWith(h.deps, OWNER)).toEqual({ sent: 1, accepted: 1, rejected: 0, errors: 0, unconfirmed: 0 });
     expect(h.requests).toHaveLength(3);
     expect(h.sleeps).toEqual([2000, 4000]);
   });
 
-  it("si el envío anterior quedó sin respuesta, un «duplicado» ya aceptado cuenta como aceptado (no como rechazo)", async () => {
+  it("un «duplicado» ya aceptado en la AEAT queda «aceptado sin confirmar» (sin CSV): ni aceptado sin más ni rechazado", async () => {
     const recs = claimed(chain(1));
     const dupReply = ok(response({ estado: "Incorrecto", lines: [{ num: "A-1", estado: "Incorrecto", codigo: "3000", desc: "Registro de facturación duplicado.", dup: "Correcta" }] }));
     // Reintento dentro de la misma pasada: el primer intento pudo llegar.
     const h = harness({ claims: [{ kind: "records", records: recs }], replies: [new TransportError("timeout"), dupReply] });
-    expect(await submitPendingRecordsWith(h.deps, OWNER)).toMatchObject({ accepted: 1, rejected: 0 });
-    expect(last(h, "rec-1")).toMatchObject({ status: "accepted", code: "3000", csv: null });
+    expect(await submitPendingRecordsWith(h.deps, OWNER)).toMatchObject({ accepted: 0, unconfirmed: 1, rejected: 0 });
+    expect(last(h, "rec-1")).toMatchObject({ status: "accepted_unconfirmed", code: "3000", csv: null });
     // Envío anterior sin respuesta (estado 'sent' al tomarlo).
     const h2 = harness({ claims: [{ kind: "records", records: claimed(chain(1), () => "sent") }], replies: [dupReply] });
-    expect(await submitPendingRecordsWith(h2.deps, OWNER)).toMatchObject({ accepted: 1, rejected: 0 });
-    // Nunca enviado: el duplicado es de otro sistema y se rechaza.
+    expect(await submitPendingRecordsWith(h2.deps, OWNER)).toMatchObject({ accepted: 0, unconfirmed: 1, rejected: 0 });
+    // Sin envío previo conocido: tampoco se rechaza para siempre; queda marcado para revisarlo.
     const h3 = harness({ claims: [{ kind: "records", records: claimed(chain(1)) }], replies: [dupReply] });
-    expect(await submitPendingRecordsWith(h3.deps, OWNER)).toMatchObject({ accepted: 0, rejected: 1 });
+    expect(await submitPendingRecordsWith(h3.deps, OWNER)).toMatchObject({ accepted: 0, unconfirmed: 1, rejected: 0 });
+    expect(last(h3, "rec-1")).toMatchObject({ status: "accepted_unconfirmed", code: "3000_no_prior", csv: null });
   });
 
   it("sin respuesta tras todos los intentos: los registros se quedan 'sent' (no se sabe si llegaron) y la cadena espera", async () => {
     const recs = claimed(chain(2));
     const h = harness({ claims: [{ kind: "records", records: recs }], replies: [new TransportError("timeout"), new TransportError("timeout"), new TransportError("timeout")] });
-    expect(await submitPendingRecordsWith(h.deps, OWNER)).toEqual({ sent: 2, accepted: 0, rejected: 0, errors: 2 });
+    expect(await submitPendingRecordsWith(h.deps, OWNER)).toEqual({ sent: 2, accepted: 0, rejected: 0, errors: 2, unconfirmed: 0 });
     expect(h.requests).toHaveLength(3);
     expect(last(h, "rec-1")).toMatchObject({ status: "sent", code: "timeout" });
     expect(h.releases).toEqual([backoffSeconds(1)]);
@@ -313,7 +316,7 @@ describe("envío de los pendientes", () => {
 
   it("SOAP Fault: nada consta en la AEAT; vuelven a 'pending' con el código; espera larga si no es técnico, corta si lo es", async () => {
     const h = harness({ claims: [{ kind: "records", records: claimed(chain(1)) }], replies: [ok(FAULT_4104, 500)] });
-    expect(await submitPendingRecordsWith(h.deps, OWNER)).toEqual({ sent: 1, accepted: 0, rejected: 0, errors: 1 });
+    expect(await submitPendingRecordsWith(h.deps, OWNER)).toEqual({ sent: 1, accepted: 0, rejected: 0, errors: 1, unconfirmed: 0 });
     expect(h.requests).toHaveLength(1);
     expect(last(h, "rec-1")).toMatchObject({ status: "pending", code: "4104" });
     expect(h.releases).toEqual([6 * 3600]);
@@ -323,24 +326,25 @@ describe("envío de los pendientes", () => {
     expect(t.releases).toEqual([backoffSeconds(1)]);
   });
 
-  it("HTTP 4xx sin SOAP (p. ej., certificado rechazado en TLS): sin reintentos inmediatos, a 'pending' con el código", async () => {
+  it("BAJO (b): respuesta HTTP ilegible (4xx sin SOAP): sin reintentos inmediatos, se quedan 'sent' (no se sabe si llegaron)", async () => {
     const h = harness({ claims: [{ kind: "records", records: claimed(chain(1)) }], replies: [ok("Forbidden", 403)] });
     expect(await submitPendingRecordsWith(h.deps, OWNER)).toMatchObject({ errors: 1 });
     expect(h.requests).toHaveLength(1);
-    expect(last(h, "rec-1")).toMatchObject({ status: "pending", code: "http_403" });
+    expect(last(h, "rec-1")).toMatchObject({ status: "sent", code: "http_403" });
+    expect(h.releases).toEqual([6 * 3600]);
   });
 
   it("un registro que la respuesta no menciona queda 'sent' para aclararlo después", async () => {
     const h = harness({ claims: [{ kind: "records", records: claimed(chain(2)) }], replies: [ok(response({ csv: "C", lines: [{ num: "A-1", estado: "Correcto" }] }))] });
-    expect(await submitPendingRecordsWith(h.deps, OWNER)).toEqual({ sent: 2, accepted: 1, rejected: 0, errors: 1 });
+    expect(await submitPendingRecordsWith(h.deps, OWNER)).toEqual({ sent: 2, accepted: 1, rejected: 0, errors: 1, unconfirmed: 0 });
     expect(last(h, "rec-2")).toMatchObject({ status: "sent", code: "no_line" });
   });
 
   it("sin certificado (o caducado o indescifrable) o sin nombre del obligado no se envía nada", async () => {
     const a = harness({ claims: [{ kind: "records", records: claimed(chain(1)) }], replies: [], credentials: false });
-    expect(await submitPendingRecordsWith(a.deps, OWNER)).toEqual({ sent: 0, accepted: 0, rejected: 0, errors: 0 });
+    expect(await submitPendingRecordsWith(a.deps, OWNER)).toEqual({ sent: 0, accepted: 0, rejected: 0, errors: 0, unconfirmed: 0 });
     const b = harness({ claims: [{ kind: "records", records: claimed(chain(1)) }], replies: [], name: null });
-    expect(await submitPendingRecordsWith(b.deps, OWNER)).toEqual({ sent: 0, accepted: 0, rejected: 0, errors: 0 });
+    expect(await submitPendingRecordsWith(b.deps, OWNER)).toEqual({ sent: 0, accepted: 0, rejected: 0, errors: 0, unconfirmed: 0 });
     expect(a.requests.length + b.requests.length).toBe(0);
   });
 

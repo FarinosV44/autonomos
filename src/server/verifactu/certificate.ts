@@ -97,14 +97,16 @@ export async function installCertificate(deps: InstallDeps, input: { ownerId: st
   if (!input.password || input.password.length > MAX_PASSWORD_CHARS) return { ok: false, code: "password_missing" };
   if (input.file.length === 0 || input.file.length > MAX_PKCS12_BYTES) return { ok: false, code: "invalid_file" };
 
-  const parsed = parsePkcs12(input.file, input.password);
+  const parsed = await parsePkcs12(input.file, input.password);
   if (!parsed.ok) return { ok: false, code: parsed.code };
   const now = deps.now();
-  const chain = verifyChain(parsed.value.leaf, parsed.value.extra, deps.anchors, now);
+  const chain = verifyChain(parsed.value.leaf, deps.anchors, now);
   if (!chain.ok) return { ok: false, code: chain.code };
 
   const identity = identityOf(subjectOf(parsed.value.leaf));
   if (!identity) return { ok: false, code: "no_nif" };
+  // El tipo lo fija la emisora: un «representante» solo de AC Representación, una persona física solo de AC FNMT Usuarios.
+  if (identity.kind !== chain.kind) return { ok: false, code: "untrusted" };
   const rawTaxId = await deps.store.loadTaxId(input.ownerId);
   if (!rawTaxId?.trim()) return { ok: false, code: "tax_id_missing", certNif: identity.nif };
   const profileNif = normalizeTaxId(rawTaxId);

@@ -1,7 +1,8 @@
 -- =====================================================================
 -- VERI*FACTU, fase 2-A: certificado electrónico de cada titular y remisión a la AEAT. Diseño y fuentes: docs/VERIFACTU.md.
 -- Se apoya en 20261203000100 (verifactu_chains, verifactu_records, verifactu_append_record), que no cambia salvo la función de
--- inmutabilidad de los registros (que ahora deja anotar también las columnas nuevas de remisión).
+-- inmutabilidad de los registros (que ahora deja anotar también las columnas nuevas de remisión), el estado nuevo
+-- 'accepted_unconfirmed' y un disparador que exige un certificado vigente para encadenar (punto 5).
 --
 -- 1. verifactu_certificates: UN certificado por titular. Metadatos legibles por el titular (NIF, titular del certificado,
 --    emisor, huella SHA-256, vigencia) y, aparte, la clave privada y el certificado en PEM CIFRADOS por el servidor con
@@ -11,14 +12,18 @@
 -- 2. verifactu_certificate_save (solo service_role): vuelve a comprobar en SQL que el NIF del certificado es el del perfil y que
 --    está vigente; guarda el certificado y crea la cadena del NIF (o la toma si quedó sin titular) con verified_at = now().
 --    Esto levanta la barrera issuer_unverified de 20261203000100. Si la cadena es de otro titular: issuer_taken.
--- 3. verifactu_certificate_delete (solo service_role): borra el certificado. La cadena sigue (verified_at se mantiene: los
---    registros se siguen generando), pero sin certificado no se remite nada.
+-- 3. verifactu_certificate_delete (solo service_role): borra el certificado. La cadena sigue (verified_at se mantiene), pero
+--    sin certificado vigente no se encadena (punto 5) ni se remite nada.
 -- 4. Remisión: columnas nuevas del registro (CSV del envío, código de error, intentos, último intento) y control del envío en la
 --    cadena (remission_next_at: no antes de esa hora, por TiempoEsperaEnvio; remission_lock_until: un solo envío a la vez).
 --    verifactu_remission_claim toma, en orden de cadena, hasta 1000 registros pendientes (o enviados sin respuesta) de la
 --    cadena del titular y los marca 'sent'; verifactu_remission_release libera la cadena y fija la espera. El resultado de cada
 --    registro lo anota el servidor con UPDATE de las columnas remission_* (único permiso de service_role sobre la tabla).
 --    Un registro aceptado, aceptado con errores o rechazado ya no cambia de estado (verifactu_remission_final).
+--    'accepted_unconfirmed' («aceptado sin confirmar»: la AEAT contestó 3000 duplicado con el registro ya aceptado, pero sin
+--    CSV nuestro): no se vuelve a tomar para enviar y NO es definitivo, para poder confirmarlo después.
+-- 5. Encadenar (insertar en verifactu_records, también por verifactu_append_record) exige que el titular tenga AHORA un
+--    certificado vigente del mismo NIF; si no, issuer_unverified. El verified_at de la cadena es histórico y ya no basta.
 -- =====================================================================
 
 -- ---------------------------------------------------------------------
@@ -63,6 +68,12 @@ alter table public.verifactu_records
   add column remission_error_code text check (remission_error_code ~ '^[0-9A-Za-z_.-]{1,40}$'),
   add column remission_attempts integer not null default 0 check (remission_attempts >= 0),
   add column remission_last_attempt_at timestamptz;
+
+-- «Aceptado sin confirmar» (3000 duplicado sin CSV). Sustituye la comprobación de 20261203000100 (nombre por defecto).
+alter table public.verifactu_records
+  drop constraint verifactu_records_remission_status_check,
+  add constraint verifactu_records_remission_status_check
+    check (remission_status in ('pending', 'sent', 'accepted', 'accepted_with_errors', 'accepted_unconfirmed', 'rejected'));
 
 alter table public.verifactu_chains
   add column remission_next_at timestamptz,
@@ -234,3 +245,24 @@ begin
 end $$;
 revoke all on function public.verifactu_remission_release(uuid, text, integer) from public, anon, authenticated;
 grant execute on function public.verifactu_remission_release(uuid, text, integer) to service_role;
+
+-- ---------------------------------------------------------------------
+-- 5. Encadenar exige un certificado vigente AHORA (no solo el verified_at histórico de la cadena)
+-- ---------------------------------------------------------------------
+-- Si el certificado se borró o caducó, verifactu_append_record (o cualquier INSERT) falla con issuer_unverified: el titular
+-- debe subir uno vigente de su NIF. Va en un disparador para no reescribir verifactu_append_record de 20261203000100.
+create or replace function app_private.verifactu_records_require_certificate() returns trigger
+language plpgsql security definer set search_path = public, pg_temp as $$
+begin
+  if new.owner_id is null or not exists (
+    select 1 from public.verifactu_certificates c
+     where c.owner_id = new.owner_id and c.nif = new.issuer_nif and c.not_before <= now() and c.not_after > now()
+  ) then
+    raise exception 'issuer_unverified' using errcode = '42501';
+  end if;
+  return new;
+end $$;
+revoke all on function app_private.verifactu_records_require_certificate() from public, anon, authenticated;
+
+create trigger verifactu_records_require_certificate before insert on public.verifactu_records
+  for each row execute function app_private.verifactu_records_require_certificate();

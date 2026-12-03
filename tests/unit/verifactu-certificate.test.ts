@@ -7,15 +7,31 @@ import { randomBytes } from "node:crypto";
 import { beforeAll, describe, expect, it } from "vitest";
 import { certAad, certKeyFromEnv, openSecret, sealSecret } from "@/server/verifactu/cert-crypto";
 import { installCertificate, type CertificateStore, type SaveCertificateArgs } from "@/server/verifactu/certificate";
-import { identityOf, nifFromIdentifier, parsePkcs12, subjectOf, verifyChain } from "@/server/verifactu/pkcs12";
+import { identityOf, inspectPkcs12Cost, MAX_KDF_ITERATIONS, MAX_KDF_OPERATIONS, nifFromIdentifier, openPkcs12InWorker, parsePkcs12, subjectOf, verifyChain } from "@/server/verifactu/pkcs12";
 import { fnmtTrustAnchors, FNMT_ROOT_SHA256, type TrustAnchors } from "@/server/verifactu/trust";
-import { makeCert, makePkcs12, personSubject, representativeSubject, rsaKey, testCa, toX509, type TestKey } from "./verifactu-test-certs";
+import {
+  makeCert,
+  makePkcs12,
+  personSubject,
+  representativeSubject,
+  rsaKey,
+  subCa,
+  syntheticPfx,
+  testCa,
+  testHierarchy,
+  toX509,
+  withIndefiniteOuterLength,
+  withMacIterations,
+  type TestKey,
+} from "./verifactu-test-certs";
 
 const OWNER = "aaaaaaaa-0000-0000-0000-0000000000a1";
 const NIF = "12345678Z";
 const ENTITY = "B12345674";
 const PASS = "contraseña de prueba";
 const env = (e: Record<string, string>) => e as NodeJS.ProcessEnv;
+// Cada apertura arranca un hilo y carga node-forge: con la suite entera en paralelo puede pasar de los 5 s por defecto de vitest.
+const WORKER_TEST_TIMEOUT = 30_000;
 
 describe("cifrado del certificado (AES-256-GCM)", () => {
   const key = randomBytes(32);
@@ -77,93 +93,152 @@ describe("NIF del certificado", () => {
   });
 });
 
-describe("PKCS#12 y cadena de confianza (certificados generados en la prueba)", () => {
-  let ca: ReturnType<typeof testCa>;
-  let anchors: TrustAnchors;
+describe("PKCS#12 y cadena de confianza (certificados generados en la prueba)", { timeout: WORKER_TEST_TIMEOUT }, () => {
+  let h: ReturnType<typeof testHierarchy>;
   let personKey: TestKey;
+  let person: ReturnType<typeof makeCert>;
 
   beforeAll(() => {
-    ca = testCa();
-    anchors = { roots: [ca.x509], intermediates: [] };
+    h = testHierarchy();
     personKey = rsaKey();
+    person = makeCert({ subject: personSubject(NIF), key: personKey, issuer: h.usuarios });
   });
 
-  it("abre el .p12, empareja clave y certificado y lee el sujeto (con ñ)", () => {
-    const leaf = makeCert({ subject: personSubject(NIF), key: personKey, issuer: ca });
+  it("abre el .p12, empareja clave y certificado y lee el sujeto (con ñ)", async () => {
     for (const alg of ["aes256", "3des"] as const) {
-      const parsed = parsePkcs12(makePkcs12(personKey, [leaf, ca.cert], PASS, alg), PASS);
+      const parsed = await parsePkcs12(makePkcs12(personKey, [person, h.usuarios.cert], PASS, alg), PASS);
       expect(parsed.ok).toBe(true);
       if (!parsed.ok) return;
       expect(parsed.value.leaf.subject).toContain("12345678Z");
       expect(parsed.value.extra).toHaveLength(1);
       const s = subjectOf(parsed.value.leaf);
       expect(s).toMatchObject({ serialNumber: "IDCES-12345678Z", commonName: "ESPAÑOL ESPAÑOL JUAN - 12345678Z", surname: "ESPAÑOL ESPAÑOL", givenName: "JUAN" });
-      expect(verifyChain(parsed.value.leaf, parsed.value.extra, anchors, new Date())).toMatchObject({ ok: true });
+      expect(verifyChain(parsed.value.leaf, h.anchors, new Date())).toMatchObject({ ok: true, kind: "persona_fisica" });
     }
   });
 
-  it("contraseña incorrecta, archivo basura, sin clave", () => {
-    const leaf = makeCert({ subject: personSubject(NIF), key: personKey, issuer: ca });
-    expect(parsePkcs12(makePkcs12(personKey, [leaf], PASS), "otra")).toEqual({ ok: false, code: "bad_password" });
-    expect(parsePkcs12(Buffer.from("esto no es un p12"), PASS)).toEqual({ ok: false, code: "invalid_file" });
-    expect(parsePkcs12(Buffer.alloc(0), PASS)).toEqual({ ok: false, code: "invalid_file" });
-    expect(parsePkcs12(Buffer.alloc(60_000, 1), PASS)).toEqual({ ok: false, code: "invalid_file" });
+  it("contraseña incorrecta, archivo basura, sin clave", async () => {
+    expect(await parsePkcs12(makePkcs12(personKey, [person], PASS), "otra")).toEqual({ ok: false, code: "bad_password" });
+    expect(await parsePkcs12(Buffer.from("esto no es un p12"), PASS)).toEqual({ ok: false, code: "invalid_file" });
+    expect(await parsePkcs12(Buffer.alloc(0), PASS)).toEqual({ ok: false, code: "invalid_file" });
+    expect(await parsePkcs12(Buffer.alloc(60_000, 1), PASS)).toEqual({ ok: false, code: "invalid_file" });
   });
 
-  it("la clave debe ser la del certificado", () => {
-    const leaf = makeCert({ subject: personSubject(NIF), key: personKey, issuer: ca });
-    expect(parsePkcs12(makePkcs12(rsaKey(), [leaf], PASS), PASS)).toEqual({ ok: false, code: "no_matching_cert" });
+  it("la clave debe ser la del certificado", async () => {
+    expect(await parsePkcs12(makePkcs12(rsaKey(), [person], PASS), PASS)).toEqual({ ok: false, code: "no_matching_cert" });
   });
 
-  it("autofirmado con un NIF cualquiera: NO es de confianza (no prueba el NIF)", () => {
-    const leaf = makeCert({ subject: personSubject(NIF), key: personKey });
-    const parsed = parsePkcs12(makePkcs12(personKey, [leaf], PASS), PASS);
+  it("autofirmado con un NIF cualquiera: NO es de confianza (no prueba el NIF)", async () => {
+    const self = makeCert({ subject: personSubject(NIF), key: personKey });
+    const parsed = await parsePkcs12(makePkcs12(personKey, [self], PASS), PASS);
     expect(parsed.ok).toBe(true);
     if (!parsed.ok) return;
-    expect(verifyChain(parsed.value.leaf, parsed.value.extra, anchors, new Date())).toEqual({ ok: false, code: "untrusted" });
-    // Ni metiendo en el .p12 una «autoridad» propia.
-    const fake = testCa("AC FALSA");
-    const leaf2 = makeCert({ subject: personSubject(NIF), key: personKey, issuer: fake });
-    const p2 = parsePkcs12(makePkcs12(personKey, [leaf2, fake.cert], PASS), PASS);
-    expect(p2.ok && verifyChain(p2.value.leaf, p2.value.extra, anchors, new Date())).toEqual({ ok: false, code: "untrusted" });
+    expect(verifyChain(parsed.value.leaf, h.anchors, new Date())).toEqual({ ok: false, code: "untrusted" });
   });
 
-  it("caducado, aún no vigente, sin uso de cliente, o que sea una autoridad", () => {
+  it("caducado, aún no vigente, sin uso de cliente, sin uso extendido legible, o que sea una autoridad", () => {
     const now = new Date();
-    const expired = toX509(makeCert({ subject: personSubject(NIF), key: personKey, issuer: ca, notBefore: new Date(now.getTime() - 400 * 86_400_000), notAfter: new Date(now.getTime() - 86_400_000) }));
-    expect(verifyChain(expired, [], anchors, now)).toEqual({ ok: false, code: "expired" });
-    const future = toX509(makeCert({ subject: personSubject(NIF), key: personKey, issuer: ca, notBefore: new Date(now.getTime() + 86_400_000) }));
-    expect(verifyChain(future, [], anchors, now)).toEqual({ ok: false, code: "not_yet_valid" });
-    const server = toX509(makeCert({ subject: personSubject(NIF), key: personKey, issuer: ca, eku: "serverAuthOnly" }));
-    expect(verifyChain(server, [], anchors, now)).toEqual({ ok: false, code: "not_client_auth" });
-    expect(verifyChain(ca.x509, [], anchors, now)).toEqual({ ok: false, code: "is_ca" });
+    const mk = (o: Partial<Parameters<typeof makeCert>[0]>) => toX509(makeCert({ subject: personSubject(NIF), key: personKey, issuer: h.usuarios, ...o }));
+    expect(verifyChain(mk({ notBefore: new Date(now.getTime() - 400 * 86_400_000), notAfter: new Date(now.getTime() - 86_400_000) }), h.anchors, now)).toEqual({ ok: false, code: "expired" });
+    expect(verifyChain(mk({ notBefore: new Date(now.getTime() + 86_400_000) }), h.anchors, now)).toEqual({ ok: false, code: "not_yet_valid" });
+    expect(verifyChain(mk({ eku: "serverAuthOnly" }), h.anchors, now)).toEqual({ ok: false, code: "not_client_auth" });
+    // BAJO (d): sin extensión de uso extendido no se puede comprobar que sirva para TLS de cliente: se rechaza.
+    expect(verifyChain(mk({ eku: "none" }), h.anchors, now)).toEqual({ ok: false, code: "not_client_auth" });
+    expect(verifyChain(h.usuarios.x509, h.anchors, now)).toEqual({ ok: false, code: "is_ca" });
   });
 
-  it("con una subordinada: la cadena se completa con las conocidas aunque el .p12 no la traiga", () => {
-    const subKey = rsaKey();
-    const sub = makeCert({ subject: [{ shortName: "CN", value: "AC SUBORDINADA" }], key: subKey, issuer: ca, ca: true });
-    const leaf = toX509(makeCert({ subject: personSubject(NIF), key: personKey, issuer: { cert: sub, key: subKey } }));
-    expect(verifyChain(leaf, [], anchors, new Date())).toEqual({ ok: false, code: "untrusted" });
-    const r = verifyChain(leaf, [], { roots: [ca.x509], intermediates: [toX509(sub)] }, new Date());
-    expect(r.ok && r.intermediates.map((c) => c.subject)).toEqual(["CN=AC SUBORDINADA"]);
+  it("MEDIO: solo cuentan las subordinadas de las anclas; una subordinada de la raíz incluida en el .p12 no vale", async () => {
+    // Emitido directamente por la raíz: no es una emisora admitida.
+    const direct = toX509(makeCert({ subject: personSubject(NIF), key: personKey, issuer: h.root }));
+    expect(verifyChain(direct, h.anchors, new Date())).toEqual({ ok: false, code: "untrusted" });
+    // Otra subordinada de la misma raíz (p. ej. de componentes o de sede), metida en el .p12: tampoco.
+    const other = subCa(h.root, "AC COMPONENTES PRUEBAS");
+    const leaf = makeCert({ subject: personSubject(NIF), key: personKey, issuer: other });
+    const parsed = await parsePkcs12(makePkcs12(personKey, [leaf, other.cert, h.root.cert], PASS), PASS);
+    expect(parsed.ok && verifyChain(parsed.value.leaf, h.anchors, new Date())).toEqual({ ok: false, code: "untrusted" });
+    // La cadena sale de las anclas aunque el .p12 no la traiga, y el tipo lo fija la emisora.
+    const ok = verifyChain(toX509(person), h.anchors, new Date());
+    expect(ok.ok && ok.intermediates.map((c) => c.subject.split("\n").pop())).toEqual(["CN=AC USUARIOS PRUEBAS"]);
+    const rep = verifyChain(toX509(makeCert({ subject: representativeSubject(NIF, ENTITY), key: personKey, issuer: h.representacion })), h.anchors, new Date());
+    expect(rep).toMatchObject({ ok: true, kind: "representante" });
   });
 
-  it("las anclas FNMT cargan (huella de la raíz fijada y subordinadas firmadas por ella) y no aceptan la autoridad de pruebas", () => {
+  it("una emisora caducada o que no cuelga de la raíz no vale", () => {
+    const stray = testCa("AC SUELTA");
+    const anchors: TrustAnchors = { roots: h.anchors.roots, issuers: [{ cert: stray.x509, kind: "persona_fisica" }] };
+    const leaf = toX509(makeCert({ subject: personSubject(NIF), key: personKey, issuer: stray }));
+    expect(verifyChain(leaf, anchors, new Date())).toEqual({ ok: false, code: "untrusted" });
+  });
+
+  it("las anclas FNMT cargan (huella de la raíz fijada, subordinadas firmadas por ella y con su tipo) y no aceptan la autoridad de pruebas", () => {
     const fnmt = fnmtTrustAnchors();
     expect(fnmt.roots[0].fingerprint256).toBe(FNMT_ROOT_SHA256);
-    expect(fnmt.intermediates.map((c) => /CN=([^\n]+)/.exec(c.subject)?.[1])).toEqual(["AC FNMT Usuarios", "AC Representación"]);
-    const leaf = toX509(makeCert({ subject: personSubject(NIF), key: personKey, issuer: ca }));
-    expect(verifyChain(leaf, [ca.x509], fnmt, new Date())).toEqual({ ok: false, code: "untrusted" });
+    expect(fnmt.issuers.map((i) => [/CN=([^\n]+)/.exec(i.cert.subject)?.[1], i.kind])).toEqual([
+      ["AC FNMT Usuarios", "persona_fisica"],
+      ["AC Representación", "representante"],
+    ]);
+    expect(verifyChain(toX509(person), fnmt, new Date())).toEqual({ ok: false, code: "untrusted" });
   });
 });
 
-describe("instalación del certificado", () => {
-  let ca: ReturnType<typeof testCa>;
+describe("ALTO: coste del PKCS#12 acotado antes de abrirlo y apertura aislada con plazo", { timeout: WORKER_TEST_TIMEOUT }, () => {
+  let key: TestKey;
+  let leafCert: ReturnType<typeof makeCert>;
+  beforeAll(() => {
+    key = rsaKey();
+    leafCert = makeCert({ subject: personSubject(NIF), key });
+  });
+
+  it("mide las iteraciones del MAC, de PBES2/PBKDF2 y del PBE de PKCS#12, también en BER (longitud indefinida y datos troceados)", () => {
+    const real = makePkcs12(key, [leafCert], PASS);
+    const cost = inspectPkcs12Cost(real);
+    expect(cost).toEqual({ ok: true, maxIterations: 2048, operations: 2 }); // MAC + clave (forge no cifra los certificados)
+    expect(inspectPkcs12Cost(withIndefiniteOuterLength(real))).toEqual(cost);
+    expect(inspectPkcs12Cost(syntheticPfx({ kdf: "pbes2", iterations: 5_000_000 }))).toEqual({ ok: true, maxIterations: 5_000_000, operations: 1 });
+    expect(inspectPkcs12Cost(syntheticPfx({ kdf: "pkcs12pbe", iterations: 70_000, chunked: true, macIterations: 9 }))).toEqual({ ok: true, maxIterations: 70_000, operations: 2 });
+    expect(inspectPkcs12Cost(Buffer.from("basura"))).toEqual({ ok: false });
+  });
+
+  it("rechaza sin colgarse un MAC con 2^31-1 iteraciones, una clave con millones o demasiadas operaciones", async () => {
+    const t0 = Date.now();
+    expect(await parsePkcs12(withMacIterations(makePkcs12(key, [leafCert], PASS), 2 ** 31 - 1), PASS)).toEqual({ ok: false, code: "too_costly" });
+    expect(await parsePkcs12(syntheticPfx({ kdf: "pbes2", iterations: MAX_KDF_ITERATIONS + 1 }), PASS)).toEqual({ ok: false, code: "too_costly" });
+    expect(await parsePkcs12(syntheticPfx({ kdf: "pkcs12pbe", iterations: 2048, bags: MAX_KDF_OPERATIONS + 1 }), PASS)).toEqual({ ok: false, code: "too_costly" });
+    expect(Date.now() - t0).toBeLessThan(2_000);
+  });
+
+  it("el tope admite lo que exportan OpenSSL (2048), Windows (2000), Java (10 000) y Firefox/NSS (hasta 1 000 000)", () => {
+    expect(MAX_KDF_ITERATIONS).toBeGreaterThanOrEqual(1_000_000);
+    expect(MAX_KDF_OPERATIONS).toBeGreaterThanOrEqual(3);
+  });
+
+  it("dentro del hilo aparte: las derivaciones también tienen tope y el plazo corta la apertura", async () => {
+    const file = makePkcs12(key, [leafCert], PASS);
+    expect(await openPkcs12InWorker(file, PASS, { maxIterations: 1000, timeoutMs: 10_000 })).toEqual({ ok: false, code: "too_costly" });
+    expect(await openPkcs12InWorker(file, PASS, { maxIterations: MAX_KDF_ITERATIONS, timeoutMs: 1 })).toEqual({ ok: false, code: "timeout" });
+    const ok = await openPkcs12InWorker(file, PASS, { maxIterations: MAX_KDF_ITERATIONS, timeoutMs: 10_000 });
+    expect(ok.ok && [ok.keys.length, ok.certs.length]).toEqual([1, 1]);
+  });
+
+  it("el bucle de eventos sigue libre mientras se abre", async () => {
+    let ticks = 0;
+    const timer = setInterval(() => ticks++, 5);
+    try {
+      await parsePkcs12(makePkcs12(key, [leafCert], PASS, "3des"), PASS);
+    } finally {
+      clearInterval(timer);
+    }
+    expect(ticks).toBeGreaterThan(0);
+  });
+});
+
+describe("instalación del certificado", { timeout: WORKER_TEST_TIMEOUT }, () => {
+  let h: ReturnType<typeof testHierarchy>;
   let personKey: TestKey;
   const key = randomBytes(32);
 
   beforeAll(() => {
-    ca = testCa();
+    h = testHierarchy();
     personKey = rsaKey();
   });
 
@@ -172,26 +247,26 @@ describe("instalación del certificado", () => {
     const store: CertificateStore = { loadTaxId: async () => taxId, save: async (a) => (saved.push(a), reply) };
     return { store, saved };
   }
-  const deps = (store: CertificateStore, k: Buffer | null = key) => ({ store, key: k, anchors: { roots: [ca.x509], intermediates: [] }, now: () => new Date() });
+  const deps = (store: CertificateStore, k: Buffer | null = key) => ({ store, key: k, anchors: h.anchors, now: () => new Date() });
+  const personCert = (nif = NIF) => makeCert({ subject: personSubject(nif), key: personKey, issuer: h.usuarios });
 
-  it("persona física con su NIF: se guarda cifrado (sin contraseña) y se puede descifrar para el envío", async () => {
-    const leaf = makeCert({ subject: personSubject(NIF), key: personKey, issuer: ca });
+  it("persona física con su NIF: se guarda cifrado (sin contraseña), con la cadena de las anclas, y se puede descifrar para el envío", async () => {
     const { store, saved } = memStore(NIF);
-    const r = await installCertificate(deps(store), { ownerId: OWNER, file: makePkcs12(personKey, [leaf, ca.cert], PASS), password: PASS });
+    const r = await installCertificate(deps(store), { ownerId: OWNER, file: makePkcs12(personKey, [personCert()], PASS), password: PASS });
     expect(r).toMatchObject({ ok: true, status: { state: "valid", nif: NIF } });
     expect(saved).toHaveLength(1);
     const a = saved[0];
-    expect(a).toMatchObject({ p_owner: OWNER, p_nif: NIF, p_kind: "persona_fisica", p_issuer_name: "AC DE PRUEBAS" });
+    expect(a).toMatchObject({ p_owner: OWNER, p_nif: NIF, p_kind: "persona_fisica", p_issuer_name: "AC USUARIOS PRUEBAS" });
     expect(a.p_fingerprint).toMatch(/^[0-9A-F]{64}$/);
     expect(JSON.stringify(a)).not.toContain(PASS);
     expect(a.p_key_enc).not.toContain("PRIVATE KEY");
     const keyPem = openSecret(key, a.p_key_enc, certAad(OWNER, "key"));
     expect(keyPem).toContain("-----BEGIN PRIVATE KEY-----");
-    expect(openSecret(key, a.p_cert_enc, certAad(OWNER, "cert"))).toContain("-----BEGIN CERTIFICATE-----");
+    expect(openSecret(key, a.p_cert_enc, certAad(OWNER, "cert")).match(/BEGIN CERTIFICATE/g)).toHaveLength(2);
   });
 
   it("representante de una sociedad: vale si el perfil es la entidad; si el perfil es la persona, no coincide", async () => {
-    const rep = makeCert({ subject: representativeSubject(NIF, ENTITY), key: personKey, issuer: ca });
+    const rep = makeCert({ subject: representativeSubject(NIF, ENTITY), key: personKey, issuer: h.representacion });
     const file = makePkcs12(personKey, [rep], PASS);
     const ok = memStore(ENTITY);
     expect(await installCertificate(deps(ok.store), { ownerId: OWNER, file, password: PASS })).toMatchObject({ ok: true, status: { nif: ENTITY } });
@@ -201,9 +276,18 @@ describe("instalación del certificado", () => {
     expect(person.saved).toHaveLength(0);
   });
 
+  it("MEDIO: el tipo lo fija la emisora (representante solo de la de representación; persona física solo de la de usuarios)", async () => {
+    const repFromUsers = makeCert({ subject: representativeSubject(NIF, ENTITY), key: personKey, issuer: h.usuarios });
+    const m = memStore(ENTITY);
+    expect(await installCertificate(deps(m.store), { ownerId: OWNER, file: makePkcs12(personKey, [repFromUsers], PASS), password: PASS })).toEqual({ ok: false, code: "untrusted" });
+    const personFromRep = makeCert({ subject: personSubject(NIF), key: personKey, issuer: h.representacion });
+    const p = memStore(NIF);
+    expect(await installCertificate(deps(p.store), { ownerId: OWNER, file: makePkcs12(personKey, [personFromRep], PASS), password: PASS })).toEqual({ ok: false, code: "untrusted" });
+    expect([...m.saved, ...p.saved]).toHaveLength(0);
+  });
+
   it("NIF distinto del perfil: mismatch y NO se guarda; perfil sin NIF: se pide primero", async () => {
-    const leaf = makeCert({ subject: personSubject("87654321X"), key: personKey, issuer: ca });
-    const file = makePkcs12(personKey, [leaf], PASS);
+    const file = makePkcs12(personKey, [personCert("87654321X")], PASS);
     const m = memStore(NIF);
     expect(await installCertificate(deps(m.store), { ownerId: OWNER, file, password: PASS })).toEqual({ ok: false, code: "mismatch", certNif: "87654321X", profileNif: NIF });
     expect(m.saved).toHaveLength(0);
@@ -211,21 +295,21 @@ describe("instalación del certificado", () => {
     expect(await installCertificate(deps(none.store), { ownerId: OWNER, file, password: PASS })).toMatchObject({ ok: false, code: "tax_id_missing" });
   });
 
-  it("sin VERIFACTU_CERT_KEY falla cerrado antes de abrir nada; caducado, autofirmado y sin contraseña tampoco se guardan", async () => {
-    const leaf = makeCert({ subject: personSubject(NIF), key: personKey, issuer: ca });
+  it("sin VERIFACTU_CERT_KEY falla cerrado antes de abrir nada; caducado, autofirmado, sin contraseña o demasiado costoso tampoco se guardan", async () => {
     const m = memStore(NIF);
-    expect(await installCertificate(deps(m.store, null), { ownerId: OWNER, file: makePkcs12(personKey, [leaf], PASS), password: PASS })).toEqual({ ok: false, code: "not_configured" });
-    expect(await installCertificate(deps(m.store), { ownerId: OWNER, file: makePkcs12(personKey, [leaf], PASS), password: "" })).toEqual({ ok: false, code: "password_missing" });
-    const old = makeCert({ subject: personSubject(NIF), key: personKey, issuer: ca, notBefore: new Date(Date.now() - 400 * 86_400_000), notAfter: new Date(Date.now() - 1000) });
+    const file = makePkcs12(personKey, [personCert()], PASS);
+    expect(await installCertificate(deps(m.store, null), { ownerId: OWNER, file, password: PASS })).toEqual({ ok: false, code: "not_configured" });
+    expect(await installCertificate(deps(m.store), { ownerId: OWNER, file, password: "" })).toEqual({ ok: false, code: "password_missing" });
+    const old = makeCert({ subject: personSubject(NIF), key: personKey, issuer: h.usuarios, notBefore: new Date(Date.now() - 400 * 86_400_000), notAfter: new Date(Date.now() - 1000) });
     expect(await installCertificate(deps(m.store), { ownerId: OWNER, file: makePkcs12(personKey, [old], PASS), password: PASS })).toEqual({ ok: false, code: "expired" });
     const self = makeCert({ subject: personSubject(NIF), key: personKey });
     expect(await installCertificate(deps(m.store), { ownerId: OWNER, file: makePkcs12(personKey, [self], PASS), password: PASS })).toEqual({ ok: false, code: "untrusted" });
+    expect(await installCertificate(deps(m.store), { ownerId: OWNER, file: withMacIterations(file, 2 ** 31 - 1), password: PASS })).toEqual({ ok: false, code: "too_costly" });
     expect(m.saved).toHaveLength(0);
   });
 
   it("traduce los rechazos de la base de datos (NIF de otra cuenta, NIF cambiado entretanto)", async () => {
-    const leaf = makeCert({ subject: personSubject(NIF), key: personKey, issuer: ca });
-    const file = makePkcs12(personKey, [leaf], PASS);
+    const file = makePkcs12(personKey, [personCert()], PASS);
     expect(await installCertificate(deps(memStore(NIF, { ok: false, reason: "issuer_taken" }).store), { ownerId: OWNER, file, password: PASS })).toMatchObject({ ok: false, code: "issuer_taken" });
     expect(await installCertificate(deps(memStore(NIF, { ok: false, reason: "nif_mismatch" }).store), { ownerId: OWNER, file, password: PASS })).toMatchObject({ ok: false, code: "mismatch" });
     expect(await installCertificate(deps(memStore(NIF, { ok: false, reason: "failed" }).store), { ownerId: OWNER, file, password: PASS })).toEqual({ ok: false, code: "store_failed" });

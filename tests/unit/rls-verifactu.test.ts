@@ -116,9 +116,21 @@ function pgStore(hooks: { beforeAppend?: () => Promise<void> } = {}): VerifactuS
 }
 const deps = { now: () => new Date(), sif: SIF, environment: "preproduction" as const };
 
-/** Lo que hará la fase 2 al comprobar el certificado: cadena del NIF con titular y verified_at. Aquí, como dueño de las tablas. */
-const verifyIssuer = (owner: string, nif: string) =>
-  db.query(`insert into public.verifactu_chains (issuer_nif, owner_id, verified_at) values ($1, $2, now())`, [nif, owner]);
+/**
+ * Lo que hace la fase 2 al guardar el certificado: cadena del NIF con titular y verified_at, y el certificado vigente del titular
+ * (encadenar lo exige desde 20261203000200). Aquí, como dueño de las tablas; si el titular ya tiene certificado, se conserva.
+ */
+const verifyIssuer = async (owner: string, nif: string) => {
+  await db.query(`insert into public.verifactu_chains (issuer_nif, owner_id, verified_at) values ($1, $2, now())`, [nif, owner]);
+  await addCertificate(owner, nif);
+};
+const addCertificate = (owner: string, nif: string) =>
+  db.query(
+    `insert into public.verifactu_certificates (owner_id, nif, kind, holder_name, issuer_name, fingerprint_sha256, not_before, not_after, key_enc, cert_enc)
+     values ($1, $2, 'persona_fisica', 'TITULAR DE PRUEBA', 'AC DE PRUEBAS', $3, now() - interval '1 day', now() + interval '1 year', 'v1.QQ==', 'v1.QQ==')
+     on conflict (owner_id) do nothing`,
+    [owner, nif, "C".repeat(64)],
+  );
 const KNOWN = ["chain_conflict", "issuer_taken", "issuer_unverified", "already_registered", "already_voided", "period_filed", "number_not_unique", "generated_before_previous"] as const;
 
 beforeAll(async () => {
@@ -421,6 +433,12 @@ describe("revisión independiente de b095a70", () => {
     expect(await registerIssuedInvoice(pgStore(), { ownerId: E, invoiceId: inv }, deps)).toEqual({ ok: false, code: "issuer_unverified" });
     // Una cadena sin verified_at tampoco vale.
     await db.query(`insert into public.verifactu_chains (issuer_nif, owner_id) values ('00000004G', $1)`, [E]);
+    expect(await registerIssuedInvoice(pgStore(), { ownerId: E, invoiceId: inv }, deps)).toEqual({ ok: false, code: "issuer_unverified" });
+    // BAJO (a): verificada pero sin certificado vigente (borrado o caducado) tampoco.
+    await db.query(`update public.verifactu_chains set verified_at = now() where issuer_nif = '00000004G'`);
+    expect(await registerIssuedInvoice(pgStore(), { ownerId: E, invoiceId: inv }, deps)).toEqual({ ok: false, code: "issuer_unverified" });
+    await addCertificate(E, "00000004G");
+    await db.query(`update public.verifactu_certificates set not_after = now() - interval '1 second' where owner_id = $1`, [E]);
     expect(await registerIssuedInvoice(pgStore(), { ownerId: E, invoiceId: inv }, deps)).toEqual({ ok: false, code: "issuer_unverified" });
     expect(await asService(`select 1 from public.verifactu_records where issuer_nif = '00000004G'`)).toEqual([]);
   });
