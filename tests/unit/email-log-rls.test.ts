@@ -101,6 +101,15 @@ describe("email_log_claim", () => {
   it("rechaza tipos desconocidos", async () => {
     await expect(claim(A, "marketing", "x")).rejects.toThrow();
   });
+
+  it("admite los correos de acceso (migración 20261204000200) con el tope diario por titular y tipo", async () => {
+    expect((await claim(A, "auth_signup", "auth_signup:1")).outcome).toBe("claimed");
+    expect((await claim(A, "auth_recovery", "auth_recovery:1")).outcome).toBe("claimed");
+    const capped = (key: string) =>
+      asService<Claim>("select * from public.email_log_claim($1, 'auth_recovery', $2, null, null, 3, 2)", [A, key]).then((r) => r[0]!.outcome);
+    expect(await capped("auth_recovery:2")).toBe("claimed");
+    expect(await capped("auth_recovery:3")).toBe("suppressed");
+  });
 });
 
 describe("permisos de email_log", () => {

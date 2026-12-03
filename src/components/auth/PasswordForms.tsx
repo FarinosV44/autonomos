@@ -5,12 +5,15 @@ import { useState } from "react";
 import { changePassword } from "@/app/app/ajustes/seguridad/actions";
 import { FormAlert, FormSuccess, SubmitButton, TextField } from "@/components/ui/Form";
 import { PASSWORD_MIN, validateEmail, validateNewPassword } from "@/lib/form-validation";
+import { requestPasswordReset } from "@/app/(public)/recuperar/actions";
 import { createBrowserSupabase } from "@/lib/supabase/browser";
 
-export function RequestResetForm() {
+/** emailDelivery: "app" = acción del servidor y nuestro correo por Resend; "supabase" (por defecto) = desde el navegador. */
+export function RequestResetForm({ emailDelivery = "supabase" }: { emailDelivery?: "app" | "supabase" }) {
   const [email, setEmail] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [state, setState] = useState<"idle" | "loading" | "sent" | "error">("idle");
+  const [failure, setFailure] = useState<string | null>(null);
 
   if (state === "sent") {
     return (
@@ -29,8 +32,22 @@ export function RequestResetForm() {
         const err = validateEmail(email);
         setError(err);
         if (err) return;
+        if (emailDelivery === "app") {
+          setState("loading");
+          // En el servidor (src/server/auth/email-access.ts): respuesta idéntica exista o no la cuenta; nuestro correo por Resend.
+          const r = await requestPasswordReset({ email: email.trim() }).catch(() => ({ ok: false as const, message: "No se ha podido completar. Inténtalo de nuevo." }));
+          if (!r.ok) {
+            setFailure(r.message);
+            return setState("error");
+          }
+          return setState("sent");
+        }
+        // Modo Supabase (sin RESEND_API_KEY): desde el navegador, como siempre (límite de Supabase por IP de cada persona).
         const supabase = createBrowserSupabase();
-        if (!supabase) return setState("error");
+        if (!supabase) {
+          setFailure("El acceso no está disponible en este entorno.");
+          return setState("error");
+        }
         setState("loading");
         // Respuesta idéntica exista o no la cuenta (no revelar qué correos están registrados).
         await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: `${window.location.origin}/auth/callback/?next=/app/nueva-contrasena/` });
@@ -38,7 +55,7 @@ export function RequestResetForm() {
       }}
     >
       <TextField label="Correo electrónico" type="email" autoComplete="email" inputMode="email" value={email} onChange={setEmail} onBlur={() => setError(validateEmail(email))} error={error} hint="El correo con el que te registraste." />
-      {state === "error" && <FormAlert>El acceso no está disponible en este entorno.</FormAlert>}
+      {state === "error" && failure && <FormAlert>{failure}</FormAlert>}
       <SubmitButton loading={state === "loading"}>Enviar enlace</SubmitButton>
     </form>
   );

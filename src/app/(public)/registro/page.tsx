@@ -5,6 +5,7 @@ import { AuthForm } from "@/components/auth/AuthForm";
 import { AuthShell } from "@/components/auth/AuthShell";
 import { googleAuthEnabled } from "@/lib/auth/google";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
+import { accessEmailMode } from "@/server/auth/access-live";
 
 export const metadata: Metadata = { title: "Crear cuenta", robots: { index: false }, alternates: { canonical: "/registro/" } };
 
@@ -23,7 +24,7 @@ export default function Page() {
       }
     >
       {isSupabaseConfigured() ? (
-        <Suspense><AuthForm mode="signup" googleEnabled={googleAuthEnabled()} /></Suspense>
+        <Suspense><AuthForm mode="signup" googleEnabled={googleAuthEnabled()} emailDelivery={accessEmailMode()} /></Suspense>
       ) : (
         <p className="rounded-lg border border-linea bg-papel p-4 text-tinta-2">
           El registro todavía no está abierto en este entorno. Mientras tanto, todas las <Link className="text-cuadra underline" href="/herramientas/">calculadoras</Link> funcionan sin cuenta.

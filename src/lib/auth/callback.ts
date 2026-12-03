@@ -53,8 +53,16 @@ export async function resolveAuthCallback(p: CallbackParams, deps: CallbackDeps)
   }
   if (exchange.error) return "/acceso/?error=enlace";
 
+  return landAfterSession(next, { supabase: deps.supabase, sessionState: deps.sessionState });
+}
+
+/**
+ * Destino tras crear la sesión (canje del código aquí o verifyOtp en /auth/confirm/): segundo factor, incorporación y `next`
+ * (ya validado con safeNext).
+ */
+export async function landAfterSession(next: string, deps: { supabase: Pick<CallbackSupabase, "from">; sessionState: CallbackDeps["sessionState"] }): Promise<string> {
   const state = await deps.sessionState();
-  // Sin usuario verificable tras el canje, no se da por iniciada la sesión.
+  // Sin usuario verificable tras el canje o la verificación, no se da por iniciada la sesión.
   if (!state) return "/acceso/?error=enlace";
 
   // Con un factor TOTP verificado la sesión nace en aal1: falta el desafío antes de ir al destino. La RLS exige aal2

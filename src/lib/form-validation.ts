@@ -12,9 +12,18 @@ export function validateEmail(raw: string): string | null {
   return null;
 }
 
+/**
+ * Supabase Auth (bcrypt) no admite contraseñas de más de 72 bytes. La política local debe ser IGUAL O MÁS ESTRICTA que la del
+ * panel de Supabase (Authentication → Providers → Email: longitud mínima ≤ 10 y «Password requirements» sin clases
+ * obligatorias): el alta con correo nuevo es lo único que Supabase valida, y un rechazo allí se trata en silencio para no
+ * revelar si el correo existe (docs/EMAIL.md).
+ */
+export const PASSWORD_MAX_BYTES = 72;
+
 export function validateNewPassword(v: string): string | null {
   if (!v) return "Elige una contraseña.";
   if (v.length < PASSWORD_MIN) return `La contraseña necesita al menos ${PASSWORD_MIN} caracteres (ahora tiene ${v.length}).`;
+  if (new TextEncoder().encode(v).length > PASSWORD_MAX_BYTES) return `La contraseña es demasiado larga: como máximo ${PASSWORD_MAX_BYTES} caracteres sin tildes ni eñes (cuentan doble).`;
   return null;
 }
 

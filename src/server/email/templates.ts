@@ -1,6 +1,7 @@
 import { SITE } from "@/content/site";
 import { absoluteUrl, renderEmailHtml, renderEmailText, type EmailContent, type RenderOptions } from "./layout";
 import { oneLine } from "./escape";
+import { renderAccessEmail } from "./auth-templates";
 
 /** Tipos de correo de la app (los mismos que admite la tabla email_log). */
 export const EMAIL_KINDS = [
@@ -11,6 +12,9 @@ export const EMAIL_KINDS = [
   "mfa_disabled",
   "verifactu_certificate_saved",
   "verifactu_certificate_removed",
+  // Correos de acceso propios (alta y contraseña nueva) cuando hay RESEND_API_KEY: src/server/auth/email-access.ts.
+  "auth_signup",
+  "auth_recovery",
 ] as const;
 export type EmailKind = (typeof EMAIL_KINDS)[number];
 
@@ -223,5 +227,9 @@ export function sampleEmail(kind: EmailKind, opts?: RenderOptions): RenderedEmai
       return renderCertificateSavedEmail({ at, validUntil: new Date("2028-11-30T10:00:00Z") }, opts);
     case "verifactu_certificate_removed":
       return renderCertificateRemovedEmail({ at }, opts);
+    case "auth_signup":
+      return renderAccessEmail("confirmation", { url: absoluteUrl(`/auth/confirm/?token_hash=${"0".repeat(56)}&type=signup&next=%2Fapp%2Fbienvenida%2F`, opts), email: "maria.jose@example.com" }, opts);
+    case "auth_recovery":
+      return renderAccessEmail("recovery", { url: absoluteUrl(`/auth/confirm/?token_hash=${"0".repeat(56)}&type=recovery&next=%2Fapp%2Fnueva-contrasena%2F`, opts), email: "maria.jose@example.com" }, opts);
   }
 }

@@ -6,13 +6,14 @@ import { expect, test, type Page } from "@playwright/test";
  *
  * - «Callback» (sin Supabase): corre siempre.
  * - «Pantallas» (con Supabase «configurado» y bandera ON/OFF): necesita E2E_AUTH_SERVERS=1 y una compilación con
- *   NEXT_PUBLIC_SUPABASE_URL/ANON_KEY (ver playwright.config.ts y docs/AUTH-GOOGLE.md). Los servidores 3218 (bandera ON) y
- *   3219 (bandera OFF) usan una URL de Supabase falsa: las llamadas a GoTrue se simulan con page.route y se comprueban
+ *   NEXT_PUBLIC_SUPABASE_URL/ANON_KEY (ver playwright.config.ts y docs/AUTH-GOOGLE.md). Los servidores E2E_PORT+1 (bandera ON)
+ *   y E2E_PORT+2 (bandera OFF) usan una URL de Supabase falsa: las llamadas a GoTrue se simulan con page.route y se comprueban
  *   los parámetros (PKCE, redirect_to) de la navegación hacia /auth/v1/authorize.
  */
 const AXE = ["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"];
-const ON = "http://localhost:3218";
-const OFF = "http://localhost:3219";
+const PORT = Number(process.env.E2E_PORT ?? 3217);
+const ON = `http://localhost:${PORT + 1}`;
+const OFF = `http://localhost:${PORT + 2}`;
 const SUPABASE = "http://127.0.0.1:54321";
 const authServers = process.env.E2E_AUTH_SERVERS === "1";
 
@@ -236,6 +237,7 @@ test.describe("Pantallas de acceso y registro", () => {
     await expect(screen).toContainText("ana@example.com");
     await expect(screen.getByTestId("resend")).toBeDisabled();
     await expect(screen).toContainText("Podrás reenviarlo en");
+    // Sin RESEND_API_KEY (modo Supabase) el alta sale del navegador, como siempre.
     expect(calls.some((c) => c.endsWith("/signup"))).toBe(true);
     const r = await new AxeBuilder({ page }).withTags(AXE).analyze();
     expect(r.violations.map((v) => v.id)).toEqual([]);

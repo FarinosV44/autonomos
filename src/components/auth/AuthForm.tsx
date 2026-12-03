@@ -5,9 +5,10 @@ import { useRef, useState } from "react";
 import { DataProtectionNotice } from "@/components/auth/DataProtectionNotice";
 import { GoogleButton, OrDivider } from "@/components/auth/GoogleButton";
 import { TermsAcceptance } from "@/components/auth/TermsAcceptance";
-import { VerifyEmailScreen } from "@/components/auth/VerifyEmailScreen";
+import { VerifyEmailScreen, type ResendResult } from "@/components/auth/VerifyEmailScreen";
 import { FormAlert, SubmitButton, TextField } from "@/components/ui/Form";
 import { Icon } from "@/components/ui/Icon";
+import { signUpWithEmail } from "@/app/(public)/registro/actions";
 import { PRIVACY_POLICY_VERSION } from "@/content/site";
 import { authErrorMessage, startGoogleSignIn } from "@/lib/auth/google";
 import { PASSWORD_MIN, validateCurrentPassword, validateEmail, validateNewPassword } from "@/lib/form-validation";
@@ -20,7 +21,11 @@ type FieldEl = HTMLInputElement | HTMLTextAreaElement | null;
 
 const CONSENT_ERROR = "Para crear la cuenta tienes que aceptar las condiciones y la política de privacidad.";
 
-export function AuthForm({ mode, googleEnabled = false }: { mode: "signin" | "signup"; googleEnabled?: boolean }) {
+/**
+ * emailDelivery (solo alta): "app" = acción del servidor y nuestro correo por Resend; "supabase" (por defecto) = signUp desde el
+ * navegador como siempre. Lo decide la página en el servidor (accessEmailMode).
+ */
+export function AuthForm({ mode, googleEnabled = false, emailDelivery = "supabase" }: { mode: "signin" | "signup"; googleEnabled?: boolean; emailDelivery?: "app" | "supabase" }) {
   const router = useRouter();
   const params = useSearchParams();
   const [email, setEmail] = useState("");
@@ -71,10 +76,19 @@ export function AuthForm({ mode, googleEnabled = false }: { mode: "signin" | "si
     if (next.email) return emailEl.current?.focus();
     if (next.password) return passwordEl.current?.focus();
     if (next.consent) return consentEl.current?.focus();
+    if (mode === "signup" && emailDelivery === "app") {
+      setState({ kind: "loading" });
+      // En el servidor (src/server/auth/email-access.ts): mismas validaciones y consentimiento, límites y nuestro correo de
+      // confirmación por Resend. La respuesta no revela si el correo ya tenía cuenta.
+      const r = await signUpWithEmail({ email: email.trim(), password, consent }).catch(() => ({ ok: false as const, message: "No se ha podido completar. Inténtalo de nuevo." }));
+      if (!r.ok) return setState({ kind: "error", message: r.message });
+      return setState({ kind: "sent" });
+    }
     const supabase = createBrowserSupabase();
     if (!supabase) return setState({ kind: "error", message: "El acceso no está disponible en este entorno." });
     setState({ kind: "loading" });
     if (mode === "signup") {
+      // Modo Supabase (sin RESEND_API_KEY): desde el navegador, con el límite de Supabase por IP de cada persona.
       const { error } = await supabase.auth.signUp({
         email: email.trim(),
         password,
@@ -96,7 +110,7 @@ export function AuthForm({ mode, googleEnabled = false }: { mode: "signin" | "si
     return (
       <VerifyEmailScreen
         email={email.trim()}
-        redirectTo={emailRedirectTo()}
+        onResend={() => (emailDelivery === "app" ? signUpWithEmail({ email: email.trim(), password, consent, resend: true }) : resendFromBrowser(email.trim(), emailRedirectTo()))}
         onChangeEmail={() => {
           setState({ kind: "idle" });
           requestAnimationFrame(() => emailEl.current?.focus());
@@ -178,6 +192,18 @@ export function AuthForm({ mode, googleEnabled = false }: { mode: "signin" | "si
       </form>
     </div>
   );
+}
+
+/** «Reenviar el correo» en el modo Supabase (como antes: desde el navegador). */
+async function resendFromBrowser(email: string, redirectTo: string): Promise<ResendResult> {
+  const supabase = createBrowserSupabase();
+  if (!supabase) return { ok: false, message: "El envío no está disponible en este entorno." };
+  const { error } = await supabase.auth.resend({ type: "signup", email, options: { emailRedirectTo: redirectTo } });
+  if (!error) return { ok: true };
+  return {
+    ok: false,
+    message: /rate|too many|seconds/i.test(error.message) ? "Has pedido demasiados correos. Espera unos minutos antes de volver a intentarlo." : "No se ha podido reenviar el correo. Inténtalo de nuevo en un momento.",
+  };
 }
 
 function translate(msg: string): string {

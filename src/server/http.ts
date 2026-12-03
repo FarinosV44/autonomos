@@ -21,6 +21,14 @@ export const limiters = {
   verifactuCertificate: new RateLimiter(5, 60_000),
   /** Cambio de contraseña y retirada del 2FA desde el servidor: las llamadas a Auth salen de la IP del servidor (compartida). */
   accountSecurity: new RateLimiter(5, 60_000),
+  /** Correos de acceso (alta, reenvío, contraseña nueva): por IP (IPv6 por /48), 10 cada 15 min. */
+  authEmailIp: new RateLimiter(10, 15 * 60_000),
+  /** Correos de acceso: por operación y correo normalizado (sin +alias; Gmail sin puntos), 5 cada 15 min. */
+  authEmailAddress: new RateLimiter(5, 15 * 60_000),
+  /** Correos de acceso sin IP fiable (sin X-Forwarded-For): solo por correo y más estricto, 3 cada 15 min. */
+  authEmailAddressNoIp: new RateLimiter(3, 15 * 60_000),
+  /** Tope global de correos de acceso (todas las personas): 100 por hora; si se supera, no se envía (falla cerrado). */
+  authEmailGlobal: new RateLimiter(Number(process.env.RATE_LIMIT_AUTH_EMAIL_PER_HOUR ?? 100), 60 * 60_000),
 };
 
 export function checkRate(kind: keyof typeof limiters, req: Request) {
