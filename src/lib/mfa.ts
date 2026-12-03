@@ -78,9 +78,18 @@ export async function startEnrollment(mfa: MfaApi): Promise<Enrollment> {
   const list = await mfa.listFactors();
   if (list.error || !list.data) throw new Error(list.error?.message ?? "listFactors");
   for (const f of list.data.all) if (f.factor_type === "totp" && f.status === "unverified") await mfa.unenroll({ factorId: f.id });
-  const { data, error } = await mfa.enroll({ factorType: "totp", friendlyName: TOTP_FRIENDLY_NAME });
-  if (error || !data) throw new Error(error?.message ?? "enroll");
-  return { factorId: data.id, qr: qrDataUrl(data.totp.qr_code), secret: data.totp.secret };
+  // GoTrue no siempre lista los factores sin verificar, así que un intento a medias puede seguir ocupando el nombre y no se
+  // puede retirar desde aquí: cada intento lleva un nombre propio (el nombre solo se ve en la propia app de autenticación).
+  const stamp = new Date().toISOString().slice(0, 16).replace("T", " ");
+  let last: { message: string } | null = null;
+  for (let i = 0; i < 3; i++) {
+    const friendlyName = `${TOTP_FRIENDLY_NAME} (${stamp}${i ? `-${i}` : ""})`;
+    const { data, error } = await mfa.enroll({ factorType: "totp", friendlyName });
+    if (data && !error) return { factorId: data.id, qr: qrDataUrl(data.totp.qr_code), secret: data.totp.secret };
+    last = error;
+    if (!/friendly name|already exists/i.test(error?.message ?? "")) break;
+  }
+  throw new Error(last?.message ?? "enroll");
 }
 
 /** Confirma la inscripción (o supera el desafío) con el código. Lanza con el mensaje de Supabase si falla. */
@@ -109,12 +118,14 @@ export async function cancelEnrollment(mfa: MfaApi, factorId: string): Promise<v
 export function qrDataUrl(qr: string): string | null {
   if (/^data:image\/svg\+xml;base64,[A-Za-z0-9+/=]+$/.test(qr)) return qr;
   const m = /^data:image\/svg\+xml;(?:charset=)?utf-8,([\s\S]+)$/i.exec(qr);
-  if (!m) return null;
-  let svg = m[1];
+  // Versiones actuales de Supabase: el SVG llega en bruto, sin el prefijo data: (su documentación pide añadirlo en la app).
+  if (!m && !/^\s*<(\?xml|svg)/i.test(qr)) return null;
+  let svg = m ? m[1]! : qr;
   try {
     svg = decodeURIComponent(svg);
   } catch {
     // ya venía sin codificar
   }
-  return svg.trimStart().startsWith("<svg") ? `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}` : null;
+  // Dentro de <img> un SVG no ejecuta scripts; aun así solo se acepta si es un SVG (con o sin cabecera XML).
+  return /^\s*(<\?xml[^>]*\?>\s*)?<svg[\s/>]/i.test(svg) ? `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}` : null;
 }

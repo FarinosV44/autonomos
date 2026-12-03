@@ -55,6 +55,15 @@ describe("qrDataUrl", () => {
     expect(url.startsWith("data:image/svg+xml;charset=utf-8,%3Csvg")).toBe(true);
     expect(qrDataUrl(url)).toBe(url);
   });
+  it("acepta el SVG en bruto que devuelve la versión actual de Supabase (con o sin cabecera XML)", () => {
+    // Producción (03/12/2026): el QR no se veía porque llegaba como SVG sin el prefijo data:.
+    for (const raw of ['<svg xmlns="http://www.w3.org/2000/svg"><rect/></svg>', '<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg"><rect/></svg>', "data:image/svg+xml;utf-8,<?xml version=\"1.0\"?><svg><rect/></svg>"]) {
+      const url = qrDataUrl(raw);
+      expect(url, raw).not.toBeNull();
+      expect(url!.startsWith("data:image/svg+xml;charset=utf-8,")).toBe(true);
+      expect(decodeURIComponent(url!.split(",")[1]!)).toContain("<svg");
+    }
+  });
   it("solo SVG en data URL: nada de otras imágenes, http ni scripts", () => {
     for (const bad of ["https://evil.example/qr.svg", "data:text/html,<script>alert(1)</script>", "data:image/png;base64,AAAA", "data:image/svg+xml;utf-8,hola", "javascript:alert(1)", ""]) expect(qrDataUrl(bad), bad).toBeNull();
     expect(qrDataUrl("data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=")).not.toBeNull();
@@ -99,6 +108,24 @@ describe("estado y flujo", () => {
     const e = await startEnrollment(api);
     expect(api.calls).toEqual(["unenroll:old", "enroll"]);
     expect(e).toEqual({ factorId: "new", qr: "data:image/svg+xml;charset=utf-8,%3Csvg%2F%3E", secret: "ABCDEFGHJKLMNPQR" });
+  });
+
+  it("startEnrollment: un intento a medias que Supabase ya no lista (nombre ocupado) no bloquea la activación", async () => {
+    // Producción (03/12/2026): GoTrue no devuelve los factores sin verificar en listFactors, así que no se pueden retirar y el
+    // alta con el MISMO nombre falla. Cada intento usa un nombre propio.
+    const used = new Set(["Aplicación de autenticación"]);
+    const names: string[] = [];
+    const api = fake([], {
+      enroll: async ({ friendlyName }) => {
+        names.push(friendlyName ?? "");
+        if (used.has(friendlyName ?? "")) return { data: null, error: { message: `A factor with the friendly name "${friendlyName}" for this user already exists` } };
+        return { data: { id: "new", totp: { qr_code: "data:image/svg+xml;utf-8,<svg/>", secret: "ABCDEFGHJKLMNPQR", uri: "otpauth://totp/x" } }, error: null };
+      },
+    });
+    const e = await startEnrollment(api);
+    expect(e.factorId).toBe("new");
+    expect(names.every((n) => n.startsWith("Aplicación de autenticación"))).toBe(true);
+    expect(new Set(names).size).toBe(names.length);
   });
 
   it("startEnrollment propaga el fallo de Supabase", async () => {

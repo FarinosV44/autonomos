@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { AccountCard } from "@/components/app/AccountCard";
 import { AppNav, MobileMenu } from "@/components/app/AppNav";
 import { AppIcon } from "@/components/app/ui/icons";
 import { Logo } from "@/components/brand/Logo";
@@ -22,29 +23,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const planName = ent ? (plans?.find((p) => p.id === ent.plan)?.name ?? ent.plan) : null;
   const planLabel = planName ? `${planName}${ent?.granted ? " · cortesía" : ""}` : null;
 
-  const initial = (user.email ?? "?").trim().charAt(0).toUpperCase();
   const account = (
     <div className="space-y-3">
       <InstallApp className="w-full" />
-      <form action={signOut} className="flex items-center gap-3 rounded-xl bg-papel p-3">
-        <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-full bg-marino text-sm font-bold text-white">
-          {initial}
-        </span>
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-medium text-tinta" title={user.email ?? undefined}>
-            {user.email}
-          </p>
-          {planLabel && (
-            <Link href="/app/plan/" data-testid="plan-pill" aria-label={`Tu plan: ${planLabel}. Ver plan y suscripción`} className={`mt-1 inline-flex max-w-full items-center truncate rounded-full px-2 py-0.5 text-xs font-semibold ${ent?.plan === "free" ? "bg-linea-suave text-tinta-2" : "bg-cuadra-claro text-cuadra-oscuro"}`}>
-              {planLabel}
-            </Link>
-          )}
-          <button className="mt-0.5 inline-flex items-center gap-1 rounded text-sm text-tinta-2 hover:text-tinta">
-            <AppIcon name="logout" className="size-4" />
-            Cerrar sesión
-          </button>
-        </div>
-      </form>
+      <AccountCard email={user.email ?? ""} planLabel={planLabel} free={ent?.plan === "free"} signOutAction={signOut} />
     </div>
   );
 
