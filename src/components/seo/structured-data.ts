@@ -72,17 +72,20 @@ export function tableDatasetLd(table: ContentTable, path: string, updatedAt: str
   });
 }
 
-export function articleLd({ headline, description, path, datePublished, dateModified }: { headline: string; description: string; path: string; datePublished: string; dateModified: string }) {
+export function articleLd({ headline, description, path, datePublished, dateModified, image, wordCount, section }: { headline: string; description: string; path: string; datePublished: string; dateModified: string; image?: string; wordCount?: number; section?: string }) {
   return {
     "@context": "https://schema.org",
     "@type": "Article",
     headline,
     description,
     url: `${SITE.url}${path}`,
-    mainEntityOfPage: `${SITE.url}${path}`,
+    mainEntityOfPage: { "@type": "WebPage", "@id": `${SITE.url}${path}` },
     inLanguage: "es-ES",
     datePublished,
     dateModified,
+    ...(image ? { image: `${SITE.url}${image}` } : {}),
+    ...(wordCount ? { wordCount } : {}),
+    ...(section ? { articleSection: section } : {}),
     // Sin autor persona inventado (MASTER-PROMPT §17): firma la organización.
     author: ORG,
     publisher: ORG,
@@ -100,6 +103,8 @@ export function blogPostingLd(p: {
   wordCount: number;
   readingMinutes: number;
   keywords: string[];
+  /** Ruta de la imagen Open Graph de la entrada. */
+  image: string;
   blog: { name: string; path: string };
 }) {
   const url = `${SITE.url}${p.path}`;
@@ -117,7 +122,7 @@ export function blogPostingLd(p: {
     wordCount: p.wordCount,
     timeRequired: `PT${p.readingMinutes}M`,
     keywords: p.keywords,
-    image: `${SITE.url}/opengraph-image`,
+    image: `${SITE.url}${p.image}`,
     author: ORG,
     publisher: ORG,
     isPartOf: { "@type": "Blog", name: p.blog.name, url: `${SITE.url}${p.blog.path}` },

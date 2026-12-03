@@ -101,10 +101,10 @@ const RDL_STATUS = `El Real Decreto-ley 43/2026 está en vigor desde el ${format
 
 const CIERRE: BlogPost = {
   slug: `cierre-ano-fiscal-autonomos`,
-  title: `Checklist de cierre del año fiscal`,
+  title: `Cierre del año fiscal`,
   h1: `Cierre del año fiscal para autónomos: qué revisar antes del 31 de diciembre`,
-  metaTitle: `Cierre del año fiscal para autónomos: checklist 2026`,
-  metaDescription: `Lo que un autónomo debe revisar antes del 31 de diciembre de 2026: facturas, gastos, base de cotización, módulos, pagos del 130 y plazos de enero.`,
+  metaTitle: `Cierre del año fiscal para autónomos: qué revisar en 2026`,
+  metaDescription: `Cierre del año fiscal de un autónomo: qué revisar antes del 31 de diciembre de 2026, de las facturas a la base de cotización, los módulos y enero.`,
   lead: `Diciembre es el último mes en el que todavía puedes cambiar algo del año. En enero solo podrás declararlo. Esta lista recoge lo que conviene revisar antes del 31 de diciembre de 2026: tus libros, tus pagos a cuenta, tu base de cotización y, si estás en módulos, una decisión que caduca el mismo día 31.`,
   category: `cierre`,
   keyword: { term: `cierre año fiscal`, volume: 50, consultedAt: DAY },
@@ -113,7 +113,7 @@ const CIERRE: BlogPost = {
   consultedAt: DAY,
   sections: [
     {
-      heading: `1. Pon al día tus libros y tus facturas`,
+      heading: `Registra y ordena las facturas de 2026`,
       body: [
         `Antes de mirar impuestos, mira papeles. Comprueba que tienes registradas todas las facturas emitidas y recibidas del año, que la numeración de tus facturas es correlativa y que no falta ninguna del primer trimestre que se quedó en el correo. Es lo que vas a necesitar en enero para el último trimestre y para los resúmenes anuales, y lo primero que te pedirían en una comprobación. Si no tienes claro qué registros debes llevar, repasa los [libros contables obligatorios](/glosario/libros-contables-obligatorios/).`,
         `Ojo con las fechas. En el IRPF, los ingresos y gastos de tu actividad se imputan con la normativa del Impuesto sobre Sociedades (art. 14.1.b de la Ley del IRPF): cuenta cuándo se devenga la operación, no cuándo cobras o pagas. Una factura de un trabajo terminado en diciembre es de 2026 aunque la cobres en febrero. Lo explicamos en la entrada del [devengo](/glosario/devengo/).`,
@@ -125,35 +125,35 @@ const CIERRE: BlogPost = {
       ],
     },
     {
-      heading: `2. Calcula cuánto vas a pagar en enero`,
+      heading: `Cuánto vas a pagar en enero y cuánto apartar`,
       body: [
-        `El último trimestre del año se paga en enero, junto con los resúmenes anuales. En estimación directa, el [modelo 130](/modelos/modelo-130/) del cuarto trimestre ingresa el ${pct(RATE_130)} % del beneficio acumulado del año menos lo que ya pagaste en los tres trimestres anteriores y las retenciones que te practicaron. Si tu beneficio de octubre a diciembre ha sido alto, el pago de enero también lo será.`,
-        `Haz la cuenta ahora, con el año casi cerrado, y aparta el dinero: el IVA cobrado del trimestre y el pago a cuenta del IRPF. La calculadora de [cuánto reservar para Hacienda](/cuanto-reservar-para-hacienda/) te da la cifra con tus ingresos y gastos. Las fechas de cada modelo están en [las declaraciones de enero del cuarto trimestre](/blog/declaraciones-enero-cuarto-trimestre/).`,
+        `El último trimestre del año se paga en enero, junto con los resúmenes anuales. En estimación directa, el [modelo 130](/modelos/modelo-130/) del cuarto trimestre ingresa el ${pct(RATE_130)} % del beneficio acumulado del año menos lo que ya pagaste en los tres trimestres anteriores y las retenciones que te practicaron.`,
+        `Haz la cuenta ahora, con el año casi cerrado, y aparta el dinero: el IVA cobrado del trimestre ([modelo 303](/modelos/modelo-303/)) y el pago a cuenta del IRPF. La calculadora de [cuánto reservar para Hacienda](/cuanto-reservar-para-hacienda/) te da la cifra con tus ingresos y gastos. Las fechas de cada modelo están en [las declaraciones de enero del cuarto trimestre](/blog/declaraciones-enero-cuarto-trimestre/).`,
       ],
     },
     {
-      heading: `3. Revisa tus gastos antes de que acabe el año`,
+      heading: `Gastos del año: qué revisar antes del 31 de diciembre`,
       body: [
-        `Un gasto deducible reduce el beneficio de 2026 si se devenga en 2026. Eso no significa que haya que gastar por gastar: un gasto que no necesitas te cuesta su precio entero y solo reduce el impuesto en una parte. En estimación directa simplificada, además, en 2026 se aplica una deducción automática por gastos de difícil justificación del ${pct(HARD_RATE)} % del rendimiento neto, con un tope de ${n(HARD_CAP)} € (disposición adicional 67.ª de la Ley del IRPF, solo para 2026, en la redacción del Real Decreto-ley 43/2026, pendiente de convalidación; sin ella, ${pct(BASE_RULES.edsHardToJustifyRate)} % y ${n(BASE_RULES.edsHardToJustifyCap)} €).`,
+        `Un gasto deducible reduce el beneficio de 2026 si se devenga en 2026. Si vas a comprar un equipo, calcula cuánto deduces con la [calculadora de amortización](/calculadora-amortizacion/). Eso no significa que haya que gastar por gastar: un gasto que no necesitas te cuesta su precio entero y solo reduce el impuesto en una parte. En estimación directa simplificada, además, en 2026 se aplica una deducción automática por gastos de difícil justificación del ${pct(HARD_RATE)} % del rendimiento neto, con un tope de ${n(HARD_CAP)} € (disposición adicional 67.ª de la Ley del IRPF, solo para 2026, en la redacción del Real Decreto-ley 43/2026, pendiente de convalidación; sin ella, ${pct(BASE_RULES.edsHardToJustifyRate)} % y ${n(BASE_RULES.edsHardToJustifyCap)} €).`,
         `Qué tiene sentido adelantar y qué no lo tiene lo contamos aparte en [gastos que puedes adelantar antes del 31 de diciembre](/blog/gastos-antes-fin-de-ano-autonomos/). Para saber qué es deducible y qué no, la guía de [gastos deducibles de un autónomo](/gastos-deducibles-autonomos/).`,
       ],
     },
     {
-      heading: `4. Cuota de autónomos: tu base para 2027`,
+      heading: `Cuota de autónomos: cambiar la base para 2027 en diciembre`,
       body: [
         `Desde 2023 cotizas según tus rendimientos reales. Si este año has ganado bastante más o bastante menos de lo que previste, la diferencia te la regularizará la Seguridad Social cuando Hacienda le comunique tus datos (art. 308 de la Ley General de la Seguridad Social). Puedes evitar parte de la sorpresa ajustando la base para el año que viene.`,
         `Los cambios de base pedidos entre el 1 de noviembre y el 31 de diciembre tienen efectos el 1 de enero del año siguiente (art. 45 del Real Decreto 2064/1995). Si tu previsión para 2027 es distinta de la de 2026, este es el momento. Cómo funciona la regularización y qué se sabe de la cuota de 2027 está en [la regularización de la cuota de autónomos](/blog/regularizacion-cuota-autonomos/); la tabla de bases vigente, en la guía de la [base de cotización](/autonomos/base-de-cotizacion/).`,
       ],
     },
     {
-      heading: `5. Decisiones con plazo: módulos ahora, el resto en 2027`,
+      heading: `Renunciar a módulos y otras decisiones fiscales de 2027`,
       body: [
         `Si tributas por módulos, el plazo para renunciar a la estimación objetiva para 2027, o para revocar una renuncia anterior, va del ${formatDate(R43.modulos.renunciationWindow.from)} al ${formatDate(R43.modulos.renunciationWindow.to)} (disposición transitoria única del Real Decreto-ley 43/2026). Lo desarrollamos en [renunciar a módulos para 2027](/blog/renuncia-modulos-2027/).`,
         `Si estás en estimación directa, mira también las [decisiones fiscales de 2027](/decisiones-autonomo-2027/): el mismo real decreto-ley prevé un pago fraccionado del ${pct(R43.irpf.reducedRate)} % en lugar del ${pct(RATE_130)} % si tu cifra de negocios es inferior a ${n(R43.irpf.reducedRateTurnoverLimit)} €, y un régimen de IVA anual con opciones que se ejercen del ${formatDate(R43.irpf.optionWindow2027.from)} al ${formatDate(R43.irpf.optionWindow2027.to)}. No caducan en diciembre, pero conviene llegar a marzo con los números hechos. ${RDL_STATUS}`,
       ],
     },
     {
-      heading: `6. Prepara la información de los resúmenes anuales`,
+      heading: `Datos para los resúmenes anuales de enero y febrero (390, 190, 180 y 347)`,
       body: [`Entre enero y el ${WINTER_LAST} presentarás declaraciones que resumen todo el año. Tener los datos ordenados en diciembre ahorra la mitad del trabajo:`],
       bullets: [
         `Resumen anual del IVA, el [modelo 390](/modelos/modelo-390/): sale de tus cuatro modelos 303. Si alguno tiene errores, corrígelo antes.`,
@@ -162,7 +162,7 @@ const CIERRE: BlogPost = {
       ],
     },
     {
-      heading: `Resumen en una línea por tarea`,
+      heading: `Resumen: el cierre del año fiscal en seis tareas`,
       steps: [
         `Registrar todas las facturas de 2026 con su fecha correcta.`,
         `Calcular el IVA y el modelo 130 del cuarto trimestre y apartar el dinero.`,
@@ -171,7 +171,7 @@ const CIERRE: BlogPost = {
         `Si estás en módulos, decidir si renuncias o sigues antes del 31 de diciembre.`,
         `Ordenar los datos del 390, el 190, el 180 y el 347.`,
       ],
-      body: [`Si solo tienes una tarde, hazlo en este orden:`],
+      body: [`Si solo tienes una tarde, hazlo en este orden o márcalo en la [lista de cierre de año](/cierre-de-ano-autonomos/):`],
     },
   ],
   sources: [SRC.LIRPF, SRC.RIRPF, SRC.LGSS, SRC.RD2064, SRC.RDL43, SRC.CE, SRC.AEAT_MODULOS, SRC.RGAT, SRC.AEAT_390, SRC.LIVA, SRC.RFACT],
@@ -183,6 +183,7 @@ const CIERRE: BlogPost = {
     { href: `/cierre-de-ano-autonomos/`, label: `Lista de cierre del año, marcable` },
   ],
   relatedPosts: [`declaraciones-enero-cuarto-trimestre`, `gastos-antes-fin-de-ano-autonomos`, `regularizacion-cuota-autonomos`],
+  cta: { href: `/cierre-de-ano-autonomos/`, label: `Abrir la lista de cierre`, text: `La versión de trabajo de este artículo: once comprobaciones que puedes marcar, imprimir y compartir.` },
 };
 
 /* ------------------------------------------------------------------ */
@@ -193,8 +194,8 @@ const ENERO: BlogPost = {
   slug: `declaraciones-enero-cuarto-trimestre`,
   title: `Declaraciones de enero del cuarto trimestre`,
   h1: `Cuarto trimestre de 2026: cuándo se paga el IVA y qué más vence`,
-  metaTitle: `Cuarto trimestre 2026: plazos de enero y errores comunes`,
-  metaDescription: `Hasta cuándo se presentan el IVA y el IRPF del cuarto trimestre de 2026 y los resúmenes 390, 190 y 180, con fechas de 2027 y los errores más frecuentes.`,
+  metaTitle: `Cuándo se paga el IVA del cuarto trimestre de 2026`,
+  metaDescription: `Cuándo se paga el IVA del cuarto trimestre de 2026 y qué más vence en enero: modelos 130, 390, 190 y 180, con fechas de 2027 y los errores más frecuentes.`,
   lead: `El IVA del cuarto trimestre de 2026 (modelo 303) se presenta y se paga hasta el ${due(`303`)}: el 30 de enero cae en sábado y el plazo pasa al siguiente día hábil. El mismo día vencen el pago fraccionado del IRPF (modelo 130) y el resumen anual del IVA (modelo 390). Las retenciones del trimestre (modelos 111 y 115) vencen antes, el ${due(`111`)}.`,
   category: `plazos`,
   keyword: { term: `cuándo se paga el IVA del cuarto trimestre`, volume: 170, consultedAt: DAY },
@@ -203,7 +204,7 @@ const ENERO: BlogPost = {
   consultedAt: DAY,
   sections: [
     {
-      heading: `Todas las fechas, en una tabla`,
+      heading: `Fechas de las declaraciones de enero de 2027`,
       body: [
         `Estas son las declaraciones del ejercicio 2026 que vencen entre enero y el ${WINTER_LAST}. Las fechas salen del calendario de nuestro motor fiscal, que traslada al siguiente día hábil los plazos que acaban en sábado, domingo o festivo nacional. No incluye festivos autonómicos ni locales. La Agencia Tributaria aún no ha publicado su calendario del contribuyente de 2027, pero el de 2026 ya da hasta el ${due(`303`)} para el 303 del cuarto trimestre.`,
       ],
@@ -215,7 +216,7 @@ const ENERO: BlogPost = {
       },
     },
     {
-      heading: `Qué te toca presentar a ti`,
+      heading: `Qué modelos presentas en enero según tu caso`,
       body: [`No todos los autónomos presentan todos los modelos de la tabla. Lo habitual:`],
       bullets: [
         `[Modelo 303](/modelos/modelo-303/), IVA del cuarto trimestre: casi todos los autónomos, salvo quien solo hace operaciones exentas (art. 71.1 del Reglamento del IVA) y el comerciante minorista que está solo en el recargo de equivalencia, que no liquida el IVA de esas ventas (art. 154 de la Ley del IVA).`,
@@ -227,20 +228,20 @@ const ENERO: BlogPost = {
       ],
     },
     {
-      heading: `Quién no presenta el modelo 390`,
+      heading: `Exonerados del resumen anual del IVA en enero`,
       body: [
-        `Según el manual del IVA de la Agencia Tributaria, están exonerados quienes liquidan por trimestres, tributan solo en territorio común y solo hacen actividades en régimen simplificado o de arrendamiento de inmuebles urbanos, y también quienes llevan los libros registro en la Sede electrónica (SII). Los exonerados deben rellenar el apartado específico de su última autoliquidación del año. No hay exoneración si te diste de baja antes de final de año y no presentas la autoliquidación del último periodo.`,
+        `Según el manual del IVA de la Agencia Tributaria, del [modelo 390](/modelos/modelo-390/) están exonerados quienes liquidan por trimestres, tributan solo en territorio común y solo hacen actividades en régimen simplificado o de arrendamiento de inmuebles urbanos, y también quienes llevan los libros registro en la Sede electrónica (SII). Los exonerados deben rellenar el apartado específico de su última autoliquidación del año. No hay exoneración si te diste de baja antes de final de año y no presentas la autoliquidación del último periodo.`,
       ],
     },
     {
-      heading: `Si domicilias el pago`,
+      heading: `Plazo si domicilias el pago`,
       body: [
         `Si pagas por domiciliación bancaria, el plazo termina antes que el de presentación. Para el cuarto trimestre de 2025, la Agencia Tributaria fijó la domiciliación del 1 al 27 de enero. La fecha de 2027 se conocerá cuando publique su calendario; hasta entonces, no la dejes para los últimos días de enero.`,
       ],
     },
     {
       heading: `Errores frecuentes en las declaraciones de enero`,
-      body: [`Son los que más vemos al cerrar el cuarto trimestre:`],
+      body: [`Los fallos más frecuentes al cerrar el cuarto trimestre:`],
       bullets: [
         `Usar la fecha de cobro en lugar de la de la factura. El IVA se devenga con la operación; una factura emitida en diciembre va al cuarto trimestre aunque la cobres en enero.`,
         `Calcular el 130 solo con el trimestre. El modelo 130 es acumulado: beneficio de enero a diciembre, menos los pagos de los tres trimestres anteriores y las retenciones de todo el año.`,
@@ -251,7 +252,7 @@ const ENERO: BlogPost = {
       ],
     },
     {
-      heading: `Qué pasa si te retrasas`,
+      heading: `Recargos por presentar el IVA y el IRPF fuera de plazo`,
       body: [
         `Si presentas fuera de plazo sin que Hacienda te lo haya pedido, pagas un recargo que empieza en el 1 % y sube un 1 % por cada mes completo de retraso; pasados doce meses, el 15 % más intereses (art. 27 de la Ley General Tributaria). Si te llega antes un requerimiento, puede haber sanción. El detalle está en la guía de la [declaración trimestral de autónomos](/autonomos/declaracion-trimestral/).`,
       ],
@@ -259,9 +260,9 @@ const ENERO: BlogPost = {
     {
       heading: `Cómo llegar a enero con todo listo`,
       steps: [
-        `Cierra los libros de 2026 en diciembre: facturas emitidas y recibidas con su fecha de devengo. Si te falta algo, sigue el [cierre del año fiscal](/blog/cierre-ano-fiscal-autonomos/).`,
+        `Cierra los libros de 2026 en diciembre: facturas emitidas y recibidas con su fecha de devengo. Si te falta algo, sigue el [cierre del año fiscal](/blog/cierre-ano-fiscal-autonomos/) o márcalo en la [lista de cierre de año](/cierre-de-ano-autonomos/).`,
         `Calcula el 303 del cuarto trimestre con el simulador del [modelo 303](/modelos/modelo-303/) y comprueba que la suma de los cuatro trimestres cuadra con tus libros.`,
-        `Calcula el 130 acumulado con la calculadora del [modelo 130](/modelos/modelo-130/).`,
+        `Calcula el 130 acumulado con la calculadora del [modelo 130](/modelos/modelo-130/) y aparta el dinero con [cuánto reservar para Hacienda](/cuanto-reservar-para-hacienda/).`,
         `Si retuviste, prepara el 111 y el 115 primero: vencen ${DAYS_111_BEFORE_303} días antes que el 303.`,
         `Descarga tus plazos personalizados en el [calendario fiscal](/calendario-fiscal/) y apúntalos en tu agenda.`,
       ],
@@ -276,6 +277,7 @@ const ENERO: BlogPost = {
     { href: `/calendario-fiscal/`, label: `Calendario fiscal personalizado` },
   ],
   relatedPosts: [`cierre-ano-fiscal-autonomos`, `gastos-antes-fin-de-ano-autonomos`],
+  cta: { href: `/calendario-fiscal/`, label: `Ver el calendario fiscal`, text: `Consulta los plazos del cuarto trimestre y del resto del año según tu perfil.` },
 };
 
 /* ------------------------------------------------------------------ */
@@ -294,8 +296,8 @@ const GASTOS: BlogPost = {
   slug: `gastos-antes-fin-de-ano-autonomos`,
   title: `Gastos antes del 31 de diciembre`,
   h1: `Gastos que puedes adelantar antes del 31 de diciembre (y los que no conviene forzar)`,
-  metaTitle: `Gastos antes del 31 de diciembre: qué adelantar y qué no`,
-  metaDescription: `Qué gastos de tu actividad tiene sentido hacer antes del 31 de diciembre, cuándo cuentan en 2026 según el devengo y qué compras no compensa forzar.`,
+  metaTitle: `Gastos antes de fin de año para autónomos: qué adelantar`,
+  metaDescription: `Qué gastos de tu actividad conviene hacer antes de fin de año, cuándo se deducen en 2026 según el devengo y qué compras no compensa forzar en diciembre.`,
   lead: `Adelantar un gasto a diciembre solo baja tus impuestos de 2026 si el gasto es necesario para tu actividad y se devenga en 2026. Pagar en diciembre algo que se presta en 2027 no lo convierte en gasto de este año, y comprar lo que no necesitas te cuesta más de lo que ahorras. Esto es lo que sí tiene sentido revisar.`,
   category: `cierre`,
   keyword: { term: `gastos deducibles antes de fin de año`, volume: null, consultedAt: DAY },
@@ -311,14 +313,14 @@ const GASTOS: BlogPost = {
       ],
     },
     {
-      heading: `Un gasto no es un ahorro: es un ahorro parcial`,
+      heading: `Cuánto ahorras de verdad con un gasto en diciembre`,
       body: [
-        `Un gasto deducible reduce tu beneficio, y el impuesto se paga sobre el beneficio. Si gastas ${n(EXAMPLE_EXPENSE)} €, no te ahorras ${n(EXAMPLE_EXPENSE)} €: te ahorras el porcentaje de IRPF que pagas por tu último tramo de beneficio. El resto sale de tu bolsillo.`,
+        `Un gasto deducible reduce tu beneficio, y el impuesto se paga sobre el beneficio. Si gastas ${n(EXAMPLE_EXPENSE)} €, no te ahorras ${n(EXAMPLE_EXPENSE)} €: te ahorras el porcentaje de [IRPF de autónomos](/autonomos/irpf/) que pagas por tu último tramo de beneficio. El resto sale de tu bolsillo.`,
         `Además, parte del efecto que ves en enero es solo un adelanto menor. En el modelo 130 ingresas el ${pct(RATE_130)} % del beneficio acumulado, así que ${n(EXAMPLE_EXPENSE)} € más de gasto bajan algo el pago del cuarto trimestre. Por ejemplo, con ${n(EX130.cumulativeIncome)} € de ingresos, ${n(10000)} € de gastos y ${n(EX130.previousPayments)} € ya pagados en el año, en estimación directa simplificada el 130 baja ${eur(EXAMPLE_130)}: menos que el ${pct(RATE_130)} % del gasto, porque la deducción de difícil justificación también se reduce. Si tus retenciones ya dejan el 130 a cero, no baja nada. El impuesto definitivo se calcula en la renta. Para ver el efecto real con tus cifras usa la [calculadora del autónomo](/calculadora-autonomos/), que aplica la escala del IRPF de tu comunidad.`,
       ],
     },
     {
-      heading: `Lo que sí tiene sentido revisar en diciembre`,
+      heading: `Gastos que sí tiene sentido adelantar en diciembre`,
       body: [`Gastos que ibas a hacer de todas formas y que, si se devengan antes del 31 de diciembre, cuentan en 2026:`],
       bullets: [
         `Equipos que necesitas reponer: ordenador, móvil, herramientas. Los elementos de inmovilizado no se deducen de golpe, sino por amortización; los elementos nuevos de escaso valor tienen libertad de amortización con un límite anual (art. 12.3.e de la Ley del Impuesto sobre Sociedades, aplicable a tu actividad por el art. 28 de la Ley del IRPF).`,
@@ -329,7 +331,7 @@ const GASTOS: BlogPost = {
       ],
     },
     {
-      heading: `Lo que no conviene forzar`,
+      heading: `Gastos que no conviene forzar antes del 31 de diciembre`,
       bullets: [
         `Pagar por adelantado servicios de 2027. La cuota anual de un programa que empieza en enero, el alquiler de enero o una campaña de publicidad que se emite en febrero se devengan en 2027, aunque los pagues hoy (salvo que apliques el criterio de cobros y pagos).`,
         `Cambiar la fecha de una factura. La fecha de la factura debe corresponder a la operación. Pedir que te pongan diciembre a algo que se hace en enero no es planificación: es una factura incorrecta.`,
@@ -339,14 +341,14 @@ const GASTOS: BlogPost = {
       body: [`Estas compras parecen buena idea en diciembre y no lo son:`],
     },
     {
-      heading: `Dos casos de diciembre`,
+      heading: `Ejemplos: un ordenador el 18 de diciembre y una cuota anual de 2027`,
       body: [
         `Una diseñadora necesita cambiar el ordenador porque el actual ya no mueve sus programas. Si lo compra y lo recibe el 18 de diciembre, la compra es de 2026: amortizará el equipo desde ese momento, y el IVA de la factura entra en el 303 del cuarto trimestre. Si lo encarga el 30 de diciembre y le llega el 8 de enero, el gasto ya es de 2027, aunque lo haya pagado en diciembre.`,
         `Un fontanero recibe el 20 de diciembre una oferta para pagar ya la cuota anual de 2027 de su programa de gestión con descuento. Pagar ahora puede ser buena idea por el descuento, pero no adelanta nada en el IRPF de 2026: el servicio se presta en 2027 y es gasto de 2027, salvo que aplique el criterio de cobros y pagos.`,
       ],
     },
     {
-      heading: `Y el IVA de esos gastos`,
+      heading: `Cuándo se deduce el IVA de un gasto de diciembre`,
       body: [
         `El IVA soportado de una factura de diciembre se deduce, por regla general, en el 303 del cuarto trimestre, siempre que tengas la factura a tu nombre. Cómo funciona la deducción del IVA en los gastos está en la guía de [gastos deducibles de un autónomo](/gastos-deducibles-autonomos/).`,
         `Un gasto de diciembre baja el IVA que pagas en enero, pero no es dinero extra: es IVA que ya habías pagado a tu proveedor. Si el resultado del cuarto trimestre te preocupa, la calculadora de [cuánto reservar para Hacienda](/cuanto-reservar-para-hacienda/) te dice cuánto apartar.`,
@@ -372,6 +374,7 @@ const GASTOS: BlogPost = {
     { href: `/cierre-de-ano-autonomos/`, label: `Lista de cierre del año, marcable` },
   ],
   relatedPosts: [`cierre-ano-fiscal-autonomos`, `declaraciones-enero-cuarto-trimestre`],
+  cta: { href: `/calculadora-amortizacion/`, label: `Calcular la amortización`, text: `Calcula cuánto deduces de un ordenador, un coche o un mueble que compres este mes.` },
 };
 
 /* ------------------------------------------------------------------ */
@@ -382,8 +385,8 @@ const REGULARIZACION: BlogPost = {
   slug: `regularizacion-cuota-autonomos`,
   title: `Regularización de la cuota de autónomos`,
   h1: `Regularización de la cuota de autónomos: cómo funciona y qué se sabe de 2027`,
-  metaTitle: `Regularización de la cuota de autónomos y cuota de 2027`,
-  metaDescription: `Cómo regulariza la Seguridad Social tu cuota de autónomos con tus rendimientos reales, plazos para pagar o cobrar y qué está publicado de la cuota de 2027.`,
+  metaTitle: `Regularización de la cuota de autónomos: cómo funciona`,
+  metaDescription: `Cómo regulariza la Seguridad Social tu cuota de autónomos con tus rendimientos reales, plazos para pagar o cobrar y qué está publicado para 2027.`,
   lead: `La cuota de autónomos que pagas cada mes es provisional. Cuando Hacienda comunica tus rendimientos reales del año, la Seguridad Social los compara con la base por la que cotizaste: si cotizaste de menos, te reclama la diferencia; si cotizaste de más, te la devuelve (art. 308 de la Ley General de la Seguridad Social). Sobre la cuota de 2027, a ${formatDate(DAY)} todavía no hay tabla publicada en el BOE.`,
   category: `cotizacion`,
   keyword: { term: `regularización autónomos`, volume: 480, consultedAt: DAY },
@@ -410,7 +413,7 @@ const REGULARIZACION: BlogPost = {
       ],
     },
     {
-      heading: `Un ejemplo con cifras de 2026`,
+      heading: `Ejemplo de regularización con cifras de 2026`,
       body: [
         `Imagina que al empezar el año previste ganar poco y elegiste la base mínima del tramo 3, ${eur(LOW_BRACKET.baseMin)} al mes. Al final, tu rendimiento neto de 2026 es de ${n(REG_PROFIT)} €. Con ese rendimiento te corresponde el tramo ${REG.expectedBracket}, cuya base mínima es de ${eur(REG.expectedBaseMin)}. La diferencia de base es de ${eur(REG.monthlyBaseGap)} al mes y, con el tipo del ${pct(RETA_RATE)} %, la regularización te reclamaría ${eur(REG.annualDifference)} por todo el año.`,
         `El caso contrario también existe. Si elegiste una base de ${eur(HIGH_BASE)} pensando en un buen año y tu rendimiento neto se queda en ${n(LOW_PROFIT)} €, te corresponde el tramo ${REG_LOW.expectedBracket}, con una base máxima de ${eur(REG_LOW.expectedBaseMax)}. Lo que cotizaste por encima de esa base, ${eur(Math.abs(REG_LOW.annualDifference))} en el año, te lo devolverían de oficio.`,
@@ -421,14 +424,14 @@ const REGULARIZACION: BlogPost = {
       heading: `Errores que hacen más grande la regularización`,
       body: [`Estos son los descuidos que más diferencia generan al final del año:`],
       bullets: [
-        `Confundir ingresos con rendimientos. El tramo se calcula con el rendimiento neto (ingresos menos gastos de la actividad), no con lo que facturas.`,
+        `Confundir ingresos con rendimientos. El tramo se calcula con el rendimiento neto (ingresos menos gastos de la actividad), no con lo que facturas: compruébalo con la [calculadora de autónomos](/calculadora-autonomos/).`,
         `Olvidar la deducción por gastos genéricos: el ${pct(P.reta.genericExpensesRate)} % en general y el ${pct(P.reta.genericExpensesRateCorporate)} % si eres [autónomo societario](/autonomos/autonomo-societario/), que además tiene una base mínima propia de ${n(P.reta.corporateMinBase)} € al mes.`,
         `No revisar la previsión cuando el año cambia de rumbo. Un buen contrato en primavera puede subirte dos o tres tramos.`,
-        `Gastar en diciembre lo que la regularización te pedirá meses después. Si sabes que vas a ganar más de lo previsto, aparta la diferencia cada mes.`,
+        `Gastar en diciembre lo que la regularización te pedirá meses después. Si sabes que vas a ganar más de lo previsto, aparta la diferencia cada mes con [cuánto reservar para Hacienda](/cuanto-reservar-para-hacienda/).`,
       ],
     },
     {
-      heading: `Cómo evitar una regularización grande`,
+      heading: `Cómo reducir la regularización: ajustar la base`,
       body: [
         `No puedes evitar que se regularice, pero sí que la diferencia sea grande. Puedes cambiar la base hasta seis veces al año y cada cambio tiene efectos según el bimestre en que lo pides; los cambios pedidos entre el 1 de noviembre y el 31 de diciembre tienen efectos el 1 de enero del año siguiente (art. 45 del Real Decreto 2064/1995). Por eso diciembre es un buen momento para ajustar tu previsión de 2027.`,
       ],
@@ -440,14 +443,14 @@ const REGULARIZACION: BlogPost = {
       ],
     },
     {
-      heading: `Dónde ver tu regularización`,
+      heading: `Dónde consultar la regularización en Import@ss`,
       body: [
         `La Seguridad Social tiene un servicio de consulta de la regularización en Import@ss, dentro de la consulta de pagos y deudas, apartado de pagos y devoluciones. Si te sale a pagar, el plazo empieza a contar desde la notificación; si te sale a devolver, no tienes que pedir nada, porque la devolución se hace de oficio.`,
         `Como la regularización parte de los rendimientos que comunica Hacienda, lo que declares en tu renta es lo que acabará fijando tu tramo. Revisa bien el rendimiento de la actividad antes de presentarla: la [renta del autónomo](/renta-autonomo/) explica dónde va cada cifra.`,
       ],
     },
     {
-      heading: `Qué se sabe de la cuota de autónomos de 2027`,
+      heading: `Qué está publicado sobre las bases de 2027`,
       body: [
         `Las bases y la tabla de cotización de 2026 las fija la Orden PJC/297/2026. A ${formatDate(DAY)} no se ha publicado en el BOE ninguna norma con las bases o las cuotas de autónomos para 2027, y el Real Decreto-ley 43/2026, que sí trae cambios fiscales para 2027 (pendientes de su convalidación por el Congreso), no toca la cotización.`,
         `Mientras no se publique, no damos cifras de 2027: nuestras calculadoras usan las bases de 2026 y lo indican. Cuando el BOE publique la norma de cotización de 2027, actualizaremos la [calculadora de la cuota](/cuota-autonomos/) y esta entrada.`,
@@ -462,6 +465,7 @@ const REGULARIZACION: BlogPost = {
     { href: `/autonomos/autonomo-societario/`, label: `Autónomo societario: cuota y base mínima` },
   ],
   relatedPosts: [`cierre-ano-fiscal-autonomos`, `renuncia-modulos-2027`],
+  cta: { href: `/cuota-autonomos/`, label: `Calcular mi cuota`, text: `Calcula tu cuota de autónomo con el tramo que te corresponde por rendimientos netos.` },
 };
 
 /* ------------------------------------------------------------------ */
@@ -484,14 +488,14 @@ const MODULOS: BlogPost = {
   consultedAt: DAY,
   sections: [
     {
-      heading: `El plazo de este año`,
+      heading: `Plazo para renunciar a módulos para 2027`,
       body: [
-        `Con carácter general, la renuncia a la estimación objetiva se hace en diciembre, antes del año en que debe surtir efecto (art. 33.1.a del Reglamento del IRPF). Para 2027, la disposición transitoria única del Real Decreto-ley 43/2026 fija un plazo especial: desde el día siguiente a su publicación en el BOE hasta el 31 de diciembre de 2026. Las renuncias y revocaciones presentadas entre el 6 de noviembre y la apertura de ese plazo se entienden presentadas en plazo, y la Agencia Tributaria indica que puedes modificar tu opción hasta el 31 de diciembre.`,
+        `Con carácter general, la renuncia a la estimación objetiva ([régimen de módulos](/glosario/regimen-de-modulos/)) se hace en diciembre, antes del año en que debe surtir efecto (art. 33.1.a del Reglamento del IRPF). Para 2027, la disposición transitoria única del Real Decreto-ley 43/2026 fija un plazo especial: desde el día siguiente a su publicación en el BOE hasta el 31 de diciembre de 2026. Las renuncias y revocaciones presentadas entre el 6 de noviembre y la apertura de ese plazo se entienden presentadas en plazo, y la Agencia Tributaria indica que puedes modificar tu opción hasta el 31 de diciembre.`,
         `El mismo real decreto-ley prorroga para 2026 y 2027 los límites para estar en módulos: ${n(L.revenue)} € de rendimientos íntegros, ${n(L.revenueToBusinesses)} € de los obtenidos de empresarios y profesionales y ${n(L.purchases)} € de compras. ${RDL_STATUS}`,
       ],
     },
     {
-      heading: `Cómo se renuncia`,
+      heading: `Cómo renunciar a módulos: con el 036 o con el 130`,
       body: [`Hay dos formas, según el art. 33 del Reglamento del IRPF:`],
       bullets: [
         `Expresa: con una declaración censal, el [modelo 036](/modelos/modelo-036/), dentro del plazo. Es la forma recomendable porque deja constancia de la fecha.`,
@@ -499,28 +503,28 @@ const MODULOS: BlogPost = {
       ],
     },
     {
-      heading: `Lo que implica renunciar`,
+      heading: `Qué implica renunciar: tres años en estimación directa`,
       body: [
-        `La renuncia te lleva a la estimación directa simplificada y tiene efectos durante un mínimo de tres años. Pasado ese periodo se prorroga cada año, salvo que la revoques en el mismo plazo de diciembre (art. 33.3 del Reglamento del IRPF). La revocación también se presenta con el 036 y solo tiene efecto si cumples los requisitos para estar en módulos.`,
+        `La renuncia te lleva a la [estimación directa simplificada](/glosario/estimacion-directa-simplificada/) y tiene efectos durante un mínimo de tres años. Pasado ese periodo se prorroga cada año, salvo que la revoques en el mismo plazo de diciembre (art. 33.3 del Reglamento del IRPF). La revocación también se presenta con el 036 y solo tiene efecto si cumples los requisitos para estar en módulos.`,
         `Si el año anterior a aquel en que la renuncia debía surtir efecto superaste los límites de la estimación objetiva, la renuncia se tiene por no presentada: en ese caso no es una opción, sino una exclusión.`,
         `Si además estás en el régimen simplificado del IVA, revisa también esa renuncia: la disposición transitoria del Real Decreto-ley 43/2026 abre el mismo plazo para los regímenes simplificado y agrícola del IVA.`,
       ],
     },
     {
-      heading: `Qué comparar antes de decidir`,
+      heading: `Módulos o estimación directa: qué comparar`,
       body: [
         `En módulos pagas según signos y parámetros de tu actividad, ganes más o menos. En estimación directa pagas sobre el beneficio real, ingresos menos gastos, y tienes que justificar cada gasto con factura y llevar libros. Lo que suele inclinar la balanza:`,
       ],
       bullets: [
         `Tu beneficio real frente al rendimiento que te asignan los módulos. Si ganas menos de lo que te imputan, la directa suele salir mejor.`,
-        `Tus gastos e inversiones previstas para 2027: en directa reducen el beneficio.`,
+        `Tus gastos e inversiones previstas para 2027: en directa reducen el beneficio. Antes del 31 de diciembre, repasa los [gastos que puedes adelantar](/blog/gastos-antes-fin-de-ano-autonomos/).`,
         `Los pagos a cuenta: en módulos presentas el 131; en directa, el 130 con el ${pct(RATE_130)} % del beneficio acumulado. Para 2027, el Real Decreto-ley 43/2026 prevé que baje al ${pct(R43.irpf.reducedRate)} % si tu cifra de negocios de 2025 fue inferior a ${n(R43.irpf.reducedRateTurnoverLimit)} €.`,
         `La deducción por gastos de difícil justificación de la directa simplificada: en 2026 es del ${pct(HARD_RATE)} % con un tope de ${n(HARD_CAP)} €, pero esa subida es solo para 2026 (disposición adicional 67.ª de la Ley del IRPF); la regla general es del ${pct(BASE_RULES.edsHardToJustifyRate)} % con tope de ${n(BASE_RULES.edsHardToJustifyCap)} €.`,
         `El trabajo administrativo: en directa necesitas llevar libros de ingresos, gastos y bienes de inversión.`,
       ],
     },
     {
-      heading: `El calendario de la decisión`,
+      heading: `Fechas clave de la decisión hasta el primer trimestre de 2027`,
       body: [`Las fechas que importan si estás en módulos, según el Real Decreto-ley 43/2026 y el calendario de nuestro motor fiscal:`],
       steps: [
         `Hasta el ${formatDate(R43.modulos.renunciationWindow.to)}: renuncia o revocación con el modelo 036 para que valga en 2027.`,
@@ -550,6 +554,7 @@ const MODULOS: BlogPost = {
     { href: `/modelos/modelo-036/`, label: `Modelo 036: declaración censal` },
   ],
   relatedPosts: [`cierre-ano-fiscal-autonomos`, `regularizacion-cuota-autonomos`],
+  cta: { href: `/decisiones-autonomo-2027/`, label: `Ver las decisiones de 2027`, text: `Revisa las decisiones fiscales que conviene tomar antes de fin de año para 2027.` },
 };
 
 /* ------------------------------------------------------------------ */
@@ -560,8 +565,8 @@ const VERIFACTU: BlogPost = {
   slug: `verifactu-2027`,
   title: `VeriFactu en 2027`,
   h1: `VeriFactu en 2027: qué plazos te afectan de verdad como autónomo`,
-  metaTitle: `VeriFactu en 2027: qué plazos te afectan como autónomo`,
-  metaDescription: `VeriFactu ya no es obligatorio en 2027: la nueva fecha es el 6 de octubre de 2028. Qué cambió, cuándo llega la factura electrónica y qué hacer este año.`,
+  metaTitle: `VeriFactu en 2027: qué fechas cambian y cuándo te afecta`,
+  metaDescription: `VeriFactu no será obligatorio en 2027: la nueva fecha es el 6 de octubre de 2028. Qué cambió, cuándo llega la factura electrónica y qué hacer este año.`,
   lead: `VeriFactu no será obligatorio en 2027. Tras el Real Decreto-ley 43/2026, la Agencia Tributaria indica que los sistemas de facturación deben estar adaptados antes del 6 de octubre de 2028, la misma fecha para sociedades y autónomos. Las fechas de 2027 que circulan por internet quedaron superadas. Lo que sí empieza a contar en 2027 es la factura electrónica para las empresas más grandes.`,
   category: `facturacion`,
   keyword: { term: `verifactu 2027`, volume: 1900, consultedAt: DAY },
@@ -577,14 +582,14 @@ const VERIFACTU: BlogPost = {
       ],
     },
     {
-      heading: `Por qué ya no es 2027`,
+      heading: `Por qué VeriFactu no es obligatorio en 2027`,
       body: [
         `El Real Decreto-ley 43/2026, publicado en el BOE el 25 de noviembre de 2026, modificó la disposición final cuarta del Real Decreto 1007/2023. En lugar de una fecha fija, el plazo de adaptación termina cuando vence el último plazo de la factura electrónica entre empresarios del Real Decreto 238/2026. Su preámbulo lo resume: la fecha límite de adaptación coincidirá con el transcurso del último plazo previsto.`,
         `La Agencia Tributaria lo concreta en su nota informativa: los obligados tributarios deberán tener adaptados sus sistemas antes del 6 de octubre de 2028. La nota no distingue entre sociedades y personas físicas. ${RDL_STATUS}`,
       ],
     },
     {
-      heading: `Las fechas que sí cuentan`,
+      heading: `Fechas de VeriFactu y de la factura electrónica`,
       body: [`VeriFactu y la factura electrónica son obligaciones distintas, pero sus calendarios ahora van juntos. Según la Agencia Tributaria:`],
       table: {
         caption: `Plazos de VeriFactu y de la factura electrónica entre empresarios`,
@@ -599,7 +604,7 @@ const VERIFACTU: BlogPost = {
       },
     },
     {
-      heading: `Qué significa para un autónomo`,
+      heading: `Qué significa para un autónomo: dos fechas de 2028`,
       body: [
         `Si facturas menos de 8 millones de euros, que es el caso de casi todos los autónomos, en 2027 no tienes ninguna obligación nueva de VeriFactu ni de factura electrónica. Tus dos fechas son de 2028: antes del 6 de octubre, el programa de facturación adaptado; desde el 6 de octubre, emitir y recibir facturas electrónicas con tus clientes empresarios y profesionales. La obligación de informar del estado de pago llega un año después, en 2029.`,
         `Las facturas a particulares no entran en la obligación de factura electrónica entre empresarios. El detalle de esa obligación está en la guía de [factura electrónica obligatoria](/factura-electronica-obligatoria/).`,
@@ -625,12 +630,12 @@ const VERIFACTU: BlogPost = {
         `Sigue facturando con los requisitos de siempre: numeración correlativa, datos completos de las dos partes, IVA y, si eres profesional, la [retención](/glosario/retencion/). Puedes comprobar los importes con la [calculadora de factura con IVA e IRPF](/calculadora-factura/).`,
         `Si vas a cambiar de programa de facturación, pregunta al proveedor si está adaptado al Reglamento de los sistemas informáticos de facturación y si podrá emitir factura electrónica estructurada.`,
         `Desconfía de quien te diga que tienes que adaptarte ya con prisas: las fechas oficiales son de 2028.`,
-        `Lleva tus libros al día y conserva las facturas. Eso no cambia con ninguna de estas normas.`,
+        `Lleva tus [libros contables](/glosario/libros-contables-obligatorios/) al día y conserva las facturas. Eso no cambia con ninguna de estas normas.`,
       ],
       body: [`Sin urgencia, pero sin dejarlo para el verano de 2028:`],
     },
     {
-      heading: `Una aclaración sobre nuestra app`,
+      heading: `Nuestra app no emite facturas VeriFactu`,
       body: [
         `Nuestra app registra las facturas que emites y recibes para calcular tus impuestos y llevar tus libros. No es un programa de facturación ni emite facturas VeriFactu, así que no te la recomendamos para eso. Si emites facturas con un programa, la adaptación es cosa de ese programa.`,
         `Si un cambio de estas fechas se publica en el BOE, actualizaremos esta entrada y la guía de factura electrónica.`,
@@ -645,6 +650,7 @@ const VERIFACTU: BlogPost = {
     { href: `/glosario/libros-contables-obligatorios/`, label: `Libros contables obligatorios` },
   ],
   relatedPosts: [`cierre-ano-fiscal-autonomos`, `declaraciones-enero-cuarto-trimestre`],
+  cta: { href: `/factura-electronica-obligatoria/`, label: `Ver la guía de VeriFactu`, text: `Qué exige la factura electrónica, a quién y desde cuándo, con las fuentes oficiales.` },
 };
 
 export const BLOG_POSTS: BlogPost[] = [CIERRE, ENERO, GASTOS, REGULARIZACION, MODULOS, VERIFACTU];

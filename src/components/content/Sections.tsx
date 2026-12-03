@@ -89,12 +89,12 @@ export function ContentTableView({ table }: { table: ContentTable }) {
   );
 }
 
-/** Secciones editoriales: párrafos, lista, pasos numerados y tabla. Va dentro de `.prosa`. */
-export function ContentSections({ sections, context = "contenido" }: { sections: ContentSection[]; context?: string }) {
+/** Secciones editoriales: párrafos, lista, pasos numerados y tabla. Va dentro de `.prosa` o `.articulo`. */
+export function ContentSections({ sections, context = "contenido", anchors }: { sections: ContentSection[]; context?: string; anchors?: string[] }) {
   return (
     <>
-      {sections.map((s) => (
-        <section key={s.heading}>
+      {sections.map((s, i) => (
+        <section key={s.heading} id={anchors?.[i]}>
           <h2>{s.heading}</h2>
           {s.body.map((p) => (
             <p key={p}><RichText text={p} /></p>

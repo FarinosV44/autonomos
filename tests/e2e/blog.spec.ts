@@ -52,6 +52,19 @@ test.describe(`Blog`, () => {
       const official = await page.locator(`a[href^="https://www.boe.es"], a[href^="https://sede.agenciatributaria.gob.es"], a[href^="https://portal.seg-social.gob.es"]`).count();
       expect(official).toBeGreaterThanOrEqual(3);
       await expect(page.getByRole(`navigation`, { name: `Guías y herramientas relacionadas` })).toBeVisible();
+      // Plantilla de artículo: índice «En esta página» en piezas largas, franja editorial, CTA arriba y al final, «Sigue leyendo».
+      const toc = page.getByRole(`navigation`, { name: `En esta página` });
+      await expect(toc).toBeVisible();
+      expect(await toc.locator(`a[href^="#"]`).count()).toBeGreaterThanOrEqual(5);
+      await expect(page.getByText(`Última revisión`, { exact: true })).toBeVisible();
+      await expect(page.getByText(/pendiente de revisión profesional/)).toBeVisible();
+      await expect(page.getByRole(`heading`, { name: `Sigue leyendo` })).toBeVisible();
+      await expect(page.getByText(`Pasa de la teoría a tus números`, { exact: true })).toBeVisible();
+      const og = await page.locator(`meta[property="og:image"]`).getAttribute(`content`);
+      expect(og).toMatch(new RegExp(`/og/blog/${slug}\\.png$`));
+      await expect(page.locator(`meta[name="twitter:image"]`)).toHaveAttribute(`content`, /\/og\/blog\//);
+      await expect(page.locator(`meta[name="twitter:card"]`)).toHaveAttribute(`content`, `summary_large_image`);
+      expect(await page.locator(`h1`).count()).toBe(1);
       expect(await page.locator(`main a[href="/precios/"], article a[href="/precios/"]`).count()).toBe(0);
 
       const ld = await jsonLd(page);
@@ -60,6 +73,8 @@ test.describe(`Blog`, () => {
       expect(post!.headline).toBe(h1);
       expect(String(post!.headline).length).toBeLessThanOrEqual(110);
       expect(String(post!.url)).toMatch(new RegExp(`${path}$`));
+      expect(String(post!.image)).toMatch(new RegExp(`/og/blog/${slug}\\.png$`));
+      expect(Number(post!.wordCount)).toBeGreaterThan(800);
       expect(post!.datePublished).toMatch(/^\d{4}-\d{2}-\d{2}$/);
       expect(post!.dateModified).toMatch(/^\d{4}-\d{2}-\d{2}$/);
       expect((post!.author as Record<string, unknown>)[`@type`]).toBe(`Organization`);
@@ -92,6 +107,19 @@ test.describe(`Blog`, () => {
     await expect(page.locator(`link[rel=canonical]`)).toHaveAttribute(`href`, /\/blog\/pagina\/2\/$/);
     expect(await page.locator(`h2 a[href^="/blog/"]`).count()).toBe(1);
     await axe(page);
+  });
+
+  test(`/blog/: tarjeta destacada con la entrada más reciente y tarjetas con categoría, fecha y lectura`, async ({ page, request }) => {
+    await page.goto(`/blog/`);
+    await expect(page.getByText(`Lo último`, { exact: true })).toBeVisible();
+    const cards = page.locator(`article`);
+    expect(await cards.count()).toBe(5);
+    await expect(cards.first().getByText(/min de lectura/)).toBeVisible();
+    await expect(cards.nth(1).locator(`time`)).toHaveCount(1);
+    const og = await request.get(`/og/blog/cierre-ano-fiscal-autonomos.png`);
+    expect(og.status()).toBe(200);
+    expect(og.headers()[`content-type`]).toContain(`image/png`);
+    expect((await request.get(`/og/blog/no-existe.png`)).status()).toBe(404);
   });
 
   test(`las páginas del índice que no existen dan 404`, async ({ request }) => {

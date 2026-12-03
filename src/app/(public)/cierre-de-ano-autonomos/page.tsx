@@ -1,5 +1,6 @@
 import { CierreAnoChecklist } from "@/components/content/CierreAnoChecklist";
 import { GuidePage, guideMetadata } from "@/components/content/GuidePage";
+import { CIERRE_YEAR } from "@/content/cierre-ano";
 import { CIERRE_LIST_HEADING } from "@/content/guides-cierre";
 import { getGuide } from "@/content/guides";
 
@@ -12,7 +13,7 @@ const pageGuide = { ...guide, sections: guide.sections.filter((s) => s.heading !
 
 export default function Page() {
   return (
-    <GuidePage guide={pageGuide}>
+    <GuidePage guide={pageGuide} childrenToc={[{ id: "h-cierre", label: `Tu cierre de ${CIERRE_YEAR}` }]}>
       <CierreAnoChecklist />
     </GuidePage>
   );

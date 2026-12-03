@@ -5,7 +5,7 @@
  * normativas que el motor no modela (p. ej. calendario de VeriFactu) se citan con su fuente oficial. Sin autores inventados: firma el
  * equipo editorial de la marca. Las entradas entran en el catálogo (sitemap, llms.txt y Markdown) y en el RSS.
  */
-import { stripInlineLinks } from "@/lib/inline-links";
+import { countWords, readingMinutesFor, sectionsPlainText } from "@/lib/article";
 import { BLOG_POSTS } from "./blog-posts";
 import type { ContentSection } from "./tools";
 
@@ -18,8 +18,6 @@ export const BLOG_DESCRIPTION = `Artículos de temporada para autónomos y micro
 export const BLOG_AUTHOR = `Equipo editorial de Asesoría Fiscal Digital`;
 /** Entradas por página del índice. */
 export const BLOG_PAGE_SIZE = 5;
-/** Palabras por minuto para el tiempo de lectura. */
-const WPM = 200;
 
 export const BLOG_CATEGORIES = {
   cierre: { label: `Cierre del año` },
@@ -52,6 +50,8 @@ export interface BlogPost {
   relatedLinks: Array<{ href: string; label: string }>;
   /** Otras entradas del blog relacionadas (slugs). */
   relatedPosts: string[];
+  /** Llamada a la acción (arriba y al final): una herramienta o guía existente, nunca /precios/. */
+  cta: { href: string; label: string; text: string };
 }
 
 export const BLOG: BlogPost[] = [...BLOG_POSTS].sort((a, b) => b.publishedAt.localeCompare(a.publishedAt) || a.slug.localeCompare(b.slug));
@@ -68,20 +68,15 @@ export function getBlogPost(slug: string): BlogPost | undefined {
 
 /** Texto visible de la entrada (sin la sintaxis de enlaces), para contar palabras. */
 export function blogPlainText(p: BlogPost): string {
-  const parts = [p.lead];
-  for (const s of p.sections) {
-    parts.push(s.heading, ...s.body, ...(s.steps ?? []), ...(s.bullets ?? []));
-    if (s.table) parts.push(s.table.caption, ...s.table.head, ...s.table.rows.flat());
-  }
-  return stripInlineLinks(parts.join(` `));
+  return sectionsPlainText(p.sections, [p.lead]);
 }
 
 export function blogWordCount(p: BlogPost): number {
-  return blogPlainText(p).split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length;
+  return countWords(blogPlainText(p));
 }
 
 export function blogReadingMinutes(p: BlogPost): number {
-  return Math.max(1, Math.ceil(blogWordCount(p) / WPM));
+  return readingMinutesFor(blogWordCount(p));
 }
 
 export function blogPageCount(total = BLOG.length): number {

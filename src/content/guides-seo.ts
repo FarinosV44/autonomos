@@ -98,7 +98,7 @@ const IRPF: GuideDef = {
   title: `IRPF de autónomos`,
   h1: `IRPF de autónomos: cuánto se paga y cómo se calcula`,
   metaTitle: `IRPF de autónomos ${YEAR}: tramos, retención y cuánto se paga`,
-  metaDescription: `Cómo tributa un autónomo en el IRPF: rendimiento neto, tramos, retención del ${pct(WH)} % o del ${pct(WH_NEW)} %, modelo 130 y renta, con ejemplos calculados.`,
+  metaDescription: `Cómo tributa un autónomo en el IRPF: rendimiento neto, tramos de ${YEAR}, retención del ${pct(WH)} % o del ${pct(WH_NEW)} %, modelo 130 y renta, con ejemplos calculados.`,
   lead: `Un autónomo paga IRPF por su beneficio, no por lo que factura: ingresos menos gastos deducibles, incluida la cuota de autónomos. Durante el año lo adelanta con la retención de sus facturas a empresas (${pct(WH)} %, o ${pct(WH_NEW)} % los primeros años) o con el modelo 130 (${pct(M130)} % del beneficio acumulado), y en la renta paga o le devuelven la diferencia según la escala progresiva, la misma que la de un asalariado.`,
   publishedAt: UPDATED,
   updatedAt: UPDATED,
@@ -152,14 +152,14 @@ const IRPF: GuideDef = {
       ],
     },
     {
-      heading: `Pago fraccionado: el modelo 130`,
+      heading: `Pago a cuenta trimestral del IRPF: el modelo 130`,
       body: [
         `Si no te retienen, o te retienen poco, adelantas el impuesto tú cada trimestre con el [modelo 130](/modelos/modelo-130/): el ${pct(M130)} % del rendimiento neto acumulado desde el 1 de enero, menos las retenciones soportadas y los pagos de los trimestres anteriores (art. 110 del Reglamento). Si en el año anterior al menos el 70 % de tus ingresos profesionales llevó retención, no tienes que presentarlo (art. 109.2). En módulos se presenta el [modelo 131](/modelos/modelo-131/).`,
         `Para 2027, el Real Decreto-ley 43/2026 baja el porcentaje al 19 % si tu cifra de negocios en estimación directa es inferior a 250.000 € (art. 101.11 de la Ley del IRPF). Es una norma pendiente de convalidación y no cambia los pagos de 2026. Los plazos de cada trimestre están en la [declaración trimestral de autónomos](/autonomos/declaracion-trimestral/).`,
       ],
     },
     {
-      heading: `La renta del autónomo`,
+      heading: `Renta anual: qué cambia al presentar la declaración`,
       body: [
         `Si en algún momento del año estuviste de alta en el RETA, tienes que presentar la declaración de la renta aunque ganes poco (art. 96.2 de la Ley del IRPF). En ella se calcula el impuesto real del año y se restan las retenciones y los pagos fraccionados.`,
         `Para no llevarte un susto en junio, aparta cada mes lo que te corresponde: te lo dice [cuánto reservar para Hacienda](/cuanto-reservar-para-hacienda/). Para la renta completa, con otras rentas y deducciones, usa el [simulador de IRPF](/simulador-irpf/). Todos los demás pagos del autónomo están en [qué impuestos paga un autónomo](/autonomos/impuestos/).`,
@@ -175,6 +175,8 @@ const IRPF: GuideDef = {
   ],
   sources: [SRC.LIRPF, SRC.RIRPF, SRC.RDL43, SRC.LGSS],
   links: [
+    { href: `/renta-autonomo/`, label: `Declaración de la renta de un autónomo` },
+    { href: `/decisiones-autonomo-2027/`, label: `Decisiones fiscales de 2027` },
     { href: `/autonomos/impuestos/`, label: `Qué impuestos paga un autónomo` },
     { href: `/modelos/modelo-130/`, label: `Modelo 130: pago fraccionado del IRPF` },
     { href: `/autonomos/declaracion-trimestral/`, label: `Declaración trimestral de autónomos` },
@@ -242,7 +244,7 @@ const BASE: GuideDef = {
       ],
     },
     {
-      heading: `La regularización: lo que pasa al año siguiente`,
+      heading: `Qué pasa al año siguiente: la regularización de la cuota`,
       body: [
         `Cuando la Agencia Tributaria comunica tus rendimientos reales del año, la Seguridad Social compara la base por la que cotizaste con la horquilla del tramo que te correspondía de verdad. Si cotizaste por debajo de la base mínima de ese tramo, te reclama la diferencia; si cotizaste por encima de la base máxima, te devuelve el exceso (art. 308.1.c de la Ley General de la Seguridad Social).`,
         `Por eso conviene revisar la previsión a mitad de año si tu facturación se aleja mucho de lo previsto. La [calculadora de la cuota de autónomos](/cuota-autonomos/) te dice el tramo y la cuota para un rendimiento concreto.`,
@@ -258,6 +260,7 @@ const BASE: GuideDef = {
   ],
   sources: [SRC.LGSS, SRC.RDL13, SRC.RD2064, SRC.ORDEN_COT, SRC.IMPORTASS],
   links: [
+    { href: `/cierre-de-ano-autonomos/`, label: `Lista de cierre del año, marcable` },
     { href: `/blog/regularizacion-cuota-autonomos/`, label: `Blog: regularización de la cuota de autónomos` },
     { href: `/autonomos/autonomo-societario/`, label: `Autónomo societario: cuota y base mínima` },
     { href: `/tarifa-plana-autonomos/`, label: `Tarifa plana de autónomos` },
@@ -332,6 +335,7 @@ const SOCIETARIO: GuideDef = {
   ],
   sources: [SRC.LGSS, SRC.RDL13, SRC.ORDEN_COT, SRC.LIRPF, SRC.RIRPF],
   links: [
+    { href: `/cuota-autonomos/`, label: `Calculadora de la cuota de autónomos` },
     { href: `/autonomos/base-de-cotizacion/`, label: `Base de cotización de autónomos` },
     { href: `/autonomos/pasar-a-sociedad-limitada/`, label: `Pasar de autónomo a sociedad limitada` },
     { href: `/autonomos/impuestos/`, label: `Qué impuestos paga un autónomo` },
@@ -381,7 +385,7 @@ const TRIMESTRAL: GuideDef = {
       },
     },
     {
-      heading: `Plazos de ${NEXT_YEAR}`,
+      heading: `Plazos de las declaraciones trimestrales de ${NEXT_YEAR}`,
       body: [`Fechas de fin de plazo de cada trimestre, ya trasladadas al siguiente día hábil, sacadas del calendario de nuestro motor fiscal. No incluyen festivos autonómicos ni locales. Si domicilias el pago, el plazo termina unos días antes, normalmente el día 15.`],
       table: {
         caption: `Fin de plazo de las declaraciones trimestrales de autónomos en ${NEXT_YEAR}`,
@@ -403,7 +407,7 @@ const TRIMESTRAL: GuideDef = {
       ],
     },
     {
-      heading: `Si no has facturado o te retrasas`,
+      heading: `Trimestral sin facturar y recargos por presentar tarde`,
       body: [
         `El 303 se presenta aunque no hayas tenido operaciones en el trimestre (art. 71.1 del Reglamento del IVA), y el 130 también, aunque salga cero o negativo. No presentar es peor que presentar a cero.`,
         `Si presentas tarde sin que Hacienda te lo haya pedido, pagas un recargo del 1 % más otro 1 % por cada mes completo de retraso; pasados doce meses, el 15 % más intereses de demora (art. 27 de la Ley General Tributaria). Si la declaración sale a cero o a devolver, no hay recargo, pero presentarla tarde puede costar una multa fija (art. 198 de la Ley General Tributaria). Si te llega un requerimiento antes, ya puede haber sanción.`,
@@ -418,6 +422,7 @@ const TRIMESTRAL: GuideDef = {
   ],
   sources: [SRC.RIVA, SRC.LIVA, SRC.RIRPF, SRC.LGT, SRC.AEAT_CAL],
   links: [
+    { href: `/modelos/modelo-390/`, label: `Modelo 390: resumen anual del IVA` },
     { href: `/calendario-fiscal/`, label: `Calendario fiscal con todos los plazos` },
     { href: `/blog/declaraciones-enero-cuarto-trimestre/`, label: `Blog: declaraciones de enero del cuarto trimestre` },
     { href: `/modelos/`, label: `Modelos de Hacienda para autónomos` },
@@ -446,8 +451,8 @@ const SL: GuideDef = {
   slug: `autonomos/pasar-a-sociedad-limitada`,
   title: `Pasar de autónomo a SL`,
   h1: `Pasar de autónomo a sociedad limitada: cuándo y cómo`,
-  metaTitle: `Pasar de autónomo a SL: cuándo compensa y cómo crearla`,
-  metaDescription: `Cuándo compensa pasar de autónomo a sociedad limitada, con cifras calculadas, y cómo crear una SL paso a paso: denominación, notaría, registro y NIF.`,
+  metaTitle: `Pasar de autónomo a SL: pasos para crearla y qué cambia`,
+  metaDescription: `Cómo pasar de autónomo a sociedad limitada: denominación, capital, notaría, Registro Mercantil y NIF, qué cambia en impuestos y cuándo conviene.`,
   lead: `Pasar de autónomo a sociedad limitada suele compensar cuando el beneficio es alto, porque el Impuesto sobre Sociedades tiene un tipo fijo y el IRPF sube por tramos; con beneficios bajos, los costes de la SL se comen el ahorro. Crearla lleva unos pasos fijos (denominación, capital, notaría, Registro Mercantil y NIF) y, desde la Ley 18/2022, el capital mínimo es de 1 €.`,
   publishedAt: UPDATED,
   updatedAt: UPDATED,
@@ -455,7 +460,7 @@ const SL: GuideDef = {
   parent: PARENT,
   sections: [
     {
-      heading: `¿Cuándo compensa? Cifras calculadas`,
+      heading: `Cifras de ejemplo: neto como autónomo y con SL`,
       body: [
         `Comparación hecha con nuestro motor fiscal para ${YEAR}: microempresa, todo el beneficio repartido entre sueldo de administrador y dividendos con el reparto que más deja al socio, ${n(SL_EXTRA_COSTS)} € al año de costes extra de la sociedad, sin hijos y con la escala autonómica supletoria. Tu caso puede ser distinto: cámbialo en [autónomo o sociedad limitada](/autonomo-o-sociedad-limitada/).`,
         `Un detalle importante: para la cuota del administrador el comparador suma al sueldo los dividendos repartidos, porque la Seguridad Social los computa en el socio con control efectivo (art. 308 de la Ley General de la Seguridad Social). El beneficio que dejas en la sociedad no cuenta hasta que lo repartes. Tómalo como orientación, no como decisión: confirma tu caso con un profesional.`,
@@ -468,7 +473,7 @@ const SL: GuideDef = {
       },
     },
     {
-      heading: `Lo que cambia en impuestos`,
+      heading: `Qué cambia en impuestos al pasar a SL`,
       body: [
         `La SL paga el Impuesto sobre Sociedades por su beneficio. En ${YEAR}, una microempresa (cifra de negocios inferior a ${n(CORP.microThreshold)} €) tributa al ${pct(CORP.micro.firstRate)} % los primeros ${n(CORP.micro.firstTranche)} € de base y al ${pct(CORP.micro.restRate)} % el resto; una entidad de nueva creación, al ${pct(CORP.newEntity)} % en el primer periodo con base positiva y el siguiente; el tipo general es el ${pct(CORP.general)} % (art. 29 de la Ley del Impuesto sobre Sociedades y su régimen transitorio).`,
         `Tú pasas a ser [autónomo societario](/autonomos/autonomo-societario/) si controlas la sociedad y trabajas en ella, con una base mínima de cotización de ${n(CORP_MIN)} €. Tu sueldo tributa en tu IRPF y los dividendos, en la base del ahorro. Además, la SL tiene costes que como autónomo no tenías: contabilidad completa, cuentas anuales en el Registro Mercantil y el Impuesto sobre Sociedades cada año.`,
@@ -488,7 +493,7 @@ const SL: GuideDef = {
       ],
     },
     {
-      heading: `Qué pasa con tu actividad de autónomo`,
+      heading: `Qué pasa con tus clientes, bienes y facturas al crear la SL`,
       body: [
         `Los clientes, los contratos y los bienes de tu actividad no pasan solos a la SL. Si aportas bienes (un local, un vehículo, maquinaria), esa aportación tiene efectos en el IVA y en tu IRPF; conviene valorarlos antes de firmar. Las facturas que emitiste como autónomo siguen siendo tuyas: su IVA y su IRPF van en tus declaraciones, no en las de la sociedad, aunque las cobres después.`,
         `Si dejas de ejercer como persona física, cierra con la [baja de autónomo](/baja-autonomo/) en Hacienda. En la Seguridad Social, si pasas a ser autónomo societario, sigues en el RETA con las reglas de cotización de los societarios.`,
@@ -503,6 +508,7 @@ const SL: GuideDef = {
   ],
   sources: [SRC.LSC, SRC.L18_2022, SRC.LIS, SRC.LGSS, SRC.RGAT, SRC.LIRPF],
   links: [
+    { href: `/decisiones-autonomo-2027/`, label: `Decisiones fiscales de 2027` },
     { href: `/autonomos/autonomo-societario/`, label: `Autónomo societario: cuota y base mínima` },
     { href: `/modelos/modelo-036/`, label: `Modelo 036: alta, modificación y baja censal` },
     { href: `/baja-autonomo/`, label: `Cómo darse de baja como autónomo` },
@@ -529,7 +535,7 @@ const FACTURA_E: GuideDef = {
   parent: PARENT,
   sections: [
     {
-      heading: `Dos obligaciones distintas`,
+      heading: `Factura electrónica y VeriFactu: diferencias`,
       body: [`Se mezclan a menudo, pero no son lo mismo:`],
       table: {
         caption: `Factura electrónica entre empresas y VeriFactu`,
@@ -559,7 +565,7 @@ const FACTURA_E: GuideDef = {
       ],
     },
     {
-      heading: `Qué hacer hoy`,
+      heading: `Qué debe hacer un autónomo hoy con la facturación`,
       steps: [
         `Sigue facturando con los requisitos de siempre del Reglamento de facturación: numeración correlativa, datos completos, IVA y, si eres profesional, la [retención](/glosario/retencion/). Lo compruebas en la [calculadora de factura con IVA e IRPF](/calculadora-factura/).`,
         `Si cambias de programa de facturación, pregunta si ya está adaptado a VeriFactu y si podrá emitir factura electrónica estructurada.`,
@@ -639,7 +645,7 @@ const GESTORIA: GuideDef = {
       ],
     },
     {
-      heading: `Cuándo puedes hacerlo tú`,
+      heading: `¿Necesito gestor? Cuándo puedes presentar tú los impuestos`,
       body: [
         `Si tienes una sola actividad, pocas facturas, sin empleados ni local alquilado, presentar el 303 y el 130 tú mismo es asumible: los modelos son gratuitos y la Agencia Tributaria tiene formularios en línea. Necesitas certificado, DNI electrónico o Cl@ve. Los plazos y los modelos están en la [declaración trimestral de autónomos](/autonomos/declaracion-trimestral/).`,
         `Merece la pena un gestor cuando hay varias actividades, empleados, inversiones, operaciones con el extranjero, un requerimiento de Hacienda o la duda de si te conviene una sociedad.`,
@@ -654,6 +660,8 @@ const GESTORIA: GuideDef = {
   ],
   sources: [SRC.LGT, SRC.AEAT_COLAB, SRC.AEAT_COLAB_TIPOS, SRC.RIVA, SRC.RIRPF],
   links: [
+    { href: `/modelos/modelo-303/`, label: `Modelo 303: IVA trimestral` },
+    { href: `/cierre-de-ano-autonomos/`, label: `Lista de cierre del año, marcable` },
     { href: `/servicios/`, label: `Servicios fiscales y jurídicos` },
     { href: `/autonomos/declaracion-trimestral/`, label: `Declaración trimestral de autónomos` },
     { href: `/autonomos/impuestos/`, label: `Qué impuestos paga un autónomo` },
@@ -709,7 +717,7 @@ const ALTA_IAE: GuideDef = {
       },
     },
     {
-      heading: `Si no encuentras tu actividad o tienes varias`,
+      heading: `Qué epígrafe del IAE elegir si no aparece tu actividad o tienes varias`,
       body: [
         `Antes de presentar el 036, busca tu actividad en el buscador de actividades de la Agencia Tributaria, que además te dice qué obligaciones fiscales lleva asociadas. Si tu actividad no aparece en las Tarifas, se clasifica en el epígrafe de actividades «no clasificadas en otras partes» (n.c.o.p.) más parecido, y si no lo hay, en el de la actividad más parecida (regla 8.ª de la Instrucción).`,
         `Con carácter general, cada epígrafe faculta solo para la actividad que describe (regla 4.ª.1). Hay excepciones en la regla 4.ª.2: por ejemplo, quien tiene una actividad industrial puede vender al por menor sus propios productos. Si vas a ejercer dos actividades distintas, por ejemplo diseño gráfico y venta de láminas, declara las dos en el 036, cada una con su epígrafe. Equivocarse de sección tiene consecuencias: una actividad profesional dada de alta como empresarial lleva a facturar sin la [retención](/glosario/retencion/) que corresponde.`,
@@ -748,6 +756,7 @@ const ALTA_IAE: GuideDef = {
   ],
   sources: [SRC.TRLRHL, SRC.IAE_TARIFAS, SRC.AEAT_IAE, SRC.AEAT_IAE_CENSO, SRC.RGAT, SRC.HAC1526, SRC.RD84, SRC.LGSS_PLURI, SRC.RIRPF],
   links: [
+    { href: `/tarifa-plana-autonomos/`, label: `Tarifa plana de autónomos` },
     { href: `/alta-autonomo/`, label: `Cómo darse de alta como autónomo` },
     { href: `/modelos/modelo-036/`, label: `Modelo 036: alta, modificación y baja censal` },
     { href: `/glosario/epigrafe-iae/`, label: `Qué es el epígrafe del IAE` },
@@ -848,6 +857,7 @@ const PLURI: GuideDef = {
   ],
   sources: [SRC.LGSS_PLURI, SRC.RD2064_PLURI, SRC.ORDEN_COT, SRC.RDL13, SRC.LETA, SRC.L28_2022, SRC.LIRPF, SRC.SS_GUIA, SRC.SS_REGULARIZACION],
   links: [
+    { href: `/blog/regularizacion-cuota-autonomos/`, label: `Blog: regularización de la cuota de autónomos` },
     { href: `/autonomos/base-de-cotizacion/`, label: `Base de cotización de autónomos` },
     { href: `/tarifa-plana-autonomos/`, label: `Tarifa plana de autónomos` },
     { href: `/alta-autonomo/`, label: `Cómo darse de alta como autónomo` },
