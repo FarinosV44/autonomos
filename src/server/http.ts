@@ -21,6 +21,10 @@ export const limiters = {
   verifactuCertificate: new RateLimiter(5, 60_000),
   /** Cambio de contraseña y retirada del 2FA desde el servidor: las llamadas a Auth salen de la IP del servidor (compartida). */
   accountSecurity: new RateLimiter(5, 60_000),
+  /** Correos de acceso (alta, reenvío, contraseña nueva): por IP (clave auth-email-ip:<ip>), 10 cada 15 min. */
+  authEmailIp: new RateLimiter(10, 15 * 60_000),
+  /** Correos de acceso: por dirección y operación (clave auth-email:<op>:<correo>), 5 cada 15 min. */
+  authEmailAddress: new RateLimiter(5, 15 * 60_000),
 };
 
 export function checkRate(kind: keyof typeof limiters, req: Request) {

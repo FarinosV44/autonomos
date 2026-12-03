@@ -91,13 +91,13 @@ describe("componentes de la pantalla de acceso", () => {
   });
 
   it("«revisa tu correo»: muestra la dirección escapada, reenvío con espera y acceso a la bandeja", () => {
-    const html = renderToStaticMarkup(createElement(VerifyEmailScreen, { email: "ana@gmail.com", redirectTo: "http://x/auth/callback/", onChangeEmail: () => {} }));
+    const html = renderToStaticMarkup(createElement(VerifyEmailScreen, { email: "ana@gmail.com", onResend: async () => ({ ok: true as const }), onChangeEmail: () => {} }));
     expect(html).toContain("Revisa tu correo");
     expect(html).toContain("ana@gmail.com");
     expect(html).toContain("https://mail.google.com/mail/u/0/");
     expect(html).toMatch(/<button[^>]*disabled=""[^>]*data-testid="resend"/);
     expect(html).toContain("spam");
-    const xss = renderToStaticMarkup(createElement(VerifyEmailScreen, { email: '"><img src=x onerror=alert(1)>@x.es', redirectTo: "http://x/", onChangeEmail: () => {} }));
+    const xss = renderToStaticMarkup(createElement(VerifyEmailScreen, { email: '"><img src=x onerror=alert(1)>@x.es', onResend: async () => ({ ok: true as const }), onChangeEmail: () => {} }));
     expect(xss).not.toContain("<img");
   });
 

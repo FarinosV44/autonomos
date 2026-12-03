@@ -75,7 +75,32 @@ export async function deliverAccountEmail(deps: DeliverDeps, req: DeliverRequest
   }
 }
 
-type ClaimRow = { id: string; outcome: ClaimOutcome; attempts: number; created_at: string };
+/**
+ * Para correos IMPRESCINDIBLES (los de acceso: confirmar el alta, crear contraseña nueva): si el registro no responde (base de
+ * datos caída o migración sin aplicar), se envía igualmente en lugar de dejar a la persona sin enlace. Los límites en memoria
+ * por IP y por correo siguen aplicándose antes. Un error al anotar el resultado tampoco impide nada.
+ */
+export function failOpenStore(store: EmailLogStore, newId: () => string, log: (event: string, data: Record<string, unknown>) => void = defaultLog): EmailLogStore {
+  return {
+    async claim(req) {
+      try {
+        return await store.claim(req);
+      } catch (e) {
+        log("email_log_unavailable", { kind: req.kind, error: e instanceof Error ? e.message.slice(0, 40) : "unknown" });
+        return { id: newId(), outcome: "claimed", attempts: 1, createdAt: new Date() };
+      }
+    },
+    async finish(id, result) {
+      try {
+        await store.finish(id, result);
+      } catch {
+        // La fila no existe (reserva sin registro) o la base de datos no responde: nada más que hacer.
+      }
+    },
+  };
+}
+
+type ClaimRow ={ id: string; outcome: ClaimOutcome; attempts: number; created_at: string };
 
 /** Almacén sobre Supabase con service_role (función email_log_claim y columnas de resultado). */
 export function supabaseEmailLogStore(db: SupabaseClient): EmailLogStore {

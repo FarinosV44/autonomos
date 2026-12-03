@@ -5,12 +5,13 @@ import { useState } from "react";
 import { changePassword } from "@/app/app/ajustes/seguridad/actions";
 import { FormAlert, FormSuccess, SubmitButton, TextField } from "@/components/ui/Form";
 import { PASSWORD_MIN, validateEmail, validateNewPassword } from "@/lib/form-validation";
-import { createBrowserSupabase } from "@/lib/supabase/browser";
+import { requestPasswordReset } from "@/app/(public)/recuperar/actions";
 
 export function RequestResetForm() {
   const [email, setEmail] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [state, setState] = useState<"idle" | "loading" | "sent" | "error">("idle");
+  const [failure, setFailure] = useState<string | null>(null);
 
   if (state === "sent") {
     return (
@@ -29,16 +30,18 @@ export function RequestResetForm() {
         const err = validateEmail(email);
         setError(err);
         if (err) return;
-        const supabase = createBrowserSupabase();
-        if (!supabase) return setState("error");
         setState("loading");
-        // Respuesta idéntica exista o no la cuenta (no revelar qué correos están registrados).
-        await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: `${window.location.origin}/auth/callback/?next=/app/nueva-contrasena/` });
+        // En el servidor (src/server/auth/email-access.ts): respuesta idéntica exista o no la cuenta; con Resend, nuestro correo.
+        const r = await requestPasswordReset({ email: email.trim() }).catch(() => ({ ok: false as const, message: "No se ha podido completar. Inténtalo de nuevo." }));
+        if (!r.ok) {
+          setFailure(r.message);
+          return setState("error");
+        }
         setState("sent");
       }}
     >
       <TextField label="Correo electrónico" type="email" autoComplete="email" inputMode="email" value={email} onChange={setEmail} onBlur={() => setError(validateEmail(email))} error={error} hint="El correo con el que te registraste." />
-      {state === "error" && <FormAlert>El acceso no está disponible en este entorno.</FormAlert>}
+      {state === "error" && failure && <FormAlert>{failure}</FormAlert>}
       <SubmitButton loading={state === "loading"}>Enviar enlace</SubmitButton>
     </form>
   );

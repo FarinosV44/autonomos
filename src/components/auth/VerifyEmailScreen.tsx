@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from "react";
 import { FormAlert } from "@/components/ui/Form";
 import { Icon } from "@/components/ui/Icon";
-import { createBrowserSupabase } from "@/lib/supabase/browser";
 
 /** Bandeja de entrada del proveedor más habitual (solo abre la bandeja, nunca redacta nada). */
 export function webmailUrl(email: string): string | null {
@@ -17,11 +16,15 @@ export function webmailUrl(email: string): string | null {
 
 export const RESEND_COOLDOWN_S = 60;
 
+/** Resultado del reenvío (acción del servidor signUpWithEmail con resend: true). */
+export type ResendResult = { ok: true } | { ok: false; message: string };
+
 /**
  * «Revisa tu correo» tras el alta con correo. No da la cuenta por verificada: la verificación ocurre al abrir el
- * enlace (que pasa por /auth/callback/). Permite reenviar (con espera para no saturar el envío) y corregir la dirección.
+ * enlace (/auth/confirm/ con nuestro correo, o /auth/callback/ en el modo Supabase). Permite reenviar (con espera para no
+ * saturar el envío; el servidor además limita por IP y por correo) y corregir la dirección.
  */
-export function VerifyEmailScreen({ email, redirectTo, onChangeEmail }: { email: string; redirectTo: string; onChangeEmail: () => void }) {
+export function VerifyEmailScreen({ email, onResend, onChangeEmail }: { email: string; onResend: () => Promise<ResendResult>; onChangeEmail: () => void }) {
   const [cooldown, setCooldown] = useState(RESEND_COOLDOWN_S);
   const [state, setState] = useState<"idle" | "sending" | "sent" | "error">("idle");
   const [message, setMessage] = useState<string | null>(null);
@@ -38,17 +41,12 @@ export function VerifyEmailScreen({ email, redirectTo, onChangeEmail }: { email:
 
   async function resend() {
     if (cooldown > 0 || state === "sending") return;
-    const supabase = createBrowserSupabase();
-    if (!supabase) {
-      setState("error");
-      return setMessage("El envío no está disponible en este entorno.");
-    }
     setState("sending");
     setMessage(null);
-    const { error } = await supabase.auth.resend({ type: "signup", email, options: { emailRedirectTo: redirectTo } });
-    if (error) {
+    const r = await onResend().catch((): ResendResult => ({ ok: false, message: "No se ha podido reenviar el correo. Inténtalo de nuevo en un momento." }));
+    if (!r.ok) {
       setState("error");
-      setMessage(/rate|too many|seconds/i.test(error.message) ? "Has pedido demasiados correos. Espera unos minutos antes de volver a intentarlo." : "No se ha podido reenviar el correo. Inténtalo de nuevo en un momento.");
+      setMessage(r.message);
       return setCooldown(RESEND_COOLDOWN_S);
     }
     setState("sent");

@@ -8,7 +8,7 @@ import { TermsAcceptance } from "@/components/auth/TermsAcceptance";
 import { VerifyEmailScreen } from "@/components/auth/VerifyEmailScreen";
 import { FormAlert, SubmitButton, TextField } from "@/components/ui/Form";
 import { Icon } from "@/components/ui/Icon";
-import { PRIVACY_POLICY_VERSION } from "@/content/site";
+import { signUpWithEmail } from "@/app/(public)/registro/actions";
 import { authErrorMessage, startGoogleSignIn } from "@/lib/auth/google";
 import { PASSWORD_MIN, validateCurrentPassword, validateEmail, validateNewPassword } from "@/lib/form-validation";
 import { needsMfaChallenge } from "@/lib/mfa";
@@ -51,8 +51,6 @@ export function AuthForm({ mode, googleEnabled = false }: { mode: "signin" | "si
     if (errors.password) setErrors((prev) => ({ ...prev, password: mode === "signup" ? validateNewPassword(v) : validateCurrentPassword(v) }));
   };
 
-  const emailRedirectTo = () => `${window.location.origin}/auth/callback/?next=/app/bienvenida/`;
-
   async function withGoogle() {
     if (google.busy) return;
     const supabase = createBrowserSupabase();
@@ -71,18 +69,17 @@ export function AuthForm({ mode, googleEnabled = false }: { mode: "signin" | "si
     if (next.email) return emailEl.current?.focus();
     if (next.password) return passwordEl.current?.focus();
     if (next.consent) return consentEl.current?.focus();
+    if (mode === "signup") {
+      setState({ kind: "loading" });
+      // En el servidor (src/server/auth/email-access.ts): mismas validaciones y consentimiento, límites y, con Resend, nuestro
+      // correo de confirmación. La respuesta no revela si el correo ya tenía cuenta.
+      const r = await signUpWithEmail({ email: email.trim(), password, consent }).catch(() => ({ ok: false as const, message: "No se ha podido completar. Inténtalo de nuevo." }));
+      if (!r.ok) return setState({ kind: "error", message: r.message });
+      return setState({ kind: "sent" });
+    }
     const supabase = createBrowserSupabase();
     if (!supabase) return setState({ kind: "error", message: "El acceso no está disponible en este entorno." });
     setState({ kind: "loading" });
-    if (mode === "signup") {
-      const { error } = await supabase.auth.signUp({
-        email: email.trim(),
-        password,
-        options: { emailRedirectTo: emailRedirectTo(), data: { privacy_accepted: true, privacy_policy_version: PRIVACY_POLICY_VERSION } },
-      });
-      if (error) return setState({ kind: "error", message: translate(error.message) });
-      return setState({ kind: "sent" });
-    }
     const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
     if (error) return setState({ kind: "error", message: translate(error.message) });
     const dest = safeNext(params.get("next"));
@@ -96,7 +93,7 @@ export function AuthForm({ mode, googleEnabled = false }: { mode: "signin" | "si
     return (
       <VerifyEmailScreen
         email={email.trim()}
-        redirectTo={emailRedirectTo()}
+        onResend={() => signUpWithEmail({ email: email.trim(), password, consent, resend: true })}
         onChangeEmail={() => {
           setState({ kind: "idle" });
           requestAnimationFrame(() => emailEl.current?.focus());
@@ -182,7 +179,6 @@ export function AuthForm({ mode, googleEnabled = false }: { mode: "signin" | "si
 
 function translate(msg: string): string {
   if (/invalid login/i.test(msg)) return "El correo o la contraseña no son correctos.";
-  if (/already registered/i.test(msg)) return "Ya existe una cuenta con ese correo. Prueba a entrar.";
   if (/password/i.test(msg)) return "La contraseña no cumple los requisitos de seguridad.";
   if (/rate|too many/i.test(msg)) return "Demasiados intentos. Espera unos minutos.";
   return "No se ha podido completar. Inténtalo de nuevo.";

@@ -5,7 +5,7 @@ import { expect, test } from "@playwright/test";
  * nada desborda (ni el botón, ni la ficha, ni el enlace largo de las plantillas de Supabase). El contenido, el escape y el
  * envío se prueban en tests/unit/email-*.test.ts (nada se envía).
  */
-const APP = ["welcome", "login_alert", "password_changed", "mfa_enabled", "mfa_disabled", "verifactu_certificate_saved", "verifactu_certificate_removed"];
+const APP = ["welcome", "login_alert", "password_changed", "mfa_enabled", "mfa_disabled", "verifactu_certificate_saved", "verifactu_certificate_removed", "auth_signup", "auth_recovery"];
 const AUTH = ["confirmation", "recovery", "magic_link", "email_change", "invite", "reauthentication"].map((n) => `auth-${n}`);
 
 test.describe("Plantillas de correo", () => {

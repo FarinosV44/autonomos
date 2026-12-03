@@ -3,8 +3,9 @@ import { defineConfig, devices } from "@playwright/test";
 const port = Number(process.env.E2E_PORT ?? 3217);
 const chrome = process.env.CI ? {} : { channel: "chrome" as const };
 
-// Pruebas de acceso con Google (tests/e2e/auth-google.spec.ts): necesitan servidores con Supabase «configurado»
-// (URL falsa, nadie escucha) y la bandera de Google activada y desactivada. Se activan con E2E_AUTH_SERVERS=1 sobre una
+// Pruebas de acceso (tests/e2e/auth-google.spec.ts y acceso-correo.spec.ts): necesitan servidores con Supabase «configurado»
+// (URL falsa en 127.0.0.1:54321, donde escucha el doble tests/e2e/mock-gotrue.mjs) y la bandera de Google activada y
+// desactivada, en los puertos E2E_PORT+1 (ON) y E2E_PORT+2 (OFF): 3218 y 3219 por defecto. Se activan con E2E_AUTH_SERVERS=1 sobre una
 // compilación hecha con NEXT_PUBLIC_SUPABASE_URL y NEXT_PUBLIC_SUPABASE_ANON_KEY (ver docs/AUTH-GOOGLE.md).
 // La bandera se lee en servidor en cada petición, por eso basta fijarla al arrancar cada servidor.
 const authServers = process.env.E2E_AUTH_SERVERS === "1";
@@ -29,8 +30,10 @@ export default defineConfig({
         { command: `npx next start -p ${port}`, port, reuseExistingServer: true, timeout: 60_000, env: { UI_PREVIEW: "1" } },
         ...(authServers
           ? [
-              { command: "npx next start -p 3218", port: 3218, reuseExistingServer: true, timeout: 60_000, env: { ...authEnv, NEXT_PUBLIC_AUTH_GOOGLE_ENABLED: "true" } },
-              { command: "npx next start -p 3219", port: 3219, reuseExistingServer: true, timeout: 60_000, env: { ...authEnv, NEXT_PUBLIC_AUTH_GOOGLE_ENABLED: "false" } },
+              { command: `npx next start -p ${port + 1}`, port: port + 1, reuseExistingServer: true, timeout: 60_000, env: { ...authEnv, NEXT_PUBLIC_AUTH_GOOGLE_ENABLED: "true" } },
+              { command: `npx next start -p ${port + 2}`, port: port + 2, reuseExistingServer: true, timeout: 60_000, env: { ...authEnv, NEXT_PUBLIC_AUTH_GOOGLE_ENABLED: "false" } },
+              // Doble de GoTrue para las acciones del servidor (alta, reenvío, recuperación): tests/e2e/mock-gotrue.mjs.
+              { command: "node tests/e2e/mock-gotrue.mjs", url: "http://127.0.0.1:54321/__calls", reuseExistingServer: true, timeout: 30_000 },
             ]
           : []),
       ],

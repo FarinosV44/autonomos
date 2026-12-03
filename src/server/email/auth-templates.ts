@@ -1,5 +1,7 @@
 import { SITE } from "@/content/site";
-import { renderEmailHtml, type EmailContent } from "./layout";
+import { oneLine } from "./escape";
+import { renderEmailHtml, renderEmailText, type EmailContent, type RenderOptions } from "./layout";
+import type { RenderedEmail } from "./templates";
 
 /**
  * Plantillas de Supabase Auth con el mismo diseño que los correos de la app. Se generan en supabase/templates/*.html (una prueba
@@ -93,4 +95,30 @@ export const AUTH_TEMPLATES: Record<AuthTemplateName, { subject: string; content
 
 export function renderAuthTemplate(name: AuthTemplateName): string {
   return renderEmailHtml(AUTH_TEMPLATES[name].content, { baseUrl: AUTH_TEMPLATE_BASE_URL, outlookVml: false });
+}
+
+/** Correos de acceso que enviamos NOSOTROS por Resend (src/server/auth/email-access.ts) con el diseño de estas plantillas. */
+export type AccessTemplateName = Extract<AuthTemplateName, "confirmation" | "recovery">;
+
+/**
+ * Pinta la plantilla de confirmación o de contraseña nueva sustituyendo {{ .ConfirmationURL }} por nuestro enlace
+ * (/auth/confirm/?token_hash=…) y {{ .Email }} por la dirección. El escape de la plantilla base se aplica después, así que
+ * el enlace y el correo llegan escapados al HTML. Si quedara alguna variable sin sustituir, lanza (nunca se envía «{{ … }}»).
+ */
+export function renderAccessEmail(name: AccessTemplateName, vars: { url: string; email: string }, opts?: RenderOptions): RenderedEmail {
+  const t = AUTH_TEMPLATES[name];
+  // Reemplazo con función: «$&» y similares en el enlace o el correo no se interpretan.
+  const sub = (s: string) => s.replaceAll("{{ .ConfirmationURL }}", () => vars.url).replaceAll("{{ .Email }}", () => oneLine(vars.email));
+  const c = t.content;
+  const content: EmailContent = {
+    ...c,
+    preheader: sub(c.preheader),
+    heading: sub(c.heading),
+    paragraphs: c.paragraphs.map(sub),
+    primary: c.primary && { label: sub(c.primary.label), href: sub(c.primary.href) },
+    note: c.note && sub(c.note),
+    reason: c.reason && sub(c.reason),
+  };
+  if (JSON.stringify(content).includes("{{")) throw new Error("renderAccessEmail: variable sin sustituir");
+  return { subject: t.subject, html: renderEmailHtml(content, opts), text: renderEmailText(content, opts) };
 }

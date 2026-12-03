@@ -3,7 +3,8 @@
 Dos familias de correos con el mismo diseño (plantilla base en `src/server/email/layout.ts`: tablas compatibles con Gmail, Outlook y Apple Mail, botón VML para Outlook, preheader, modo oscuro razonable, texto plano alternativo y escape de todo dato variable; colores marino `#0c1c3d` y cuadra `#1f6f5c` sobre papel `#f6f7f5`, logotipo PNG en `/icons/email-96`):
 
 1. **Correos de la app**, enviados por la API HTTP de Resend (`src/server/email/resend.ts`, sin SDK).
-2. **Correos de Supabase Auth** (confirmar alta, recuperar contraseña, enlace mágico, cambio de correo, invitación, reautenticación), enviados por Supabase a través del SMTP de Resend con las plantillas de `supabase/templates/`.
+2. **Correos de acceso** (confirmar el alta y crear una contraseña nueva): con `RESEND_API_KEY` los envía **la app** por Resend con su plantilla, sin SMTP ni plantillas en el panel de Supabase (apartado 3). Sin clave, los envía Supabase como antes.
+3. **Resto de correos de Supabase Auth** (enlace mágico, cambio de correo, invitación, reautenticación; la app hoy no los usa), y los de acceso en el modo Supabase: enviados por Supabase (su SMTP por defecto o el de Resend) con las plantillas de `supabase/templates/`.
 
 ## 1. Correos de la app
 
@@ -14,6 +15,7 @@ Dos familias de correos con el mismo diseño (plantilla base en `src/server/emai
 | `password_changed` | La contraseña se cambia en una acción del servidor (`changePassword`) y solo se avisa si Supabase Auth confirma el cambio | Una por cambio; tope diario 10 |
 | `mfa_enabled` / `mfa_disabled` | Activada: el navegador completa el desafío y el servidor avisa si Auth refleja un factor TOTP verificado reciente. Desactivada: la retirada se hace en una acción del servidor (`disableTwoFactor`: factor TOTP verificado del titular + código vigente) y solo se avisa si sale bien | Una por factor; tope diario 10 |
 | `verifactu_certificate_saved` / `_removed` | Al guardar o borrar el certificado (acción del servidor, que ya exige TOTP nuevo y límite por minuto) | Una por evento |
+| `auth_signup` / `auth_recovery` | Alta (y «Reenviar el correo») y «¿Has olvidado tu contraseña?», solo en el modo Resend (apartado 3) | 5 cada 15 min por correo y 10 por IP (en memoria); tope diario 10 por titular y tipo |
 
 - **Todo se decide en el servidor** con el usuario verificado (`getUser`) y las claims del JWT verificado (`getClaims`; la frescura del inicio de sesión usa `sessionAuthTimes(amr).lastAt`, solo factores primarios). Contraseña nueva y retirada del 2FA se hacen en acciones del servidor (`src/app/app/ajustes/seguridad/actions.ts`, lógica en `src/server/email/security-ops.ts`).
 - **Topes**: además de las ventanas, `email_log_claim` impone un tope de 24 h por titular y tipo (20 por defecto, nunca más de 50).
@@ -36,7 +38,28 @@ Dos familias de correos con el mismo diseño (plantilla base en `src/server/emai
 
 Antes de activar: aplicar la migración `20261204000100_email_log.sql` (orden expresa), verificar el dominio en Resend y probar en staging con una cuenta propia.
 
-## 2. Plantillas de Supabase Auth
+## 3. Correos de acceso sin SMTP de Supabase (alta y contraseña nueva)
+
+Código: `src/server/auth/email-access.ts` (lógica, sin Next), `src/server/auth/access-live.ts` (dependencias reales), acciones `src/app/(public)/registro/actions.ts` (`signUpWithEmail`, también para «Reenviar el correo») y `src/app/(public)/recuperar/actions.ts` (`requestPasswordReset`), ruta `src/app/auth/confirm/route.ts` (lógica en `src/lib/auth/confirm.ts`). Los formularios (`AuthForm`, `VerifyEmailScreen`, `RequestResetForm`) ya no llaman a Supabase Auth desde el navegador para esto.
+
+**Modo Resend** (hay `RESEND_API_KEY` **y** `SUPABASE_SERVICE_ROLE_KEY`):
+
+1. Alta: `supabase.auth.admin.generateLink({ type: "signup", email, password, options: { data: { privacy_accepted, privacy_policy_version }, redirectTo } })` con service role. **No envía correo**; crea el usuario sin confirmar (o, si ya existe sin confirmar, renueva el token y actualiza los metadatos) y devuelve `properties.hashed_token`. Si el correo ya está confirmado, Supabase responde `email_exists`: la app da **la misma respuesta** y no envía nada (decisión: sin aviso «ya tienes cuenta», porque sin titular conocido no hay tope en `email_log`).
+2. Contraseña nueva: `generateLink({ type: "recovery", email })`. Correo desconocido → `user_not_found`: misma respuesta, nada enviado.
+3. Correo con nuestra plantilla (`renderAccessEmail` en `src/server/email/auth-templates.ts`: el diseño de `confirmation.html` / `recovery.html`) y el enlace propio `https://<sitio>/auth/confirm/?token_hash=…&type=signup|recovery&next=…` (`next` = `/app/bienvenida/` o `/app/nueva-contrasena/`, saneado con `safeNext`). Se envía **después de responder** (`after()`), registrado en `email_log` (`auth_signup` / `auth_recovery`, migración `20261204000200_email_log_auth_kinds.sql`, **sin aplicar**). Si `email_log` no responde (p. ej. migración sin aplicar), el correo sale igualmente (`failOpenStore`, evento `email_log_unavailable`): es imprescindible y los límites en memoria siguen aplicándose.
+4. `/auth/confirm/` (GET, dinámica, `no-store`): solo admite `type` = `signup`, `recovery`, `email_change` o `magiclink` y un `token_hash` con caracteres seguros; hace `supabase.auth.verifyOtp({ type, token_hash })` con el cliente de sesión (cookies) y redirige como `/auth/callback/` (segundo factor → `/acceso/mfa/`, incorporación → `/app/bienvenida/`, resto → `next`). Cualquier error (caducado, usado, manipulado) → `/acceso/?error=enlace` («El enlace ha caducado o ya se ha usado…»). `HEAD` responde 204 sin verificar, para que los analizadores de enlaces que hacen HEAD no gasten el enlace.
+
+**No enumeración**: validación igual que el formulario (correo, contraseña de 10+ caracteres, casilla de condiciones `consent === true`), mismas respuestas exista o no la cuenta y un tiempo mínimo de respuesta de 1,2 s (`ACCESS_MIN_RESPONSE_MS`) en ambos modos. **Límites**: `limiters.authEmailIp` (10 cada 15 min por IP) y `limiters.authEmailAddress` (5 cada 15 min por operación y correo) antes de llamar a Supabase; tope diario 10 por titular y tipo en `email_log_claim`.
+
+**Modo Supabase** (sin `RESEND_API_KEY` o sin `SUPABASE_SERVICE_ROLE_KEY`): lo de antes, pero desde el servidor con el cliente de sesión (PKCE; el verificador queda en una cookie del navegador): `auth.signUp`, `auth.resend({ type: "signup" })` y `auth.resetPasswordForEmail`, con vuelta a `/auth/callback/?next=…`. Envía Supabase con su SMTP y sus plantillas (apartado 4). Nadie se queda sin correo si falta la clave.
+
+**Qué queda en Supabase** (panel): nada obligatorio para estos dos correos en el modo Resend (ni SMTP ni plantillas). Sigue haciendo falta: «Confirm email» activado (docs/AUTH-GOOGLE.md); Site URL y Redirect URLs como hoy (el enlace propio no pasa por la lista de redirecciones; `/auth/callback/` sigue para Google y el modo Supabase). Límites de Supabase Auth (<https://supabase.com/docs/guides/auth/rate-limits>, consultado el 2026-12-03): `/verify` (lo usa `verifyOtp` en `/auth/confirm/`) tiene 30 peticiones cada 5 min **por IP**, y ahora todas salen de la IP del servidor; igual en el modo Supabase para `/signup`, `/recover` y `/resend` (30 cada 5 min). Si se queda corto, subirlo en Authentication → Rate Limits o reenviar la IP del usuario con la cabecera `Sb-Forwarded-For` (exige claves secretas nuevas; no vale la `service_role` heredada): **no hecho**.
+
+**Fuentes** (consultadas el 2026-12-03): `generateLink` <https://supabase.com/docs/reference/javascript/auth-admin-generatelink> («Generates email links and OTPs to be sent via a custom email provider»; tipos `GenerateLinkProperties.hashed_token` en `@supabase/auth-js` 2.119.2); comportamiento del servidor (no envía correo, `email_exists`, `user_not_found`, alta de un correo sin confirmar) en el código de Supabase Auth <https://github.com/supabase/auth/blob/master/internal/api/mail.go>; punto de canje `/auth/confirm?token_hash=…&type=…&next=…` con `verifyOtp` en <https://supabase.com/docs/guides/auth/passwords>; `verifyOtp` <https://supabase.com/docs/reference/javascript/auth-verifyotp>.
+
+**No verificado** contra un proyecto real: el envío por Resend de punta a punta, que `generateLink` de alta no confirme la cuenta si el proyecto tuviera la confirmación desactivada, y que los límites de Supabase basten.
+
+## 4. Plantillas de Supabase Auth
 
 Archivos `supabase/templates/{confirmation,recovery,magic_link,email_change,invite,reauthentication}.html`, generados desde `src/server/email/auth-templates.ts` (una prueba comprueba que coinciden). No llevan comentarios condicionales ni botón VML de Outlook: el motor de plantillas de Supabase (Go) puede quitar los comentarios; el botón es un enlace normal. Para regenerarlos tras un cambio de diseño:
 
@@ -46,7 +69,9 @@ UPDATE_EMAIL_TEMPLATES=1 npx vitest run tests/unit/email-auth-templates.test.ts
 
 Variables de Supabase usadas (documentación oficial: <https://supabase.com/docs/guides/auth/auth-email-templates>): `{{ .ConfirmationURL }}` (enlace de confirmación), `{{ .Token }}` (código de 6 dígitos, en reautenticación), `{{ .Email }}` (correo de la cuenta) y `{{ .NewEmail }}` (solo en el cambio de correo). También existen `{{ .TokenHash }}`, `{{ .SiteURL }}`, `{{ .RedirectTo }}` y `{{ .Data }}`, que no se usan.
 
-### Panel de Supabase (pasos manuales)
+### Panel de Supabase (pasos manuales, opcionales)
+
+Con `RESEND_API_KEY` en el servidor, el alta y la contraseña nueva ya salen por la app (apartado 3) y estos pasos **no son necesarios** para ellos. Solo sirven para el modo Supabase (sin clave) y para los demás correos de Supabase Auth.
 
 1. **Authentication → Emails → SMTP Settings** → activar «Enable custom SMTP» (guía de Resend: <https://resend.com/docs/send-with-supabase-smtp>):
    - Host: `smtp.resend.com`
