@@ -259,8 +259,10 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
                     <p className="text-sm text-tinta-2" data-testid={`included-${p.id}`}>Ya lo incluye tu cortesía{ent.overrideExpiresAt ? ` hasta el ${day(ent.overrideExpiresAt)}` : ""}.</p>
                   ) : p.id === "profesional" ? (
                     <div>
-                      <span className="etiqueta-estado etiqueta-proximamente mb-2 block w-fit">Bajo encargo · próximamente</span>
-                      <AppLink href="/contacto/" className="btn btn-secundario w-full">Hablar con nosotros</AppLink>
+                      <span className="etiqueta-estado mb-2 block w-fit">Bajo encargo</span>
+                      {/* Página pública con su propio layout: documento nuevo, no navegación de cliente. */}
+                      <a href="/con-asesor/#solicitud" className="btn btn-secundario w-full">Solicitar Con asesor</a>
+                      <p className="mt-1 text-xs text-tinta-3">Lo presta Praetoria Abogados con hoja de encargo; el pago, por enlace.</p>
                     </div>
                   ) : !live ? (
                     <p className="text-sm text-tinta-2">Disponible cuando abramos los pagos.</p>

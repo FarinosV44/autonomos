@@ -31,7 +31,10 @@ describe("llms.txt y Markdown por ruta", () => {
     const md = pageMarkdown("/baja-autonomo")!;
     expect(md).toContain("## Fuentes oficiales");
     expect(md).toContain("https://www.boe.es/");
-    expect(md).toContain("Contratación próximamente");
+    // Cambio de requisito (2026-12-03): los servicios están abiertos y se solicitan en /con-asesor/.
+    expect(md).toContain("Lo presta Praetoria Abogados con hoja de encargo");
+    expect(md).toContain("/con-asesor/");
+    expect(md).not.toContain("Contratación próximamente");
   });
   it("solo sirve páginas del catálogo", () => {
     expect(pageMarkdown("/app/")).toBeNull();

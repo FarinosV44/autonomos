@@ -2,6 +2,18 @@
 
 Documento vivo para retomar el trabajo tras una interrupción. Encargo completo en `docs/MASTER-PROMPT.md` (roadmap en fases 0–7).
 
+## 2026-12-03 (noche) — Servicio profesional «Con asesor» abierto (rama worktree-agent-a6b38906f13e3e59f, sin fusionar)
+
+- Lo presta **Praetoria Abogados** (abogado colegiado n.º 13.981 del ICAV); la plataforma sigue siendo del titular del sitio. Datos de profesión regulada (LSSI 10.1.e) y seguro (Ley 17/2009, art. 22) en `src/content/provider.ts` y `ProfessionalProviderDetails`: aviso legal, condiciones, `/precios/`, `/con-asesor/` y hoja de encargo. **Sin nombre de la persona colegiada**: `tests/unit/provider-privacy.test.ts` falla si aparece (huellas SHA-256).
+- Fuera los «no está abierto / próximamente» de portada, precios, FAQ, matriz (filas `revision` y `presentacion` con `built: true`), guías, Markdown para agentes y `/app/plan/`.
+- `/con-asesor/` (CSP estricta, noindex, fuera del catálogo): formulario (nivel, servicio, nombre, correo, teléfono y NIF opcionales, mensaje, consentimiento con comunicación a Praetoria Abogados, campo trampa) → acción de servidor → `advisory_request_create` (límite 3 por correo/24 h y 200 al día en SQL; 5 por IP/hora en memoria) → aviso a comercial@ y acuse al cliente por Resend tras responder (`after()`); sin clave de Resend solo BD y log; sin Supabase, «no disponible» con el correo.
+- `/con-asesor/hoja-de-encargo/`: modelo con partes, objeto, honorarios por nivel, baja sin permanencia, secreto, conflictos, seguro, datos (Praetoria responsable del encargo), quejas (ICAV) y conflictos. **Pendiente de revisión del letrado** (docs/LEGAL-REVIEW.md, creado).
+- Backoffice `/admin/solicitudes/` (listado, ficha, estado nueva → contactada → hoja de encargo enviada → activa / descartada, enlace de pago de Stripe y nota). El cobro de Con asesor **no** va por el checkout: el admin pega el Payment Link; no se activa ningún cobro.
+- Catálogo: los 8 servicios activos («presupuesto cerrado»), AEAT «con tu autorización (apoderamiento o colaboración social)», RETA con autorización o certificado del cliente (sin afirmar RED ni colaboración social). El modelo 037 no se reintroduce: lo suprimió la Orden HAC/1526/2024 (hay prueba).
+- Migración `20261205000100_advisory_requests.sql` **sin aplicar** (RLS sin políticas, solo funciones de service_role, auditoría en la misma transacción, purga a 12 meses salvo activas).
+- Pruebas: `provider-privacy`, `advisory-request`, `advisory-rls` (PGlite) y `tests/e2e/con-asesor.spec.ts` (validación, consentimiento, axe). Ajustadas por cambio de requisito: `plan-matrix`, `content`, `hubs`, `agent-discovery`, `precios.spec`, `new-pages.spec`.
+- Pendiente (docs/LEGAL-REVIEW.md): revisión de la hoja de encargo, quién firma y su NIF, colaboración social, procedimiento RETA, texto de privacidad y conservación, desistimiento.
+
 ## 2026-12-03 (noche) — Correos automáticos (rama worktree-agent-a48c0127a9675cef5, sin fusionar)
 
 - `src/server/email/`: plantilla base de tablas (marino/cuadra, logotipo PNG `/icons/email-96`, modo oscuro, texto plano, preheader, escape), envío por la API HTTP de Resend sin SDK (`RESEND_API_KEY`, `EMAIL_FROM`, `EMAIL_REPLY_TO`; sin clave no envía y no falla), tras responder con `after()`.

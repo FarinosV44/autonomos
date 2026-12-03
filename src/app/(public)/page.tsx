@@ -58,7 +58,7 @@ const shortDate = (iso: string) => {
 const faqList = (priceFrom: string) => [
   { q: "¿Las calculadoras son realmente gratis?", a: "Sí, y no piden registro. Se ejecutan en tu navegador con el mismo motor fiscal que usa la plataforma." },
   { q: "¿Cuánto cuesta?", a: `Las calculadoras, el calendario fiscal y el registro manual de ingresos y gastos son gratis. Los planes de pago empiezan en ${priceFrom} al mes, sin IVA y sin permanencia${PRICING_APPROVED ? "" : "; los precios están en validación y no se cobra nada hasta el lanzamiento"}.` },
-  { q: "¿Presentáis los impuestos por mí?", a: "Hoy no: la plataforma prepara tus cifras y tú presentas en la Agencia Tributaria. La revisión y presentación por un profesional se contratará bajo encargo, tras hablar con nosotros, y todavía no está abierta. Nunca mostramos una declaración como presentada sin el justificante de la Agencia Tributaria." },
+  { q: "¿Presentáis los impuestos por mí?", a: "Si quieres, sí: con el plan Con asesor, un abogado de Praetoria Abogados, despacho del mismo grupo, revisa y presenta tus modelos con tu autorización. Se solicita con un formulario, te respondemos en 24 horas laborables y se contrata con hoja de encargo. Si prefieres hacerlo tú, la plataforma prepara tus cifras y presentas tú en la Agencia Tributaria. Nunca mostramos una declaración como presentada sin el justificante de la Agencia Tributaria." },
   { q: "¿Sirve también para una pyme o una SL?", a: "Para lo básico, sí: comparar autónomo y sociedad limitada, calcular el coste de un trabajador y ordenar los plazos de IVA y retenciones. Todavía no hay calculadora del impuesto de sociedades." },
   { q: "¿De dónde salen los cálculos?", a: "De un motor fiscal determinista y versionado. Cada regla cita su norma (BOE, AEAT, Seguridad Social) y cada resultado enseña su desglose, sus hipótesis y lo que no incluye." },
   { q: "¿Usáis inteligencia artificial?", a: "Sí, en el asistente fiscal de tu cuenta: responde dudas citando fuentes y, cuando hace falta, te pasa con un asesor. Los importes nunca los inventa la IA: los calcula el motor fiscal. La lectura automática de facturas llega en la próxima fase." },
@@ -419,7 +419,7 @@ export default async function Home() {
             {[
               { t: "Calcula", d: "Usa las calculadoras sin registrarte. Si te sirve, crea tu cuenta gratuita y lleva tus cifras con tus facturas reales." },
               { t: "Anota tus facturas", d: "Regístralas en tu cuenta o impórtalas desde otro programa. La lectura automática desde una foto o un reenvío está en preparación." },
-              { t: "Revisa y presenta", d: "Cada trimestre tienes las cifras del 303 y del 130 con su desglose. Las presentas tú en la Agencia Tributaria; la revisión profesional se contratará bajo encargo y aún no está abierta." },
+              { t: "Revisa y presenta", d: "Cada trimestre tienes las cifras del 303 y del 130 con su desglose. Las presentas tú en la Agencia Tributaria o, con el plan Con asesor, las revisa y presenta un abogado con tu autorización." },
             ].map((s, i) => (
               <li key={s.t} className="border-t border-white/25 pt-5">
                 <Isotipo size={30} quarter={(i + 1) as 1 | 2 | 3} className="[&_rect]:stroke-[#7fc1ae] [&_rect[fill='var(--color-cuadra)']]:fill-[#7fc1ae]" />
@@ -478,7 +478,7 @@ export default async function Home() {
         <div className="mx-auto max-w-6xl px-4 py-24 sm:px-6">
           <Heading id="h-precios" kicker="Precio asequible" title="Una asesoría seria que cabe en tu mes" lead={`Empiezas gratis y, si te compensa, el plan Digital cuesta ${priceFrom} al mes. Sin permanencia: cancelas cuando quieras desde tu cuenta. Los precios no incluyen IVA.`} />
           <p className="mt-4 max-w-3xl text-tinta-2">
-            Las herramientas son de autoservicio: las usas tú. La revisión y presentación por un profesional es un servicio aparte, bajo encargo: se contrata tras hablar con nosotros y todavía no está abierto.
+            Las herramientas son de autoservicio: las usas tú. La revisión y presentación por un profesional es un servicio aparte que presta Praetoria Abogados, despacho del mismo grupo: lo solicitas, te respondemos en 24 horas laborables y se contrata con hoja de encargo.
           </p>
           {!PRICING_APPROVED && <p className="mt-3 text-sm text-hacienda-fuerte">Precios en validación: no se realizará ningún cobro hasta el lanzamiento.</p>}
           <ul className="mt-12 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
@@ -495,7 +495,7 @@ export default async function Home() {
                   {p.monthly > 0 && <span className="block text-xs text-tinta-3">sin IVA</span>}
                 </p>
                 <p className="mt-3 flex-1 font-medium">{p.tagline}</p>
-                <p className="mt-2 text-sm text-tinta-2">{p.id === "profesional" ? "Servicio profesional bajo encargo, próximamente." : p.description}</p>
+                <p className="mt-2 text-sm text-tinta-2">{p.id === "profesional" ? "Servicio profesional con hoja de encargo, prestado por Praetoria Abogados." : p.description}</p>
               </li>
             ))}
           </ul>

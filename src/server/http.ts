@@ -1,5 +1,6 @@
 import "server-only";
 import { RateLimiter, clientIp, rateLimitHeaders } from "@cuadra/shared";
+import { PER_IP_PER_HOUR } from "./advisory/submit";
 import { ASSISTANT_PER_MINUTE } from "./assistant/config";
 import { RETRIES_PER_MINUTE, UPLOADS_PER_MINUTE } from "./documents/config";
 
@@ -21,6 +22,8 @@ export const limiters = {
   verifactuCertificate: new RateLimiter(5, 60_000),
   /** Cambio de contraseña y retirada del 2FA desde el servidor: las llamadas a Auth salen de la IP del servidor (compartida). */
   accountSecurity: new RateLimiter(5, 60_000),
+  /** Solicitudes del servicio profesional (/con-asesor/): por IP, 5 por hora. El límite por correo está en SQL. */
+  advisoryRequest: new RateLimiter(PER_IP_PER_HOUR, 60 * 60_000),
 };
 
 export function checkRate(kind: keyof typeof limiters, req: Request) {

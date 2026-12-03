@@ -20,7 +20,12 @@ test.describe("Planes y precios", () => {
     await expect(page.locator("[data-plan=profesional]")).toContainText("desde");
     await expect(page.getByTestId("advisory-tiers")).toContainText("Esencial");
     await expect(page.getByTestId("advisory-tiers")).toContainText("Avanzado");
-    await expect(page.locator("[data-plan=profesional]").getByText("Bajo encargo · próximamente")).toBeVisible();
+    // Cambio de requisito (2026-12-03): Con asesor abierto, con solicitud y hoja de encargo de Praetoria Abogados.
+    const pro = page.locator("[data-plan=profesional]");
+    await expect(pro.getByText("Bajo encargo", { exact: true })).toBeVisible();
+    await expect(pro).not.toContainText("próximamente");
+    await expect(pro.getByRole("link", { name: "Solicitar Con asesor" })).toHaveAttribute("href", "/con-asesor/#solicitud");
+    await expect(page.locator("main")).not.toContainText(/no está abierto|todavía no está abierto|Aún no está abierto/);
     await expect(page.locator("body")).not.toContainText("Apoyas el desarrollo");
   });
 
@@ -45,7 +50,8 @@ test.describe("Planes y precios", () => {
     // La conciliación bancaria sí existe (extractos Norma 43 y CSV, #26): tic en Pro y Con asesor.
     await expect(row("conciliacion").locator("[data-state=yes]").first()).toBeVisible();
     await expect(row("conciliacion").locator("[data-state=soon]")).toHaveCount(0);
-    await expect(row("revision")).toContainText("Bajo encargo · próximamente");
+    await expect(row("revision")).toContainText("Bajo encargo");
+    await expect(row("revision")).not.toContainText("próximamente");
     await expect(row("presentacion").locator("[data-state=yes]")).toHaveCount(0);
   });
 

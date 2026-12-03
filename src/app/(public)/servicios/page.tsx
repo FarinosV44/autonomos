@@ -3,6 +3,8 @@ import Link from "next/link";
 import { GUIDES, guidePath } from "@/content/guides";
 import { SERVICES } from "@/content/services";
 import { SisterReferral } from "@/components/content/SisterReferral";
+import { SiteLink } from "@/components/layout/SiteLink";
+import { PROFESSIONAL_PROVIDER } from "@/content/provider";
 import { formatEur } from "@/lib/format";
 
 export const metadata: Metadata = {
@@ -19,7 +21,8 @@ export default function Page() {
         Cuando la calculadora no basta, una persona revisa tu caso. Sabes el alcance, los documentos necesarios y el precio antes de empezar.
       </p>
       <p className="mt-4 max-w-2xl rounded-md border border-linea bg-blanco p-3 text-tinta-2">
-        Estamos preparando la contratación en línea. Los servicios se abrirán uno a uno cuando estén verificados el profesional responsable, la hoja de encargo y las condiciones.
+        Los presta {PROFESSIONAL_PROVIDER.name}, {PROFESSIONAL_PROVIDER.relation}: {PROFESSIONAL_PROVIDER.professional}. Pides presupuesto, te respondemos en {PROFESSIONAL_PROVIDER.responseTime} y trabajamos con hoja de encargo.{" "}
+        <SiteLink href="/con-asesor/hoja-de-encargo/" className="font-semibold text-cuadra underline underline-offset-4">Ver la hoja de encargo modelo</SiteLink>.
       </p>
       <ul className="mt-10 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
         {SERVICES.map((s) => (
@@ -37,7 +40,13 @@ export default function Page() {
                 Guía: {g.h1.toLowerCase()}
               </Link>
             ))}
+            {s.note && <p className="mt-4 text-sm text-tinta-2">{s.note}</p>}
             <p className="mt-auto pt-5 font-semibold">{s.price ? `${formatEur(s.price)} + IVA` : "Presupuesto cerrado antes de empezar"}</p>
+            {s.active && (
+              <SiteLink href={`/con-asesor/?servicio=${s.id}#solicitud`} className="btn btn-secundario mt-4" aria-label={`Solicitar presupuesto: ${s.name}`}>
+                Solicitar presupuesto
+              </SiteLink>
+            )}
           </li>
         ))}
       </ul>

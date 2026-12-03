@@ -53,9 +53,11 @@ describe("matriz de planes", () => {
       expect(rows[id].cells.pro.state, id).toBe("soon");
     }
     expect(rows["escaneos-ia"].cells.free.state).toBe("soon");
-    // El servicio profesional se distingue del software y no se promete como disponible.
-    expect(rows.revision.cells.profesional).toMatchObject({ state: "service", text: "Bajo encargo · próximamente" });
-    expect(rows.presentacion.cells.profesional.state).toBe("service");
+    // El servicio profesional se distingue del software (nunca tic). Cambio de requisito (2026-12-03): ya está abierto,
+    // bajo encargo con Praetoria Abogados, así que deja de ser «próximamente».
+    expect(rows.revision.built).toBe(true);
+    expect(rows.revision.cells.profesional).toMatchObject({ state: "service", text: "Bajo encargo" });
+    expect(rows.presentacion.cells.profesional).toMatchObject({ state: "service", text: "Bajo encargo" });
     expect(rows.revision.cells.pro.state).toBe("no");
   });
 

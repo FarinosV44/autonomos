@@ -3,6 +3,8 @@ import Link from "next/link";
 import { PlanMatrix } from "@/components/pricing/PlanMatrix";
 import { PlanPrice } from "@/components/pricing/PlanPrice";
 import { SiteLink } from "@/components/layout/SiteLink";
+import { ProfessionalProviderDetails } from "@/components/content/ProfessionalProvider";
+import { PROFESSIONAL_PROVIDER } from "@/content/provider";
 import { buildMatrix, type Limits } from "@/content/plan-matrix";
 import { IVA_PERCENT, priceBreakdown, type Plan } from "@/content/pricing";
 import { formatEur } from "@/lib/format";
@@ -39,7 +41,7 @@ const faq = (digital: Plan): { q: string; a: string }[] => [
   },
   {
     q: "¿Qué es el plan Con asesor?",
-    a: "Un servicio profesional (revisión de tus trimestrales y presentación con tu autorización) que se contrata después de hablar con nosotros, con hoja de encargo. Todavía no está abierto: hoy las herramientas las usas tú y presentas tú.",
+    a: `Un servicio profesional (revisión de tus trimestrales y presentación con tu autorización) que presta ${PROFESSIONAL_PROVIDER.name}, ${PROFESSIONAL_PROVIDER.relation}: ${PROFESSIONAL_PROVIDER.professional}. Lo solicitas con el formulario, te respondemos en ${PROFESSIONAL_PROVIDER.responseTime} y se contrata con hoja de encargo. El pago se hace con un enlace tras aceptar la hoja, no con el pago automático de la web.`,
   },
   {
     q: "¿Qué pasa si se alcanza un límite?",
@@ -57,7 +59,7 @@ export default async function Page() {
       <h1 className="text-4xl font-[750] sm:text-5xl">Planes y precios</h1>
       <p className="mt-4 max-w-2xl text-lg text-tinta-2">Mensual o anual, sin permanencia y sin extras sorpresa. Cancelas desde tu cuenta cuando quieras. Todos los precios son sin IVA y te mostramos el IVA y el total antes de pagar.</p>
       <p className="mt-3 max-w-2xl text-tinta-2">
-        Cada plan separa dos cosas: las <strong className="font-semibold text-tinta">herramientas de autoservicio</strong>, que usas tú, y el <strong className="font-semibold text-tinta">servicio profesional</strong>, que presta una persona y se contrata aparte, bajo encargo, después de hablar con nosotros. El servicio profesional todavía no está abierto.
+        Cada plan separa dos cosas: las <strong className="font-semibold text-tinta">herramientas de autoservicio</strong>, que usas tú, y el <strong className="font-semibold text-tinta">servicio profesional</strong>, que presta una persona y se contrata aparte, con hoja de encargo. El servicio profesional lo presta {PROFESSIONAL_PROVIDER.name}, {PROFESSIONAL_PROVIDER.relation}.
       </p>
       {!open && (
         <p className="mt-4 max-w-2xl rounded-md border border-hacienda/40 bg-hacienda-claro p-3 text-hacienda-fuerte">
@@ -109,7 +111,7 @@ export default async function Page() {
                     </div>
                   )}
                   <p className="mt-3 text-sm text-tinta-2">
-                    <span className="etiqueta-estado etiqueta-proximamente mb-1.5 block w-fit">Bajo encargo · próximamente</span>
+                    <span className="etiqueta-estado mb-1.5 block w-fit">Bajo encargo</span>
                     {p.advisoryNote}
                   </p>
                 </>
@@ -119,6 +121,8 @@ export default async function Page() {
             </div>
             {p.monthly === 0 ? (
               <SiteLink href="/registro/" className="btn btn-secundario mt-6">Crear cuenta gratis</SiteLink>
+            ) : p.id === "profesional" ? (
+              <SiteLink href="/con-asesor/#solicitud" className="btn btn-secundario mt-6">Solicitar Con asesor</SiteLink>
             ) : !SELF_SERVE_PLANS.includes(p.id) ? (
               <Link href="/contacto/" className="btn btn-secundario mt-6">Hablar con nosotros</Link>
             ) : open ? (
@@ -136,6 +140,20 @@ export default async function Page() {
         <div className="mt-6">
           <PlanMatrix rows={rows} plans={plans} />
         </div>
+      </section>
+
+      <section id="con-asesor" aria-labelledby="h-con-asesor" className="mt-20 max-w-4xl scroll-mt-24">
+        <h2 id="h-con-asesor" className="text-2xl font-[700]">Con asesor: quién presta el servicio profesional</h2>
+        <p className="mt-2 text-tinta-2">
+          Las herramientas de autoservicio y la suscripción las presta el titular de la plataforma (ver el <a href="/legal/aviso-legal/" className="font-semibold text-cuadra underline underline-offset-4">aviso legal</a>). El servicio profesional del plan Con asesor y de los servicios puntuales lo presta {PROFESSIONAL_PROVIDER.name}, con hoja de encargo y cobro aparte, por enlace de pago:
+        </p>
+        <div className="mt-4 rounded-xl border border-linea bg-blanco p-5">
+          <ProfessionalProviderDetails compact />
+        </div>
+        <p className="mt-4 flex flex-wrap gap-x-6 gap-y-2">
+          <SiteLink href="/con-asesor/#solicitud" className="font-semibold text-cuadra underline-offset-4 hover:underline">Solicitar Con asesor</SiteLink>
+          <SiteLink href="/con-asesor/hoja-de-encargo/" className="font-semibold text-cuadra underline-offset-4 hover:underline">Leer la hoja de encargo modelo</SiteLink>
+        </p>
       </section>
 
       <section id="iva" aria-labelledby="h-iva" className="mt-20 max-w-3xl scroll-mt-24">

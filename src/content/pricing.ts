@@ -54,7 +54,7 @@ export interface Plan {
   description: string;
   /** Disponible hoy. */
   features: string[];
-  /** Servicio profesional (personas): se muestra aparte de las herramientas, bajo encargo y sin prometerlo como disponible. */
+  /** Servicio profesional (personas): se muestra aparte de las herramientas y se contrata con hoja de encargo. */
   advisory?: string[];
   advisoryNote?: string;
   /** Niveles internos del servicio profesional (solo «Con asesor»). */
@@ -127,15 +127,15 @@ export const PLANS: Plan[] = [
     fromPrice: true,
     description: "Todo lo de Pro, más un profesional para tus trimestrales, bajo encargo.",
     features: ["Todo lo de Pro"],
-    // Servicio profesional, aparte de las herramientas: ningún servicio de src/content/services.ts está activo todavía.
+    // Servicio profesional, aparte de las herramientas: lo presta Praetoria Abogados (src/content/provider.ts).
     advisory: ["Revisión profesional de cada trimestre", "Presentación del 303 y del 130 con tu autorización", "Soporte prioritario con respuesta humana"],
-    advisoryNote: "Se contrata tras hablar con nosotros, con hoja de encargo. Aún no está abierto.",
+    advisoryNote: "Lo presta Praetoria Abogados, despacho del mismo grupo. Lo solicitas con un formulario, te respondemos en 24 horas laborables y se contrata con hoja de encargo.",
     tiers: [
       { id: "esencial", name: "Esencial", monthly: 39.9, summary: "Revisión de tus trimestrales y soporte prioritario." },
       { id: "completo", name: "Completo", monthly: 59.9, summary: "Esencial, más la presentación de tus modelos periódicos con tu autorización." },
       { id: "avanzado", name: "Avanzado", monthly: 89.9, summary: "Completo, con más volumen de operaciones y revisión continua." },
     ],
-    // Se contrata tras hablar con nosotros (hoja de encargo), no en el checkout en línea.
+    // Se solicita en /con-asesor/ y se contrata con hoja de encargo, no en el checkout en línea (cobro por enlace de pago).
     limits: { aiDocumentsPerMonth: 250, assistantMessagesPerMonth: 500, mcpCallsPerDay: 2000, storageMb: 10240, savedSimulations: 100, manualOperationsPerMonth: null, mcpPrivate: true },
     stripeLookupKey: { monthly: "profesional_monthly", yearly: "profesional_yearly" },
   },
