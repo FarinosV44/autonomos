@@ -56,7 +56,7 @@ describe("plantillas de correo", () => {
       expect(e.html, kind).toContain('lang="es"');
       expect(e.html, kind).toContain("#0c1c3d");
       expect(e.html, kind).toContain("#1f6f5c");
-      expect(e.html, kind).toContain('src="https://asesoriafiscaldigital.es/icons/email-96"');
+      expect(e.html, kind).toContain('src="https://asesoriafiscaldigital.es/icons/email-96/"');
       expect(e.html, kind).toContain("prefers-color-scheme: dark");
       expect(e.html, kind).toContain("comercial@asesoriafiscaldigital.es");
       expect(e.text, kind).not.toMatch(/<[a-z!/]/i);

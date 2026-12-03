@@ -1,8 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
-import { processMfaChange, processPasswordChanged, processSessionEmails, sendWelcome } from "@/server/email/account-emails";
+import { processMfaEnabled, processSessionEmails, sendMfaDisabled, sendPasswordChanged, sendWelcome } from "@/server/email/account-emails";
 import { deliverAccountEmail, type ClaimRequest, type DeliverDeps, type EmailLogStore } from "@/server/email/deliver";
 import type { OutgoingEmail, SendResult } from "@/server/email/resend";
-import { loginEvent, mfaChange, welcomeEligible, type AuthUserLike } from "@/server/email/session-events";
+import { changePasswordCore, disableTwoFactorCore } from "@/server/email/security-ops";
+import { loginEvent, mfaEnabledChange, welcomeEligible, type AuthUserLike } from "@/server/email/session-events";
 
 /** Doble del registro con la misma semántica que email_log_claim (clave única por titular, ventana y tipos «silenciadores»). */
 function memoryStore(clock: () => Date) {
@@ -14,19 +15,19 @@ function memoryStore(clock: () => Date) {
         if (hit.status === "failed" && hit.attempts < 3) {
           hit.status = "pending";
           hit.attempts++;
-          return { id: hit.id, outcome: "claimed", attempts: hit.attempts };
+          return { id: hit.id, outcome: "claimed", attempts: hit.attempts, createdAt: new Date(hit.createdAt) };
         }
-        return { id: hit.id, outcome: "duplicate", attempts: hit.attempts };
+        return { id: hit.id, outcome: "duplicate", attempts: hit.attempts, createdAt: new Date(hit.createdAt) };
       }
       const now = clock().getTime();
       const quiet = req.quietKinds ?? [req.kind];
       const id = `row-${rows.length + 1}`;
       if (req.windowSeconds && rows.some((r) => r.userId === req.userId && quiet.includes(r.kind as never) && ["pending", "sent"].includes(r.status) && r.createdAt > now - req.windowSeconds! * 1000)) {
         rows.push({ id, userId: req.userId, kind: req.kind, key: req.dedupeKey, status: "suppressed", attempts: 0, createdAt: now });
-        return { id, outcome: "suppressed", attempts: 0 };
+        return { id, outcome: "suppressed", attempts: 0, createdAt: new Date(now) };
       }
       rows.push({ id, userId: req.userId, kind: req.kind, key: req.dedupeKey, status: "pending", attempts: 1, createdAt: now });
-      return { id, outcome: "claimed", attempts: 1 };
+      return { id, outcome: "claimed", attempts: 1, createdAt: new Date(now) };
     },
     async finish(id, result) {
       rows.find((r) => r.id === id)!.status = result.status;
@@ -75,7 +76,7 @@ describe("bienvenida", () => {
     expect(await processSessionEmails(deps, { user: u, sessionId: SESSION_A, amr: [], userAgent: null }, new Date("2026-12-03T10:00:00Z"))).toEqual({ welcome: "duplicate" });
     expect(sent).toHaveLength(1);
     expect(sent[0]!.subject).toBe("Te damos la bienvenida a Asesoría Fiscal Digital");
-    expect(sent[0]!.idempotencyKey).toMatch(/^afd-row-1-1$/);
+    expect(sent[0]!.idempotencyKey).toBe("afd-row-1");
   });
 
   it("no se envía a cuentas que ya existían (más de 7 días)", () => {
@@ -87,10 +88,16 @@ describe("bienvenida", () => {
     const s = setup({ send: { status: "failed", reason: "http", httpStatus: 500 } });
     const u = user({ created_at: "2026-12-03T09:00:00Z" });
     expect(await sendWelcome(s.deps, u)).toBe("failed");
-    s.deps.send = vi.fn(async () => ({ status: "sent", id: "re_ok" }) as SendResult);
+    const firstKey = s.sent[0]!.idempotencyKey;
+    s.deps.send = vi.fn(async (m: OutgoingEmail) => {
+      s.sent.push(m);
+      return { status: "sent", id: "re_ok" } as SendResult;
+    });
     expect(await sendWelcome(s.deps, u)).toBe("sent");
     expect(await sendWelcome(s.deps, u)).toBe("duplicate");
     expect(s.deps.send).toHaveBeenCalledTimes(1);
+    // El reintento usa la MISMA clave de idempotencia de Resend (una por reserva).
+    expect(s.sent[1]!.idempotencyKey).toBe(firstKey);
   });
 });
 
@@ -172,29 +179,70 @@ describe("sin configuración o con fallos, nunca rompe el flujo", () => {
   });
 });
 
-describe("avisos de seguridad comprobados en el servidor", () => {
-  it("contraseña: solo si Auth refleja un cambio reciente; una vez por cambio", async () => {
-    const s = setup();
-    expect(await processPasswordChanged(s.deps, user({ updated_at: "2026-12-01T00:00:00Z" }), s.clock())).toBeNull();
-    expect(await processPasswordChanged(s.deps, user(), s.clock())).toBe("sent");
-    expect(await processPasswordChanged(s.deps, user(), s.clock())).toBe("duplicate");
-    expect(s.sent[0]!.subject).toBe("Tu contraseña se ha cambiado");
+describe("avisos de seguridad: solo si la operación del servidor sale bien", () => {
+  it("contraseña: se cambia en el servidor y solo entonces se avisa", async () => {
+    const onChanged = vi.fn();
+    const fail = vi.fn(async () => ({ error: { message: "same password" } }));
+    expect(await changePasswordCore({ updatePassword: fail, onChanged }, "una-frase-larga-segura")).toEqual({ ok: false, message: expect.any(String) });
+    expect(onChanged).not.toHaveBeenCalled();
+    // Validación en el servidor: corta o no texto, ni se intenta.
+    const ok = vi.fn(async () => ({ error: null }));
+    expect((await changePasswordCore({ updatePassword: ok, onChanged }, "corta")).ok).toBe(false);
+    expect((await changePasswordCore({ updatePassword: ok, onChanged }, 12345)).ok).toBe(false);
+    expect(ok).not.toHaveBeenCalled();
+    expect(await changePasswordCore({ updatePassword: ok, onChanged }, "una-frase-larga-segura")).toEqual({ ok: true });
+    expect(ok).toHaveBeenCalledWith("una-frase-larga-segura");
+    expect(onChanged).toHaveBeenCalledTimes(1);
   });
 
-  it("2FA activada: hay un factor TOTP verificado reciente; desactivada: sin factor y con totp en la sesión", async () => {
+  it("desactivar 2FA: solo un factor TOTP verificado del titular, con código correcto y retirada correcta", async () => {
+    const F = "44444444-4444-4444-8444-444444444444";
+    const factors = [{ id: F, factor_type: "totp", status: "verified" }];
+    const okMfa = { challengeAndVerify: vi.fn(async () => ({ error: null })), unenroll: vi.fn(async () => ({ error: null })) };
+    const onDisabled = vi.fn();
+    // Un id que no es un factor verificado suyo: rechazado sin llamar a Auth.
+    expect((await disableTwoFactorCore({ factors, mfa: okMfa, onDisabled }, "55555555-5555-4555-8555-555555555555", "123456")).ok).toBe(false);
+    expect(okMfa.challengeAndVerify).not.toHaveBeenCalled();
+    // Código incorrecto: no se retira ni se avisa.
+    const badCode = { challengeAndVerify: vi.fn(async () => ({ error: { message: "Invalid TOTP code entered" } })), unenroll: vi.fn(async () => ({ error: null })) };
+    expect((await disableTwoFactorCore({ factors, mfa: badCode, onDisabled }, F, "123456")).ok).toBe(false);
+    expect(badCode.unenroll).not.toHaveBeenCalled();
+    // La retirada falla: no se avisa.
+    const unenrollFails = { challengeAndVerify: vi.fn(async () => ({ error: null })), unenroll: vi.fn(async () => ({ error: { message: "x" } })) };
+    expect((await disableTwoFactorCore({ factors, mfa: unenrollFails, onDisabled }, F, "123456")).ok).toBe(false);
+    expect(onDisabled).not.toHaveBeenCalled();
+    // Todo bien: se avisa con el id del factor comprobado.
+    expect(await disableTwoFactorCore({ factors, mfa: okMfa, onDisabled }, F, "123 456")).toEqual({ ok: true });
+    expect(okMfa.challengeAndVerify).toHaveBeenCalledWith({ factorId: F, code: "123456" });
+    expect(onDisabled).toHaveBeenCalledWith(F);
+  });
+
+  it("envíos: contraseña y 2FA desactivada, una vez por evento y con la fecha de la reserva", async () => {
+    const s = setup();
+    expect(await sendPasswordChanged(s.deps, user(), "evento-1")).toBe("sent");
+    expect(await sendPasswordChanged(s.deps, user(), "evento-1")).toBe("duplicate");
+    expect(s.sent[0]!.subject).toBe("Tu contraseña se ha cambiado");
+    expect(s.sent[0]!.text).toContain("3 de diciembre de 2026, 11:00 (hora de Madrid)");
+    const F = "44444444-4444-4444-8444-444444444444";
+    expect(await sendMfaDisabled(s.deps, user(), F)).toBe("sent");
+    expect(await sendMfaDisabled(s.deps, user(), F)).toBe("duplicate");
+    expect(s.rows.find((r) => r.kind === "mfa_disabled")!.key).toBe(`mfa_disabled:${F}`);
+  });
+
+  it("2FA activada: hay un factor TOTP verificado reciente (lo dice Auth, no el cliente)", async () => {
     const now = new Date("2026-12-03T10:00:00Z");
     const factor = { id: "f1", factor_type: "totp", status: "verified", created_at: "2026-12-03T09:58:00Z", updated_at: "2026-12-03T09:59:00Z" };
-    expect(mfaChange(user({ factors: [factor] }), [], null, now)).toEqual({ kind: "mfa_enabled", dedupeKey: "mfa_enabled:f1" });
-    expect(mfaChange(user({ factors: [{ ...factor, created_at: "2026-01-01T00:00:00Z", updated_at: "2026-01-01T00:00:00Z" }] }), [], null, now)).toBeNull();
-    const removed = "44444444-4444-4444-8444-444444444444";
-    expect(mfaChange(user(), [{ method: "totp", timestamp: T0 - 60 }], removed, now)).toEqual({ kind: "mfa_disabled", dedupeKey: `mfa_disabled:${removed}` });
-    // Sin segundo factor en la sesión no se pudo retirar ninguno: no se avisa.
-    expect(mfaChange(user(), [{ method: "password", timestamp: T0 - 60 }], removed, now)).toBeNull();
-    expect(mfaChange(user(), [{ method: "totp", timestamp: T0 - 60 }], "<script>", now)).toBeNull();
-
+    expect(mfaEnabledChange(user({ factors: [factor] }), now)).toEqual({ dedupeKey: "mfa_enabled:f1" });
+    expect(mfaEnabledChange(user({ factors: [{ ...factor, created_at: "2026-01-01T00:00:00Z", updated_at: "2026-01-01T00:00:00Z" }] }), now)).toBeNull();
+    expect(mfaEnabledChange(user(), now)).toBeNull();
     const s = setup();
-    expect(await processMfaChange(s.deps, user({ factors: [factor] }), [], null, now)).toBe("sent");
-    expect(await processMfaChange(s.deps, user({ factors: [factor] }), [], null, now)).toBe("duplicate");
+    expect(await processMfaEnabled(s.deps, user({ factors: [factor] }), now)).toBe("sent");
+    expect(await processMfaEnabled(s.deps, user({ factors: [factor] }), now)).toBe("duplicate");
     expect(s.sent[0]!.subject).toBe("Verificación en dos pasos activada");
+  });
+
+  it("aviso de inicio de sesión: la frescura la marca el último factor PRIMARIO, no un TOTP posterior", () => {
+    const now = new Date(T0 * 1000);
+    expect(loginEvent(SESSION_A, [{ method: "password", timestamp: T0 - 20 * 60 }, { method: "totp", timestamp: T0 - 10 }], user(), now)).toBeNull();
   });
 });

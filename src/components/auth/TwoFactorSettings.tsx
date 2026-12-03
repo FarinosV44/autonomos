@@ -2,9 +2,9 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { notifyMfaChanged } from "@/app/app/ajustes/seguridad/actions";
+import { disableTwoFactor, notifyMfaEnabled } from "@/app/app/ajustes/seguridad/actions";
 import { FormAlert, SubmitButton, TextField } from "@/components/ui/Form";
-import { cancelEnrollment, disableTotp, formatSecret, loadMfaStatus, startEnrollment, translateMfaError, validateTotp, verifyCode, type Enrollment, type MfaStatus } from "@/lib/mfa";
+import { cancelEnrollment, formatSecret, loadMfaStatus, startEnrollment, translateMfaError, validateTotp, verifyCode, type Enrollment, type MfaStatus } from "@/lib/mfa";
 import { createBrowserSupabase } from "@/lib/supabase/browser";
 
 type View = { kind: "loading" } | { kind: "unavailable" } | { kind: "status"; status: MfaStatus; notice?: string } | { kind: "enrolling"; enrollment: Enrollment };
@@ -13,6 +13,9 @@ type View = { kind: "loading" } | { kind: "unavailable" } | { kind: "status"; st
  * Activar o desactivar la verificación en dos pasos (TOTP). El QR lo genera Supabase como imagen SVG en un data URL
  * (img-src ya permite data:); junto al QR se da la clave para teclearla a mano. Sin scripts en línea.
  */
+/** Error ya traducido que devuelve la acción del servidor. */
+class DisableError extends Error {}
+
 export function TwoFactorSettings() {
   const router = useRouter();
   const [view, setView] = useState<View>({ kind: "loading" });
@@ -67,15 +70,19 @@ export function TwoFactorSettings() {
     setBusy(true);
     try {
       if (mode === "confirm") await verifyCode(supabase.auth.mfa, factorId, code);
-      else await disableTotp(supabase.auth.mfa, factorId, code);
+      else {
+        // La retirada se hace en el servidor (comprueba el código y avisa por correo solo si sale bien).
+        const r = await disableTwoFactor(factorId, code);
+        if (!r.ok) throw new DisableError(r.message);
+      }
     } catch (x) {
       setBusy(false);
-      setFailed(translateMfaError(x instanceof Error ? x.message : ""));
+      setFailed(x instanceof DisableError ? x.message : translateMfaError(x instanceof Error ? x.message : ""));
       setCode("");
       return codeEl.current?.focus();
     }
-    // Aviso por correo: el servidor comprueba el cambio con la sesión verificada; si falla, no afecta a la pantalla.
-    void notifyMfaChanged(mode === "disable" ? factorId : undefined).catch(() => {});
+    // Aviso por correo de la activación: el servidor la comprueba con Auth; si falla, no afecta a la pantalla.
+    if (mode === "confirm") void notifyMfaEnabled().catch(() => {});
     setBusy(false);
     reset();
     setView({ kind: "status", status: mode === "confirm" ? { kind: "on", factorId } : { kind: "off" }, notice: mode === "confirm" ? "Verificación en dos pasos activada." : "Verificación en dos pasos desactivada." });

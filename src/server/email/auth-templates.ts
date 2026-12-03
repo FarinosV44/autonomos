@@ -92,5 +92,5 @@ export const AUTH_TEMPLATES: Record<AuthTemplateName, { subject: string; content
 };
 
 export function renderAuthTemplate(name: AuthTemplateName): string {
-  return renderEmailHtml(AUTH_TEMPLATES[name].content, { baseUrl: AUTH_TEMPLATE_BASE_URL });
+  return renderEmailHtml(AUTH_TEMPLATES[name].content, { baseUrl: AUTH_TEMPLATE_BASE_URL, outlookVml: false });
 }

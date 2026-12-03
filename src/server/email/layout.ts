@@ -59,6 +59,12 @@ const DEFAULT_REASON = `Te escribimos porque tienes una cuenta en ${SITE.brand}.
 export interface RenderOptions {
   /** Origen absoluto sin barra final para enlaces y logotipo. Por defecto, el del sitio (NEXT_PUBLIC_SITE_URL). */
   baseUrl?: string;
+  /**
+   * Botón VML para Outlook de escritorio con comentarios condicionales (por defecto, sí). Las plantillas de Supabase lo
+   * desactivan: su motor de plantillas (Go html/template) puede quitar los comentarios y dejaría el enlace oculto con
+   * mso-hide; sin VML, Outlook pinta el enlace normal.
+   */
+  outlookVml?: boolean;
 }
 
 /** Origen absoluto del sitio para los correos: solo http(s) y sin barra final; si no es válido, el de producción. */
@@ -75,14 +81,15 @@ export function absoluteUrl(path: string, opts: RenderOptions = {}): string {
 const p = (text: string, extra = "") =>
   `<p class="afd-text" style="margin:0 0 16px;font-family:${FONT};font-size:16px;line-height:24px;color:${C.tinta2};${extra}">${escapeHtml(text)}</p>`;
 
-function button(link: EmailLink): string {
+function button(link: EmailLink, vml: boolean): string {
   const href = escapeHtml(link.href);
   const label = escapeHtml(link.label);
+  const anchor = `<a class="afd-button" href="${href}" target="_blank" rel="noopener" style="display:inline-block;max-width:100%;box-sizing:border-box;padding:13px 26px;font-family:${FONT};font-size:16px;font-weight:bold;line-height:20px;color:#ffffff;text-decoration:none;border-radius:8px;${vml ? "mso-hide:all;" : ""}">${label}</a>`;
   return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 8px;">
   <tr>
     <td align="center" bgcolor="${C.cuadra}" style="border-radius:8px;background:${C.cuadra};">
-      <!--[if mso]><v:roundrect xmlns:v="urn:schemas-microsoft-com:vml" xmlns:w="urn:schemas-microsoft-com:office:word" href="${href}" style="height:46px;v-text-anchor:middle;width:300px;" arcsize="16%" stroke="f" fillcolor="${C.cuadra}"><w:anchorlock/><center style="color:#ffffff;font-family:Arial,sans-serif;font-size:16px;font-weight:bold;">${label}</center></v:roundrect><![endif]-->
-      <!--[if !mso]><!-- --><a class="afd-button" href="${href}" target="_blank" rel="noopener" style="display:inline-block;max-width:100%;box-sizing:border-box;padding:13px 26px;font-family:${FONT};font-size:16px;font-weight:bold;line-height:20px;color:#ffffff;text-decoration:none;border-radius:8px;mso-hide:all;">${label}</a><!--<![endif]-->
+      ${vml ? `<!--[if mso]><v:roundrect xmlns:v="urn:schemas-microsoft-com:vml" xmlns:w="urn:schemas-microsoft-com:office:word" href="${href}" style="height:46px;v-text-anchor:middle;width:300px;" arcsize="16%" stroke="f" fillcolor="${C.cuadra}"><w:anchorlock/><center style="color:#ffffff;font-family:Arial,sans-serif;font-size:16px;font-weight:bold;">${label}</center></v:roundrect><![endif]-->` : ""}
+      ${vml ? `<!--[if !mso]><!-- -->${anchor}<!--<![endif]-->` : anchor}
     </td>
   </tr>
 </table>`;
@@ -148,8 +155,10 @@ function fallback(href: string): string {
  */
 export function renderEmailHtml(content: EmailContent, opts: RenderOptions = {}): string {
   const base = emailBaseUrl(opts);
+  const vml = opts.outlookVml !== false;
   const home = escapeHtml(base + "/");
-  const logo = escapeHtml(`${base}/icons/email-96`);
+  // Con barra final (trailingSlash del sitio): sin redirección al pedir la imagen.
+  const logo = escapeHtml(`${base}/icons/email-96/`);
   const brand = escapeHtml(SITE.brand);
   const contact = escapeHtml(SITE.contact.email);
   const domain = escapeHtml(base.replace(/^https?:\/\//, ""));
@@ -159,7 +168,7 @@ export function renderEmailHtml(content: EmailContent, opts: RenderOptions = {})
     content.code ? codeBox(content.code) : "",
     content.card ? card(content.card) : "",
     content.checks?.length ? checks(content.checks) : "",
-    content.primary ? button(content.primary) : "",
+    content.primary ? button(content.primary, vml) : "",
     content.primary && content.showFallbackUrl ? fallback(content.primary.href) : "",
     content.alert ? `<div style="height:16px;line-height:16px;font-size:0;">&nbsp;</div>${alertBox(content.alert)}` : "",
     content.note ? p(content.note, `font-size:13px;line-height:19px;color:${C.tinta3};margin:16px 0 0;`).replace('class="afd-text"', 'class="afd-muted"') : "",
@@ -178,7 +187,7 @@ export function renderEmailHtml(content: EmailContent, opts: RenderOptions = {})
   <meta name="color-scheme" content="light dark">
   <meta name="supported-color-schemes" content="light dark">
   <title>${escapeHtml(content.heading)}</title>
-  <!--[if mso]><noscript><xml><o:OfficeDocumentSettings><o:PixelsPerInch>96</o:PixelsPerInch></o:OfficeDocumentSettings></xml></noscript><![endif]-->
+${vml ? "  <!--[if mso]><noscript><xml><o:OfficeDocumentSettings><o:PixelsPerInch>96</o:PixelsPerInch></o:OfficeDocumentSettings></xml></noscript><![endif]-->" : ""}
   <style>
     :root { color-scheme: light dark; supported-color-schemes: light dark; }
     body { margin: 0; padding: 0; -webkit-text-size-adjust: 100%; }

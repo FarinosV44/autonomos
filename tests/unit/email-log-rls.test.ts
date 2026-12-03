@@ -28,7 +28,7 @@ async function asService<T>(sql: string, params: unknown[] = []): Promise<T[]> {
     return (await tx.query<T>(sql, params)).rows;
   });
 }
-type Claim = { id: string; outcome: string; attempts: number };
+type Claim = { id: string; outcome: string; attempts: number; created_at: string };
 const claim = (user: string, kind: string, key: string, windowS: number | null = null, quiet: string[] | null = null) =>
   asService<Claim>("select * from public.email_log_claim($1, $2, $3, $4, $5)", [user, kind, key, windowS, quiet]).then((r) => r[0]!);
 
@@ -71,6 +71,31 @@ describe("email_log_claim", () => {
     expect(retry).toMatchObject({ id: c.id, outcome: "claimed", attempts: 2 });
     await asService("update public.email_log set status = 'sent', provider_id = 're_1', sent_at = now() where id = $1", [c.id]);
     expect((await claim(M, "password_changed", "password:x")).outcome).toBe("duplicate");
+  });
+
+  it("devuelve la fecha de la reserva (el contenido del correo usa esa fecha en los reintentos)", async () => {
+    const c = await claim(A, "mfa_enabled", "mfa_enabled:f-fecha");
+    expect(Number.isFinite(Date.parse(String(c.created_at)))).toBe(true);
+  });
+
+  it("tope diario por titular y tipo, aunque cada clave sea distinta y no haya ventana", async () => {
+    for (let i = 0; i < 20; i++) expect((await claim(A, "verifactu_certificate_saved", "cert:" + i)).outcome).toBe("claimed");
+    expect((await claim(A, "verifactu_certificate_saved", "cert:20")).outcome).toBe("suppressed");
+    // Otro tipo tiene su propio tope.
+    expect((await claim(A, "verifactu_certificate_removed", "cert-rm:0")).outcome).toBe("claimed");
+    // Un tope menor pedido por el servidor se respeta; uno mayor de 50 no.
+    expect((await asService<Claim>("select * from public.email_log_claim($1, $2, $3, null, null, 3, 1)", [A, "mfa_disabled", "x1"]))[0]!.outcome).toBe("claimed");
+    expect((await asService<Claim>("select * from public.email_log_claim($1, $2, $3, null, null, 3, 1)", [A, "mfa_disabled", "x2"]))[0]!.outcome).toBe("suppressed");
+  });
+
+  it("purga lo de más de 12 meses (al reservar y con email_log_purge, solo service_role)", async () => {
+    const old = (await db.query<{ id: string }>("insert into public.email_log (user_id, kind, dedupe_key, status, created_at, updated_at) values ($1, 'login_alert', 'login:viejo', 'sent', now() - interval '13 months', now() - interval '13 months') returning id", [B])).rows[0]!.id;
+    await claim(A, "login_alert", "login:purga", 600, ["login_alert"]);
+    expect((await db.query("select 1 from public.email_log where id = $1", [old])).rows).toHaveLength(0);
+    await db.query("insert into public.email_log (user_id, kind, dedupe_key, status, created_at) values ($1, 'welcome', 'viejo-2', 'sent', now() - interval '13 months')", [M]);
+    await expect(as(A, "aal1", "select public.email_log_purge()")).rejects.toThrow();
+    const r = await asService<{ email_log_purge: number }>("select public.email_log_purge()");
+    expect(r[0]!.email_log_purge).toBe(1);
   });
 
   it("rechaza tipos desconocidos", async () => {

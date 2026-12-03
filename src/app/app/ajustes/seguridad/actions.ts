@@ -2,35 +2,41 @@
 
 import { createSessionClient } from "@/lib/supabase/server";
 import { sessionMfaState } from "@/lib/supabase/mfa-session";
-import { queueMfaChangeEmail, queuePasswordChangedEmail } from "@/server/email/account-emails";
+import { queueMfaDisabledEmail, queueMfaEnabledEmail, queuePasswordChangedEmail } from "@/server/email/account-emails";
+import { changePasswordCore, disableTwoFactorCore, type SecurityResult } from "@/server/email/security-ops";
 
 /**
- * Avisos por correo de cambios de seguridad que el navegador hace directamente contra Supabase Auth (contraseña nueva y
- * verificación en dos pasos). El cliente solo dice «he terminado»: el servidor lee el usuario verificado (getUser) y las claims
- * del JWT, y decide si de verdad hubo un cambio reciente (src/server/email/session-events.ts). Sin sesión, o con el segundo
- * factor pendiente, no hace nada. Nunca devuelve error al cliente: el correo no puede romper el flujo.
+ * Cambios de seguridad con aviso por correo. La contraseña nueva y la retirada del segundo factor se hacen AQUÍ, con el cliente
+ * de sesión del titular, y el correo solo se programa si Supabase Auth confirma el cambio (src/server/email/security-ops.ts).
+ * La activación del 2FA la completa el navegador (el desafío sube la sesión a aal2 en su propio cliente); el servidor solo
+ * avisa si Auth refleja un factor TOTP verificado reciente. Sin sesión, o con el segundo factor pendiente, nada.
  */
 async function verifiedSession() {
   const supabase = await createSessionClient();
   if (!supabase) return null;
   const state = await sessionMfaState(supabase);
-  return state && !state.blocked ? state : null;
+  return state && !state.blocked ? { supabase, user: state.user } : null;
 }
 
-export async function notifyPasswordChanged(): Promise<void> {
-  try {
-    const state = await verifiedSession();
-    if (state) queuePasswordChangedEmail(state.user);
-  } catch {
-    // silencioso
-  }
+const UNAVAILABLE: SecurityResult = { ok: false, message: "No se ha podido completar. Vuelve a entrar e inténtalo de nuevo." };
+
+export async function changePassword(password: string): Promise<SecurityResult> {
+  const s = await verifiedSession();
+  if (!s) return UNAVAILABLE;
+  return changePasswordCore({ updatePassword: (pw) => s.supabase.auth.updateUser({ password: pw }), onChanged: () => queuePasswordChangedEmail(s.user) }, password);
 }
 
-/** @param removedFactorId - Solo al desactivar: id del factor retirado (se valida como UUID y se usa como clave única). */
-export async function notifyMfaChanged(removedFactorId?: string): Promise<void> {
+export async function disableTwoFactor(factorId: string, code: string): Promise<SecurityResult> {
+  const s = await verifiedSession();
+  if (!s) return UNAVAILABLE;
+  return disableTwoFactorCore({ factors: s.user.factors, mfa: s.supabase.auth.mfa, onDisabled: (id) => queueMfaDisabledEmail(s.user, id) }, factorId, code);
+}
+
+/** Tras activar el 2FA en el navegador. Nunca devuelve error: el correo no puede romper el flujo. */
+export async function notifyMfaEnabled(): Promise<void> {
   try {
-    const state = await verifiedSession();
-    if (state) queueMfaChangeEmail(state.user, state.amr, removedFactorId ?? null);
+    const s = await verifiedSession();
+    if (s) queueMfaEnabledEmail(s.user);
   } catch {
     // silencioso
   }

@@ -8,9 +8,7 @@ import {
   displayName,
   LOGIN_ALERT_WINDOW_S,
   loginEvent,
-  mfaChange,
-  recentlyUpdated,
-  SECURITY_WINDOW_S,
+  mfaEnabledChange,
   welcomeEligible,
   type AuthUserLike,
 } from "./session-events";
@@ -120,52 +118,71 @@ export function queueWelcomeEmail(user: AuthUserLike): void {
   runAfterResponse(() => sendWelcome(liveDeliverDeps(), user));
 }
 
-export async function processPasswordChanged(deps: DeliverDeps, user: AuthUserLike, now: Date): Promise<DeliverOutcome | null> {
-  if (!recentlyUpdated(user, now) || !user.updated_at) return null;
+/** Contraseña cambiada: lo llama la acción del servidor SOLO tras un cambio correcto. Clave única por evento. */
+export function sendPasswordChanged(deps: DeliverDeps, user: AuthUserLike, eventId: string): Promise<DeliverOutcome> {
   return deliverAccountEmail(deps, {
     userId: user.id,
     to: user.email,
     kind: "password_changed",
-    dedupeKey: `password:${user.updated_at}`,
-    windowSeconds: SECURITY_WINDOW_S,
-    render: () => renderPasswordChangedEmail({ at: now }),
+    dedupeKey: `password:${eventId}`,
+    dailyMax: 10,
+    render: ({ at }) => renderPasswordChangedEmail({ at }),
   });
 }
 
 export function queuePasswordChangedEmail(user: AuthUserLike): void {
-  runAfterResponse(() => processPasswordChanged(liveDeliverDeps(), user, new Date()));
+  const eventId = randomUUID();
+  runAfterResponse(() => sendPasswordChanged(liveDeliverDeps(), user, eventId));
 }
 
-export async function processMfaChange(deps: DeliverDeps, user: AuthUserLike, amr: unknown, removedFactorId: unknown, now: Date): Promise<DeliverOutcome | null> {
-  const change = mfaChange(user, amr, removedFactorId, now);
+/** 2FA desactivada: lo llama la acción del servidor SOLO tras retirar un factor verificado del titular (clave: su id). */
+export function sendMfaDisabled(deps: DeliverDeps, user: AuthUserLike, factorId: string): Promise<DeliverOutcome> {
+  return deliverAccountEmail(deps, {
+    userId: user.id,
+    to: user.email,
+    kind: "mfa_disabled",
+    dedupeKey: `mfa_disabled:${factorId}`,
+    dailyMax: 10,
+    render: ({ at }) => renderMfaDisabledEmail({ at }),
+  });
+}
+
+export function queueMfaDisabledEmail(user: AuthUserLike, factorId: string): void {
+  runAfterResponse(() => sendMfaDisabled(liveDeliverDeps(), user, factorId));
+}
+
+/** 2FA activada: Auth refleja un factor TOTP verificado reciente (mfaEnabledChange). */
+export async function processMfaEnabled(deps: DeliverDeps, user: AuthUserLike, now: Date): Promise<DeliverOutcome | null> {
+  const change = mfaEnabledChange(user, now);
   if (!change) return null;
   return deliverAccountEmail(deps, {
     userId: user.id,
     to: user.email,
-    kind: change.kind,
+    kind: "mfa_enabled",
     dedupeKey: change.dedupeKey,
-    windowSeconds: change.kind === "mfa_disabled" ? SECURITY_WINDOW_S : null,
-    render: () => (change.kind === "mfa_enabled" ? renderMfaEnabledEmail({ at: now }) : renderMfaDisabledEmail({ at: now })),
+    dailyMax: 10,
+    render: ({ at }) => renderMfaEnabledEmail({ at }),
   });
 }
 
-export function queueMfaChangeEmail(user: AuthUserLike, amr: unknown, removedFactorId: unknown): void {
-  runAfterResponse(() => processMfaChange(liveDeliverDeps(), user, amr, removedFactorId, new Date()));
+export function queueMfaEnabledEmail(user: AuthUserLike): void {
+  runAfterResponse(() => processMfaEnabled(liveDeliverDeps(), user, new Date()));
 }
 
 /** Certificado VERI*FACTU guardado o borrado: la acción del servidor ya lo ha comprobado (cada evento es real). */
 export function queueCertificateEmail(user: AuthUserLike, event: { kind: "saved"; validUntil?: string | null } | { kind: "removed" }): void {
-  const now = new Date();
+  const eventId = randomUUID();
   runAfterResponse(() =>
     deliverAccountEmail(liveDeliverDeps(), {
       userId: user.id,
       to: user.email,
       kind: event.kind === "saved" ? "verifactu_certificate_saved" : "verifactu_certificate_removed",
-      dedupeKey: `certificate_${event.kind}:${randomUUID()}`,
-      render: () =>
+      dedupeKey: `certificate_${event.kind}:${eventId}`,
+      dailyMax: 10,
+      render: ({ at }) =>
         event.kind === "saved"
-          ? renderCertificateSavedEmail({ at: now, validUntil: event.validUntil && Number.isFinite(Date.parse(event.validUntil)) ? new Date(event.validUntil) : null })
-          : renderCertificateRemovedEmail({ at: now }),
+          ? renderCertificateSavedEmail({ at, validUntil: event.validUntil && Number.isFinite(Date.parse(event.validUntil)) ? new Date(event.validUntil) : null })
+          : renderCertificateRemovedEmail({ at }),
     }),
   );
 }

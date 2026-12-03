@@ -1,8 +1,11 @@
+import { lastPrimaryAuth, sessionAuthTimes } from "@/server/privacy/reauth";
 import type { LoginMethod } from "./templates";
 
 /**
  * Reglas (puras) de cuándo toca cada correo de cuenta. Todo se decide con datos verificados en el servidor: el usuario de
  * Supabase Auth (getUser) y las claims del JWT verificado (getClaims: session_id y amr), nunca con lo que diga el cliente.
+ * Contraseña cambiada y 2FA desactivada no pasan por aquí: los avisa la propia acción del servidor que hace el cambio
+ * (src/server/email/security-ops.ts), solo si sale bien.
  */
 
 /** Plazo para considerar «recién iniciada» una sesión (un despliegue no debe avisar de sesiones antiguas). */
@@ -11,14 +14,8 @@ export const LOGIN_FRESH_MS = 15 * 60 * 1000;
 export const LOGIN_ALERT_WINDOW_S = 10 * 60;
 /** La bienvenida solo se envía a cuentas creadas hace menos de esto (no a las que ya existían al activar los correos). */
 export const WELCOME_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
-/** Un cambio (contraseña, factor) solo se avisa si Auth lo refleja como reciente. */
+/** Un factor TOTP solo se avisa como «activado» si Auth lo refleja como reciente. */
 export const CHANGE_FRESH_MS = 15 * 60 * 1000;
-export const SECURITY_WINDOW_S = 5 * 60;
-
-export interface AmrEntry {
-  method: string;
-  timestamp: number;
-}
 
 export interface AuthUserLike {
   id: string;
@@ -30,19 +27,9 @@ export interface AuthUserLike {
   factors?: ReadonlyArray<{ id: string; factor_type?: string; status?: string; created_at?: string; updated_at?: string }> | null;
 }
 
-const SECOND_FACTORS = new Set(["totp", "mfa/totp", "phone", "mfa/phone", "webauthn", "mfa/webauthn"]);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export const isUuid = (s: unknown): s is string => typeof s === "string" && UUID.test(s);
-
-export function parseAmr(amr: unknown): AmrEntry[] {
-  if (!Array.isArray(amr)) return [];
-  return amr.flatMap((e) => {
-    if (!e || typeof e !== "object") return [];
-    const { method, timestamp } = e as { method?: unknown; timestamp?: unknown };
-    return typeof method === "string" && typeof timestamp === "number" && Number.isFinite(timestamp) ? [{ method, timestamp }] : [];
-  });
-}
 
 function methodOf(m: string, user: AuthUserLike): LoginMethod {
   if (m === "password") return "password";
@@ -53,18 +40,17 @@ function methodOf(m: string, user: AuthUserLike): LoginMethod {
 }
 
 /**
- * Inicio de sesión que avisar: el primer factor más reciente del amr, solo si la sesión es de los últimos 15 minutos.
- * Null si no hay sesión identificable o es antigua.
+ * Inicio de sesión que avisar: la última autenticación PRIMARIA del amr (contraseña, Google, enlace; un TOTP posterior no
+ * cuenta, como en src/server/privacy/reauth.ts), solo si es de los últimos 15 minutos. Null si no hay sesión identificable o
+ * es antigua.
  */
 export function loginEvent(sessionId: unknown, amr: unknown, user: AuthUserLike, now: Date): { sessionId: string; method: LoginMethod; at: Date } | null {
-  if (typeof sessionId !== "string" || !UUID.test(sessionId)) return null;
-  const entries = parseAmr(amr);
-  if (!entries.length) return null;
-  const latest = Math.max(...entries.map((e) => e.timestamp)) * 1000;
-  if (now.getTime() - latest > LOGIN_FRESH_MS) return null;
-  const first = entries.filter((e) => !SECOND_FACTORS.has(e.method)).sort((a, b) => b.timestamp - a.timestamp)[0];
-  if (!first) return null;
-  return { sessionId, method: methodOf(first.method, user), at: new Date(first.timestamp * 1000) };
+  if (!isUuid(sessionId)) return null;
+  const times = sessionAuthTimes(amr);
+  if (!times || now.getTime() - times.lastAt > LOGIN_FRESH_MS) return null;
+  const last = lastPrimaryAuth(amr);
+  if (!last) return null;
+  return { sessionId, method: methodOf(last.method, user), at: new Date(times.lastAt) };
 }
 
 const within = (iso: string | undefined, ms: number, now: Date) => {
@@ -83,26 +69,14 @@ export function displayName(user: AuthUserLike): string | null {
   return n?.trim() ? n.trim() : null;
 }
 
-/** ¿Auth refleja un cambio reciente del usuario? (updated_at cambia al cambiar la contraseña). */
-export function recentlyUpdated(user: AuthUserLike, now: Date): boolean {
-  return within(user.updated_at, CHANGE_FRESH_MS, now);
-}
-
-export type MfaChange = { kind: "mfa_enabled"; dedupeKey: string } | { kind: "mfa_disabled"; dedupeKey: string } | null;
+/** Factores TOTP verificados del titular según Auth. */
+export const verifiedTotps = (user: AuthUserLike) => (user.factors ?? []).filter((f) => f.factor_type === "totp" && f.status === "verified");
 
 /**
- * Qué cambio de verificación en dos pasos avisar, comprobado en el servidor:
- *  - activada: hay un factor TOTP verificado creado o actualizado hace menos de 15 minutos (clave: su id);
- *  - desactivada: no queda ningún factor TOTP verificado y la sesión SÍ pasó un segundo factor (amr con totp): solo así se
- *    puede retirar un factor. La clave es el id del factor retirado, que indica el cliente (validado como UUID).
+ * 2FA activada: hay un factor TOTP verificado creado o actualizado hace menos de 15 minutos (lo dice Auth; no se puede
+ * provocar sin activarlo de verdad). Clave: el id del factor.
  */
-export function mfaChange(user: AuthUserLike, amr: unknown, removedFactorId: unknown, now: Date): MfaChange {
-  const verified = (user.factors ?? []).filter((f) => f.factor_type === "totp" && f.status === "verified");
-  if (verified.length) {
-    const fresh = verified.find((f) => within(f.updated_at, CHANGE_FRESH_MS, now) || within(f.created_at, CHANGE_FRESH_MS, now));
-    return fresh ? { kind: "mfa_enabled", dedupeKey: `mfa_enabled:${fresh.id}` } : null;
-  }
-  const hadSecondFactor = parseAmr(amr).some((e) => e.method === "totp" || e.method === "mfa/totp");
-  if (!hadSecondFactor || !isUuid(removedFactorId)) return null;
-  return { kind: "mfa_disabled", dedupeKey: `mfa_disabled:${removedFactorId.toLowerCase()}` };
+export function mfaEnabledChange(user: AuthUserLike, now: Date): { dedupeKey: string } | null {
+  const fresh = verifiedTotps(user).find((f) => within(f.updated_at, CHANGE_FRESH_MS, now) || within(f.created_at, CHANGE_FRESH_MS, now));
+  return fresh ? { dedupeKey: `mfa_enabled:${fresh.id}` } : null;
 }

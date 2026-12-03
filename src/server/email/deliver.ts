@@ -16,10 +16,13 @@ export interface ClaimRequest {
   windowSeconds?: number | null;
   /** Tipos cuya presencia reciente en la ventana suprime este envío (por defecto, el propio tipo). */
   quietKinds?: EmailKind[] | null;
+  /** Tope en 24 h para este titular y tipo (por defecto 20 en SQL; nunca más de 50). */
+  dailyMax?: number | null;
 }
 
 export interface EmailLogStore {
-  claim(req: ClaimRequest): Promise<{ id: string; outcome: ClaimOutcome; attempts: number }>;
+  /** createdAt: fecha de la reserva (el contenido usa esa fecha, igual en cada reintento). */
+  claim(req: ClaimRequest): Promise<{ id: string; outcome: ClaimOutcome; attempts: number; createdAt: Date }>;
   finish(id: string, result: { status: "sent"; providerId: string } | { status: "failed" }): Promise<void>;
 }
 
@@ -35,7 +38,8 @@ export interface DeliverDeps {
 
 export interface DeliverRequest extends ClaimRequest {
   to: string | null | undefined;
-  render(): RenderedEmail;
+  /** at: fecha de la reserva (estable entre reintentos). */
+  render(ctx: { at: Date }): RenderedEmail;
 }
 
 export async function deliverAccountEmail(deps: DeliverDeps, req: DeliverRequest): Promise<DeliverOutcome> {
@@ -59,8 +63,9 @@ export async function deliverAccountEmail(deps: DeliverDeps, req: DeliverRequest
       log(`email_${claim.outcome}`, { kind: req.kind });
       return claim.outcome;
     }
-    const email = req.render();
-    const r = await deps.send({ to, subject: email.subject, html: email.html, text: email.text, kind: req.kind, idempotencyKey: `afd-${claim.id}-${claim.attempts}` });
+    const email = req.render({ at: claim.createdAt });
+    // Una clave de idempotencia por reserva: si un reintento repite un envío que Resend ya aceptó, no sale dos veces.
+    const r = await deps.send({ to, subject: email.subject, html: email.html, text: email.text, kind: req.kind, idempotencyKey: `afd-${claim.id}` });
     await deps.store.finish(claim.id, r.status === "sent" ? { status: "sent", providerId: r.id } : { status: "failed" });
     return r.status === "sent" ? "sent" : r.status === "disabled" ? "disabled" : "failed";
   } catch (e) {
@@ -70,7 +75,7 @@ export async function deliverAccountEmail(deps: DeliverDeps, req: DeliverRequest
   }
 }
 
-type ClaimRow = { id: string; outcome: ClaimOutcome; attempts: number };
+type ClaimRow = { id: string; outcome: ClaimOutcome; attempts: number; created_at: string };
 
 /** Almacén sobre Supabase con service_role (función email_log_claim y columnas de resultado). */
 export function supabaseEmailLogStore(db: SupabaseClient): EmailLogStore {
@@ -82,11 +87,14 @@ export function supabaseEmailLogStore(db: SupabaseClient): EmailLogStore {
         p_dedupe_key: req.dedupeKey,
         p_window_seconds: req.windowSeconds ?? null,
         p_quiet_kinds: req.quietKinds ?? null,
+        p_max_attempts: 3,
+        p_daily_max: req.dailyMax ?? null,
       });
       if (error) throw new Error("email_log_claim");
       const row = (Array.isArray(data) ? data[0] : data) as ClaimRow | undefined;
       if (!row?.id || !["claimed", "duplicate", "suppressed"].includes(row.outcome)) throw new Error("email_log_claim: respuesta");
-      return { id: row.id, outcome: row.outcome, attempts: Number(row.attempts) || 0 };
+      const createdAt = new Date(row.created_at);
+      return { id: row.id, outcome: row.outcome, attempts: Number(row.attempts) || 0, createdAt: Number.isFinite(createdAt.getTime()) ? createdAt : new Date() };
     },
     async finish(id, result) {
       const now = new Date().toISOString();

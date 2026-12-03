@@ -8,6 +8,7 @@ Documento vivo para retomar el trabajo tras una interrupción. Encargo completo 
 - Correos: bienvenida (una vez por titular, solo cuentas de < 7 días), aviso de inicio de sesión (sesión nueva por `session_id` y `amr`; uno cada 10 min; sin IP), contraseña cambiada, 2FA activada/desactivada y certificado VERI*FACTU guardado/borrado. Todo comprobado en el servidor.
 - Registro `email_log` + `email_log_claim` (migración `20261204000100_email_log.sql`, **sin aplicar**), en la exportación RGPD; política de privacidad con Resend como encargado.
 - Plantillas de Supabase Auth en `supabase/templates/` y pasos del panel (SMTP de Resend, asuntos) en `docs/EMAIL.md`. **Nada configurado ni enviado todavía.**
+- Revisión corregida: contraseña nueva y retirada del 2FA en acciones del servidor (avisan solo si salen bien); tope diario por titular y tipo y purga a 12 meses en `email_log_claim` (misma migración, sin aplicar); `Idempotency-Key` fija por reserva y contenido con su fecha; plantillas de Supabase sin comentarios condicionales; frescura del inicio de sesión con `sessionAuthTimes`.
 
 ## 2026-12-03 (noche) — VeriFactu fase 2-A (rama worktree-agent-a150c2c9cb11ff426, sin fusionar)
 

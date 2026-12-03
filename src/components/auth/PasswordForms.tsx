@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { notifyPasswordChanged } from "@/app/app/ajustes/seguridad/actions";
+import { changePassword } from "@/app/app/ajustes/seguridad/actions";
 import { FormAlert, FormSuccess, SubmitButton, TextField } from "@/components/ui/Form";
 import { PASSWORD_MIN, validateEmail, validateNewPassword } from "@/lib/form-validation";
 import { createBrowserSupabase } from "@/lib/supabase/browser";
@@ -61,14 +61,12 @@ export function NewPasswordForm() {
         setFailed(null);
         if (err) return;
         setLoading(true);
-        const supabase = createBrowserSupabase();
-        const { error: updateError } = (await supabase?.auth.updateUser({ password: pw })) ?? { error: new Error("x") };
-        if (updateError) {
+        // Se cambia en el servidor con la sesión; el aviso por correo sale solo si Supabase confirma el cambio.
+        const r = await changePassword(pw).catch(() => ({ ok: false as const, message: "No se ha podido cambiar. Pide un enlace nuevo." }));
+        if (!r.ok) {
           setLoading(false);
-          return setFailed("No se ha podido cambiar. Pide un enlace nuevo.");
+          return setFailed(r.message);
         }
-        // Aviso por correo (lo comprueba el servidor con la sesión); un fallo no impide seguir.
-        await notifyPasswordChanged().catch(() => {});
         router.replace("/app/");
       }}
     >

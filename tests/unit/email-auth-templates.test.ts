@@ -32,7 +32,11 @@ describe("plantillas de Supabase Auth", () => {
       for (const v of NEEDS[name]) expect(file, v).toContain(v);
       // Solo variables documentadas por Supabase; ninguna otra marca de plantilla.
       for (const m of file.match(/\{\{[^}]*\}\}/g) ?? []) expect(m).toMatch(/^\{\{ \.(ConfirmationURL|Token|TokenHash|SiteURL|RedirectTo|Email|NewEmail) \}\}$/);
-      expect(file).toContain('src="https://asesoriafiscaldigital.es/icons/email-96"');
+      expect(file).toContain('src="https://asesoriafiscaldigital.es/icons/email-96/"');
+      // Go html/template puede quitar los comentarios (condicionales de Outlook): nada que dependa de ellos.
+      expect(file).not.toContain("<!--");
+      expect(file).not.toMatch(/class="afd-button"[^>]*mso-hide/);
+      if (name !== "reauthentication") expect(file).toContain('class="afd-button"');
       expect(file).toContain("#1f6f5c");
       expect(AUTH_TEMPLATES[name].subject).not.toMatch(/[\r\n{}]/);
     });
