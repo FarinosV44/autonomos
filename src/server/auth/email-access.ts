@@ -42,7 +42,7 @@ export interface AdminLinkApi {
       | { type: "signup"; email: string; password: string; options: { data: Record<string, unknown>; redirectTo: string } }
       | { type: "recovery"; email: string; options: { redirectTo: string } },
   ): Promise<{
-    data: { properties: { hashed_token: string } | null; user: { id: string; email_confirmed_at?: string | null; confirmed_at?: string | null } | null } | null;
+    data: { properties: { hashed_token: string } | null; user: { id: string; email_confirmed_at?: string | null; confirmed_at?: string | null; invited_at?: string | null } | null } | null;
     error: AuthError;
   }>;
   updateUserById(id: string, attrs: { password: string }): Promise<{ error: AuthError }>;
@@ -194,6 +194,11 @@ export async function signUpWithEmailCore(deps: AccessDeps, raw: unknown): Promi
     }
     // Pre-registro: si el correo ya tenía una cuenta SIN confirmar (quizá creada por otra persona), GoTrue no cambia su
     // contraseña; se fija la de este registro antes de enviar el enlace. Nunca se toca la de una cuenta confirmada.
+    // Una invitación pendiente (invited_at) no se toca ni se le manda enlace de alta: su contraseña la fija quien fue invitado.
+    if (user.invited_at) {
+      log("auth_access_error", { kind: "auth_signup", reason: "invited" });
+      return OK;
+    }
     if (!user.email_confirmed_at && !user.confirmed_at) {
       let updated: { error: AuthError };
       try {
@@ -203,7 +208,8 @@ export async function signUpWithEmailCore(deps: AccessDeps, raw: unknown): Promi
       }
       if (updated.error) {
         log("auth_access_error", { kind: "auth_signup", reason: "password_update" });
-        return FAILED;
+        // Mismo silencio que en generateLink: un error distinto delataría que la cuenta ya existía (p. ej. contraseña filtrada).
+        return isNewOnlyValidation(updated.error) ? OK : FAILED;
       }
     }
     const url = confirmLink(deps.siteUrl, hash, "signup", SIGNUP_NEXT);

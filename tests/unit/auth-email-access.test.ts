@@ -146,6 +146,19 @@ describe("registro con Resend (generateLink + nuestro correo)", () => {
     expect(f.queued).toHaveLength(0);
   });
 
+  it("contraseña rechazada al fijarla en una cuenta sin confirmar (p. ej. filtrada): misma respuesta que un alta nueva, sin correo", async () => {
+    const f = setup({ update: { error: { message: "Password is known to be weak", code: "weak_password" } as { message: string } } });
+    expect(await signUpWithEmailCore(f.deps, signup())).toEqual({ ok: true });
+    expect(f.queued).toHaveLength(0);
+  });
+
+  it("invitación pendiente: no se cambia su contraseña ni se envía enlace de alta, con la misma respuesta", async () => {
+    const f = setup({ link: ok({ id: "user-7", email_confirmed_at: null, invited_at: "2026-11-30T00:00:00Z" }) });
+    expect(await signUpWithEmailCore(f.deps, signup())).toEqual({ ok: true });
+    expect(f.updateUserById).not.toHaveBeenCalled();
+    expect(f.queued).toHaveLength(0);
+  });
+
   it("correo ya registrado y confirmado: misma respuesta, sin correo y tiempo mínimo igual", async () => {
     const nuevo = setup({ elapsed: 300 });
     const existe = setup({ link: fail("email_exists"), elapsed: 20 });
