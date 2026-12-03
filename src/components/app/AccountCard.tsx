@@ -30,8 +30,9 @@ export function AccountCard({ email, planLabel, free, signOutAction }: { email: 
           )}
         </div>
       </div>
-      <form action={signOutAction} className="mt-3">
-        <button className="flex min-h-10 w-full items-center justify-center gap-1.5 rounded-lg border border-linea bg-blanco px-3 text-sm font-medium text-tinta-2 transition-colors hover:border-tinta-3 hover:text-tinta">
+      {/* Acción discreta (texto, sin borde ni fondo) para no confundirse con el botón «Instalar app» de encima. */}
+      <form action={signOutAction} className="mt-3 border-t border-linea pt-2">
+        <button className="flex min-h-10 w-full items-center gap-2 rounded-lg px-2 text-sm text-tinta-2 transition-colors hover:bg-linea-suave hover:text-tinta">
           <AppIcon name="logout" className="size-4" />
           Cerrar sesión
         </button>
