@@ -85,3 +85,16 @@ export function buildInvoiceRow(ownerId: string, v: ValidatedInvoice) {
     status: "confirmed" as const,
   };
 }
+
+/**
+ * Mensaje para un 23505 al guardar una factura (alta manual, documento o edición). Dos causas: el duplicado de siempre
+ * (invoices_dedupe_idx: número, fecha y contraparte) o el número de una factura ya registrada en VERI*FACTU, que sigue
+ * ocupado aunque esté anulada (disparador invoices_registered_number_guard). null si no es un 23505.
+ */
+export function duplicateInvoiceMessage(error: { code?: string; message?: string }): string | null {
+  if (error.code !== "23505") return null;
+  if ((error.message ?? "").includes("number_taken_by_registered")) {
+    return "Ese número ya está en una factura registrada en VERI*FACTU de esa serie y año (aunque esté anulada). Usa otro número.";
+  }
+  return "Ya tienes registrada una factura con ese número, fecha y contraparte.";
+}

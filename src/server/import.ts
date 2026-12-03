@@ -52,7 +52,10 @@ export async function countInvoices(supabase: SupabaseClient, userId: string): P
 
 export interface InsertOutcome {
   inserted: number;
-  /** Rechazadas por el índice único de la base de datos (alguien las registró entre la vista previa y la importación). */
+  /**
+   * Rechazadas con 23505 por la base de datos: el índice de duplicados (alguien las registró entre la vista previa y la
+   * importación) o un número que ya está en una factura registrada en VERI*FACTU de esa serie y año (aunque esté anulada).
+   */
   duplicates: number;
 }
 

@@ -55,6 +55,9 @@ export const EXPORT_SPECS: readonly TableSpec[] = [
     order: "value_date,id",
     title: "Movimientos de tus extractos y con qué factura se han casado (importes en céntimos; abono positivo, cargo negativo)",
   },
+  { section: "registros_verifactu", table: "verifactu_records", columns: "*", ownerColumn: "owner_id", order: "issuer_nif,chain_seq", title: "Registros de facturación VERI*FACTU (huella, encadenamiento, XML y estado de remisión)" },
+  { section: "cadenas_verifactu", table: "verifactu_chains", columns: "*", ownerColumn: "owner_id", order: "issuer_nif", title: "Último eslabón de tu cadena de registros VERI*FACTU" },
+  { section: "numeracion_facturas", table: "invoice_number_sequences", columns: "*", ownerColumn: "owner_id", order: "series,year", title: "Último número reservado por serie y año" },
   { section: "saldos", table: "account_balances", columns: "*", ownerColumn: "owner_id", order: "balance_date", title: "Saldos de cuenta indicados por ti" },
   { section: "uso_mensual", table: "usage_counters", columns: "*", ownerColumn: "user_id", order: "period,metric", title: "Uso por mes (lecturas, mensajes, llamadas)" },
   {

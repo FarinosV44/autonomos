@@ -7,7 +7,7 @@ import { findEpigrafe } from "@/content/iae-epigrafes";
 import { parseEsNumber } from "@/lib/es-number";
 import { InvoiceInput, fieldErrors } from "@/lib/invoice-input";
 import { retaBaseRange } from "@cuadra/tax-engine";
-import { buildInvoiceRow, toCents } from "@/lib/invoice-row";
+import { buildInvoiceRow, duplicateInvoiceMessage, toCents } from "@/lib/invoice-row";
 import { createSessionClient } from "@/lib/supabase/server";
 import { resolveFiscalYear } from "@/server/account";
 import { checkManualOperations, planLimitMessage } from "@/server/billing/limits";
@@ -51,7 +51,8 @@ export async function createInvoice(_prev: ActionState, form: FormData): Promise
   if (error) {
     const limit = planLimitMessage(error);
     if (limit) return { ok: false, message: limit };
-    if (error.code === "23505") return { ok: false, message: "Ya tienes registrada una factura con ese número, fecha y contraparte." };
+    const duplicate = duplicateInvoiceMessage(error);
+    if (duplicate) return { ok: false, message: duplicate };
     return { ok: false, message: "No se ha podido guardar. Inténtalo de nuevo." };
   }
   revalidatePath("/app/");
