@@ -3,6 +3,7 @@
 import { createSessionClient } from "@/lib/supabase/server";
 import { sessionMfaState } from "@/lib/supabase/mfa-session";
 import { queueMfaDisabledEmail, queueMfaEnabledEmail, queuePasswordChangedEmail } from "@/server/email/account-emails";
+import { limiters } from "@/server/http";
 import { changePasswordCore, disableTwoFactorCore, type SecurityResult } from "@/server/email/security-ops";
 
 /**
@@ -18,17 +19,22 @@ async function verifiedSession() {
   return state && !state.blocked ? { supabase, user: state.user } : null;
 }
 
+const TOO_MANY: SecurityResult = { ok: false, message: "Demasiados intentos seguidos. Espera un minuto." };
+const limited = (userId: string, op: string) => !limiters.accountSecurity.check(`account-security:${op}:${userId}`).ok;
+
 const UNAVAILABLE: SecurityResult = { ok: false, message: "No se ha podido completar. Vuelve a entrar e inténtalo de nuevo." };
 
 export async function changePassword(password: string): Promise<SecurityResult> {
   const s = await verifiedSession();
   if (!s) return UNAVAILABLE;
+  if (limited(s.user.id, "password")) return TOO_MANY;
   return changePasswordCore({ updatePassword: (pw) => s.supabase.auth.updateUser({ password: pw }), onChanged: () => queuePasswordChangedEmail(s.user) }, password);
 }
 
 export async function disableTwoFactor(factorId: string, code: string): Promise<SecurityResult> {
   const s = await verifiedSession();
   if (!s) return UNAVAILABLE;
+  if (limited(s.user.id, "mfa-off")) return TOO_MANY;
   return disableTwoFactorCore({ factors: s.user.factors, mfa: s.supabase.auth.mfa, onDisabled: (id) => queueMfaDisabledEmail(s.user, id) }, factorId, code);
 }
 

@@ -19,6 +19,8 @@ export const limiters = {
   accountDelete: new RateLimiter(5, 60_000),
   /** Certificado VERI*FACTU (subir o borrar): por USUARIO (clave verifactu-cert:<id>); frena la adivinación del código o de la contraseña del .p12. */
   verifactuCertificate: new RateLimiter(5, 60_000),
+  /** Cambio de contraseña y retirada del 2FA desde el servidor: las llamadas a Auth salen de la IP del servidor (compartida). */
+  accountSecurity: new RateLimiter(5, 60_000),
 };
 
 export function checkRate(kind: keyof typeof limiters, req: Request) {
