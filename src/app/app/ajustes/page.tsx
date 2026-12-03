@@ -109,6 +109,13 @@ export default async function Page() {
         </AppLink>
       </Card>
 
+      <Card id="verifactu" title="VERI*FACTU" description="Tu certificado electrónico para enviar los registros de tus facturas a la Agencia Tributaria.">
+        <AppLink href="/app/ajustes/verifactu/" className="btn btn-secundario" data-testid="ajustes-verifactu-link">
+          <AppIcon name="shield" className="size-4" />
+          Certificado electrónico
+        </AppLink>
+      </Card>
+
       <Card id="datos" title="Tus datos" description="Son tuyos: descarga una copia completa o borra tu cuenta cuando quieras.">
         <div className="space-y-8">
           <section aria-labelledby="descargar-h">

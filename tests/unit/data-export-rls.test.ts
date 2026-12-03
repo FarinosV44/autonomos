@@ -76,7 +76,7 @@ describe("la exportación contra el esquema real", () => {
 
   it("no incluye secretos ni datos de otros titulares", async () => {
     const { text } = await exportOf(pgSource(A), A);
-    for (const s of ["key_hash", "nota interna", "cus_bbbb", "sub_bbbb", "cs_bbbb", B, "87654321X", "11111111H", "lease_token", "stripe_checkout_session_id", "stripe_payment_intent_id"]) expect(text, s).not.toContain(s);
+    for (const s of ["key_hash", "nota interna", "cus_bbbb", "sub_bbbb", "cs_bbbb", B, "87654321X", "11111111H", "lease_token", "stripe_checkout_session_id", "stripe_payment_intent_id", "key_enc", "cert_enc", "Y2lmcmFkby1jbGF2ZQ"]) expect(text, s).not.toContain(s);
   });
 
   it("un administrador puede leer todo por RLS, pero exporta solo lo suyo", async () => {

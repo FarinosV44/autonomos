@@ -66,7 +66,15 @@ beforeAll(async () => {
   await db.query(`update public.profiles set tax_id = '12345678Z', full_name = 'Emisor U' where id = $1`, [U]);
   await db.query(`update public.profiles set tax_id = '00000001R', full_name = 'Emisor M' where id = $1`, [M]);
   await db.query(`update public.profiles set tax_id = '00000002W', full_name = 'Emisor K', vat_regime = 'criterio_caja' where id = $1`, [K]);
-  for (const [o, n] of [[A, NIF_A], [M, "00000001R"], [K, "00000002W"]]) await db.query(`insert into public.verifactu_chains (issuer_nif, owner_id, verified_at) values ($1, $2, now())`, [n, o]);
+  for (const [o, n] of [[A, NIF_A], [M, "00000001R"], [K, "00000002W"]]) {
+    await db.query(`insert into public.verifactu_chains (issuer_nif, owner_id, verified_at) values ($1, $2, now())`, [n, o]);
+    // issue_invoice también exige un certificado vigente del mismo NIF (20261203000200).
+    await db.query(
+      `insert into public.verifactu_certificates (owner_id, nif, kind, holder_name, issuer_name, fingerprint_sha256, not_before, not_after, key_enc, cert_enc)
+       values ($1, $2, 'persona_fisica', 'TITULAR DE PRUEBA', 'AC DE PRUEBAS', $3, now() - interval '1 day', now() + interval '1 year', 'v1.QQ==', 'v1.QQ==')`,
+      [o, n, "C".repeat(64)],
+    );
+  }
   await db.query(`insert into auth.mfa_factors (user_id, status) values ($1, 'verified')`, [M]);
 }, 60_000);
 
@@ -97,6 +105,12 @@ describe("issue_invoice", () => {
     await expect(issue(U)).rejects.toThrow(/issuer_unverified/);
     expect(await lastNumber(U)).toBe(0);
     await expect(issue(K)).rejects.toThrow(/cash_basis_unsupported/);
+    // Cadena verificada pero certificado caducado: tampoco (ni se gasta número).
+    await db.query(`update public.verifactu_certificates set not_after = now() - interval '1 second' where owner_id = $1`, [A]);
+    const beforeA = await lastNumber(A);
+    await expect(issue(A)).rejects.toThrow(/issuer_unverified/);
+    expect(await lastNumber(A)).toBe(beforeA);
+    await db.query(`update public.verifactu_certificates set not_after = now() + interval '1 year' where owner_id = $1`, [A]);
 
     const before = await lastNumber(A);
     await expect(issue(A, { base: 100_001 })).rejects.toThrow(/amounts_mismatch/);

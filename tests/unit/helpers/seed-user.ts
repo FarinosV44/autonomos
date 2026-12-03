@@ -21,6 +21,13 @@ export async function seedUserData(db: PGlite, u: string, nif: string): Promise<
   // Registro VeriFactu (tablas de 20261203000100), cadena verificada de su NIF y una numeración reservada.
   const e1 = (await db.query<{ id: string }>("select id from public.invoices where owner_id = $1 and number = 'E-1'", [u])).rows[0].id;
   await db.query("insert into public.verifactu_chains (issuer_nif, owner_id, verified_at) values ($1, $2, now())", [nif, u]);
+  // Certificado VeriFactu (20261203000200; encadenar exige uno vigente): metadatos y un cifrado ficticio que la exportación NO
+  // debe incluir.
+  await db.query(
+    `insert into public.verifactu_certificates (owner_id, nif, kind, holder_name, issuer_name, fingerprint_sha256, not_before, not_after, key_enc, cert_enc)
+     values ($1, $2, 'persona_fisica', 'TITULAR DE PRUEBA', 'AC DE PRUEBAS', $3, now() - interval '1 day', now() + interval '1 year', 'v1.Y2lmcmFkby1jbGF2ZQ==', 'v1.Y2lmcmFkby1jZXJ0')`,
+    [u, nif, "B".repeat(64)],
+  );
   const rec = (
     await db.query<{ id: string }>(
       `insert into public.verifactu_records (owner_id, issuer_nif, invoice_id, kind, chain_seq, hash, hash_input, num_serie, fecha_expedicion, tipo_factura, cuota_total_cents, importe_total_cents, generated_at, generated_at_text, xml, core_version)

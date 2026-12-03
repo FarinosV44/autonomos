@@ -96,6 +96,10 @@ begin
   if not exists (select 1 from public.verifactu_chains c where c.issuer_nif = v_profile.tax_id and c.owner_id = v_uid and c.verified_at is not null) then
     raise exception 'issuer_unverified' using errcode = '42501';
   end if;
+  -- Y un certificado VIGENTE del mismo NIF (20261203000200): sin él no se podría registrar, y la factura quedaría pendiente.
+  if not exists (select 1 from public.verifactu_certificates vc where vc.owner_id = v_uid and vc.nif = v_profile.tax_id and vc.not_before <= now() and vc.not_after > now()) then
+    raise exception 'issuer_unverified' using errcode = '42501';
+  end if;
 
   if p_issue_date is null or p_issue_date < date '2024-10-28' or p_issue_date > v_today then
     raise exception 'invalid_issue_date' using errcode = '22023';

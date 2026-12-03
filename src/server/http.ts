@@ -17,6 +17,8 @@ export const limiters = {
   dataExport: new RateLimiter(Number(process.env.RATE_LIMIT_DATA_EXPORT_PER_MIN ?? 2), 60_000),
   /** Borrado de cuenta: por USUARIO (clave account-delete:<id>); frena la adivinación de la contraseña o del código. */
   accountDelete: new RateLimiter(5, 60_000),
+  /** Certificado VERI*FACTU (subir o borrar): por USUARIO (clave verifactu-cert:<id>); frena la adivinación del código o de la contraseña del .p12. */
+  verifactuCertificate: new RateLimiter(5, 60_000),
 };
 
 export function checkRate(kind: keyof typeof limiters, req: Request) {
