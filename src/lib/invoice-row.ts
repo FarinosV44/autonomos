@@ -8,6 +8,18 @@
 export const roundHalfAway = (x: number) => Math.sign(x) * Math.round(Math.abs(x));
 export const toCents = (n: number) => roundHalfAway(n * 100);
 
+/** Tope de cantidad × precio de una línea (10 millones de euros, el mismo que el de un importe): mantiene el cálculo exacto. */
+export const LINE_MAX_CENTS = 1_000_000_000;
+
+/**
+ * Base de una línea: cantidad (hasta tres decimales) × precio unitario en céntimos, redondeada half-away como el resto. Se calcula
+ * con la cantidad en milésimas (entero) para que no haya error de coma flotante; issue_invoice comprueba lo mismo en SQL.
+ */
+export function lineBaseCents(quantity: number, unitPriceCents: number): number {
+  const milli = Math.round(quantity * 1000);
+  return roundHalfAway((milli * Math.round(unitPriceCents)) / 1000);
+}
+
 export const VAT_RATES = [0, 4, 10, 21] as const;
 export const WITHHOLDING_RATES = [0, 7, 15, 19] as const;
 

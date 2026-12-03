@@ -273,6 +273,19 @@ describe("XML", () => {
     expect(x).toContain(`<sf:TipoHuella>01</sf:TipoHuella><sf:Huella>${r.Huella}</sf:Huella></sf:RegistroAlta>`);
   });
 
+  it("FechaOperacion: solo si difiere de la expedición, entre TipoFactura y DescripcionOperacion (XSD), sin cambiar la huella; nunca futura", () => {
+    const sinOp = buildRegistroAlta(ALTA, { previous: null, generatedAt: T1, sistemaInformatico: SIF });
+    const igual = buildRegistroAlta({ ...ALTA, fechaOperacion: ALTA.fechaExpedicion }, { previous: null, generatedAt: T1, sistemaInformatico: SIF });
+    expect(registroXml(igual)).toBe(registroXml(sinOp));
+    const prev = new Date(Date.parse(`${ALTA.fechaExpedicion}T12:00:00Z`) - 3 * 86_400_000).toISOString().slice(0, 10);
+    const conOp = buildRegistroAlta({ ...ALTA, fechaOperacion: prev }, { previous: null, generatedAt: T1, sistemaInformatico: SIF });
+    const aeat = `${prev.slice(8, 10)}-${prev.slice(5, 7)}-${prev.slice(0, 4)}`;
+    expect(registroXml(conOp)).toContain(`<sf:TipoFactura>F1</sf:TipoFactura><sf:FechaOperacion>${aeat}</sf:FechaOperacion><sf:DescripcionOperacion>`);
+    expect(conOp.Huella).toBe(sinOp.Huella);
+    expect(code(() => buildRegistroAlta({ ...ALTA, fechaOperacion: "2999-01-01" }, { previous: null, generatedAt: T1, sistemaInformatico: SIF }))).toBe("date_in_future");
+    expect(code(() => buildRegistroAlta({ ...ALTA, fechaOperacion: "2026-02-30" }, { previous: null, generatedAt: T1, sistemaInformatico: SIF }))).toBe("invalid_date");
+  });
+
   it("escapa los caracteres especiales en el XML pero la huella usa el valor sin escapar", () => {
     const r = buildRegistroAlta(
       { ...ALTA, numSerieFactura: "A&B/2026 1", descripcionOperacion: `Diseño & "web" <b>'x'</b>`, destinatarios: [{ nombreRazon: "O'Brien & Hijos", nif: "12345678Z" }] },

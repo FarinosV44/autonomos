@@ -47,6 +47,10 @@ export interface InvoiceForVerifactu {
   vat_cents: number;
   is_rectifying: boolean | null;
   vf_hash: string | null;
+  /** Fecha de la operación si difiere de la expedición (aaaa-mm-dd; migración 20261203000300). */
+  operation_date?: string | null;
+  /** Por qué una factura al 0 % no lleva IVA (emisión desde la app): E1 exenta, N1 no sujeta. */
+  vat_zero_reason?: "E1" | "N1" | null;
 }
 
 export interface ChainHead {
@@ -252,7 +256,10 @@ export async function registerIssuedInvoice(store: VerifactuStore, input: Regist
   if (!inv.concept?.trim()) return fail("description_missing");
   const tipo = input.tipoFactura ?? "F1";
   if (tipo === "F1" && (!inv.counterparty_tax_id?.trim() || !inv.counterparty_name?.trim())) return fail("recipient_missing");
-  const linea = desgloseOf(inv, input.zeroRate);
+  // Sin indicación expresa, la causa guardada en la factura al emitirla (así el reintento registra lo mismo).
+  const stored: ZeroRateTreatment | undefined =
+    inv.vat_zero_reason === "E1" ? { kind: "exenta", causa: "E1" } : inv.vat_zero_reason === "N1" ? { kind: "no_sujeta", causa: "N1" } : undefined;
+  const linea = desgloseOf(inv, input.zeroRate ?? stored);
   if (!linea) return fail("zero_rate_treatment_required");
 
   let numSerie: string;
@@ -273,6 +280,7 @@ export async function registerIssuedInvoice(store: VerifactuStore, input: Regist
           emisor: { nif: issuer.tax_id, nombreRazon: issuer.full_name! },
           numSerieFactura: numSerie,
           fechaExpedicion: inv.issue_date,
+          fechaOperacion: inv.operation_date ?? null,
           tipoFactura: tipo,
           descripcionOperacion: inv.concept!,
           destinatarios: tipo === "F1" ? [{ nombreRazon: inv.counterparty_name!, nif: inv.counterparty_tax_id! }] : [],

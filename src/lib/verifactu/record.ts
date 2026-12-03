@@ -85,6 +85,8 @@ export interface RegistroAlta {
   IDFactura: { IDEmisorFactura: string; NumSerieFactura: string; FechaExpedicionFactura: string };
   NombreRazonEmisor: string;
   TipoFactura: "F1" | "F2";
+  /** dd-mm-aaaa; solo si la operación es de una fecha distinta de la expedición (RD 1619/2012, art. 6.1.i). */
+  FechaOperacion?: string;
   DescripcionOperacion: string;
   Destinatarios: { NombreRazon: string; NIF: string }[];
   Desglose: DetalleDesgloseXml[];
@@ -117,6 +119,8 @@ export interface AltaInput {
   /** Fecha de expedición, aaaa-mm-dd. */
   fechaExpedicion: string;
   tipoFactura: "F1" | "F2";
+  /** Fecha de la operación, aaaa-mm-dd, si es distinta de la de expedición (si es igual o falta, no se incluye). */
+  fechaOperacion?: string | null;
   descripcionOperacion: string;
   destinatarios: { nombreRazon: string; nif: string }[];
   desglose: DesgloseLinea[];
@@ -184,6 +188,19 @@ function checkIssueDate(iso: string, generatedAt: Date, timeZone: string, field:
   return aeat;
 }
 
+/**
+ * FechaOperacion (XSD SuministroInformacion: tipo fecha, opcional, entre TipoFactura y DescripcionOperacion). Solo si difiere de la
+ * expedición. No puede ser posterior al día de generación del registro (las claves de régimen que lo admitirían no se emiten aquí).
+ * No entra en la huella.
+ */
+function fechaOperacion(input: AltaInput, generatedAt: Date, timeZone: string): { FechaOperacion?: string } {
+  const iso = input.fechaOperacion?.trim();
+  if (!iso || iso === input.fechaExpedicion) return {};
+  const aeat = isoDateToAeat(iso, "FechaOperacion");
+  if (iso > localIsoDate(generatedAt, timeZone)) throw new VerifactuError("date_in_future", "FechaOperacion");
+  return { FechaOperacion: aeat };
+}
+
 function detalle(l: DesgloseLinea, i: number): { xml: DetalleDesgloseXml; base: number; cuota: number } {
   const f = `Desglose[${i}]`;
   const clave = l.claveRegimen ?? "01";
@@ -243,6 +260,7 @@ export function buildRegistroAlta(input: AltaInput, ctx: ChainContext): Registro
     IDFactura: { IDEmisorFactura: nif, NumSerieFactura: numSerie, FechaExpedicionFactura: fecha },
     NombreRazonEmisor: cleanText(input.emisor.nombreRazon, 120, "NombreRazonEmisor"),
     TipoFactura: input.tipoFactura,
+    ...fechaOperacion(input, ctx.generatedAt, tz),
     DescripcionOperacion: cleanText(input.descripcionOperacion, 500, "DescripcionOperacion"),
     Destinatarios: destinatarios,
     Desglose: lines.map((l) => l.xml),

@@ -9,7 +9,7 @@ import type { AppendArgs, AppendFailure, AppendResult, ChainHead, InvoiceForVeri
  */
 
 const INVOICE_COLS =
-  "id,owner_id,direction,status,series,number,issue_date,counterparty_name,counterparty_tax_id,concept,base_cents,vat_rate,vat_cents,is_rectifying,vf_hash";
+  "id,owner_id,direction,status,series,number,issue_date,counterparty_name,counterparty_tax_id,concept,base_cents,vat_rate,vat_cents,is_rectifying,vf_hash,operation_date,vat_zero_reason";
 
 /** Códigos de error de verifactu_append_record (migración 20261203000100) que el servidor trata. */
 function reasonOf(message: string): AppendFailure {
