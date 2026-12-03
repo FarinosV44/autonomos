@@ -221,8 +221,8 @@ test.describe("Pantallas de acceso y registro", () => {
     await expect(screen).toContainText("ana@example.com");
     await expect(screen.getByTestId("resend")).toBeDisabled();
     await expect(screen).toContainText("Podrás reenviarlo en");
-    // El alta ya no sale del navegador: la hace una acción del servidor (ver tests/e2e/acceso-correo.spec.ts).
-    expect(calls.some((c) => c.endsWith("/signup"))).toBe(false);
+    // Sin RESEND_API_KEY (modo Supabase) el alta sale del navegador, como siempre.
+    expect(calls.some((c) => c.endsWith("/signup"))).toBe(true);
     const r = await new AxeBuilder({ page }).withTags(AXE).analyze();
     expect(r.violations.map((v) => v.id)).toEqual([]);
     await screen.getByRole("button", { name: "Me he equivocado de correo" }).click();

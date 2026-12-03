@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { AuthShell } from "@/components/auth/AuthShell";
 import { RequestResetForm } from "@/components/auth/PasswordForms";
+import { accessEmailMode } from "@/server/auth/access-live";
 
 export const metadata: Metadata = { title: "Recuperar contraseña", robots: { index: false } };
 
@@ -18,7 +19,7 @@ export default function Page() {
         </>
       }
     >
-      <RequestResetForm />
+      <RequestResetForm emailDelivery={accessEmailMode()} />
     </AuthShell>
   );
 }

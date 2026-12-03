@@ -10,18 +10,17 @@ import { defaultLog } from "@/server/email/resend";
  * Correos de ACCESO (confirmar el alta y crear una contraseña nueva) con nuestra plantilla y por Resend, sin SMTP ni plantillas
  * en el panel de Supabase. Ver docs/EMAIL.md, apartado «Correos de acceso».
  *
- * - Modo Resend (hay RESEND_API_KEY y SUPABASE_SERVICE_ROLE_KEY): `auth.admin.generateLink` con service role crea el usuario
- *   (alta) o el token (recuperación) SIN enviar correo y devuelve `properties.hashed_token`; enviamos nuestro correo con el
- *   enlace propio `/auth/confirm/?token_hash=…&type=…&next=…` (ruta src/app/auth/confirm/route.ts, verifyOtp).
- *   Referencias: https://supabase.com/docs/reference/javascript/auth-admin-generatelink y el código de GoTrue
- *   (https://github.com/supabase/auth/blob/master/internal/api/mail.go: no envía correo; `email_exists` si el correo ya está
- *   confirmado; `user_not_found` en la recuperación de un correo desconocido).
- * - Modo Supabase (sin clave de Resend o sin clave de servicio): lo de siempre, pero desde el servidor con el cliente de sesión
- *   (PKCE: el verificador queda en una cookie del navegador): `signUp` / `resend` / `resetPasswordForEmail`, con su SMTP y sus
- *   plantillas, y el enlace de vuelta a /auth/callback/.
+ * Solo en el modo Resend (hay RESEND_API_KEY y SUPABASE_SERVICE_ROLE_KEY): `auth.admin.generateLink` con service role crea el
+ * usuario (alta) o el token (recuperación) SIN enviar correo y devuelve `properties.hashed_token`; enviamos nuestro correo con
+ * el enlace propio `/auth/confirm/?token_hash=…&type=…&next=…` (página que verifica desde el navegador al pulsar un botón).
+ * Referencias: https://supabase.com/docs/reference/javascript/auth-admin-generatelink y el código de GoTrue
+ * (https://github.com/supabase/auth/blob/master/internal/api/mail.go: no envía correo; `email_exists` si el correo ya está
+ * confirmado; la contraseña solo se valida si el correo es nuevo; `user_not_found` en la recuperación de un correo desconocido).
+ * Sin modo Resend, los formularios llaman a Supabase desde el navegador como siempre (límites de Supabase por IP del usuario) y
+ * estas funciones responden «no disponible» sin llamar a nada.
  *
- * No revela si un correo tiene cuenta: misma respuesta y tiempo mínimo igual (ACCESS_MIN_RESPONSE_MS) exista o no; el envío va
- * después de responder. Límites por IP y por correo antes de llamar a Supabase. Sin Next: se prueba con dobles.
+ * No revela si un correo tiene cuenta: misma respuesta y tiempo mínimo igual (ACCESS_MIN_RESPONSE_MS); el envío va después de
+ * responder. Límites por IP (/48 en IPv6), por correo normalizado y un tope global que falla cerrado. Sin Next: se prueba con dobles.
  */
 export const ACCESS_MIN_RESPONSE_MS = 1200;
 export const SIGNUP_NEXT = "/app/bienvenida/";
@@ -42,25 +41,27 @@ export interface AdminLinkApi {
     p:
       | { type: "signup"; email: string; password: string; options: { data: Record<string, unknown>; redirectTo: string } }
       | { type: "recovery"; email: string; options: { redirectTo: string } },
-  ): Promise<{ data: { properties: { hashed_token: string } | null; user: { id: string } | null } | null; error: AuthError }>;
+  ): Promise<{
+    data: { properties: { hashed_token: string } | null; user: { id: string; email_confirmed_at?: string | null; confirmed_at?: string | null } | null } | null;
+    error: AuthError;
+  }>;
+  updateUserById(id: string, attrs: { password: string }): Promise<{ error: AuthError }>;
 }
 
-/** Lo que usamos de `auth` en el cliente de sesión (modo Supabase). */
-export interface SessionAuthApi {
-  signUp(p: { email: string; password: string; options: { emailRedirectTo: string; data: Record<string, unknown> } }): Promise<{ error: AuthError }>;
-  resend(p: { type: "signup"; email: string; options: { emailRedirectTo: string } }): Promise<{ error: AuthError }>;
-  resetPasswordForEmail(email: string, options: { redirectTo: string }): Promise<{ error: AuthError }>;
-}
+/**
+ * Ámbitos de límite: "ip" (clave = IP o prefijo /48), "email" (operación:correo normalizado), "email_strict" (igual, más
+ * estricto, cuando no hay IP fiable) y "global" (todos los envíos de acceso).
+ */
+export type LimitScope = "ip" | "email" | "email_strict" | "global";
 
 export interface AccessDeps {
-  /** auth.admin con service role: solo en modo Resend; null = modo Supabase. */
+  /** auth.admin con service role: solo en modo Resend; null = sin modo Resend. */
   admin: AdminLinkApi | null;
-  /** auth del cliente de sesión; null si Supabase no está configurado. */
-  session: SessionAuthApi | null;
   /** Programa el envío de nuestro correo DESPUÉS de responder (nunca lanza ni retrasa la respuesta). */
   queueEmail(req: DeliverRequest): void;
-  /** Límite: true si se permite. scope "ip" (clave = IP) o "email" (clave = operación:correo en minúsculas). */
-  allow(scope: "ip" | "email", key: string): boolean;
+  /** Límite: true si se permite. */
+  allow(scope: LimitScope, key: string): boolean;
+  /** IP de clientIp (IPv6 ya agrupada en /64); "unknown" o "invalid" si no hay cabecera fiable. */
   ip: string;
   siteUrl: string;
   now(): number;
@@ -81,10 +82,30 @@ export function confirmLink(siteUrl: string, tokenHash: string, type: "signup" |
   return `${emailBaseUrl({ baseUrl: siteUrl })}/auth/confirm/?${q.toString()}`;
 }
 
-/** Vuelta de Supabase en el modo Supabase (y redirectTo de generateLink, que no usamos en el enlace). */
+/** redirectTo de generateLink (no lo usamos en nuestro enlace; Supabase lo exige en la lista de redirecciones o usa el Site URL). */
 export function callbackLink(siteUrl: string, next: string): string {
   return `${emailBaseUrl({ baseUrl: siteUrl })}/auth/callback/?next=${encodeURIComponent(safeNext(next))}`;
 }
+
+/** Clave de IP para el límite: IPv4 tal cual; IPv6 (ya en /64 por clientIp) agrupada en /48. */
+export function ipLimitKey(ip: string): string {
+  const m = /^([0-9a-f]{1,4}):([0-9a-f]{1,4}):([0-9a-f]{1,4})(?::[0-9a-f]{1,4})?::\/64$/i.exec(ip);
+  return m ? `${m[1]}:${m[2]}:${m[3]}::/48`.toLowerCase() : ip;
+}
+
+/** Correo normalizado SOLO para la clave del límite: minúsculas, sin «+alias» y, en Gmail, sin puntos. */
+export function limitEmailKey(email: string): string {
+  const lower = email.trim().toLowerCase();
+  const at = lower.lastIndexOf("@");
+  if (at < 1) return lower;
+  let local = lower.slice(0, at).split("+")[0] || lower.slice(0, at);
+  let domain = lower.slice(at + 1);
+  if (domain === "googlemail.com") domain = "gmail.com";
+  if (domain === "gmail.com") local = local.replaceAll(".", "");
+  return `${local}@${domain}`;
+}
+
+const UNTRUSTED_IPS = new Set(["unknown", "invalid"]);
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const newUuid = () => globalThis.crypto.randomUUID();
@@ -101,25 +122,30 @@ function emailField(raw: unknown): { email: string } | AccessResult {
   return err ? { ok: false, field: "email", message: err } : { email };
 }
 
+/** IP y correo. Sin IP fiable no se usa una clave compartida por todos (bloquearía a todos), sino un límite por correo más estricto. */
 function limited(deps: AccessDeps, op: "signup" | "recovery", email: string): boolean {
+  const key = `${op}:${limitEmailKey(email)}`;
+  if (UNTRUSTED_IPS.has(deps.ip)) {
+    (deps.log ?? defaultLog)("auth_access_no_ip", { kind: op });
+    return !deps.allow("email_strict", key);
+  }
   // Las dos comprobaciones siempre (cada intento cuenta en ambas).
-  const ip = deps.allow("ip", deps.ip);
-  const address = deps.allow("email", `${op}:${email.toLowerCase()}`);
+  const ip = deps.allow("ip", ipLimitKey(deps.ip));
+  const address = deps.allow("email", key);
   return !ip || !address;
 }
 
-const isExisting = (e: NonNullable<AuthError>) => e.code === "email_exists" || e.code === "user_already_exists" || /already (been )?registered|already exists/i.test(e.message);
-const isWeakPassword = (e: NonNullable<AuthError>) => e.code === "weak_password" || /password/i.test(e.message);
-const isRateLimited = (e: NonNullable<AuthError>) => e.status === 429 || /rate.?limit|too many/i.test(`${e.code ?? ""} ${e.message}`);
-
-/** Errores del modo Supabase (los mismos textos que mostraba el formulario). */
-function translateSupabase(e: NonNullable<AuthError>, resend: boolean): AccessResult {
-  if (isRateLimited(e)) return resend ? { ok: false, message: "Has pedido demasiados correos. Espera unos minutos antes de volver a intentarlo." } : TOO_MANY;
-  if (resend) return { ok: false, message: "No se ha podido reenviar el correo. Inténtalo de nuevo en un momento." };
-  if (/already registered/i.test(e.message)) return { ok: false, field: "email", message: "Ya existe una cuenta con ese correo. Prueba a entrar." };
-  if (isWeakPassword(e)) return { ok: false, field: "password", message: "La contraseña no cumple los requisitos de seguridad." };
-  return FAILED;
+/** Tope global de envíos de acceso: si se supera, misma respuesta, sin llamar a Supabase y sin correo (falla cerrado). */
+function overGlobal(deps: AccessDeps, kind: "auth_signup" | "auth_recovery"): boolean {
+  if (deps.allow("global", "access")) return false;
+  (deps.log ?? defaultLog)("auth_access_global_limit", { kind });
+  return true;
 }
+
+const isExisting = (e: NonNullable<AuthError>) => e.code === "email_exists" || e.code === "user_already_exists" || /already (been )?registered|already exists/i.test(e.message);
+/** Errores que GoTrue solo da con correos NUEVOS (valida la contraseña y los datos al crear): se tratan en silencio. */
+const isNewOnlyValidation = (e: NonNullable<AuthError>) => e.code === "weak_password" || e.code === "validation_failed" || /password/i.test(e.message);
+const isRateLimited = (e: NonNullable<AuthError>) => e.status === 429 || /rate.?limit|too many/i.test(`${e.code ?? ""} ${e.message}`);
 
 /**
  * Alta con correo y contraseña (y «Reenviar el correo» con `resend: true`). Entrada sin confiar en el cliente: { email,
@@ -136,63 +162,61 @@ export async function signUpWithEmailCore(deps: AccessDeps, raw: unknown): Promi
   const pwErr = validateNewPassword(password);
   if (pwErr) return { ok: false, field: "password", message: pwErr };
   if (raw.consent !== true) return { ok: false, field: "consent", message: CONSENT_ERROR };
-  const resend = raw.resend === true;
-
+  const admin = deps.admin;
+  if (!admin) return UNAVAILABLE;
   if (limited(deps, "signup", email)) return TOO_MANY;
-  if (!deps.admin && !deps.session) return UNAVAILABLE;
   const started = deps.now();
-  const redirect = callbackLink(deps.siteUrl, SIGNUP_NEXT);
-  let result: AccessResult;
 
-  if (deps.admin) {
-    result = await (async (): Promise<AccessResult> => {
-      let r: Awaited<ReturnType<AdminLinkApi["generateLink"]>>;
-      try {
-        // Correo nuevo: crea el usuario sin confirmar. Ya existente sin confirmar: token nuevo y metadatos actualizados.
-        r = await deps.admin!.generateLink({ type: "signup", email, password, options: { data: { ...SIGNUP_METADATA }, redirectTo: redirect } });
-      } catch {
-        log("auth_access_error", { kind: "auth_signup", reason: "network" });
-        return FAILED;
-      }
-      if (r.error) {
-        // Ya confirmado: la misma respuesta que un alta nueva y ningún correo (no se revela que existe).
-        if (isExisting(r.error)) {
-          log("auth_access_existing", { kind: "auth_signup" });
-          return OK;
-        }
-        log("auth_access_error", { kind: "auth_signup", code: String(r.error.code ?? "").slice(0, 40), httpStatus: r.error.status });
-        if (isRateLimited(r.error)) return TOO_MANY;
-        if (isWeakPassword(r.error)) return { ok: false, field: "password", message: "La contraseña no cumple los requisitos de seguridad." };
-        return FAILED;
-      }
-      const hash = r.data?.properties?.hashed_token;
-      const userId = r.data?.user?.id;
-      if (!hash || !userId) {
-        log("auth_access_error", { kind: "auth_signup", reason: "response" });
-        return FAILED;
-      }
-      const url = confirmLink(deps.siteUrl, hash, "signup", SIGNUP_NEXT);
-      deps.queueEmail({
-        userId,
-        kind: "auth_signup",
-        dedupeKey: `auth_signup:${(deps.newId ?? newUuid)()}`,
-        dailyMax: ACCESS_DAILY_MAX,
-        to: email,
-        render: () => renderAccessEmail("confirmation", { url, email }, { baseUrl: deps.siteUrl }),
-      });
-      return OK;
-    })();
-  } else {
-    let error: AuthError;
+  const result = await (async (): Promise<AccessResult> => {
+    if (overGlobal(deps, "auth_signup")) return OK;
+    let r: Awaited<ReturnType<AdminLinkApi["generateLink"]>>;
     try {
-      ({ error } = resend
-        ? await deps.session!.resend({ type: "signup", email, options: { emailRedirectTo: redirect } })
-        : await deps.session!.signUp({ email, password, options: { emailRedirectTo: redirect, data: { ...SIGNUP_METADATA } } }));
+      // Correo nuevo: crea el usuario sin confirmar. Ya existente sin confirmar: token nuevo y metadatos actualizados.
+      r = await admin.generateLink({ type: "signup", email, password, options: { data: { ...SIGNUP_METADATA }, redirectTo: callbackLink(deps.siteUrl, SIGNUP_NEXT) } });
     } catch {
-      error = { message: "network" };
+      log("auth_access_error", { kind: "auth_signup", reason: "network" });
+      return FAILED;
     }
-    result = error ? translateSupabase(error, resend) : OK;
-  }
+    if (r.error) {
+      // Ya confirmado, o un rechazo que solo ocurre con correos nuevos: la misma respuesta que un alta, sin correo.
+      if (isExisting(r.error) || isNewOnlyValidation(r.error)) {
+        log("auth_access_silent", { kind: "auth_signup", code: String(r.error.code ?? "").slice(0, 40) });
+        return OK;
+      }
+      log("auth_access_error", { kind: "auth_signup", code: String(r.error.code ?? "").slice(0, 40), httpStatus: r.error.status });
+      return isRateLimited(r.error) ? TOO_MANY : FAILED;
+    }
+    const hash = r.data?.properties?.hashed_token;
+    const user = r.data?.user;
+    if (!hash || !user?.id) {
+      log("auth_access_error", { kind: "auth_signup", reason: "response" });
+      return FAILED;
+    }
+    // Pre-registro: si el correo ya tenía una cuenta SIN confirmar (quizá creada por otra persona), GoTrue no cambia su
+    // contraseña; se fija la de este registro antes de enviar el enlace. Nunca se toca la de una cuenta confirmada.
+    if (!user.email_confirmed_at && !user.confirmed_at) {
+      let updated: { error: AuthError };
+      try {
+        updated = await admin.updateUserById(user.id, { password });
+      } catch {
+        updated = { error: { message: "network" } };
+      }
+      if (updated.error) {
+        log("auth_access_error", { kind: "auth_signup", reason: "password_update" });
+        return FAILED;
+      }
+    }
+    const url = confirmLink(deps.siteUrl, hash, "signup", SIGNUP_NEXT);
+    deps.queueEmail({
+      userId: user.id,
+      kind: "auth_signup",
+      dedupeKey: `auth_signup:${(deps.newId ?? newUuid)()}`,
+      dailyMax: ACCESS_DAILY_MAX,
+      to: email,
+      render: () => renderAccessEmail("confirmation", { url, email }, { baseUrl: deps.siteUrl }),
+    });
+    return OK;
+  })();
   await padTo(deps, started);
   return result;
 }
@@ -203,14 +227,14 @@ export async function requestPasswordResetCore(deps: AccessDeps, raw: unknown): 
   const e = emailField(isObject(raw) ? raw.email : undefined);
   if (!("email" in e)) return e;
   const { email } = e;
+  const admin = deps.admin;
+  if (!admin) return UNAVAILABLE;
   if (limited(deps, "recovery", email)) return TOO_MANY;
-  if (!deps.admin && !deps.session) return UNAVAILABLE;
   const started = deps.now();
-  const redirect = callbackLink(deps.siteUrl, RECOVERY_NEXT);
 
-  if (deps.admin) {
+  if (!overGlobal(deps, "auth_recovery")) {
     try {
-      const r = await deps.admin.generateLink({ type: "recovery", email, options: { redirectTo: redirect } });
+      const r = await admin.generateLink({ type: "recovery", email, options: { redirectTo: callbackLink(deps.siteUrl, RECOVERY_NEXT) } });
       const hash = r.data?.properties?.hashed_token;
       const userId = r.data?.user?.id;
       if (!r.error && hash && userId) {
@@ -228,12 +252,6 @@ export async function requestPasswordResetCore(deps: AccessDeps, raw: unknown): 
       }
     } catch {
       log("auth_access_error", { kind: "auth_recovery", reason: "network" });
-    }
-  } else {
-    try {
-      await deps.session!.resetPasswordForEmail(email, { redirectTo: redirect });
-    } catch {
-      // Igual que antes: la respuesta no depende del resultado.
     }
   }
   await padTo(deps, started);

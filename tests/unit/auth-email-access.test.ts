@@ -1,13 +1,15 @@
 import { describe, expect, it, vi } from "vitest";
 import { PRIVACY_POLICY_VERSION } from "@/content/site";
+import { validateNewPassword } from "@/lib/form-validation";
 import {
   ACCESS_MIN_RESPONSE_MS,
   confirmLink,
+  ipLimitKey,
+  limitEmailKey,
   requestPasswordResetCore,
   signUpWithEmailCore,
   type AccessDeps,
   type AdminLinkApi,
-  type SessionAuthApi,
 } from "@/server/auth/email-access";
 import { failOpenStore, type DeliverRequest, type EmailLogStore } from "@/server/email/deliver";
 
@@ -16,43 +18,56 @@ const PW = "una frase larga y segura";
 const HASH = "a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c";
 
 type LinkReply = Awaited<ReturnType<AdminLinkApi["generateLink"]>>;
-const ok = (id = "user-1"): LinkReply => ({ data: { properties: { hashed_token: HASH }, user: { id } }, error: null });
+const ok = (user: Record<string, unknown> = { id: "user-1", email_confirmed_at: null }): LinkReply =>
+  ({ data: { properties: { hashed_token: HASH }, user }, error: null }) as LinkReply;
 const fail = (code: string, status = 422, message = code): LinkReply => ({ data: { properties: null, user: null }, error: { code, status, message } });
 
-/** Dobles: admin (generateLink), sesión (modo Supabase), cola de correos, límites, reloj y espera. */
-function setup(opts: { mode?: "resend" | "supabase" | "none"; link?: LinkReply | (() => Promise<LinkReply>); sessionError?: { message: string; code?: string } | null; allow?: (scope: string, key: string) => boolean; elapsed?: number } = {}) {
-  const mode = opts.mode ?? "resend";
+/** Dobles: admin (generateLink, updateUserById), cola de correos, límites, reloj y espera. */
+function setup(
+  opts: {
+    admin?: boolean;
+    link?: LinkReply | (() => Promise<LinkReply>);
+    update?: { error: { message: string } | null };
+    allow?: (scope: string, key: string) => boolean;
+    elapsed?: number;
+    ip?: string;
+  } = {},
+) {
   let clock = 1_000_000;
   const queued: DeliverRequest[] = [];
+  const events: string[] = [];
+  const order: string[] = [];
   const generateLink = vi.fn(async () => {
+    order.push("generateLink");
     clock += opts.elapsed ?? 100;
     const l = opts.link ?? ok();
     return typeof l === "function" ? l() : l;
   });
-  const session: SessionAuthApi = {
-    signUp: vi.fn(async () => ({ error: opts.sessionError ?? null })),
-    resend: vi.fn(async () => ({ error: opts.sessionError ?? null })),
-    resetPasswordForEmail: vi.fn(async () => ({ error: opts.sessionError ?? null })),
-  };
+  const updateUserById = vi.fn(async () => {
+    order.push("updateUserById");
+    return opts.update ?? { error: null };
+  });
   const sleep = vi.fn(async (ms: number) => {
     clock += ms;
   });
   const allowCalls: string[] = [];
   const deps: AccessDeps = {
-    admin: mode === "resend" ? ({ generateLink } as AdminLinkApi) : null,
-    session: mode === "none" ? null : session,
-    queueEmail: (req) => void queued.push(req),
+    admin: opts.admin === false ? null : ({ generateLink, updateUserById } as unknown as AdminLinkApi),
+    queueEmail: (req) => {
+      order.push("queue");
+      queued.push(req);
+    },
     allow: (scope, key) => {
       allowCalls.push(`${scope}:${key}`);
       return opts.allow ? opts.allow(scope, key) : true;
     },
-    ip: "203.0.113.7",
+    ip: opts.ip ?? "203.0.113.7",
     siteUrl: SITE,
     now: () => clock,
     sleep,
-    log: () => {},
+    log: (e) => void events.push(e),
   };
-  return { deps, queued, generateLink, session, sleep, allowCalls, elapsed: () => clock - 1_000_000 };
+  return { deps, queued, generateLink, updateUserById, sleep, allowCalls, events, order, elapsed: () => clock - 1_000_000 };
 }
 
 const signup = (over: Record<string, unknown> = {}) => ({ email: "Ana@Example.com ", password: PW, consent: true, ...over });
@@ -73,6 +88,19 @@ describe("confirmLink", () => {
   });
 });
 
+describe("política de contraseña local (la misma que el formulario y que Supabase)", () => {
+  it("más de 72 bytes en UTF-8 → error, aunque tenga menos de 72 caracteres", () => {
+    expect(validateNewPassword("a".repeat(72))).toBeNull();
+    expect(validateNewPassword("a".repeat(73))).toMatch(/72/);
+    expect(validateNewPassword("ñ".repeat(37))).toMatch(/72/); // 74 bytes
+  });
+  it("una contraseña de 80 caracteres se rechaza ANTES de llamar a Supabase (no depende de si el correo existe)", async () => {
+    const f = setup();
+    expect(await signUpWithEmailCore(f.deps, signup({ password: "x".repeat(80) }))).toMatchObject({ ok: false, field: "password" });
+    expect(f.generateLink).not.toHaveBeenCalled();
+  });
+});
+
 describe("registro con Resend (generateLink + nuestro correo)", () => {
   it("crea el usuario con generateLink (signup, contraseña, metadatos de consentimiento) y encola la confirmación con token_hash", async () => {
     const f = setup();
@@ -83,7 +111,6 @@ describe("registro con Resend (generateLink + nuestro correo)", () => {
       password: PW,
       options: { data: { privacy_accepted: true, privacy_policy_version: PRIVACY_POLICY_VERSION }, redirectTo: `${SITE}/auth/callback/?next=%2Fapp%2Fbienvenida%2F` },
     });
-    expect(f.session.signUp).not.toHaveBeenCalled();
     expect(f.queued).toHaveLength(1);
     const q = f.queued[0]!;
     expect(q).toMatchObject({ userId: "user-1", kind: "auth_signup", to: "Ana@Example.com" });
@@ -95,6 +122,28 @@ describe("registro con Resend (generateLink + nuestro correo)", () => {
     expect(mail.html).toContain(link.replaceAll("&", "&amp;"));
     expect(mail.subject).toBe("Confirma tu correo en Asesoría Fiscal Digital");
     expect(mail.html).not.toContain("{{");
+  });
+
+  it("usuario existente SIN confirmar (pre-registro): se fija la contraseña del nuevo registro antes de enviar", async () => {
+    const f = setup({ link: ok({ id: "user-9", email_confirmed_at: null }) });
+    expect(await signUpWithEmailCore(f.deps, signup())).toEqual({ ok: true });
+    expect(f.updateUserById).toHaveBeenCalledWith("user-9", { password: PW });
+    expect(f.order).toEqual(["generateLink", "updateUserById", "queue"]);
+  });
+
+  it("nunca toca la contraseña de un usuario confirmado", async () => {
+    const f = setup({ link: ok({ id: "user-9", email_confirmed_at: "2026-11-01T00:00:00Z" }) });
+    await signUpWithEmailCore(f.deps, signup());
+    expect(f.updateUserById).not.toHaveBeenCalled();
+    const g = setup({ link: fail("email_exists") });
+    await signUpWithEmailCore(g.deps, signup());
+    expect(g.updateUserById).not.toHaveBeenCalled();
+  });
+
+  it("si no se puede fijar la contraseña, no se envía el enlace", async () => {
+    const f = setup({ update: { error: { message: "x" } } });
+    expect((await signUpWithEmailCore(f.deps, signup())).ok).toBe(false);
+    expect(f.queued).toHaveLength(0);
   });
 
   it("correo ya registrado y confirmado: misma respuesta, sin correo y tiempo mínimo igual", async () => {
@@ -114,14 +163,16 @@ describe("registro con Resend (generateLink + nuestro correo)", () => {
     expect(f.queued).toHaveLength(0);
   });
 
-  it("contraseña rechazada por Supabase → error en el campo de contraseña", async () => {
-    const f = setup({ link: fail("weak_password") });
-    expect(await signUpWithEmailCore(f.deps, signup())).toMatchObject({ ok: false, field: "password" });
+  it.each(["weak_password", "validation_failed"])("%s de generateLink (solo se comprueba con correos nuevos) → la MISMA respuesta y tiempo que un alta, sin correo", async (code) => {
+    const f = setup({ link: fail(code), elapsed: 30 });
+    expect(await signUpWithEmailCore(f.deps, signup())).toEqual({ ok: true });
+    expect(f.queued).toHaveLength(0);
+    expect(f.elapsed()).toBe(ACCESS_MIN_RESPONSE_MS);
   });
 
   it("Supabase caído o respuesta sin token → error genérico, nada encolado", async () => {
-    for (const link of [fail("unexpected_failure", 500), { data: { properties: { hashed_token: "" }, user: { id: "u" } }, error: null } as LinkReply, () => Promise.reject(new Error("red"))]) {
-      const f = setup({ link });
+    for (const link of [fail("unexpected_failure", 500), ok({ id: "" }), () => Promise.reject(new Error("red"))]) {
+      const f = setup({ link: link as never });
       const r = await signUpWithEmailCore(f.deps, signup());
       expect(r.ok).toBe(false);
       expect(f.queued).toHaveLength(0);
@@ -158,23 +209,59 @@ describe("registro: validación en el servidor (mismas reglas que el formulario)
   });
 });
 
-describe("límites por IP y por correo", () => {
-  it("consulta la IP y el correo normalizado (minúsculas, sin espacios)", async () => {
+describe("límites", () => {
+  it("claves: IP, correo normalizado por operación y tope global", async () => {
     const f = setup();
     await signUpWithEmailCore(f.deps, signup());
-    expect(f.allowCalls).toEqual(["ip:203.0.113.7", "email:signup:ana@example.com"]);
+    expect(f.allowCalls).toEqual(["ip:203.0.113.7", "email:signup:ana@example.com", "global:access"]);
     const g = setup();
     await requestPasswordResetCore(g.deps, { email: " ANA@example.com" });
-    expect(g.allowCalls).toEqual(["ip:203.0.113.7", "email:recovery:ana@example.com"]);
+    expect(g.allowCalls).toEqual(["ip:203.0.113.7", "email:recovery:ana@example.com", "global:access"]);
   });
-  it.each(["ip", "email"])("límite de %s superado → «demasiados intentos», sin llamar a Supabase", async (scope) => {
-    const f = setup({ allow: (s) => s !== scope });
-    const r = await signUpWithEmailCore(f.deps, signup());
-    expect(r).toMatchObject({ ok: false, message: expect.stringMatching(/demasiados/i) });
+
+  it("IPv6 agrupada por /48", () => {
+    expect(ipLimitKey("2001:db8:aa:bb::/64")).toBe("2001:db8:aa::/48");
+    expect(ipLimitKey("203.0.113.7")).toBe("203.0.113.7");
+  });
+
+  it("correo normalizado solo para la clave: sin +alias; en gmail/googlemail, sin puntos", () => {
+    expect(limitEmailKey("Ana.Perez+promo@GoogleMail.com")).toBe("anaperez@gmail.com");
+    expect(limitEmailKey("a.n.a@gmail.com")).toBe("ana@gmail.com");
+    expect(limitEmailKey("ana.perez+x@empresa.es")).toBe("ana.perez@empresa.es");
+  });
+
+  it("alias de un mismo buzón comparten el límite por dirección", async () => {
+    const f = setup();
+    await requestPasswordResetCore(f.deps, { email: "ana.perez+1@gmail.com" });
+    await requestPasswordResetCore(f.deps, { email: "anaperez+2@gmail.com" });
+    expect(f.allowCalls.filter((c) => c.startsWith("email:"))).toEqual(["email:recovery:anaperez@gmail.com", "email:recovery:anaperez@gmail.com"]);
+  });
+
+  it.each(["unknown", "invalid"])("sin IP fiable (%s): no se usa una clave de IP compartida, sino un límite más estricto por correo", async (ip) => {
+    const f = setup({ ip });
+    await signUpWithEmailCore(f.deps, signup());
+    expect(f.allowCalls).toEqual(["email_strict:signup:ana@example.com", "global:access"]);
+  });
+
+  it.each(["ip", "email", "email_strict"])("límite de %s superado → «demasiados intentos», sin llamar a Supabase", async (scope) => {
+    const ip = scope === "email_strict" ? "unknown" : "203.0.113.7";
+    const f = setup({ ip, allow: (s) => s !== scope });
+    expect(await signUpWithEmailCore(f.deps, signup())).toMatchObject({ ok: false, message: expect.stringMatching(/demasiados/i) });
     expect(f.generateLink).not.toHaveBeenCalled();
-    const g = setup({ allow: (s) => s !== scope });
+    const g = setup({ ip, allow: (s) => s !== scope });
     expect(await requestPasswordResetCore(g.deps, { email: "ana@example.com" })).toMatchObject({ ok: false, message: expect.stringMatching(/demasiados/i) });
     expect(g.generateLink).not.toHaveBeenCalled();
+  });
+
+  it("tope global superado (falla cerrado): misma respuesta y tiempo, sin llamar a Supabase ni enviar, con registro", async () => {
+    for (const run of [(d: AccessDeps) => signUpWithEmailCore(d, signup()), (d: AccessDeps) => requestPasswordResetCore(d, { email: "ana@example.com" })]) {
+      const f = setup({ allow: (s) => s !== "global" });
+      expect(await run(f.deps)).toEqual({ ok: true });
+      expect(f.generateLink).not.toHaveBeenCalled();
+      expect(f.queued).toHaveLength(0);
+      expect(f.events).toContain("auth_access_global_limit");
+      expect(f.elapsed()).toBe(ACCESS_MIN_RESPONSE_MS);
+    }
   });
 });
 
@@ -183,6 +270,7 @@ describe("restablecer contraseña con Resend", () => {
     const f = setup();
     expect(await requestPasswordResetCore(f.deps, { email: "ana@example.com" })).toEqual({ ok: true });
     expect(f.generateLink).toHaveBeenCalledWith({ type: "recovery", email: "ana@example.com", options: { redirectTo: `${SITE}/auth/callback/?next=%2Fapp%2Fnueva-contrasena%2F` } });
+    expect(f.updateUserById).not.toHaveBeenCalled();
     expect(f.queued).toHaveLength(1);
     expect(f.queued[0]).toMatchObject({ userId: "user-1", kind: "auth_recovery", to: "ana@example.com" });
     const mail = f.queued[0]!.render({ at: new Date() });
@@ -208,7 +296,7 @@ describe("restablecer contraseña con Resend", () => {
   });
 });
 
-describe("failOpenStore: el correo de acceso sale aunque email_log no responda", () => {
+describe("failOpenStore: el correo de acceso sale aunque email_log no responda (el tope global sigue aplicándose antes)", () => {
   it("si la reserva falla, se reserva sin registro (claimed) y finish no lanza", async () => {
     const events: string[] = [];
     const broken: EmailLogStore = {
@@ -231,39 +319,11 @@ describe("failOpenStore: el correo de acceso sale aunque email_log no responda",
   });
 });
 
-describe("sin RESEND_API_KEY (o sin clave de servicio): modo Supabase", () => {
-  it("registro: signUp en el servidor con el enlace a /auth/callback/ y los mismos metadatos; nada encolado", async () => {
-    const f = setup({ mode: "supabase" });
-    expect(await signUpWithEmailCore(f.deps, signup())).toEqual({ ok: true });
-    expect(f.session.signUp).toHaveBeenCalledWith({
-      email: "Ana@Example.com",
-      password: PW,
-      options: { emailRedirectTo: `${SITE}/auth/callback/?next=%2Fapp%2Fbienvenida%2F`, data: { privacy_accepted: true, privacy_policy_version: PRIVACY_POLICY_VERSION } },
-    });
-    expect(f.queued).toHaveLength(0);
-  });
-
-  it("reenviar usa auth.resend (signup) como antes", async () => {
-    const f = setup({ mode: "supabase" });
-    expect(await signUpWithEmailCore(f.deps, signup({ resend: true }))).toEqual({ ok: true });
-    expect(f.session.resend).toHaveBeenCalledWith({ type: "signup", email: "Ana@Example.com", options: { emailRedirectTo: `${SITE}/auth/callback/?next=%2Fapp%2Fbienvenida%2F` } });
-    expect(f.session.signUp).not.toHaveBeenCalled();
-  });
-
-  it("errores de Supabase traducidos (límite de envío)", async () => {
-    const f = setup({ mode: "supabase", sessionError: { message: "email rate limit exceeded", code: "over_email_send_rate_limit" } });
-    expect(await signUpWithEmailCore(f.deps, signup())).toMatchObject({ ok: false, message: expect.stringMatching(/demasiados/i) });
-  });
-
-  it("recuperar: resetPasswordForEmail con /auth/callback/?next=/app/nueva-contrasena/ y respuesta idéntica aunque falle", async () => {
-    const f = setup({ mode: "supabase", sessionError: { message: "User not found" } });
-    expect(await requestPasswordResetCore(f.deps, { email: "ana@example.com" })).toEqual({ ok: true });
-    expect(f.session.resetPasswordForEmail).toHaveBeenCalledWith("ana@example.com", { redirectTo: `${SITE}/auth/callback/?next=%2Fapp%2Fnueva-contrasena%2F` });
-  });
-
-  it("sin Supabase configurado → «no disponible»", async () => {
-    const f = setup({ mode: "none" });
+describe("sin modo Resend (sin RESEND_API_KEY o sin clave de servicio)", () => {
+  it("las acciones no llaman a nada y dicen «no disponible»: el formulario usa Supabase desde el navegador, como antes", async () => {
+    const f = setup({ admin: false });
     expect(await signUpWithEmailCore(f.deps, signup())).toMatchObject({ ok: false, message: expect.stringMatching(/no está disponible/) });
     expect(await requestPasswordResetCore(f.deps, { email: "ana@example.com" })).toMatchObject({ ok: false, message: expect.stringMatching(/no está disponible/) });
+    expect(f.allowCalls).toEqual([]);
   });
 });

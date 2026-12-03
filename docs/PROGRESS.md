@@ -4,10 +4,11 @@ Documento vivo para retomar el trabajo tras una interrupción. Encargo completo 
 
 ## 2026-12-03 (noche) — Correos de acceso por Resend sin SMTP de Supabase (rama worktree-agent-ad3bdbc1568ed3763, sin fusionar)
 
-- Alta, «Reenviar el correo» y «¿Has olvidado tu contraseña?» pasan a acciones del servidor (`src/server/auth/email-access.ts`). Con `RESEND_API_KEY` + `SUPABASE_SERVICE_ROLE_KEY`: `auth.admin.generateLink` (no envía) + nuestro correo (plantillas de `auth-templates.ts`) con enlace `/auth/confirm/?token_hash=…&type=…&next=…` (ruta nueva, `verifyOtp`, `safeNext`, MFA e incorporación como `/auth/callback/`; HEAD no gasta el enlace). Sin clave: `signUp` / `resend` / `resetPasswordForEmail` desde el servidor (modo Supabase).
-- Sin enumeración (misma respuesta, tiempo mínimo 1,2 s), límites 10/15 min por IP y 5/15 min por correo, tope diario 10 en `email_log` (`auth_signup`, `auth_recovery`; migración `20261204000200_email_log_auth_kinds.sql` **sin aplicar**; si falta, el correo sale igual). Detalle y fuentes: `docs/EMAIL.md` apartado 3.
-- e2e: doble de GoTrue `tests/e2e/mock-gotrue.mjs` para las acciones del servidor; los puertos de los servidores de acceso siguen a `E2E_PORT` (+1, +2).
-- Pendiente: probar con un proyecto real y Resend; límite `/verify` de Supabase (30/5 min por IP) ahora con la IP del servidor.
+- Con `RESEND_API_KEY` + `SUPABASE_SERVICE_ROLE_KEY`: alta, «Reenviar el correo» y «¿Has olvidado tu contraseña?» por acciones del servidor (`src/server/auth/email-access.ts`): `auth.admin.generateLink` (no envía) + nuestro correo (plantillas de `auth-templates.ts`) con enlace `/auth/confirm/?token_hash=…&type=signup|recovery&next=…`. Sin clave: como antes, desde el navegador (modo Supabase).
+- `/auth/confirm/` es una página intermedia (CSP estricta) que no verifica al cargar: el botón hace `verifyOtp` desde el navegador (límite de `/verify` por IP de cada persona; Safe Links no gasta el enlace), MFA y `next` saneado.
+- Sin enumeración (misma respuesta y tiempo mínimo 1,2 s; `weak_password`/`validation_failed` en silencio; contraseña ≤ 72 bytes en el formulario), pre-registro sin confirmar → `updateUserById` con la contraseña nueva; límites por IP (/48), por correo normalizado, sin IP fiable más estricto y tope global 100/h que falla cerrado; tope diario 10 en `email_log` (migración `20261204000200_email_log_auth_kinds.sql` **sin aplicar**). Auditoría de seguridad de 32e3426 corregida en el commit siguiente. Detalle y fuentes: `docs/EMAIL.md` apartado 3.
+- e2e: los puertos de los servidores de acceso siguen a `E2E_PORT` (+1, +2); `tests/e2e/acceso-correo.spec.ts`.
+- Pendiente: probar con un proyecto real y Resend; confirmar la política de contraseñas del panel y la cabecera de IP de Hostinger.
 
 ## 2026-12-03 (noche) — Correos automáticos (rama worktree-agent-a48c0127a9675cef5, sin fusionar)
 
