@@ -103,18 +103,19 @@ export const DECISIONES_FAQ: FaqItem[] = [
   },
   {
     q: "¿Qué pasa si el Real Decreto-ley no se convalida?",
-    a: "Si el Congreso no lo convalida, el real decreto-ley queda derogado y las reglas de 2027 dejarían de aplicarse. Por eso conviene esperar a la convalidación antes de tomar una decisión que no se pueda revertir, como renunciar a módulos.",
+    a: "Si el Congreso no lo convalida, el real decreto-ley queda derogado y las reglas de 2027 dejarían de aplicarse. Eso no permite esperar a la convalidación para todo: la revocación de una renuncia anterior y la renuncia expresa con el modelo 036 para 2027 se presentan como tarde el 31 de diciembre de 2026, tanto en el plazo ordinario de diciembre (art. 33.1.a y 33.3 del Reglamento del IRPF y art. 33.2 del Reglamento del IVA) como en el del real decreto-ley (disposición transitoria única). Si quieres revocar, decide antes de esa fecha con la información disponible. Para renunciar queda además la vía tácita: presentar en plazo el pago fraccionado del primer trimestre de 2027 por estimación directa (art. 33.1.b del Reglamento del IRPF) y el 303 de ese trimestre en el régimen general (art. 33.2 del Reglamento del IVA). La renuncia dura al menos tres años y, si el real decreto-ley cae, volverían los límites de módulos de 150.000 y 75.000 € (art. 31.1.3.ª de la Ley del IRPF).",
   },
   {
     q: "¿Cuándo hay que decidir si renuncio a módulos?",
-    a: "Según la disposición transitoria única del Real Decreto-ley 43/2026, el plazo para renunciar o revocar la renuncia a la estimación objetiva para 2027 termina el 31 de diciembre de 2026. Es el plazo más corto de todos.",
+    a: "Según la disposición transitoria única del Real Decreto-ley 43/2026, el plazo para renunciar o revocar la renuncia a la estimación objetiva para 2027 termina el 31 de diciembre de 2026. Es el plazo más corto de todos y es el único para revocar una renuncia. La renuncia también puede hacerse de forma tácita, presentando en plazo el pago fraccionado del primer trimestre de 2027 por estimación directa (art. 33.1.b del Reglamento del IRPF) y el 303 de ese trimestre en el régimen general (art. 33.2 del Reglamento del IVA).",
   },
 ];
 
 export const DECISIONES_SOURCES = [
   { title: "Real Decreto-ley 43/2026, de 24 de noviembre (BOE núm. 293, de 25/11/2026)", url: "https://www.boe.es/buscar/act.php?id=BOE-A-2026-24701" },
-  { title: "Ley 35/2006, del Impuesto sobre la Renta de las Personas Físicas (arts. 101, 79 y disposición adicional 67.ª)", url: "https://www.boe.es/eli/es/l/2006/11/28/35/con" },
-  { title: "Real Decreto 439/2007, Reglamento del IRPF (arts. 109 y 110)", url: "https://www.boe.es/eli/es/rd/2007/03/30/439/con" },
+  { title: "Ley 35/2006, del Impuesto sobre la Renta de las Personas Físicas (arts. 31, 79 y 101, disposición adicional 67.ª y transitoria 32.ª)", url: "https://www.boe.es/eli/es/l/2006/11/28/35/con" },
+  { title: "Real Decreto 439/2007, Reglamento del IRPF (arts. 33, 109 y 110)", url: "https://www.boe.es/eli/es/rd/2007/03/30/439/con" },
+  { title: "Real Decreto 1624/1992, Reglamento del IVA (art. 33.2: renuncia al régimen simplificado y su revocación)", url: "https://www.boe.es/eli/es/rd/1992/12/29/1624/con" },
   { title: "Ley 37/1992, del IVA (arts. 163 novovicies y siguientes)", url: "https://www.boe.es/eli/es/l/1992/12/28/37/con" },
   { title: "Constitución Española, art. 86 (decretos-leyes)", url: "https://www.boe.es/buscar/act.php?id=BOE-A-1978-31229" },
 ];

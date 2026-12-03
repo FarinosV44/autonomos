@@ -117,7 +117,7 @@ const BASE_GUIDES: GuideDef[] = [
         body: ["Como autónomo en estimación directa, lo habitual es:"],
         bullets: [
           "[Modelo 303](/modelos/modelo-303/) cada trimestre: el IVA que cobras menos el IVA deducible de tus gastos.",
-          "[Modelo 130](/modelos/modelo-130/) cada trimestre: el 20 % de tu beneficio acumulado, salvo que en el año anterior al menos el 70 % de tus ingresos tuviera retención. En módulos, el modelo 131.",
+          "[Modelo 130](/modelos/modelo-130/) cada trimestre: el 20 % de tu beneficio acumulado. Si tu actividad es profesional y en el año anterior al menos el 70 % de sus ingresos tuvo retención, no tienes que presentarlo (art. 109.2 del Reglamento del IRPF); si empiezas, se mira el porcentaje del propio periodo. En módulos, el modelo 131.",
           "Para ver todos tus impuestos de un vistazo, consulta [qué impuestos paga un autónomo](/autonomos/impuestos/) y, desde el primer día, ten presentes los [gastos deducibles de un autónomo](/gastos-deducibles-autonomos/).",
           "En enero, el resumen anual del IVA ([modelo 390](/modelos/modelo-390/)) y, en febrero, el modelo 347 si superas el umbral con algún cliente o proveedor.",
           "La declaración de la renta en primavera, con los rendimientos de tu actividad.",

@@ -33,7 +33,7 @@ export const KNOWLEDGE: KnowledgeEntry[] = [
     body: [
       "Se aplica salvo renuncia o salvo que el conjunto de actividades supere 600.000 € de cifra de negocios en el año anterior.",
       "Rendimiento neto = ingresos computables - gastos deducibles - provisiones y gastos de difícil justificación (5 % con un máximo de 2.000 € en 2025; en 2026, 10 % con un máximo de 3.000 € según el RDL 43/2026, pendiente de convalidación).",
-      "Obliga a llevar libros registro de ventas e ingresos, compras y gastos, y bienes de inversión, y a presentar el modelo 130 trimestral salvo que más del 70 % de los ingresos del año anterior hayan tenido retención.",
+      "Obliga a llevar libros registro de ventas e ingresos, compras y gastos, y bienes de inversión, y a presentar el modelo 130 trimestral, salvo en actividades profesionales en las que al menos el 70 % de los ingresos del año anterior haya tenido retención (art. 109.2 del Reglamento del IRPF).",
     ],
     status: "vigente",
     years: [2025, 2026],

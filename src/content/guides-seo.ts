@@ -50,8 +50,9 @@ const SRC = {
   IMPORTASS: { title: `Seguridad Social: Import@ss, trámites de autónomos (alta, baja y cambio de base)`, url: `https://portal.seg-social.gob.es/wps/portal/importass/importass` },
   LIVA: { title: `Ley 37/1992, del IVA (arts. 99 y 164)`, url: `https://www.boe.es/eli/es/l/1992/12/28/37/con` },
   RIVA: { title: `Real Decreto 1624/1992, Reglamento del IVA (art. 71)`, url: `https://www.boe.es/eli/es/rd/1992/12/29/1624/con` },
-  LGT: { title: `Ley 58/2003, General Tributaria (arts. 27 y 46: recargos por presentación fuera de plazo y representación)`, url: `https://www.boe.es/eli/es/l/2003/12/17/58/con` },
+  LGT: { title: `Ley 58/2003, General Tributaria (arts. 27, 46 y 92: recargos por presentación fuera de plazo, representación y colaboración social)`, url: `https://www.boe.es/eli/es/l/2003/12/17/58/con` },
   AEAT_CAL: { title: `Agencia Tributaria: calendario del contribuyente`, url: `https://sede.agenciatributaria.gob.es/Sede/calendario-contribuyente.html` },
+  AEAT_DOMI: { title: `Agencia Tributaria: plazos de presentación de autoliquidaciones con domiciliación bancaria (calendario 2026)`, url: `https://sede.agenciatributaria.gob.es/Sede/ayuda/calendario-contribuyente/calendario-contribuyente-2026/plazos-presentacion-autoliquidaciones-domiciliacion-bancaria.html` },
   LSC: { title: `Real Decreto Legislativo 1/2010, Ley de Sociedades de Capital (art. 4, capital mínimo)`, url: `https://www.boe.es/eli/es/rdlg/2010/07/02/1/con` },
   L18_2022: { title: `Ley 18/2022, de creación y crecimiento de empresas (capital mínimo de 1 € y factura electrónica entre empresas)`, url: `https://www.boe.es/eli/es/l/2022/09/28/18/con` },
   LIS: { title: `Ley 27/2014, del Impuesto sobre Sociedades (art. 29, tipos de gravamen)`, url: `https://www.boe.es/eli/es/l/2014/11/27/27/con` },
@@ -386,7 +387,7 @@ const TRIMESTRAL: GuideDef = {
     },
     {
       heading: `Plazos de las declaraciones trimestrales de ${NEXT_YEAR}`,
-      body: [`Fechas de fin de plazo de cada trimestre, ya trasladadas al siguiente día hábil, sacadas del calendario de nuestro motor fiscal. No incluyen festivos autonómicos ni locales. Si domicilias el pago, el plazo termina unos días antes, normalmente el día 15.`],
+      body: [`Fechas de fin de plazo de cada trimestre, ya trasladadas al siguiente día hábil, sacadas del calendario de nuestro motor fiscal. No incluyen festivos autonómicos ni locales. Si domicilias el pago, el plazo para presentar con domiciliación termina antes y lo fija cada año la Agencia Tributaria en su calendario: en 2026 fue el 15 de abril, julio y octubre, y en enero (cuarto trimestre de 2025) el 27 para el 303 y el 130 y el 15 para el 111 y el 115. Las fechas de domiciliación de ${NEXT_YEAR} se confirman cuando la Agencia publica su calendario.`],
       table: {
         caption: `Fin de plazo de las declaraciones trimestrales de autónomos en ${NEXT_YEAR}`,
         head: [`Trimestre`, `Último día`, `Modelos`],
@@ -420,7 +421,7 @@ const TRIMESTRAL: GuideDef = {
     { q: `¿Tengo que presentar el trimestral si no he facturado nada?`, a: `Sí. El 303 se presenta aunque no haya operaciones (art. 71.1 del Reglamento del IVA) y el 130 aunque salga a cero. La excepción es quien no está obligado a presentarlos, por ejemplo quien solo hace operaciones exentas de IVA.` },
     { q: `¿Qué pasa si presento tarde la declaración trimestral?`, a: `Sin requerimiento previo, un recargo del 1 % más un 1 % por mes completo de retraso, y del 15 % con intereses pasados doce meses (art. 27 de la Ley General Tributaria). Si sale a cero o a devolver, no hay recargo, pero puede haber una multa fija (art. 198).` },
   ],
-  sources: [SRC.RIVA, SRC.LIVA, SRC.RIRPF, SRC.LGT, SRC.AEAT_CAL],
+  sources: [SRC.RIVA, SRC.LIVA, SRC.RIRPF, SRC.LGT, SRC.AEAT_CAL, SRC.AEAT_DOMI],
   links: [
     { href: `/modelos/modelo-390/`, label: `Modelo 390: resumen anual del IVA` },
     { href: `/calendario-fiscal/`, label: `Calendario fiscal con todos los plazos` },
@@ -631,7 +632,7 @@ const GESTORIA: GuideDef = {
         `¿Está incluida la declaración de la renta o se paga aparte?`,
         `¿Presentan ellos los modelos o solo te los preparan?`,
         `¿Hay permanencia o compromiso anual? ¿Qué pasa si te das de baja a mitad de año?`,
-        `¿Quién presenta en tu nombre y con qué autorización? Para presentar por ti necesitan tu apoderamiento en la Agencia Tributaria o ser colaborador social (art. 46 de la Ley General Tributaria).`,
+        `¿Quién presenta en tu nombre y con qué autorización? Para presentar por ti necesitan tu apoderamiento en la Agencia Tributaria (representación, art. 46 de la Ley General Tributaria) o ser colaborador social (art. 92 de la misma ley), que presenta en tu nombre con la representación que la Agencia puede pedirle que acredite (art. 46.4).`,
         `¿Cuántas facturas al trimestre entran en el precio y cuántas actividades?`,
         `¿Qué pasa si hay un error suyo y llega un recargo o una sanción?`,
       ],
@@ -655,7 +656,7 @@ const GESTORIA: GuideDef = {
   faq: [
     { q: `¿Cuánto cobra un gestor a un autónomo?`, a: `Una gestoría online con presentación de trimestrales cuesta entre 30 y 50 € al mes más IVA según los precios publicados el 30/11/2026, y muchas cobran la renta aparte. Los programas sin presentación cuestan entre 5 y 30 € al mes.` },
     { q: `¿Es obligatorio tener gestor siendo autónomo?`, a: `No. Puedes presentar tus impuestos tú en la Sede electrónica de la Agencia Tributaria. El gestor es un servicio, no una obligación.` },
-    { q: `¿Qué necesita un gestor para presentar mis impuestos?`, a: `Tu autorización: un apoderamiento en el registro de la Agencia Tributaria, o que sea colaborador social y actúe en tu representación (art. 46 de la Ley General Tributaria).` },
+    { q: `¿Qué necesita un gestor para presentar mis impuestos?`, a: `Tu autorización: un apoderamiento en el registro de la Agencia Tributaria, o que sea colaborador social (art. 92 de la Ley General Tributaria) y presente en tu nombre con tu representación (art. 46.4).` },
     { q: `¿El gestor es un gasto deducible?`, a: `Sí, si es por tu actividad: los honorarios de la gestoría son un servicio profesional vinculado a ella.` },
   ],
   sources: [SRC.LGT, SRC.AEAT_COLAB, SRC.AEAT_COLAB_TIPOS, SRC.RIVA, SRC.RIRPF],

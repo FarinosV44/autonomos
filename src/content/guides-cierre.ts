@@ -46,7 +46,7 @@ export const CIERRE_GUIDE: GuideDef = {
     },
     {
       q: "¿Qué pasa si el Real Decreto-ley 43/2026 no se convalida?",
-      a: "Si el Congreso no lo convalida, queda derogado y las reglas que introduce dejarían de aplicarse, incluido el nuevo plazo para renunciar a módulos. A 2 de diciembre de 2026 no consta su convalidación en el BOE. Conviene esperar a saberlo antes de tomar una decisión que no se pueda revertir.",
+      a: "Si el Congreso no lo convalida, queda derogado y las reglas que introduce dejarían de aplicarse; entre ellas, la prórroga de los límites de módulos de 250.000 y 125.000 € para 2026 y 2027 (disposición transitoria 32.ª de la Ley del IRPF), con lo que en 2027 volverían los de 150.000 y 75.000 € del art. 31.1.3.ª. A 2 de diciembre de 2026 no consta su convalidación en el BOE. Aun así, no esperes a saberlo para revocar una renuncia anterior o renunciar con el modelo 036: tanto el plazo ordinario (mes de diciembre, art. 33.1.a y 33.3 del Reglamento del IRPF y art. 33.2 del Reglamento del IVA) como el del real decreto-ley (su disposición transitoria única) terminan el 31 de diciembre de 2026, y la revocación no se puede hacer después. Decide antes con la información disponible. Si lo que quieres es renunciar, queda también la vía tácita: presentar en plazo el pago fraccionado del primer trimestre de 2027 por estimación directa (art. 33.1.b del Reglamento del IRPF) y el 303 de ese trimestre en el régimen general (art. 33.2 del Reglamento del IVA). La renuncia te ata al menos tres años (art. 33.3 del Reglamento del IRPF) y, si el real decreto-ley cae, con los límites más bajos podrías quedar fuera de módulos en 2027 aunque no renuncies.",
     },
     {
       q: "¿Puedo cambiar la base de cotización a partir del 1 de enero?",

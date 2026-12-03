@@ -571,7 +571,7 @@ export const TOOLS: ToolDef[] = [
       { q: "¿La retención se calcula sobre el total con IVA?", a: "No. La retención de IRPF se calcula siempre sobre la base imponible, sin IVA." },
       { q: "¿Tengo que poner retención si facturo a un particular?", a: "No. Los particulares no están obligados a retener, así que la factura va sin retención." },
       { q: "¿Qué hago con el IVA que cobro?", a: "No es tuyo: lo declaras e ingresas cada trimestre en el modelo 303, restando el IVA deducible de tus gastos." },
-      { q: "¿Y si casi todos mis clientes me retienen?", a: "Si en el año anterior al menos el 70 % de tus ingresos tuvieron retención, no tienes que presentar el modelo 130." },
+      { q: "¿Y si casi todos mis clientes me retienen?", a: "Si tu actividad es profesional y en el año anterior al menos el 70 % de sus ingresos tuvo retención, no tienes que presentar el modelo 130 (art. 109.2 del Reglamento del IRPF). La excepción no vale para actividades empresariales." },
     ],
     related: ["calculadora-iva", "modelo-303", "modelo-130", "calculadora-autonomos"],
     cta: CTA_DIGITAL,
@@ -695,7 +695,7 @@ export const TOOLS: ToolDef[] = [
         heading: "Por qué se usan datos acumulados",
         body: [
           "El 130 no mira solo el trimestre: calcula el 20 % de todo lo ganado desde enero y resta lo que ya adelantaste. Así, si un trimestre va peor, el siguiente pagarás menos o nada.",
-          "Si más del 70 % de tus ingresos del año anterior tuvieron retención (típico de profesionales que facturan a empresas), no estás obligado a presentar el 130.",
+          "Si tu actividad es profesional y al menos el 70 % de sus ingresos del año anterior tuvo retención (lo típico de quien factura a empresas), no estás obligado a presentar el 130 (art. 109.2 del Reglamento del IRPF). Esta excepción es solo para actividades profesionales, no para las empresariales.",
           "Los gastos del trimestre reducen el beneficio sobre el que se aplica el 20 %: repasa cuáles son los [gastos deducibles de un autónomo](/gastos-deducibles-autonomos/). Si tributas por módulos (estimación objetiva) no presentas el 130 sino el [modelo 131](/modelos/modelo-131/), que se calcula con el rendimiento de los módulos y no con tus facturas; la diferencia entre ambos métodos está en el glosario: [estimación directa simplificada](/glosario/estimacion-directa-simplificada/) y [régimen de módulos](/glosario/regimen-de-modulos/).",
         ],
       },
@@ -764,7 +764,7 @@ export const TOOLS: ToolDef[] = [
         heading: "Quién está obligado y quién está exonerado",
         body: ["Lo presenta, con carácter general, quien presenta el 303. No tienen que presentarlo:"],
         bullets: [
-          "Quienes tienen periodo de liquidación trimestral, tributan solo en territorio común y realizan actividades en régimen simplificado del IVA y/o de arrendamiento de bienes inmuebles urbanos (Orden EHA/3111/2009). A cambio, rellenan el apartado de información anual del 303 del cuarto trimestre.",
+          "Quienes tienen periodo de liquidación trimestral, tributan solo en territorio común y realizan actividades en régimen simplificado del IVA y/o de arrendamiento de bienes inmuebles urbanos, aunque además tengan otras sin obligación de presentar el 303 (Orden EHA/3111/2009, art. 1). A cambio, rellenan el apartado de información anual del 303 del cuarto trimestre.",
           "Quienes llevan los libros registro del IVA a través de la Sede electrónica de la AEAT (SII).",
         ],
       },
