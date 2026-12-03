@@ -1,5 +1,6 @@
 import "server-only";
 import { RateLimiter, clientIp, rateLimitHeaders } from "@cuadra/shared";
+import { PER_IP_PER_HOUR } from "./advisory/submit";
 import { ASSISTANT_PER_MINUTE } from "./assistant/config";
 import { RETRIES_PER_MINUTE, UPLOADS_PER_MINUTE } from "./documents/config";
 
@@ -29,6 +30,10 @@ export const limiters = {
   authEmailAddressNoIp: new RateLimiter(3, 15 * 60_000),
   /** Tope global de correos de acceso (todas las personas): 100 por hora; si se supera, no se envía (falla cerrado). */
   authEmailGlobal: new RateLimiter(Number(process.env.RATE_LIMIT_AUTH_EMAIL_PER_HOUR ?? 100), 60 * 60_000),
+  /** Solicitudes del servicio profesional (/con-asesor/): por IP, 5 por hora. El límite por correo está en SQL. */
+  advisoryRequest: new RateLimiter(PER_IP_PER_HOUR, 60 * 60_000),
+  /** Aviso interno a comercial@ de nuevas solicitudes: 30 al día en total; por encima, la solicitud queda en /admin/solicitudes/ sin correo. */
+  advisoryInternalNotice: new RateLimiter(30, 24 * 60 * 60_000),
 };
 
 export function checkRate(kind: keyof typeof limiters, req: Request) {

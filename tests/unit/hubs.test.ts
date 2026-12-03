@@ -37,11 +37,13 @@ describe(`Pilares y glosario en el catálogo`, () => {
       expect(e.description.length, e.path).toBeGreaterThan(80);
     }
   });
-  it(`cada pilar tiene su servicio y no se activa la contratación`, () => {
+  // Cambio de requisito (2026-12-03): servicios abiertos, siempre con hoja de encargo.
+  it(`cada pilar tiene su servicio, abierto y con hoja de encargo`, () => {
     for (const g of hubs) {
       const s = SERVICES.find((x) => x.id === g.serviceId);
       expect(s, g.slug).toBeTruthy();
-      expect(s!.active).toBe(false);
+      expect(s!.active).toBe(true);
+      expect(s!.requiresEngagementLetter).toBe(true);
     }
   });
 });

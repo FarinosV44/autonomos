@@ -108,8 +108,8 @@ export function GuidePage({ guide, children, childrenToc }: { guide: GuideDef; c
             title={`Servicio de ${service.name.toLowerCase()}`}
             actions={
               service.active ? (
-                <SiteLink href="/servicios/" className={ctaPrimary}>
-                  Contratar
+                <SiteLink href={`/con-asesor/?servicio=${service.id}#solicitud`} className={ctaPrimary}>
+                  Solicitar presupuesto
                 </SiteLink>
               ) : (
                 <SiteLink href="/contacto/" className={ctaPrimary}>
@@ -124,7 +124,11 @@ export function GuidePage({ guide, children, childrenToc }: { guide: GuideDef; c
                 <li key={x}>{x}</li>
               ))}
             </ul>
-            {!service.active && (
+            {service.active ? (
+              <p className="text-base">
+                Lo presta Praetoria Abogados con hoja de encargo y presupuesto cerrado antes de empezar. Te respondemos en 24 horas laborables.
+              </p>
+            ) : (
               <p className="text-base">
                 <strong className="font-semibold text-white">Contratación próximamente.</strong> Abriremos la contratación en línea cuando estén verificados el profesional responsable, la hoja de encargo y las condiciones.
               </p>

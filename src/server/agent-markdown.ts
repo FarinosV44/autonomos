@@ -79,7 +79,7 @@ export function guideMarkdown(g: GuideDef): string {
   out.push(...faqMd(g.faq));
   out.push("## Fuentes oficiales", "", ...(g.consultedAt ? [`Consultadas el ${formatDate(g.consultedAt)}.`, ""] : []), ...g.sources.map((s) => `- [${s.title}](${s.url})`), "");
   if (g.links?.length) out.push("## Guías y modelos relacionados", "", ...g.links.map((l) => `- [${l.label}](${abs(l.href)})`), "");
-  if (service) out.push(`## Servicio de ${service.name.toLowerCase()}`, "", service.summary, "", service.active ? `Contratación: ${abs("/servicios/")}` : "Contratación próximamente.", "");
+  if (service) out.push(`## Servicio de ${service.name.toLowerCase()}`, "", service.summary, "", service.active ? `Lo presta Praetoria Abogados con hoja de encargo y presupuesto cerrado. Solicitud: ${abs("/con-asesor/")}` : "Contratación próximamente.", "");
   const related = g.related.map((s) => getTool(s)).filter((t): t is ToolDef => Boolean(t));
   if (related.length) out.push("## Calculadoras relacionadas", "", ...related.map((t) => `- [${t.title}](${abs(toolPath(t.slug))})`), "");
   out.push(...FOOTER, `URL: ${abs(path)}`, "");

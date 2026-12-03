@@ -34,10 +34,12 @@ export const SITE = {
     whatsapp: "687 128 139",
     whatsappIntl: "+34687128139",
   },
+  /** Titular de la web y de las suscripciones (confirmado por el dueño el 2026-12-03; datos registrales de Farvertrans-Deca lib/legal-entity.ts). */
   provider: {
-    legalName: null as string | null,
-    taxId: null as string | null,
-    address: null as string | null,
+    legalName: "PRAETORIA TECNOLOGICA, S.L." as string | null,
+    taxId: "B05689351" as string | null,
+    address: "Calle Pintor Francisco Ribalta 4 A, 46540 El Puig de Santa María, Valencia, España" as string | null,
+    registry: "Inscrita en el Registro Mercantil de Valencia, Sección 8, Hoja V-238112, inscripción 1.ª, de 1 de octubre de 2026." as string | null,
     email: "comercial@asesoriafiscaldigital.es" as string | null,
   },
 } as const;

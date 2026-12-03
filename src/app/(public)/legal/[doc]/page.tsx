@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { CookieSettingsButton } from "@/components/consent/CookieSettingsButton";
 import { PageShell } from "@/components/content/PageShell";
+import { ProfessionalProviderDetails } from "@/components/content/ProfessionalProvider";
+import { PROFESSIONAL_PROVIDER } from "@/content/provider";
 import { SITE } from "@/content/site";
 
 export const dynamicParams = false;
@@ -10,7 +12,7 @@ const DOCS = {
   "aviso-legal": { title: "Aviso legal", description: "Datos identificativos del titular del sitio y condiciones de uso." },
   privacidad: { title: "Política de privacidad", description: "Cómo tratamos tus datos personales." },
   cookies: { title: "Política de cookies", description: "Qué cookies y tecnologías similares usamos." },
-  condiciones: { title: "Condiciones de contratación", description: "Condiciones de las suscripciones de pago: precio, renovación, cancelación y facturación." },
+  condiciones: { title: "Condiciones de contratación", description: "Condiciones de las suscripciones de pago y del servicio profesional Con asesor: precio, renovación, cancelación y facturación." },
 } as const;
 type DocId = keyof typeof DOCS;
 
@@ -40,8 +42,15 @@ export default async function Page({ params }: { params: Promise<{ doc: string }
             <li>Razón social: {p.legalName ?? "pendiente"}</li>
             <li>NIF: {p.taxId ?? "pendiente"}</li>
             <li>Domicilio: {p.address ?? "pendiente"}</li>
+            {p.registry && <li>Datos registrales: {p.registry}</li>}
             <li>Contacto: {p.email ?? "pendiente"}</li>
           </ul>
+          <p>El titular opera la plataforma y sus herramientas (cuenta, calculadoras, suscripciones).</p>
+          <h2 id="servicio-profesional">Servicio profesional (profesión regulada)</h2>
+          <p>
+            El servicio profesional del plan Con asesor y de los servicios del catálogo lo presta {PROFESSIONAL_PROVIDER.name}, {PROFESSIONAL_PROVIDER.relation}, por medio de un {PROFESSIONAL_PROVIDER.professional}. Sociedad prestadora: {PROFESSIONAL_PROVIDER.legalName}, NIF {PROFESSIONAL_PROVIDER.taxId}. Datos exigidos por el artículo 10.1 de la Ley 34/2002 (LSSI), letras a), d) y e), y por el artículo 22 de la Ley 17/2009:
+          </p>
+          <ProfessionalProviderDetails />
           <h2>Naturaleza de la información</h2>
           <p>Las calculadoras y contenidos ofrecen información general y estimaciones orientativas. No constituyen asesoramiento fiscal o jurídico sobre un caso concreto.</p>
         </>
@@ -52,7 +61,7 @@ export default async function Page({ params }: { params: Promise<{ doc: string }
           <ul>
             <li>Calculadoras públicas: los datos se procesan en tu navegador y no se envían a nuestros servidores.</li>
             <li>Cuenta de usuario: datos de registro y la información fiscal que subas, para prestarte el servicio contratado (ejecución de contrato).</li>
-            <li>Servicios profesionales: la documentación necesaria para el encargo, con deber de confidencialidad profesional.</li>
+            <li>Servicios profesionales: la documentación necesaria para el encargo, con deber de confidencialidad profesional. Ver el apartado de <a href="#solicitudes">solicitudes del servicio profesional</a>.</li>
             <li>Analítica y publicidad de Google (solo en las páginas públicas y solo si la aceptas en el aviso de cookies): consentimiento, que puedes retirar en cualquier momento. Detalle en la <a href="/legal/cookies/">política de cookies</a>.</li>
             <li>Registros técnicos de seguridad (dirección IP, fecha, recurso): interés legítimo en proteger la plataforma. No incluyen importes ni datos fiscales.</li>
             <li>Correos de servicio y de seguridad de tu cuenta (bienvenida, aviso de nuevo inicio de sesión, cambios de contraseña, de la verificación en dos pasos o del certificado electrónico): ejecución del contrato e interés legítimo en proteger tu cuenta. No son publicidad.</li>
@@ -61,6 +70,20 @@ export default async function Page({ params }: { params: Promise<{ doc: string }
           <p>
             Los enviamos a través de Resend (Plus Five Five, Inc., que opera como Resend, con sede en Estados Unidos), que actúa como encargado del tratamiento. Recibe tu dirección de correo, tu nombre si lo tenemos y el contenido del mensaje; en el aviso de inicio de sesión, la fecha y hora, el método de acceso y el navegador y sistema aproximados, nunca tu dirección IP. Las transferencias a Estados Unidos se amparan, según el acuerdo de tratamiento de datos que publica Resend, en las cláusulas contractuales tipo aprobadas por la Comisión Europea y en su adhesión al Marco de Privacidad de Datos UE-EE. UU. Guardamos solo un registro de qué aviso se envió y cuándo, sin su contenido, durante 12 meses (o hasta que borres la cuenta).
           </p>
+          <h2 id="solicitudes">Solicitudes del servicio profesional (Con asesor)</h2>
+          <p>
+            Cuando envías el formulario de <a href="/con-asesor/">Con asesor</a> tratamos tu nombre, tu correo, el nivel y el servicio que eliges, tu mensaje y, si los das, tu teléfono y tu NIF.
+          </p>
+          <ul>
+            <li><strong>Responsable de estas solicitudes:</strong> {PROFESSIONAL_PROVIDER.legalName} ({PROFESSIONAL_PROVIDER.name}), NIF {PROFESSIONAL_PROVIDER.taxId}, {PROFESSIONAL_PROVIDER.address}. Contacto: {PROFESSIONAL_PROVIDER.email}.</li>
+            <li><strong>Para qué:</strong> estudiar tu solicitud, responderte y, si hay acuerdo, preparar la hoja de encargo.</li>
+            <li><strong>Base:</strong> tu consentimiento, que das al enviar el formulario y puedes retirar cuando quieras, y las medidas precontractuales que nos pides.</li>
+            <li><strong>Qué recibe {PROFESSIONAL_PROVIDER.name} y para qué:</strong> todos los datos del formulario (nombre, correo, nivel y servicio elegidos, mensaje y, si los das, teléfono y NIF), solo para estudiar tu solicitud, contactarte, preparar la hoja de encargo y, si la aceptas, prestar el servicio con secreto profesional. No se usan para publicidad ni se ceden a otras empresas.</li>
+            <li><strong>Proveedores técnicos:</strong> el alojamiento de la base de datos y Resend, para los correos, los tratan por encargo y con contrato de encargado del tratamiento (ver el apartado de <a href="#correos">correos</a>).</li>
+            <li><strong>Correos:</strong> el aviso al equipo comercial ({PROFESSIONAL_PROVIDER.email}) solo lleva la referencia de la solicitud; los datos se consultan en el backoffice. A tu correo enviamos un acuse de recibo sin repetir lo que escribiste (como mucho uno al día por dirección).</li>
+            <li><strong>Cuánto tiempo:</strong> si se descarta o el encargo termina, la solicitud se borra 12 meses después del cierre; si queda abierta sin encargo, 12 meses después de la última gestión. Si termina en encargo, pasa al expediente del encargo: se conserva mientras dure y, después, durante los plazos legales de prescripción de las responsabilidades que puedan derivarse.</li>
+            <li><strong>Tus derechos:</strong> escribe a {PROFESSIONAL_PROVIDER.email} para acceder, rectificar, suprimir, oponerte o retirar el consentimiento. También puedes reclamar ante la Agencia Española de Protección de Datos (aepd.es).</li>
+          </ul>
           {/* TODO(titular): el asistente fiscal ya funciona con Anthropic (EE. UU.). Revisar con asesoría jurídica antes de
               activarlo en producción: nombrar a Anthropic como encargado del tratamiento, la transferencia internacional
               y su garantía (cláusulas tipo / DPF), el plazo de conservación del proveedor y el de las conversaciones.
@@ -105,6 +128,19 @@ export default async function Page({ params }: { params: Promise<{ doc: string }
           <p>Recibirás la factura de cada cobro por correo y podrás descargarlas desde Ajustes. Para que la factura incluya tu NIF, indícalo al pagar.</p>
           <h2>Ley aplicable</h2>
           <p>Ley española. Si eres consumidor, puedes acudir a los tribunales de tu domicilio.</p>
+          <h2 id="servicio-profesional">Servicio profesional «Con asesor» y servicios puntuales</h2>
+          <p>
+            Lo anterior se refiere a las suscripciones de la plataforma. El servicio profesional (plan Con asesor y servicios del catálogo) se rige por estas reglas y por la hoja de encargo que firmes:
+          </p>
+          <ul>
+            <li>Lo presta {PROFESSIONAL_PROVIDER.name}, {PROFESSIONAL_PROVIDER.relation}, por medio de un {PROFESSIONAL_PROVIDER.professional}. Sus datos de profesión regulada y de seguro están al final de este apartado.</li>
+            <li>Se solicita en <a href="/con-asesor/">el formulario de Con asesor</a>. Te respondemos en {PROFESSIONAL_PROVIDER.responseTime} y, si encaja, te enviamos la hoja de encargo con el alcance y los honorarios. Puedes leer antes la <a href="/con-asesor/hoja-de-encargo/">hoja de encargo modelo</a>.</li>
+            <li>Nada se cobra con la solicitud. Los honorarios se pagan por adelantado, con un enlace de pago que te enviamos tras aceptar la hoja; no pasan por el pago automático de la web.</li>
+            <li>El plan Con asesor es mensual y sin permanencia: la baja tiene efecto al final del mes pagado. Los servicios puntuales tienen presupuesto cerrado.</li>
+            <li>La presentación ante la Agencia Tributaria se hace con tu autorización (apoderamiento ante la AEAT) y nada se da por presentado sin el justificante oficial.</li>
+            <li>Desistimiento: si eres consumidor, tienes 14 días naturales desde que aceptas la hoja de encargo. Si pides que empecemos antes y el servicio se presta por completo dentro de ese plazo, pierdes el derecho a desistir; si se presta en parte, pagas solo lo hecho.</li>
+          </ul>
+          <ProfessionalProviderDetails />
         </>
       )}
       {id === "cookies" && (

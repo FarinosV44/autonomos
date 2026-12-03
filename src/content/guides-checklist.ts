@@ -25,7 +25,7 @@ export const CHECKLIST_GUIDE: GuideDef = {
     {
       heading: "Cómo usar esta lista",
       body: [
-        "Elige el trámite que necesitas: alta, cambios o baja. Cada paso indica el plazo, el sitio donde se hace y la norma o la guía oficial que lo respalda. No presentamos nada por ti: los trámites se hacen en la sede de la Agencia Tributaria y en Import@ss con tu certificado digital, DNI electrónico o Cl@ve.",
+        "Elige el trámite que necesitas: alta, cambios o baja. Cada paso indica el plazo, el sitio donde se hace y la norma o la guía oficial que lo respalda. Con las herramientas presentas tú: los trámites se hacen en la sede de la Agencia Tributaria y en Import@ss con tu certificado digital, DNI electrónico o Cl@ve. Si lo prefieres, el servicio Con asesor puede presentarlo por ti, con tu autorización.",
         "El modelo 037 ya no existe: la Orden HAC/1526/2024 lo suprimió desde el 3 de febrero de 2025 y altas, modificaciones y bajas censales se presentan con el [modelo 036](/modelos/modelo-036/). Esta lista no cubre la constitución de una sociedad.",
       ],
     },

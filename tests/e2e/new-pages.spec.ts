@@ -228,11 +228,13 @@ test.describe("Calculadoras y modelos nuevos", () => {
     ["/alta-autonomo/", "Cómo darse de alta como autónomo"],
     ["/baja-autonomo/", "Cómo darse de baja como autónomo"],
   ] as const) {
-    test(`guía ${path}: fuentes oficiales y servicio próximamente`, async ({ page }) => {
+    // Cambio de requisito (2026-12-03): el servicio está abierto y se solicita en /con-asesor/.
+    test(`guía ${path}: fuentes oficiales y servicio para solicitar`, async ({ page }) => {
       await page.goto(path);
       await expect(page.getByRole("heading", { level: 1 })).toHaveText(h1);
       await expect(page.getByRole("heading", { name: "Fuentes oficiales" })).toBeVisible();
-      await expect(page.getByTestId("guide-service")).toContainText("Contratación próximamente");
+      await expect(page.getByTestId("guide-service")).toContainText("Praetoria Abogados");
+      await expect(page.getByTestId("guide-service").getByRole("link", { name: "Solicitar presupuesto" })).toHaveAttribute("href", `/con-asesor/?servicio=${path.replace(/\//g, "")}#solicitud`);
     });
   }
 });

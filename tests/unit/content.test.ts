@@ -136,11 +136,13 @@ describe("Guías", () => {
       for (const s of g.sources) expect(s.url).toMatch(/^https:\/\/(www\.boe\.es|sede\.agenciatributaria\.gob\.es|portal\.seg-social\.gob\.es|www\.seg-social\.es)\//);
     }
   });
-  it("los servicios de alta y baja existen y siguen sin contratación activa", () => {
+  // Cambio de requisito (2026-12-03): el titular abre los servicios; se contratan con hoja de encargo.
+  it("los servicios de alta y baja existen, están abiertos y van con hoja de encargo", () => {
     for (const g of GUIDES) {
       const s = SERVICES.find((x) => x.id === g.serviceId);
       expect(s, g.slug).toBeTruthy();
-      expect(s!.active).toBe(false);
+      expect(s!.active).toBe(true);
+      expect(s!.requiresEngagementLetter).toBe(true);
     }
   });
   it("no tratan temas de European Commerce Compliance", () => {

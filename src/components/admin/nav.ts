@@ -20,6 +20,7 @@ export const ADMIN_NAV: AdminNavGroup[] = [
       { href: "/admin/suscripciones/", label: "Suscripciones y cobros" },
       { href: "/admin/planes/", label: "Planes y precios" },
       { href: "/admin/consultas/", label: "Consultas" },
+      { href: "/admin/solicitudes/", label: "Solicitudes Con asesor" },
     ],
   },
   {

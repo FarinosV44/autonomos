@@ -6,7 +6,7 @@ import { SITE } from "@/content/site";
  * pendientes de revisión jurídica (docs/LEGAL-REVIEW.md): hasta que haya razón social se muestra la marca.
  */
 export function DataProtectionNotice() {
-  const responsible = SITE.provider.legalName ?? SITE.brand;
+  const responsible = SITE.provider.legalName ? `${SITE.provider.legalName} (${SITE.brand})` : SITE.brand;
   const contact = SITE.provider.email ?? SITE.contact.email;
   return (
     <p className="text-xs leading-relaxed text-tinta-3" data-testid="data-protection-notice">
