@@ -12,7 +12,7 @@ import { buildPrefill } from "@/lib/documents/prefill";
 import { validateExtraction } from "@/lib/documents/validate";
 import { parseEsNumber } from "@/lib/es-number";
 import { InvoiceInput, fieldErrors, type InvoiceInputValues } from "@/lib/invoice-input";
-import { buildInvoiceRow, toCents } from "@/lib/invoice-row";
+import { buildInvoiceRow, duplicateInvoiceMessage, toCents } from "@/lib/invoice-row";
 import { madridIso } from "@/lib/madrid-date";
 import { createServiceClient } from "@/lib/supabase/server";
 import { normalizeTaxId } from "@/lib/tax-id";
@@ -95,8 +95,9 @@ function extrasFrom(form: FormData): ExtraLine[] | null {
   return out;
 }
 
-function insertMessage(error: { code?: string }): string {
-  if (error.code === "23505") return "Ya tienes registrada una factura con ese número, fecha y contraparte.";
+function insertMessage(error: { code?: string; message?: string }): string {
+  const duplicate = duplicateInvoiceMessage(error);
+  if (duplicate) return duplicate;
   if (error.code === "23514") return "Los datos no cumplen las reglas de la factura (importes, vencimiento, porcentajes o retención). Revísalos.";
   return "No se ha podido guardar. Inténtalo de nuevo.";
 }

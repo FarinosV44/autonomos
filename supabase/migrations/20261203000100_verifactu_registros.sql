@@ -5,8 +5,11 @@
 --
 -- 1. verifactu_chains: cabeza de la cadena de registros de cada NIF emisor (Orden HAC/1177/2024, art. 7: una sola cadena de altas
 --    y anulaciones por obligado tributario y sistema). Guarda el último eslabón (secuencia, huella, serie-número y fecha) y el
---    titular que la usa. Un NIF solo lo usa UN titular a la vez (si otro titular intenta emitir con ese NIF: issuer_taken). Si la
---    cuenta se borra, owner_id queda a null y la cadena se conserva; quien vuelva a darse de alta con ese NIF la continúa.
+--    titular que la usa. Un NIF solo lo usa UN titular a la vez (si otro titular intenta emitir con ese NIF: issuer_taken).
+--    BARRERA: la cadena debe existir con titular y verified_at (prueba de que el NIF es del titular, que hará la fase 2 con su
+--    certificado electrónico). Esta migración NO crea cadenas ni marca ninguna como verificada: hasta la fase 2 todo alta y
+--    toda anulación terminan en issuer_unverified. Si la cuenta se borra, owner_id queda a null y la cadena se conserva; para
+--    continuarla, otro titular tendrá que verificarse de nuevo.
 -- 2. verifactu_records: cada registro de alta o anulación con su huella, la huella anterior, la secuencia, la cadena exacta de
 --    entrada de la huella, la fecha-hora-huso de generación (texto exacto y timestamptz), el XML y el estado de remisión
 --    (pendiente hasta la fase 2). INMUTABLE: sin DELETE ni TRUNCATE para nadie; UPDATE solo del estado de remisión (service_role)
@@ -17,11 +20,17 @@
 --    huella anterior (además lo impiden dos índices únicos). Comprueba que el titular es el de la factura y el del NIF, que la
 --    factura es emitida y confirmada, que serie-número, fecha e importes del registro son los de la factura, que la cadena de
 --    entrada de la huella es la que manda la especificación de la AEAT para esos campos y que su SHA-256 es la huella. En un alta
---    rellena invoices.vf_*; en una anulación pasa la factura a 'void'.
+--    rellena invoices.vf_*; en una anulación pasa la factura a 'void'. La anulación identifica la factura con NIF, serie-número
+--    y fecha de SU registro de alta (no con el NIF actual del perfil) y no se admite si el trimestre ya está presentado
+--    (303, 130, 111 o 115 en filed/receipt_received, como invoices_guard). El XML debe llevar el eslabón anterior de la cabeza.
 -- 4. invoice_number_sequences + reserve_invoice_number (solo service_role): siguiente número por titular, serie y año con bloqueo
 --    de fila (INSERT ... ON CONFLICT DO UPDATE), sin huecos por concurrencia.
--- 5. invoices_issued_number_uidx: índice único de serie + número + año en facturas EMITIDAS no anuladas (docs/VERIFACTU-READY.md,
---    punto 1). El importador ya cuenta un 23505 como duplicado.
+-- 5. Numeración. Para las facturas REGISTRADAS (vf_hash) la serie + número + año es único y lo sigue siendo tras anularlas
+--    (invoices_registered_number_uidx; una factura nueva con ese número: number_taken_by_registered, 23505). Para las demás se
+--    mantiene el criterio de siempre (invoices_dedupe_idx; el motor señala los repetidos): un índice único general podría fallar
+--    al aplicar la migración sobre datos ya importados con números repetidos, y cambiaría lo que el importador trata como
+--    duplicado. El alta exige además que ninguna otra emitida no anulada del titular tenga ese número (number_not_unique).
+-- 7. profiles.tax_id no cambia mientras el titular tenga registros encadenados (tax_id_locked).
 -- 6. invoices_log_corrections deja fuera las columnas vf_*: rellenarlas no es una corrección de la factura (la traza es el propio
 --    registro encadenado).
 --
@@ -41,6 +50,8 @@ create table public.verifactu_chains (
   last_num_serie text check (char_length(last_num_serie) between 1 and 60),
   last_fecha_expedicion date,
   last_generated_at timestamptz,
+  -- Prueba de que el NIF es del titular (fase 2: certificado electrónico). Nula = no se registra nada en esta cadena.
+  verified_at timestamptz,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   constraint verifactu_chains_head check ((last_seq = 0) = (last_hash is null) and (last_seq = 0) = (last_record_id is null))
@@ -83,6 +94,8 @@ create unique index verifactu_records_prev_uidx on public.verifactu_records (iss
 create unique index verifactu_records_first_uidx on public.verifactu_records (issuer_nif) where prev_hash is null;
 create unique index verifactu_records_hash_uidx on public.verifactu_records (issuer_nif, hash);
 -- Un alta y, como mucho, una anulación por factura.
+-- Dos altas no comparten identificador de factura (NIF, serie-número y fecha de expedición).
+create unique index verifactu_records_alta_id_uidx on public.verifactu_records (issuer_nif, num_serie, fecha_expedicion) where kind = 'alta';
 create unique index verifactu_records_invoice_kind_uidx on public.verifactu_records (invoice_id, kind) where invoice_id is not null;
 create index verifactu_records_owner_idx on public.verifactu_records (owner_id, created_at);
 create index verifactu_records_pending_idx on public.verifactu_records (created_at) where remission_status = 'pending';
@@ -184,6 +197,7 @@ language plpgsql volatile security definer set search_path = public, pg_temp as 
 declare
   v_inv public.invoices;
   v_head public.verifactu_chains;
+  v_alta public.verifactu_records;
   v_nif text;
   v_generated timestamptz;
   v_fecha text;
@@ -211,12 +225,6 @@ begin
     raise exception 'clock_skew' using errcode = '22023';
   end if;
 
-  -- El NIF emisor es el del perfil del titular.
-  select p.tax_id into v_nif from public.profiles p where p.id = p_owner;
-  if v_nif is null or v_nif is distinct from p_issuer_nif then
-    raise exception 'issuer_mismatch' using errcode = '42501';
-  end if;
-
   -- La factura es del titular, emitida y confirmada, y el registro dice lo mismo que ella.
   select * into v_inv from public.invoices i where i.id = p_invoice_id for update;
   if not found or v_inv.owner_id is distinct from p_owner then
@@ -225,11 +233,20 @@ begin
   if v_inv.direction <> 'issued' or v_inv.status <> 'confirmed' then
     raise exception 'invoice_not_issued_confirmed' using errcode = '55000';
   end if;
+  -- La serie no lleva «-»: es el separador de NumSerieFactura (serie-número) y la unión sería ambigua.
+  if position('-' in btrim(coalesce(v_inv.series, ''))) > 0 then
+    raise exception 'invalid_series' using errcode = '22023';
+  end if;
   if concat_ws('-', nullif(btrim(v_inv.series), ''), nullif(btrim(v_inv.number), '')) is distinct from p_num_serie
      or v_inv.issue_date is distinct from p_fecha_expedicion then
     raise exception 'record_mismatch' using errcode = '22023';
   end if;
   if p_kind = 'alta' then
+    -- El NIF emisor del alta es el del perfil del titular.
+    select p.tax_id into v_nif from public.profiles p where p.id = p_owner;
+    if v_nif is null or v_nif is distinct from p_issuer_nif then
+      raise exception 'issuer_mismatch' using errcode = '42501';
+    end if;
     if v_inv.vf_hash is not null or exists (select 1 from public.verifactu_records r where r.invoice_id = p_invoice_id and r.kind = 'alta') then
       raise exception 'already_registered' using errcode = '23505';
     end if;
@@ -238,15 +255,44 @@ begin
        or p_importe_total_cents is distinct from (v_inv.base_cents + v_inv.vat_cents) then
       raise exception 'record_mismatch' using errcode = '22023';
     end if;
+    -- Número único: ninguna otra emitida del titular, no anulada o ya registrada, con la misma serie, número y año. El bloqueo
+    -- asesor por titular es el mismo que toma app_private.invoices_registered_number_guard.
+    perform pg_advisory_xact_lock(hashtextextended('invoice_number:' || p_owner::text, 2026120301));
+    if exists (
+      select 1 from public.invoices o
+       where o.owner_id = p_owner and o.id <> p_invoice_id and o.direction = 'issued' and o.number is not null
+         and (o.status <> 'void' or o.vf_hash is not null)
+         and btrim(coalesce(o.series, '')) = btrim(coalesce(v_inv.series, '')) and btrim(o.number) = btrim(v_inv.number)
+         and extract(year from o.issue_date) = extract(year from v_inv.issue_date)) then
+      raise exception 'number_not_unique' using errcode = '23505';
+    end if;
   else
     if v_inv.vf_hash is null then
       raise exception 'not_registered' using errcode = '55000';
+    end if;
+    -- La anulación identifica la factura con los datos de SU alta (no con el NIF actual del perfil) y va a esa cadena.
+    select * into v_alta from public.verifactu_records r where r.invoice_id = p_invoice_id and r.kind = 'alta';
+    if not found then
+      raise exception 'not_registered' using errcode = '55000';
+    end if;
+    if p_issuer_nif is distinct from v_alta.issuer_nif or p_num_serie is distinct from v_alta.num_serie
+       or p_fecha_expedicion is distinct from v_alta.fecha_expedicion then
+      raise exception 'record_mismatch' using errcode = '22023';
     end if;
     if exists (select 1 from public.verifactu_records r where r.invoice_id = p_invoice_id and r.kind = 'anulacion') then
       raise exception 'already_voided' using errcode = '23505';
     end if;
     if p_tipo_factura is not null or p_cuota_total_cents is not null or p_importe_total_cents is not null then
       raise exception 'record_mismatch' using errcode = '22023';
+    end if;
+    -- Trimestre ya presentado (misma regla que invoices_guard; period_is_filed exige auth.uid(), aquí se consulta directamente).
+    if exists (
+      select 1 from public.tax_filings f
+       where f.owner_id = p_owner and f.model in ('303', '130', '111', '115')
+         and f.fiscal_year = extract(year from v_inv.issue_date)::int
+         and f.period = extract(quarter from v_inv.issue_date)::int::text || 'T'
+         and f.status in ('filed', 'receipt_received')) then
+      raise exception 'period_filed' using errcode = '42501';
     end if;
   end if;
 
@@ -269,17 +315,17 @@ begin
   if upper(encode(sha256(convert_to(p_hash_input, 'UTF8')), 'hex')) <> p_hash then
     raise exception 'hash_mismatch' using errcode = '22023';
   end if;
-  if p_xml is null or position(('<sf:Huella>' || p_hash || '</sf:Huella>') in p_xml) = 0 then
-    raise exception 'xml_mismatch' using errcode = '22023';
-  end if;
 
-  -- Cabeza de la cadena: se crea si no existe y se bloquea. Si nadie la usa (cuenta borrada), la reclama este titular.
-  insert into public.verifactu_chains (issuer_nif, owner_id) values (p_issuer_nif, p_owner) on conflict (issuer_nif) do nothing;
+  -- Cabeza de la cadena: debe existir, ser de este titular y estar verificada (fase 2, certificado). Se bloquea.
   select * into v_head from public.verifactu_chains c where c.issuer_nif = p_issuer_nif for update;
-  if v_head.owner_id is null then
-    update public.verifactu_chains set owner_id = p_owner, updated_at = now() where issuer_nif = p_issuer_nif;
-  elsif v_head.owner_id <> p_owner then
+  if not found then
+    raise exception 'issuer_unverified' using errcode = '42501';
+  end if;
+  if v_head.owner_id is not null and v_head.owner_id <> p_owner then
     raise exception 'issuer_taken' using errcode = '42501';
+  end if;
+  if v_head.owner_id is null or v_head.verified_at is null then
+    raise exception 'issuer_unverified' using errcode = '42501';
   end if;
   -- Comparar y cambiar: el servidor construyó el registro sobre esta cabeza; si otra emisión se adelantó, a reintentar.
   if v_head.last_seq <> p_expected_seq or v_head.last_hash is distinct from p_prev_hash then
@@ -287,6 +333,20 @@ begin
   end if;
   if v_head.last_generated_at is not null and v_generated < v_head.last_generated_at then
     raise exception 'generated_before_previous' using errcode = '22023';
+  end if;
+
+  -- El XML dice lo mismo: su huella, su hora y el eslabón anterior que es la cabeza (o PrimerRegistro). De los caracteres que se
+  -- escapan, la serie solo puede llevar «&» (NumSerieFactura no admite comillas, «<», «>» ni «=»).
+  if p_xml is null
+     or position(('<sf:Huella>' || p_hash || '</sf:Huella></sf:Registro') in p_xml) = 0
+     or position(('<sf:FechaHoraHusoGenRegistro>' || p_generated_at_text || '</sf:FechaHoraHusoGenRegistro>') in p_xml) = 0
+     or position((case when v_head.last_seq = 0
+           then '<sf:Encadenamiento><sf:PrimerRegistro>S</sf:PrimerRegistro></sf:Encadenamiento>'
+           else '<sf:Encadenamiento><sf:RegistroAnterior><sf:IDEmisorFactura>' || v_head.issuer_nif || '</sf:IDEmisorFactura><sf:NumSerieFactura>'
+             || replace(v_head.last_num_serie, '&', '&amp;') || '</sf:NumSerieFactura><sf:FechaExpedicionFactura>'
+             || to_char(v_head.last_fecha_expedicion, 'DD-MM-YYYY') || '</sf:FechaExpedicionFactura><sf:Huella>' || v_head.last_hash
+             || '</sf:Huella></sf:RegistroAnterior></sf:Encadenamiento>' end) in p_xml) = 0 then
+    raise exception 'xml_mismatch' using errcode = '22023';
   end if;
 
   v_seq := v_head.last_seq + 1;
@@ -343,11 +403,68 @@ revoke all on function public.reserve_invoice_number(uuid, text, integer) from p
 grant execute on function public.reserve_invoice_number(uuid, text, integer) to service_role;
 
 -- ---------------------------------------------------------------------
--- 5. Numeración única de emitidas no anuladas (por titular, serie, número y año de expedición)
+-- 5. Numeración de las facturas registradas
 -- ---------------------------------------------------------------------
-create unique index invoices_issued_number_uidx on public.invoices
+-- No se crea un índice único general de serie + número + año: con datos ya importados que repitan número (el importador y el
+-- alta manual solo impiden repetir número + fecha + contraparte, invoices_dedupe_idx) la migración fallaría al aplicarse, y
+-- cambiaría lo que se trata como duplicado. La unicidad se exige donde VERI*FACTU la necesita:
+--  - verifactu_append_record no da de alta una factura si otra emitida del titular (no anulada, o ya registrada) tiene la
+--    misma serie, número y año (number_not_unique);
+--  - una vez registrada, el número queda ocupado aunque se anule: índice único sobre las registradas (vf_hash) y un trigger
+--    que impide crear o mover otra emitida a ese número (number_taken_by_registered, 23505, que el importador cuenta como
+--    duplicado). Las dos comprobaciones toman el mismo bloqueo asesor por titular, así no se cruzan.
+create unique index invoices_registered_number_uidx on public.invoices
   (owner_id, btrim(coalesce(series, '')), btrim(number), (extract(year from issue_date)))
-  where direction = 'issued' and status <> 'void' and number is not null;
+  where direction = 'issued' and vf_hash is not null and number is not null;
+
+create or replace function app_private.invoices_registered_number_guard() returns trigger
+language plpgsql security definer set search_path = public, pg_temp as $$
+begin
+  if new.direction <> 'issued' or new.number is null or new.owner_id is null then
+    return new;
+  end if;
+  -- Un UPDATE que no toca la numeración (p. ej. rellenar vf_* o anular) no tiene nada que comprobar.
+  if tg_op = 'UPDATE' and new.series is not distinct from old.series and new.number is not distinct from old.number
+     and new.issue_date is not distinct from old.issue_date and new.direction is not distinct from old.direction
+     and new.owner_id is not distinct from old.owner_id then
+    return new;
+  end if;
+  perform pg_advisory_xact_lock(hashtextextended('invoice_number:' || new.owner_id::text, 2026120301));
+  if exists (
+    select 1 from public.invoices o
+     where o.owner_id = new.owner_id and o.id <> new.id and o.direction = 'issued' and o.vf_hash is not null and o.number is not null
+       and btrim(coalesce(o.series, '')) = btrim(coalesce(new.series, '')) and btrim(o.number) = btrim(new.number)
+       and extract(year from o.issue_date) = extract(year from new.issue_date)) then
+    raise exception 'number_taken_by_registered' using errcode = '23505',
+      detail = 'Ese número de esa serie y año ya está en una factura registrada en VERI*FACTU (aunque esté anulada).';
+  end if;
+  return new;
+end $$;
+revoke all on function app_private.invoices_registered_number_guard() from public, anon, authenticated;
+create trigger invoices_registered_number_guard
+  before insert or update of series, number, issue_date, direction, owner_id on public.invoices
+  for each row execute function app_private.invoices_registered_number_guard();
+
+-- ---------------------------------------------------------------------
+-- 7. El NIF del perfil no cambia con registros encadenados
+-- ---------------------------------------------------------------------
+-- Los registros de alta y anulación de una factura van a la cadena de SU NIF. Si el titular pudiera cambiar profiles.tax_id
+-- con registros ya encadenados, sus altas nuevas irían a otra cadena y el libro mezclaría emisores. Se bloquea para todos
+-- (también service_role y el dueño de las tablas): un cambio real de NIF es una baja y un alta nuevos, a tratar en fase 2.
+create or replace function app_private.profiles_tax_id_lock() returns trigger
+language plpgsql security definer set search_path = public, pg_temp as $$
+begin
+  if new.tax_id is distinct from old.tax_id
+     and exists (select 1 from public.verifactu_chains c where c.owner_id = old.id and c.last_seq > 0) then
+    raise exception 'tax_id_locked' using errcode = '42501',
+      detail = 'El NIF tiene registros VERI*FACTU encadenados y no se puede cambiar.';
+  end if;
+  return new;
+end $$;
+revoke all on function app_private.profiles_tax_id_lock() from public, anon, authenticated;
+create trigger profiles_tax_id_lock
+  before update of tax_id on public.profiles
+  for each row execute function app_private.profiles_tax_id_lock();
 
 -- ---------------------------------------------------------------------
 -- 6. La traza de correcciones no cuenta el encadenamiento (vf_*)

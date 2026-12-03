@@ -77,14 +77,30 @@ export interface AppendArgs {
   p_core_version: string;
 }
 
-export type AppendResult =
-  | { ok: true; recordId: string; chainSeq: number }
-  | { ok: false; reason: "chain_conflict" | "issuer_taken" | "already_registered" | "already_voided" | "rejected" };
+/** Rechazos de verifactu_append_record que el servidor distingue (los demás: rejected). */
+export type AppendFailure =
+  | "chain_conflict"
+  | "issuer_taken"
+  | "issuer_unverified"
+  | "already_registered"
+  | "already_voided"
+  | "period_filed"
+  | "number_not_unique"
+  /** generated_before_previous: la hora del registro es anterior a la del eslabón previo. */
+  | "clock_behind"
+  | "rejected";
+
+export type AppendResult = { ok: true; recordId: string; chainSeq: number } | { ok: false; reason: AppendFailure };
 
 export interface StoredRecord {
   id: string;
   hash: string;
   chain_seq: number;
+  /** Identificador de la factura tal como quedó en el registro (la anulación usa el del alta). */
+  issuer_nif: string;
+  num_serie: string;
+  /** aaaa-mm-dd */
+  fecha_expedicion: string;
 }
 
 /** Acceso a datos (con service_role). En pruebas, un doble en memoria. */
@@ -134,6 +150,10 @@ export type VerifactuErrorCodeServer =
   | "zero_rate_treatment_required"
   | "not_registered"
   | "issuer_taken"
+  | "issuer_unverified"
+  | "period_filed"
+  | "number_not_unique"
+  | "clock_behind"
   | "chain_busy"
   | "store_rejected"
   | `invalid_record:${string}`;
@@ -160,13 +180,14 @@ function desgloseOf(inv: InvoiceForVerifactu, zeroRate: ZeroRateTreatment | unde
 /** Datos comunes: factura del titular, emitida y confirmada, con número; NIF y nombre del emisor. */
 type Context = { ok: false; error: RegisterResult } | { ok: true; inv: InvoiceForVerifactu; issuer: { tax_id: string; full_name: string | null } };
 
-async function loadContext(store: VerifactuStore, ownerId: string, invoiceId: string): Promise<Context> {
+async function loadContext(store: VerifactuStore, ownerId: string, invoiceId: string, needIssuer = true): Promise<Context> {
   const inv = await store.loadInvoice(invoiceId);
   // Una factura de otro titular responde igual que una inexistente: no se revela que existe.
   if (!inv || inv.owner_id !== ownerId) return { ok: false, error: fail("invoice_not_found") };
   if (inv.direction !== "issued") return { ok: false, error: fail("not_issued") };
   if (inv.status !== "confirmed") return { ok: false, error: fail("not_confirmed") };
   if (!inv.number?.trim()) return { ok: false, error: fail("number_missing") };
+  if (!needIssuer) return { ok: true, inv, issuer: { tax_id: "", full_name: null } };
   const issuer = await store.loadIssuer(ownerId);
   if (!issuer?.tax_id) return { ok: false, error: fail("issuer_tax_id_missing") };
   return { ok: true, inv, issuer: { tax_id: issuer.tax_id, full_name: issuer.full_name } };
@@ -184,6 +205,7 @@ async function appendWithRetry(
   toArgs: (r: Registro, expectedSeq: number) => AppendArgs,
 ): Promise<{ ok: true; record: Registro; recordId: string; chainSeq: number } | { ok: false; result: RegisterResult }> {
   const attempts = Math.max(1, deps.maxAttempts ?? 5);
+  let clockRetried = false;
   for (let i = 0; i < attempts; i++) {
     const head = await store.chainHead(issuerNif);
     let record: Registro;
@@ -196,8 +218,17 @@ async function appendWithRetry(
     const res = await store.append(toArgs(record, head?.last_seq ?? 0));
     if (res.ok) return { ok: true, record, recordId: res.recordId, chainSeq: res.chainSeq };
     if (res.reason === "chain_conflict") continue;
+    // La hora quedó por detrás de la del eslabón previo (relojes de dos servidores): un solo reintento con hora nueva.
+    if (res.reason === "clock_behind" && !clockRetried) {
+      clockRetried = true;
+      i--;
+      continue;
+    }
+    if (res.reason === "issuer_taken" || res.reason === "issuer_unverified" || res.reason === "period_filed" || res.reason === "number_not_unique" || res.reason === "clock_behind") {
+      return { ok: false, result: fail(res.reason) };
+    }
     // already_registered / already_voided / rejected: quien llama mira si otra petición ya lo registró (idempotencia).
-    return { ok: false, result: fail(res.reason === "issuer_taken" ? "issuer_taken" : "store_rejected") };
+    return { ok: false, result: fail("store_rejected") };
   }
   return { ok: false, result: fail("chain_busy") };
 }
@@ -290,25 +321,19 @@ export async function voidRegisteredInvoice(store: VerifactuStore, input: { owne
     if (!inv || inv.owner_id !== input.ownerId) return fail("invoice_not_found");
     return { ok: true, recordId: existing.id, hash: existing.hash, chainSeq: existing.chain_seq, alreadyDone: true };
   }
-  const ctx = await loadContext(store, input.ownerId, input.invoiceId);
+  // El NIF del perfil no cuenta: la anulación identifica la factura con los datos de SU registro de alta (y va a esa cadena).
+  const ctx = await loadContext(store, input.ownerId, input.invoiceId, false);
   if (!ctx.ok) return ctx.error;
-  const { inv, issuer } = ctx;
+  const { inv } = ctx;
   const alta = await store.findRecord(inv.id, "alta");
   if (!alta || !inv.vf_hash) return fail("not_registered");
-
-  let numSerie: string;
-  try {
-    numSerie = numSerieFactura(inv.series, inv.number);
-  } catch (e) {
-    if (e instanceof VerifactuError) return fail(`invalid_record:${e.code}`, e.field);
-    throw e;
-  }
   const sif = deps.sif;
   const out = await appendWithRetry(
     store,
     deps,
-    issuer.tax_id,
-    (previous, generatedAt) => buildRegistroAnulacion({ emisorNif: issuer.tax_id, numSerieFactura: numSerie, fechaExpedicion: inv.issue_date }, { previous, generatedAt, sistemaInformatico: sif }),
+    alta.issuer_nif,
+    (previous, generatedAt) =>
+      buildRegistroAnulacion({ emisorNif: alta.issuer_nif, numSerieFactura: alta.num_serie, fechaExpedicion: alta.fecha_expedicion }, { previous, generatedAt, sistemaInformatico: sif }),
     (r, expectedSeq) => {
       const a = r as Extract<Registro, { kind: "anulacion" }>;
       return {

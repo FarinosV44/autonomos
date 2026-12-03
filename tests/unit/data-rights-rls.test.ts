@@ -197,7 +197,7 @@ describe("tras el borrado no queda nada del titular y los demás quedan intactos
   it("se conservan las facturas emitidas no borrador (y VeriFactu) y no las recibidas ni los borradores", async () => {
     const rows = (await db.query<{ id: string; invoice: { number: string; vf_hash: string | null; counterparty_name: string }; issuer_tax_id: string; retain_until: string; corrections: unknown[] }>("select * from public.retained_invoices order by invoice ->> 'number'")).rows;
     expect(rows.map((r) => r.invoice.number)).toEqual(["E-1", "E-2", "E-3"]);
-    expect(rows[0].invoice.vf_hash).toBe("hash-aaaa");
+    expect(rows[0].invoice.vf_hash).toBe("A".repeat(48) + A.replace(/-/g, "").slice(0, 16).toUpperCase()); // la del registro de alta (seed-user)
     expect(rows[0].invoice.counterparty_name).toBe("Cliente Uno SL");
     expect(rows.every((r) => r.issuer_tax_id === NIF_A)).toBe(true);
     // plazo: fin del sexto año natural posterior al de emisión (art. 30 CCom)

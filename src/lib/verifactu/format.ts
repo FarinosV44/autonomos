@@ -16,6 +16,7 @@ export type VerifactuErrorCode =
   | "text_required"
   | "text_too_long"
   | "invalid_num_serie"
+  | "invalid_series"
   | "invalid_nif"
   | "invalid_hash"
   | "invalid_rate"
@@ -151,9 +152,15 @@ export function cleanNumSerie(value: string | null | undefined, field = "NumSeri
   return v;
 }
 
-/** Serie y número de una factura de `public.invoices` → NumSerieFactura («A-2026-0001»; sin serie, solo el número). */
+/**
+ * Serie y número de una factura de `public.invoices` → NumSerieFactura («A-2026-0001»; sin serie, solo el número). El separador es
+ * «-», el mismo del CSV del libro. Para que la unión no sea ambigua la SERIE no puede contener «-» (el número sí, p. ej.
+ * «2026-0001»): con «A-B» + «1» y «A» + «B-1» saldría el mismo identificador. La base de datos aplica la misma regla.
+ */
 export function numSerieFactura(series: string | null | undefined, number: string | null | undefined): string {
-  return cleanNumSerie([series, number].map((s) => String(s ?? "").trim()).filter(Boolean).join("-"));
+  const serie = String(series ?? "").trim();
+  if (serie.includes("-")) throw new VerifactuError("invalid_series", "series");
+  return cleanNumSerie([serie, String(number ?? "").trim()].filter(Boolean).join("-"));
 }
 
 /** NIF español de 9 caracteres con su control correcto (`NIFType`). */

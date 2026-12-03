@@ -11,15 +11,16 @@ export async function seedUserData(db: PGlite, u: string, nif: string): Promise<
       "insert into public.invoices (owner_id, direction, number, issue_date, base_cents, vat_cents, total_cents, status, counterparty_name, vf_hash, vf_chain_seq) values ($1, $2, $3, '2026-03-10', 10000, 2100, 12100, $4, 'Cliente Uno SL', $5, $6) returning id",
       [u, direction, n, status, vf, vf ? 1 : null],
     );
-  await inv("E-1", "issued", "confirmed", "hash-" + u.slice(0, 4)); // emitida con registro VeriFactu
+  // Huella sintética del formato exigido; la misma en la factura (vf_hash) y en su registro de alta.
+  const hash = "A".repeat(48) + u.replace(/-/g, "").slice(0, 16).toUpperCase();
+  await inv("E-1", "issued", "confirmed", hash); // emitida con registro VeriFactu
   await inv("E-2", "issued", "confirmed", null); // emitida sin encadenar
   await inv("E-3", "issued", "void", null); // emitida anulada
   await inv("E-4", "issued", "draft", null); // borrador
   await inv("R-1", "received", "confirmed", null); // recibida
-  // Registro VeriFactu (tablas de 20261203000100), cadena de su NIF y una numeración reservada. Huella sintética del formato exigido.
-  const hash = "A".repeat(48) + u.replace(/-/g, "").slice(0, 16).toUpperCase();
+  // Registro VeriFactu (tablas de 20261203000100), cadena verificada de su NIF y una numeración reservada.
   const e1 = (await db.query<{ id: string }>("select id from public.invoices where owner_id = $1 and number = 'E-1'", [u])).rows[0].id;
-  await db.query("insert into public.verifactu_chains (issuer_nif, owner_id) values ($1, $2)", [nif, u]);
+  await db.query("insert into public.verifactu_chains (issuer_nif, owner_id, verified_at) values ($1, $2, now())", [nif, u]);
   const rec = (
     await db.query<{ id: string }>(
       `insert into public.verifactu_records (owner_id, issuer_nif, invoice_id, kind, chain_seq, hash, hash_input, num_serie, fecha_expedicion, tipo_factura, cuota_total_cents, importe_total_cents, generated_at, generated_at_text, xml, core_version)

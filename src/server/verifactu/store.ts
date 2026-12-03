@@ -1,6 +1,6 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { AppendArgs, AppendResult, ChainHead, InvoiceForVerifactu, StoredRecord, VerifactuStore } from "./register";
+import type { AppendArgs, AppendFailure, AppendResult, ChainHead, InvoiceForVerifactu, StoredRecord, VerifactuStore } from "./register";
 
 /**
  * Acceso a datos de VERI*FACTU con el cliente de service_role (createServiceClient). Quien lo usa ya ha comprobado la sesión y
@@ -12,11 +12,11 @@ const INVOICE_COLS =
   "id,owner_id,direction,status,series,number,issue_date,counterparty_name,counterparty_tax_id,concept,base_cents,vat_rate,vat_cents,is_rectifying,vf_hash";
 
 /** Códigos de error de verifactu_append_record (migración 20261203000100) que el servidor trata. */
-function reasonOf(message: string): Exclude<AppendResult, { ok: true }>["reason"] {
-  if (message.includes("chain_conflict")) return "chain_conflict";
-  if (message.includes("issuer_taken")) return "issuer_taken";
-  if (message.includes("already_registered")) return "already_registered";
-  if (message.includes("already_voided")) return "already_voided";
+function reasonOf(message: string): AppendFailure {
+  for (const r of ["chain_conflict", "issuer_taken", "issuer_unverified", "already_registered", "already_voided", "period_filed", "number_not_unique"] as const) {
+    if (message.includes(r)) return r;
+  }
+  if (message.includes("generated_before_previous")) return "clock_behind";
   // Carrera entre dos altas de la misma cadena que pasaron el bloqueo en orden: el índice único salta; se reintenta.
   if (message.includes("verifactu_records_seq_uq") || message.includes("verifactu_records_prev_uidx") || message.includes("verifactu_records_first_uidx")) return "chain_conflict";
   if (message.includes("verifactu_records_invoice_kind_uidx")) return "already_registered";
@@ -47,7 +47,7 @@ export function supabaseVerifactuStore(db: SupabaseClient): VerifactuStore {
       return data ? { ...data, last_seq: Number(data.last_seq) } : null;
     },
     async findRecord(invoiceId, kind) {
-      const { data, error } = await db.from("verifactu_records").select("id,hash,chain_seq").eq("invoice_id", invoiceId).eq("kind", kind).maybeSingle<StoredRecord>();
+      const { data, error } = await db.from("verifactu_records").select("id,hash,chain_seq,issuer_nif,num_serie,fecha_expedicion").eq("invoice_id", invoiceId).eq("kind", kind).maybeSingle<StoredRecord>();
       if (error) throw new Error("verifactu: no se ha podido leer el registro");
       return data ? { ...data, chain_seq: Number(data.chain_seq) } : null;
     },

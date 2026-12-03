@@ -9,7 +9,7 @@ import { pgcrypto } from "@electric-sql/pglite/contrib/pgcrypto";
 import fs from "node:fs";
 import path from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
-import { buildRegistroAlta, hashInputOf, localIsoDate, registroXml, sha256Upper, type SistemaInformatico } from "@/lib/verifactu";
+import { buildRegistroAlta, buildRegistroAnulacion, hashInputOf, localIsoDate, registroXml, sha256Upper, type SistemaInformatico } from "@/lib/verifactu";
 import {
   registerIssuedInvoice,
   voidRegisteredInvoice,
@@ -91,7 +91,7 @@ function pgStore(hooks: { beforeAppend?: () => Promise<void> } = {}): VerifactuS
       return r ?? null;
     },
     async findRecord(invoiceId, kind) {
-      const [r] = await asService<StoredRecord>(`select id, hash, chain_seq::int as chain_seq from public.verifactu_records where invoice_id = $1 and kind = $2`, [invoiceId, kind]);
+      const [r] = await asService<StoredRecord>(`select id, hash, chain_seq::int as chain_seq, issuer_nif, num_serie, fecha_expedicion::text as fecha_expedicion from public.verifactu_records where invoice_id = $1 and kind = $2`, [invoiceId, kind]);
       return r ?? null;
     },
     async append(a: AppendArgs): Promise<AppendResult> {
@@ -108,12 +108,18 @@ function pgStore(hooks: { beforeAppend?: () => Promise<void> } = {}): VerifactuS
         return { ok: true, recordId: r.record_id, chainSeq: r.chain_seq };
       } catch (e) {
         const m = String((e as Error).message);
-        return { ok: false, reason: m.includes("chain_conflict") ? "chain_conflict" : m.includes("issuer_taken") ? "issuer_taken" : m.includes("already_registered") ? "already_registered" : "rejected" };
+        const k = KNOWN.find((x) => m.includes(x));
+        return { ok: false, reason: k === "generated_before_previous" ? "clock_behind" : (k ?? "rejected") };
       }
     },
   };
 }
 const deps = { now: () => new Date(), sif: SIF, environment: "preproduction" as const };
+
+/** Lo que hará la fase 2 al comprobar el certificado: cadena del NIF con titular y verified_at. Aquí, como dueño de las tablas. */
+const verifyIssuer = (owner: string, nif: string) =>
+  db.query(`insert into public.verifactu_chains (issuer_nif, owner_id, verified_at) values ($1, $2, now())`, [nif, owner]);
+const KNOWN = ["chain_conflict", "issuer_taken", "issuer_unverified", "already_registered", "already_voided", "period_filed", "number_not_unique", "generated_before_previous"] as const;
 
 beforeAll(async () => {
   db = new PGlite({ extensions: { pgcrypto } });
@@ -123,6 +129,8 @@ beforeAll(async () => {
   await db.query(`update public.profiles set tax_id = $2, full_name = 'Emisor A' where id = $1`, [A, NIF_A]);
   await db.query(`update public.profiles set tax_id = $2, full_name = 'Emisor B' where id = $1`, [B, NIF_B]);
   await db.query(`update public.profiles set tax_id = $2, full_name = 'Emisor C' where id = $1`, [C, NIF_A]);
+  await verifyIssuer(A, NIF_A);
+  await verifyIssuer(B, NIF_B);
 }, 60_000);
 
 describe("alta encadenada por el servidor", () => {
@@ -203,7 +211,7 @@ describe("alta encadenada por el servidor", () => {
       );
       return r;
     };
-    const call = (r: ReturnType<typeof build>, expectedSeq: number, o: { hash?: string; importe?: number; input?: string } = {}) =>
+    const call = (r: ReturnType<typeof build>, expectedSeq: number, o: { hash?: string; importe?: number; input?: string; xml?: string } = {}) =>
       asService(`select * from public.verifactu_append_record($1, $2, 'alta', $3, $4, $5, $6, $7, $8, $9::date, 'F1', 21000, $10, $11, $12, '1.0.0')`, [
         A,
         inv,
@@ -216,7 +224,7 @@ describe("alta encadenada por el servidor", () => {
         TODAY,
         o.importe ?? 121_000,
         r.FechaHoraHusoGenRegistro,
-        registroXml(r),
+        o.xml ?? registroXml(r),
       ]);
     // Cabeza vieja (la de hace un eslabón): chain_conflict.
     const [older] = await asService<{ hash: string }>(`select hash from public.verifactu_records where issuer_nif = $1 and chain_seq = $2`, [NIF_A, head.last_seq - 1]);
@@ -227,6 +235,12 @@ describe("alta encadenada por el servidor", () => {
     await expect(call(good, head.last_seq, { hash: "A".repeat(64) })).rejects.toThrow(/hash_mismatch/);
     await expect(call(good, head.last_seq, { input: hashInputOf(good).replace("TipoFactura=F1", "TipoFactura=F2") })).rejects.toThrow(/hash_input_mismatch/);
     await expect(call(good, head.last_seq, { importe: 999 })).rejects.toThrow(/record_mismatch/);
+    // El XML dice otro eslabón anterior que la cabeza (o no dice el que es): xml_mismatch.
+    const otherPrev = registroXml(good).replace(`<sf:Huella>${head.last_hash}</sf:Huella></sf:RegistroAnterior>`, `<sf:Huella>${"C".repeat(64)}</sf:Huella></sf:RegistroAnterior>`);
+    expect(otherPrev).not.toBe(registroXml(good));
+    await expect(call(good, head.last_seq, { xml: otherPrev })).rejects.toThrow(/xml_mismatch/);
+    const otherSerie = registroXml(good).replace(`<sf:NumSerieFactura>${head.last_num_serie}</sf:NumSerieFactura><sf:FechaExpedicionFactura>`, `<sf:NumSerieFactura>Z-0</sf:NumSerieFactura><sf:FechaExpedicionFactura>`);
+    await expect(call(good, head.last_seq, { xml: otherSerie })).rejects.toThrow(/xml_mismatch/);
     // Y el bueno entra.
     expect(await call(good, head.last_seq)).toHaveLength(1);
     await expect(call(good, head.last_seq + 1)).rejects.toThrow(/already_registered/);
@@ -319,6 +333,7 @@ describe("inmutabilidad y permisos", () => {
     const D = "dddddddd-0000-0000-0000-0000000000d1";
     await db.query(`insert into auth.users (id, email) values ($1, 'd@example.test')`, [D]);
     await db.query(`update public.profiles set tax_id = '00000001R', full_name = 'Emisor D' where id = $1`, [D]);
+    await verifyIssuer(D, "00000001R");
     const inv = await issued(D);
     expect(await registerIssuedInvoice(pgStore(), { ownerId: D, invoiceId: inv }, deps)).toMatchObject({ ok: true });
     await db.query(`delete from public.profiles where id = $1`, [D]);
@@ -344,14 +359,101 @@ describe("numeración", () => {
     expect(await as(B, "aal1", `select 1 from public.invoice_number_sequences where owner_id = $1`, [A])).toEqual([]);
   });
 
-  it("no puede haber dos emitidas no anuladas con la misma serie, número y año; una anulada libera el número", async () => {
+  it("facturas no registradas: se mantiene el criterio de duplicado de siempre (importaciones con números repetidos)", async () => {
     await issued(A, { series: "U", number: "1" });
-    // Otro cliente (el índice antiguo invoices_dedupe_idx no lo vería): mismo número en el mismo año.
-    await expect(issued(A, { series: "U", number: "1", nif: "00000000T" })).rejects.toThrow(/invoices_issued_number_uidx/);
-    await expect(issued(A, { series: " U ", number: "1 ", nif: "00000000T" })).rejects.toThrow(/invoices_issued_number_uidx/);
-    await issued(A, { series: "V", number: "1" }); // otra serie
-    await issued(B, { series: "U", number: "1" }); // otro titular
-    await db.query(`update public.invoices set status = 'void' where owner_id = $1 and series = 'U' and number = '1'`, [A]);
-    await issued(A, { series: "U", number: "1" });
+    // Otro cliente, mismo número y año: se admite (el motor lo señala como repetido), como antes de VERI*FACTU.
+    await issued(A, { series: "U", number: "1", nif: "00000000T" });
+    // Mismo número, fecha y contraparte: el índice de siempre.
+    await expect(issued(A, { series: "U", number: "1" })).rejects.toThrow(/invoices_dedupe_idx/);
+  });
+});
+
+describe("revisión independiente de b095a70", () => {
+  it("ALTO 1: con registros encadenados el NIF del perfil no cambia (ni el titular ni el dueño de las tablas)", async () => {
+    await expect(as(A, "aal1", `update public.profiles set tax_id = '00000002W' where id = $1`, [A])).rejects.toThrow(/tax_id_locked/);
+    await expect(db.query(`update public.profiles set tax_id = '00000002W' where id = $1`, [A])).rejects.toThrow(/tax_id_locked/);
+    // Mismo valor, o un perfil sin cadena: se puede.
+    await db.query(`update public.profiles set tax_id = $2 where id = $1`, [A, NIF_A]);
+    expect(await as(C, "aal1", `update public.profiles set full_name = 'Emisor C2' where id = $1 returning id`, [C])).toHaveLength(1);
+  });
+
+  it("ALTO 1: la anulación va a la cadena del NIF del alta aunque el perfil cambiase, y la base de datos exige los datos del alta", async () => {
+    const X = "00000003A";
+    const inv = await issued(A);
+    expect(await registerIssuedInvoice(pgStore(), { ownerId: A, invoiceId: inv }, deps)).toMatchObject({ ok: true });
+    const [alta] = await asService<{ num_serie: string }>(`select num_serie from public.verifactu_records where invoice_id = $1 and kind = 'alta'`, [inv]);
+    // Simula un cambio de NIF que se colase (p. ej. anterior al bloqueo) y una cadena verificada del NIF nuevo.
+    await db.query(`alter table public.profiles disable trigger profiles_tax_id_lock`);
+    await db.query(`update public.profiles set tax_id = $2 where id = $1`, [A, X]);
+    await verifyIssuer(A, X);
+    try {
+      // Llamada directa con el NIF nuevo: rechazada (no es el NIF del alta).
+      const an = buildRegistroAnulacion({ emisorNif: X, numSerieFactura: alta.num_serie, fechaExpedicion: TODAY }, { previous: null, generatedAt: new Date(), sistemaInformatico: SIF });
+      await expect(
+        asService(`select * from public.verifactu_append_record($1, $2, 'anulacion', $3, 0, null, $4, $5, $6, $7::date, null, null, null, $8, $9, '1.0.0')`, [
+          A,
+          inv,
+          X,
+          an.Huella,
+          hashInputOf(an),
+          alta.num_serie,
+          TODAY,
+          an.FechaHoraHusoGenRegistro,
+          registroXml(an),
+        ]),
+      ).rejects.toThrow(/record_mismatch/);
+      // El servidor usa el NIF, la serie-número y la fecha del alta.
+      expect(await voidRegisteredInvoice(pgStore(), { ownerId: A, invoiceId: inv }, deps)).toMatchObject({ ok: true });
+      const [rec] = await asService<{ issuer_nif: string; num_serie: string }>(`select issuer_nif, num_serie from public.verifactu_records where invoice_id = $1 and kind = 'anulacion'`, [inv]);
+      expect(rec).toEqual({ issuer_nif: NIF_A, num_serie: alta.num_serie });
+      expect(await asService(`select 1 from public.verifactu_records where issuer_nif = $1`, [X])).toEqual([]);
+    } finally {
+      await db.query(`update public.profiles set tax_id = $2 where id = $1`, [A, NIF_A]);
+      await db.query(`alter table public.profiles enable trigger profiles_tax_id_lock`);
+    }
+  });
+
+  it("ALTO 2: sin cadena verificada (certificado, fase 2) no se registra nada", async () => {
+    const E = "eeeeeeee-0000-0000-0000-0000000000e1";
+    await db.query(`insert into auth.users (id, email) values ($1, 'e@example.test')`, [E]);
+    await db.query(`update public.profiles set tax_id = '00000004G', full_name = 'Emisor E' where id = $1`, [E]);
+    const inv = await issued(E);
+    expect(await registerIssuedInvoice(pgStore(), { ownerId: E, invoiceId: inv }, deps)).toEqual({ ok: false, code: "issuer_unverified" });
+    // Una cadena sin verified_at tampoco vale.
+    await db.query(`insert into public.verifactu_chains (issuer_nif, owner_id) values ('00000004G', $1)`, [E]);
+    expect(await registerIssuedInvoice(pgStore(), { ownerId: E, invoiceId: inv }, deps)).toEqual({ ok: false, code: "issuer_unverified" });
+    expect(await asService(`select 1 from public.verifactu_records where issuer_nif = '00000004G'`)).toEqual([]);
+  });
+
+  it("MEDIO 3: una factura encadenada anulada sigue ocupando su número; dos altas no comparten identificador", async () => {
+    const inv = await issued(A, { series: "K", number: "1" });
+    expect(await registerIssuedInvoice(pgStore(), { ownerId: A, invoiceId: inv }, deps)).toMatchObject({ ok: true });
+    expect(await voidRegisteredInvoice(pgStore(), { ownerId: A, invoiceId: inv }, deps)).toMatchObject({ ok: true });
+    await expect(issued(A, { series: "K", number: "1", nif: "00000000T" })).rejects.toThrow(/number_taken_by_registered/);
+    await expect(issued(A, { series: " K ", number: "1" })).rejects.toThrow(/number_taken_by_registered/);
+    const idx = await db.query<{ indexdef: string }>(`select indexdef from pg_indexes where indexname = 'verifactu_records_alta_id_uidx'`);
+    expect(idx.rows[0]?.indexdef).toMatch(/UNIQUE.*\(issuer_nif, num_serie, fecha_expedicion\).*kind = 'alta'/);
+  });
+
+  it("MEDIO 3: una serie con «-» no se registra (NumSerieFactura sería ambiguo)", async () => {
+    const inv = await issued(A, { series: "K-2", number: "1" });
+    expect(await registerIssuedInvoice(pgStore(), { ownerId: A, invoiceId: inv }, deps)).toEqual({ ok: false, code: "invalid_record:invalid_series", field: "series" });
+  });
+
+  it("MEDIO 4: no se anula si el trimestre ya está presentado", async () => {
+    const inv = await issued(B);
+    expect(await registerIssuedInvoice(pgStore(), { ownerId: B, invoiceId: inv }, deps)).toMatchObject({ ok: true });
+    const [y, mo] = TODAY.split("-").map(Number);
+    await db.query(`insert into public.tax_filings (owner_id, model, fiscal_year, period, status, calculation, ruleset_version, authorized_at, filed_at, receipt_csv) values ($1, '303', $2, $3, 'filed', '{}', 'v1', now(), now(), 'CSVPRUEBA0000001')`, [B, y, `${Math.ceil(mo / 3)}T`]);
+    expect(await voidRegisteredInvoice(pgStore(), { ownerId: B, invoiceId: inv }, deps)).toEqual({ ok: false, code: "period_filed" });
+    const [i] = await asService<{ status: string }>(`select status from public.invoices where id = $1`, [inv]);
+    expect(i.status).toBe("confirmed");
+  });
+
+  it("MEDIO 5: no hay índice general que pueda fallar con datos existentes; el alta exige número único", async () => {
+    expect((await db.query(`select 1 from pg_indexes where indexname = 'invoices_issued_number_uidx'`)).rows).toEqual([]);
+    const first = await issued(A, { series: "W", number: "1" });
+    await issued(A, { series: "W", number: "1", nif: "00000000T" }); // repetida y sin registrar (como en una importación)
+    expect(await registerIssuedInvoice(pgStore(), { ownerId: A, invoiceId: first }, deps)).toEqual({ ok: false, code: "number_not_unique" });
   });
 });

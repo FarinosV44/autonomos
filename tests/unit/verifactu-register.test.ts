@@ -75,7 +75,7 @@ class MemoryStore implements VerifactuStore {
   }
   async findRecord(invoiceId: string, kind: "alta" | "anulacion"): Promise<StoredRecord | null> {
     const r = this.records.find((x) => x.p_invoice_id === invoiceId && x.p_kind === kind);
-    return r ? { id: r.id, hash: r.p_hash, chain_seq: r.seq } : null;
+    return r ? { id: r.id, hash: r.p_hash, chain_seq: r.seq, issuer_nif: r.p_issuer_nif, num_serie: r.p_num_serie, fecha_expedicion: r.p_fecha_expedicion } : null;
   }
   async append(a: AppendArgs): Promise<AppendResult> {
     this.appendCalls++;
@@ -216,6 +216,49 @@ describe("registerIssuedInvoice", () => {
     s.heads.set("89890001K", { issuer_nif: "89890001K", owner_id: OTHER, last_seq: 0, last_hash: null, last_num_serie: null, last_fecha_expedicion: null });
     s.invoices.set("1", invoice("1"));
     expect(await registerIssuedInvoice(s, { ownerId: OWNER, invoiceId: "1" }, deps())).toEqual({ ok: false, code: "issuer_taken" });
+  });
+});
+
+describe("revisión independiente de b095a70 (servidor)", () => {
+  it("ALTO 1: la anulación usa NIF, serie-número y fecha del registro de alta, no el NIF actual del perfil", async () => {
+    const s = new MemoryStore();
+    s.invoices.set("1", invoice("1"));
+    await registerIssuedInvoice(s, { ownerId: OWNER, invoiceId: "1" }, deps());
+    s.issuer = { tax_id: "12345678Z", full_name: "Emisor de Prueba" };
+    expect(await voidRegisteredInvoice(s, { ownerId: OWNER, invoiceId: "1" }, deps({ now: () => new Date(NOW.getTime() + 1000) }))).toMatchObject({ ok: true });
+    expect(s.records[1]).toMatchObject({ p_issuer_nif: "89890001K", p_num_serie: "A-1", p_fecha_expedicion: "2026-12-02" });
+  });
+
+  it("ALTO 2, MEDIO 4 y numeración: códigos explícitos de la base de datos", async () => {
+    for (const reason of ["issuer_unverified", "period_filed", "number_not_unique"] as const) {
+      const s = new MemoryStore();
+      s.invoices.set("1", invoice("1"));
+      s.append = async () => ({ ok: false, reason });
+      expect(await registerIssuedInvoice(s, { ownerId: OWNER, invoiceId: "1" }, deps())).toEqual({ ok: false, code: reason });
+    }
+  });
+
+  it("BAJO: hora anterior a la del eslabón previo → un reintento con hora nueva; si persiste, error explícito", async () => {
+    const s = new MemoryStore();
+    s.invoices.set("1", invoice("1"));
+    const real = s.append.bind(s);
+    let calls = 0;
+    s.append = async (a) => (++calls === 1 ? { ok: false, reason: "clock_behind" } : real(a));
+    let t = NOW.getTime();
+    expect(await registerIssuedInvoice(s, { ownerId: OWNER, invoiceId: "1" }, deps({ now: () => new Date((t += 1000)) }))).toMatchObject({ ok: true });
+    expect(calls).toBe(2);
+    const s2 = new MemoryStore();
+    s2.invoices.set("1", invoice("1"));
+    let n = 0;
+    s2.append = async () => (n++, { ok: false, reason: "clock_behind" });
+    expect(await registerIssuedInvoice(s2, { ownerId: OWNER, invoiceId: "1" }, deps())).toEqual({ ok: false, code: "clock_behind" });
+    expect(n).toBe(2);
+  });
+
+  it("MEDIO 3: una serie con «-» no se registra", async () => {
+    const s = new MemoryStore();
+    s.invoices.set("1", invoice("1", { series: "A-B" }));
+    expect(await registerIssuedInvoice(s, { ownerId: OWNER, invoiceId: "1" }, deps())).toEqual({ ok: false, code: "invalid_record:invalid_series", field: "series" });
   });
 });
 

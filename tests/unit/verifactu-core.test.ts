@@ -252,6 +252,9 @@ describe("formatos", () => {
     expect(numSerieFactura("A", "2026-0001")).toBe("A-2026-0001");
     expect(numSerieFactura(null, " 17 ")).toBe("17");
     expect(numSerieFactura("  ", "17")).toBe("17");
+    // El número puede llevar «-» (2026-0001); la serie no: «A-B» + «1» y «A» + «B-1» darían el mismo NumSerieFactura.
+    expect(numSerieFactura("A", "B-1")).toBe("A-B-1");
+    expect(code(() => numSerieFactura("A-B", "1"))).toBe("invalid_series");
   });
 });
 

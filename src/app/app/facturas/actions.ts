@@ -6,7 +6,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { InvoiceInput, fieldErrors } from "@/lib/invoice-input";
-import { invoiceAmounts, toCents } from "@/lib/invoice-row";
+import { duplicateInvoiceMessage, invoiceAmounts, toCents } from "@/lib/invoice-row";
 import { madridIso } from "@/lib/madrid-date";
 import { requireSessionUser } from "@/server/session";
 
@@ -41,7 +41,8 @@ function back(code: string, extra: Record<string, string | number> = {}): never 
 
 function dbMessage(error: { code?: string; message?: string }): string {
   const m = error.message ?? "";
-  if (error.code === "23505") return "Ya tienes registrada una factura con ese número, fecha y contraparte.";
+  const duplicate = duplicateInvoiceMessage(error);
+  if (duplicate) return duplicate;
   if (m.includes("invoice_not_found")) return "No encontramos esa factura.";
   if (m.includes("invoice_not_editable")) return "Esa factura está anulada y ya no se puede cambiar.";
   if (m.includes("issued_requires_rectification")) return "Una factura emitida y confirmada solo admite cambios en los datos de cobro: para corregir lo demás hay que emitir una factura rectificativa.";
