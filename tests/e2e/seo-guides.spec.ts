@@ -35,8 +35,43 @@ test.describe(`Guías del mapa de keywords`, () => {
       for (const t of [`Article`, `FAQPage`, `BreadcrumbList`]) expect(types, t).toContain(t);
       const title = await page.title();
       expect(title.length).toBeLessThanOrEqual(60);
+      const desc = (await page.locator(`meta[name=description]`).getAttribute(`content`)) ?? ``;
+      expect(desc.length, `description ${desc.length}`).toBeGreaterThanOrEqual(100);
+      expect(desc.length, `description ${desc.length}`).toBeLessThanOrEqual(155);
+      await expect(page.locator(`meta[property="og:image"]`)).toHaveAttribute(`content`, /\/og\/guia\/.+\.png$/);
+      await expect(page.locator(`meta[name="twitter:image"]`)).toHaveAttribute(`content`, /\/og\/guia\//);
     });
   }
+
+  /** Plantilla de artículo en una muestra de guías (largas, con tablas, y cortas): índice, franja editorial, sin desbordes y axe WCAG 2.2 AA. */
+  for (const path of [`/autonomos/irpf/`, `/autonomos/impuestos/`, `/gastos-deducibles-autonomos/`, `/autonomos/pluriactividad/`, `/cierre-de-ano-autonomos/`, `/gestoria-autonomos/`]) {
+    test(`${path}: plantilla de artículo (índice, franja editorial, CTA), sin desbordes y axe`, async ({ page }) => {
+      await page.goto(path);
+      await expect(page.locator(`h1`)).toHaveCount(1);
+      await expect(page.getByText(/Por el equipo editorial de Asesoría Fiscal Digital/)).toBeVisible();
+      await expect(page.getByText(`Última actualización`, { exact: true })).toBeVisible();
+      await expect(page.getByText(/^Información general, pendiente de revisión profesional/)).toBeVisible();
+      await expect(page.getByRole(`heading`, { name: `Preguntas frecuentes` })).toBeVisible();
+      const toc = page.getByRole(`navigation`, { name: `En esta página` });
+      await expect(toc).toBeVisible();
+      const ids = await toc.locator(`a[href^="#"]`).evaluateAll((as) => as.map((a) => (a.getAttribute(`href`) ?? ``).slice(1)));
+      expect(ids.length).toBeGreaterThanOrEqual(4);
+      for (const id of ids) expect(await page.locator(`[id="${id}"]`).count(), id).toBe(1);
+      await expect(page.getByTestId(`guide-service`)).toBeVisible();
+      const { scroll, width } = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, width: window.innerWidth }));
+      expect(scroll, `scrollWidth ${scroll} > ${width}`).toBeLessThanOrEqual(width);
+      const results = await new AxeBuilder({ page }).withTags([`wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`, `wcag22aa`]).analyze();
+      expect(results.violations).toEqual([]);
+    });
+  }
+
+  test(`las tablas anchas se desplazan dentro de su caja en móvil, no la página`, async ({ page, isMobile }) => {
+    test.skip(!isMobile, `solo móvil`);
+    await page.goto(`/autonomos/irpf/`);
+    const region = page.locator(`.articulo [role="region"]`).first();
+    const { scroll, client } = await region.evaluate((el) => ({ scroll: el.scrollWidth, client: el.clientWidth }));
+    expect(scroll).toBeGreaterThan(client);
+  });
 
   test(`/autonomos/ enlaza todas las guías y pasa axe`, async ({ page }) => {
     await page.goto(`/autonomos/`);
@@ -58,7 +93,7 @@ test.describe(`Guías del mapa de keywords`, () => {
     test(`${path}: fecha de consulta de las fuentes, sin enlaces a precios y pasa axe`, async ({ page }) => {
       await page.goto(path);
       await expect(page.getByText(`Consultadas el 2 de diciembre de 2026`)).toBeVisible();
-      const hrefs = await page.locator(`.prosa a`).evaluateAll((as) => as.map((a) => a.getAttribute(`href`) ?? ``));
+      const hrefs = await page.locator(`.articulo a`).evaluateAll((as) => as.map((a) => a.getAttribute(`href`) ?? ``));
       expect(hrefs.filter((h) => h.startsWith(`/precios`))).toEqual([]);
       const results = await new AxeBuilder({ page }).withTags([`wcag2a`, `wcag2aa`, `wcag21aa`, `wcag22aa`]).analyze();
       expect(results.violations).toEqual([]);

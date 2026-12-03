@@ -83,19 +83,19 @@ const BASE_GUIDES: GuideDef[] = [
         ],
       },
       {
-        heading: "Paso a paso",
+        heading: "Pasos del alta, en orden",
         body: ["Este es el orden más habitual:"],
         steps: [
           "Define tu actividad y su epígrafe del IAE. Las actividades empresariales y las profesionales están en secciones distintas de las tarifas, y eso decide, entre otras cosas, si tus clientes te practican retención de IRPF. Cómo elegirlo está en [alta en el IAE](/autonomos/alta-iae/).",
           "Presenta el modelo 036 de alta antes de empezar: fecha de inicio, epígrafe, domicilio de la actividad, régimen del IVA y método de estimación del IRPF.",
           "Date de alta en el RETA en Import@ss: comunica tu previsión de rendimientos, elige la base de cotización y la mutua colaboradora.",
-          "Si cumples los requisitos, pide la cuota reducida (tarifa plana) en la misma solicitud de alta.",
+          "Si cumples los requisitos, pide la cuota reducida ([tarifa plana](/tarifa-plana-autonomos/)) en la misma solicitud de alta.",
           "Prepara tu facturación y tus libros registro de ingresos y gastos desde el primer día.",
           "Apunta tus primeros plazos: el IVA (modelo 303) y el pago fraccionado del IRPF (modelo 130) cada trimestre; los tienes en la [declaración trimestral de autónomos](/autonomos/declaracion-trimestral/).",
         ],
       },
       {
-        heading: "Qué decides en el modelo 036",
+        heading: "Qué se decide en el alta censal",
         body: ["El 036 no es solo un formulario de alta: fija cómo vas a tributar."],
         bullets: [
           "Epígrafe del IAE: describe tu actividad. Las personas físicas están exentas de pagar el IAE (art. 82.1.c del Real Decreto Legislativo 2/2004), pero el alta en el censo es obligatoria.",
@@ -105,7 +105,7 @@ const BASE_GUIDES: GuideDef[] = [
         ],
       },
       {
-        heading: "El alta en la Seguridad Social",
+        heading: "Alta en el RETA: base de cotización y cuota reducida",
         body: [
           "Desde 2023 los autónomos cotizan según sus rendimientos netos reales: al darte de alta indicas una previsión y eliges una base dentro del tramo que te corresponde. Puedes cambiar la base hasta seis veces al año y, cuando la Agencia Tributaria comunique tus rendimientos reales, la Seguridad Social regulariza la diferencia (art. 308 de la Ley General de la Seguridad Social).",
           `La cuota reducida o tarifa plana (art. 38 ter de la Ley 20/2007) se aplica durante los ${FLAT_MONTHS} primeros meses a quien no ha estado de alta en el RETA en los dos años anteriores, o en los tres anteriores si ya la disfrutó. Su importe es de ${FLAT} € al mes según el Real Decreto-ley 13/2022; para 2026 nuestro motor aplica esa misma cifra mientras no se publique otra.`,
@@ -113,15 +113,15 @@ const BASE_GUIDES: GuideDef[] = [
         ],
       },
       {
-        heading: "Después del alta: tus obligaciones",
+        heading: "Obligaciones fiscales del autónomo tras el alta",
         body: ["Como autónomo en estimación directa, lo habitual es:"],
         bullets: [
-          "Modelo 303 cada trimestre: el IVA que cobras menos el IVA deducible de tus gastos.",
-          "Modelo 130 cada trimestre: el 20 % de tu beneficio acumulado, salvo que en el año anterior al menos el 70 % de tus ingresos tuviera retención. En módulos, el modelo 131.",
+          "[Modelo 303](/modelos/modelo-303/) cada trimestre: el IVA que cobras menos el IVA deducible de tus gastos.",
+          "[Modelo 130](/modelos/modelo-130/) cada trimestre: el 20 % de tu beneficio acumulado, salvo que en el año anterior al menos el 70 % de tus ingresos tuviera retención. En módulos, el modelo 131.",
           "Para ver todos tus impuestos de un vistazo, consulta [qué impuestos paga un autónomo](/autonomos/impuestos/) y, desde el primer día, ten presentes los [gastos deducibles de un autónomo](/gastos-deducibles-autonomos/).",
-          "En enero, el resumen anual del IVA (modelo 390) y, en febrero, el modelo 347 si superas el umbral con algún cliente o proveedor.",
+          "En enero, el resumen anual del IVA ([modelo 390](/modelos/modelo-390/)) y, en febrero, el modelo 347 si superas el umbral con algún cliente o proveedor.",
           "La declaración de la renta en primavera, con los rendimientos de tu actividad.",
-          "Pagar la cuota de autónomos cada mes por domiciliación.",
+          "Pagar la [cuota de autónomos](/cuota-autonomos/) cada mes por domiciliación.",
         ],
       },
     ],
@@ -135,6 +135,7 @@ const BASE_GUIDES: GuideDef[] = [
     sources: [SRC.RGAT, SRC.HAC1526, SRC.AEAT036, SRC.RD84, SRC.RD2064, SRC.LETA, SRC.LGSS, SRC.TRLRHL, SRC.IMPORTASS],
     related: ["cuota-autonomos", "calculadora-autonomos", "calculadora-factura", "cuanto-facturar-autonomo"],
     links: [
+      { href: "/tarifa-plana-autonomos/", label: "Tarifa plana de autónomos: requisitos y cuota" },
       { href: "/modelos/modelo-036/", label: "Modelo 036: alta, modificación y baja censal" },
       { href: "/alta-baja-cambios-autonomo/", label: "Alta, baja y cambios: lista de pasos" },
       { href: "/modelos/modelo-131/", label: "Modelo 131: pago fraccionado en módulos" },
@@ -159,33 +160,33 @@ const BASE_GUIDES: GuideDef[] = [
     updatedAt: "2026-11-30",
     sections: [
       {
-        heading: "Las dos bajas",
+        heading: "Los dos trámites de la baja: RETA y Hacienda",
         body: [
           "En la Seguridad Social solicitas la baja en el RETA a través de Import@ss dentro de los seis días naturales siguientes al cese (art. 32.3.2.º del Real Decreto 84/1996, en la redacción del Real Decreto 643/2026, vigente desde el 1 de agosto de 2026). Si la comunicas tarde, puedes tener que seguir cotizando hasta que la Seguridad Social conozca el cese.",
           "En Hacienda presentas el [modelo 036](/modelos/modelo-036/) de baja en el plazo de un mes desde el día siguiente al cese de la actividad (art. 11 del Real Decreto 1065/2007).",
         ],
       },
       {
-        heading: "Paso a paso",
+        heading: "Pasos para cerrar la actividad sin dejar nada pendiente",
         body: ["Para cerrar la actividad sin dejar nada pendiente:"],
         steps: [
           "Fija la fecha de cese y emite las últimas facturas. Lo que cobres después por trabajos anteriores sigue siendo rendimiento de tu actividad.",
           "Solicita la baja en el RETA en Import@ss en los seis días naturales siguientes al cese, indicando la fecha real en que dejaste la actividad.",
           "Presenta el [modelo 036](/modelos/modelo-036/) de baja en el censo dentro del mes siguiente al cese.",
-          "Presenta las declaraciones del trimestre del cese: el modelo 303 y, si te corresponde, el 130.",
-          "En enero, el resumen anual del IVA (modelo 390), salvo exoneración, y en febrero el 347 si superaste el umbral con algún cliente o proveedor.",
+          "Presenta las declaraciones del trimestre del cese: el [modelo 303](/modelos/modelo-303/) y, si te corresponde, el [130](/modelos/modelo-130/).",
+          "En enero, el resumen anual del IVA ([modelo 390](/modelos/modelo-390/)), salvo exoneración, y en febrero el [347](/modelos/modelo-347/) si superaste el umbral con algún cliente o proveedor.",
           "Incluye los rendimientos hasta la baja en tu declaración de la renta del año.",
         ],
       },
       {
-        heading: "Qué pasa con la cuota de autónomos",
+        heading: "La cuota en el mes de la baja y la regularización",
         body: [
           "Hasta tres bajas en cada año natural tienen efectos desde el día del cese, siempre que se soliciten en plazo, así que el último mes solo cotizas por los días de alta (Real Decreto 84/1996 y manual de baja en el RETA de la Seguridad Social).",
-          "Como la cotización depende de los rendimientos reales, al año siguiente la Seguridad Social regulariza las cuotas del periodo en que estuviste de alta, a tu favor o en contra.",
+          "Como la cotización depende de los rendimientos reales, al año siguiente la Seguridad Social regulariza las cuotas del periodo en que estuviste de alta, a tu favor o en contra (cómo funciona, en [la regularización de la cuota](/blog/regularizacion-cuota-autonomos/)).",
         ],
       },
       {
-        heading: "Si dejas la actividad de forma involuntaria",
+        heading: "Paro de autónomos: prestación por cese de actividad",
         body: [
           "La prestación por cese de actividad, el llamado paro de los autónomos, está regulada en los arts. 327 y siguientes de la Ley General de la Seguridad Social. Exige haber cotizado por esa contingencia durante un periodo mínimo y acreditar una situación legal de cese, por ejemplo por pérdidas o por fuerza mayor. Se solicita a tu mutua colaboradora.",
         ],
@@ -213,6 +214,8 @@ const BASE_GUIDES: GuideDef[] = [
     sources: [SRC.RD84, SRC.SS_BAJA, SRC.RD2064, SRC.RGAT, SRC.AEAT036, SRC.LGSS, SRC.LETA, SRC.LGT, SRC.IMPORTASS],
     related: ["modelo-303", "modelo-130", "modelo-390", "modelo-347"],
     links: [
+      { href: "/modelos/modelo-303/", label: "Modelo 303: IVA del último trimestre" },
+      { href: "/blog/regularizacion-cuota-autonomos/", label: "Blog: regularización de la cuota de autónomos" },
       { href: "/modelos/modelo-036/", label: "Modelo 036: alta, modificación y baja censal" },
       { href: "/alta-autonomo/", label: "Cómo darse de alta como autónomo" },
       { href: "/alta-baja-cambios-autonomo/", label: "Alta, baja y cambios: lista de pasos" },
@@ -254,7 +257,7 @@ const BASE_GUIDES: GuideDef[] = [
         ],
       },
       {
-        heading: "Quién tiene que presentarlo",
+        heading: "Quién tiene que presentar el modelo 036",
         body: [
           "Tienen que presentar el 036 las personas y entidades que van a desarrollar actividades empresariales o profesionales, o que van a satisfacer rendimientos sujetos a retención: por ejemplo, el autónomo que empieza, el profesional que contrata a su primer empleado o paga el alquiler de un local con retención, o la sociedad que se constituye. Quien ya figura en el censo lo presenta cuando cambia algo de lo declarado, y cuando cesa en todas sus actividades.",
           "Las sociedades y demás entidades rellenan además páginas propias, entre ellas la página 10 para identificar a los titulares reales, que la Orden HAC/1526/2024 incorporó al modelo desde febrero de 2025.",
@@ -336,6 +339,8 @@ const BASE_GUIDES: GuideDef[] = [
     ],
     sources: [SRC.RGAT, SRC.EHA1274, SRC.HAC1526, SRC.AEAT036, SRC.AEAT036_CAL, SRC.AEAT036_ALTA, SRC.AEAT036_MODIF, SRC.AEAT036_BAJA, SRC.AEAT036_PLAZOS],
     links: [
+      { href: "/autonomos/alta-iae/", label: "Alta en el IAE: epígrafe y exención" },
+      { href: "/blog/renuncia-modulos-2027/", label: "Blog: renunciar a módulos para 2027" },
       { href: "/alta-autonomo/", label: "Cómo darse de alta como autónomo" },
       { href: "/baja-autonomo/", label: "Cómo darse de baja como autónomo" },
       { href: "/alta-baja-cambios-autonomo/", label: "Alta, baja y cambios: lista de pasos" },

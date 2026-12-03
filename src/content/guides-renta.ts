@@ -22,13 +22,13 @@ export const RENTA_GUIDE: GuideDef = {
   consultedAt: "2026-12-01",
   sections: [
     {
-      heading: "Quién tiene que presentarla",
+      heading: "¿Quién tiene que presentar la renta siendo autónomo?",
       body: [
         "Estás obligado a declarar si tus rendimientos íntegros del trabajo, del capital y de actividades económicas y tus ganancias patrimoniales superan conjuntamente 1.000 € al año (art. 96.3 de la Ley del IRPF); los límites de 22.000 y 15.000 € son solo para rendimientos del trabajo (art. 96.2). Un autónomo con actividad casi siempre supera ese umbral. La declaración anual es el modelo 100 y se presenta en la campaña de renta del año siguiente; los plazos concretos los fija la Agencia Tributaria cada año y están en el [calendario fiscal](/calendario-fiscal/).",
       ],
     },
     {
-      heading: "De la facturación a la cuota: paso a paso",
+      heading: "Cómo calcular la renta de un autónomo, paso a paso",
       body: ["Esto es lo que hace el cálculo de «Tu renta de autónomo», con las normas del IRPF:"],
       steps: [
         "Ingresos de la actividad del año, sin IVA.",
@@ -49,7 +49,7 @@ export const RENTA_GUIDE: GuideDef = {
       ],
     },
     {
-      heading: "Qué no incluye esta estimación",
+      heading: "Límites de esta estimación frente a tu declaración real",
       body: [
         "Es una estimación, no tu declaración. No calcula deducciones estatales ni autonómicas (solo resta el importe que tú indiques), discapacidad, ascendientes, tributación conjunta, rendimientos del capital ni ganancias patrimoniales, y usa las escalas de 2026. El borrador de la Agencia Tributaria puede incluir datos que tú no tienes en tu libro de facturas.",
         "Si tienes cuenta, la versión privada rellena el cálculo con tus facturas confirmadas y los pagos del 130 que salen de tu libro registro. Revisa siempre las cifras antes de presentar.",
@@ -81,6 +81,8 @@ export const RENTA_GUIDE: GuideDef = {
     { title: "Agencia Tributaria: manual práctico de Renta", url: "https://sede.agenciatributaria.gob.es/Sede/ayuda/manuales-videos-folletos/manuales-practicos.html" },
   ],
   links: [
+    { href: "/autonomos/irpf/", label: "IRPF de autónomos: tramos y retención" },
+    { href: "/cuota-autonomos/", label: "Calculadora de la cuota de autónomos" },
     { href: "/gastos-deducibles-autonomos/", label: "Gastos deducibles de autónomos" },
     { href: "/autonomos/impuestos/", label: "Qué impuestos paga un autónomo" },
     { href: "/modelos/modelo-130/", label: "Modelo 130: pago fraccionado del IRPF" },

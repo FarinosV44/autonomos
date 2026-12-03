@@ -52,11 +52,11 @@ test.describe(`Pilares`, () => {
       expect(types.filter((t) => t === `Dataset`)).toHaveLength(path.startsWith(`/gastos`) ? 1 : 0);
       expect(await hrefs(page)).toContain(`/modelos/modelo-130/`);
       // El texto visible no deja enlaces Markdown sin convertir y los enlaces internos viven dentro de párrafos.
-      const cuerpo = await page.locator(`.prosa`).innerText();
+      const cuerpo = await page.locator(`.articulo`).innerText();
       expect(cuerpo).not.toContain(`](/`);
       expect(cuerpo).not.toMatch(/\[[^\]]+\]\(/);
-      await expect(page.locator(`.prosa p a[href="/modelos/modelo-130/"], .prosa li a[href="/modelos/modelo-130/"]`).first()).toBeVisible();
-      expect(await page.locator(`.prosa p a[href^="/"]`).count()).toBeGreaterThan(2);
+      await expect(page.locator(`.articulo p a[href="/modelos/modelo-130/"], .articulo li a[href="/modelos/modelo-130/"]`).first()).toBeVisible();
+      expect(await page.locator(`.articulo p a[href^="/"]`).count()).toBeGreaterThan(2);
     });
   }
 
@@ -68,7 +68,7 @@ test.describe(`Pilares`, () => {
     const dietas = page.getByRole(`table`, { name: `Límite diario de manutención deducible` });
     await expect(dietas).toContainText(`26,67 €`);
     await expect(dietas).toContainText(`53,34 €`);
-    await expect(page.getByRole(`complementary`).getByRole(`link`, { name: `Rendimiento neto` })).toHaveAttribute(`href`, `/glosario/rendimiento-neto/`);
+    await expect(page.getByRole(`navigation`, { name: `Guías y herramientas relacionadas` }).getByRole(`link`, { name: `Rendimiento neto` })).toHaveAttribute(`href`, `/glosario/rendimiento-neto/`);
     const faq = (await jsonLd(page)).find((d) => d[`@type`] === `FAQPage`);
     expect(JSON.stringify(faq)).not.toContain(`](/`);
   });
@@ -84,7 +84,7 @@ test.describe(`Pilares`, () => {
     // El 131 y el 036 ya existen; sigue sin existir el modelo 100.
     expect(links.filter((h) => /modelo-100/.test(h))).toEqual([]);
     for (const l of [`/modelos/modelo-131/`, `/modelos/modelo-036/`]) expect(links, l).toContain(l);
-    await expect(page.locator(`.prosa p a[href="/modelos/modelo-111/"]`).first()).toBeVisible();
+    await expect(page.locator(`.articulo p a[href="/modelos/modelo-111/"]`).first()).toBeVisible();
     expect(links).toContain(`/calendario-fiscal/`);
   });
 });

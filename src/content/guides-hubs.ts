@@ -82,7 +82,7 @@ const GASTOS: GuideDef = {
       ],
     },
     {
-      heading: `IRPF e IVA: dos preguntas distintas`,
+      heading: `Gastos deducibles en IRPF e IVA: coche, móvil, comidas y más`,
       body: [
         `Cada gasto plantea dos preguntas. La primera, si reduce tu rendimiento neto en el IRPF. La segunda, si puedes deducirte el IVA que pagaste, algo que solo ocurre en la medida en que el bien o servicio se afecte directa y exclusivamente a tu actividad (art. 95.Uno de la Ley del IVA), no esté excluido por el art. 96 y lo uses en operaciones sujetas y no exentas (art. 94.Uno.1.º.a). El IVA deducible se resta en el [modelo 303](/modelos/modelo-303/).`,
       ],
@@ -146,7 +146,7 @@ const GASTOS: GuideDef = {
       ],
     },
     {
-      heading: `Dónde se nota cada gasto en tus modelos`,
+      heading: `Cómo afecta un gasto al modelo 130 y al 303`,
       body: [
         `En el [modelo 130](/modelos/modelo-130/), los gastos del trimestre reducen el rendimiento neto acumulado del año sobre el que se aplica el ${M130} % (art. 110.1.a del Reglamento del IRPF). En el [modelo 303](/modelos/modelo-303/), el IVA soportado deducible se resta del IVA que has cobrado.`,
         `Para ver cuánto cambia tu neto al sumar un gasto, introdúcelo en la [calculadora de autónomos](/calculadora-autonomos/). Y si quieres comprobar el IVA y la retención de una factura, usa la [calculadora de factura con IVA e IRPF](/calculadora-factura/). La visión de conjunto de lo que pagas está en [qué impuestos paga un autónomo](/autonomos/impuestos/).`,
@@ -197,6 +197,8 @@ const GASTOS: GuideDef = {
   ],
   sources: [SRC.LIRPF, SRC.RIRPF, SRC.LIVA, SRC.LIS, SRC.FACTURA, SRC.RDL43, SRC.TABLA, SRC.AEAT_TITULAR, SRC.AEAT_TABLA],
   links: [
+    { href: `/calculadora-amortizacion/`, label: `Calculadora de amortización de un bien` },
+    { href: `/cierre-de-ano-autonomos/`, label: `Lista de cierre del año, marcable` },
     { href: `/blog/gastos-antes-fin-de-ano-autonomos/`, label: `Blog: gastos que puedes adelantar antes del 31 de diciembre` },
     { href: `/autonomos/impuestos/`, label: `Qué impuestos paga un autónomo` },
     { href: `/modelos/modelo-130/`, label: `Modelo 130: pago fraccionado del IRPF` },
@@ -262,7 +264,7 @@ const IMPUESTOS: GuideDef = {
       ],
     },
     {
-      heading: `IVA: lo que cobras no es tuyo`,
+      heading: `IVA del autónomo: qué cobras y qué ingresas`,
       body: [
         `El IVA que añades a tus facturas es dinero de Hacienda. Cada trimestre presentas el [modelo 303](/modelos/modelo-303/) e ingresas la diferencia entre el IVA que has cobrado y el IVA deducible de tus gastos (art. 99 de la Ley del IVA). Los tipos son el ${pct(IVA.general)} % general, el ${pct(IVA.reduced)} % reducido y el ${pct(IVA.superReduced)} % superreducido; con la [calculadora de IVA](/calculadora-iva/) los aplicas a cualquier importe.`,
         `El 303 se presenta aunque no hayas tenido operaciones en el trimestre, incluso sin cuotas devengadas ni deducciones (art. 71.1 del Reglamento del IVA). No están obligados quienes realizan exclusivamente operaciones exentas de los arts. 20 y 26 de la Ley (art. 71.1 del Reglamento), ni, por esas actividades, quienes solo aplican el [recargo de equivalencia](/glosario/recargo-de-equivalencia/) (art. 154.Dos de la Ley) o solo el régimen especial de la agricultura, ganadería y pesca (art. 129.Uno). Si en esos regímenes haces adquisiciones intracomunitarias o eres sujeto pasivo por inversión, las declaras en el modelo 309, no en el 303 (art. 71.8 del Reglamento). El plazo es de los primeros 20 días naturales de abril, julio y octubre y de los primeros 30 de enero para el cuarto trimestre (art. 71.4). En enero se suma el resumen anual, el [modelo 390](/modelos/modelo-390/), salvo exoneración. Quién lo presenta, cómo se rellena y los errores habituales están en la página del [modelo 303](/modelos/modelo-303/).`,
@@ -272,7 +274,7 @@ const IMPUESTOS: GuideDef = {
       sisterLine: `Si vendes bienes a consumidores de otros países de la UE y superas los 10.000 € al año, o te acoges a la ventanilla única del IVA de la UE, esa parte del IVA no se trata aquí: la lleva European Commerce Compliance, el despacho especializado de nuestro grupo. Por debajo de ese importe, tu IVA tributa en España y esta guía te sirve.`,
     },
     {
-      heading: `La cuota de autónomos`,
+      heading: `Cuota de autónomos: lo que pagas a la Seguridad Social`,
       body: [
         `La cuota a la Seguridad Social no es un impuesto, pero es el otro gran pago fijo. Desde 2023 depende de tus rendimientos netos reales: eliges una base dentro del tramo que te corresponde y pagas el ${pct(RETA_RATE)} % en 2026. Ese tipo suma el 28,3 % de contingencias comunes, el 1,3 % de contingencias profesionales, el 0,9 % del mecanismo de equidad intergeneracional, el 0,9 % de cese de actividad y el 0,1 % de formación profesional (arts. 18 y 37 de la Orden PJC/297/2026). La base máxima es de ${n(MAX_BASE)} € al mes.`,
         `La Seguridad Social regulariza la diferencia al año siguiente con los rendimientos que le comunica Hacienda; cómo elegir y cambiar la base está en [base de cotización de autónomos](/autonomos/base-de-cotizacion/). Calcula tu cuota con la [calculadora de cuota de autónomos](/cuota-autonomos/); la cuota reducida de los primeros meses está en la guía de [alta de autónomo](/alta-autonomo/) y puedes comprobar si te corresponde con el [comprobador de tarifa plana](/tarifa-plana-autonomos/). La cuota es gasto deducible, como se explica en [gastos deducibles de autónomos](/gastos-deducibles-autonomos/).`,
@@ -286,7 +288,7 @@ const IMPUESTOS: GuideDef = {
       ],
     },
     {
-      heading: `IAE, método de estimación y otros casos`,
+      heading: `IAE, módulos o directa y otros regímenes`,
       body: [
         `Las personas físicas no pagan el Impuesto sobre Actividades Económicas (art. 82.1.c del Real Decreto Legislativo 2/2004), pero sí se dan de alta en el censo con su [epígrafe del IAE](/glosario/epigrafe-iae/), como se explica en la guía de [alta de autónomo](/alta-autonomo/).`,
         `Cómo calculas tu rendimiento depende del método: la [estimación directa simplificada](/glosario/estimacion-directa-simplificada/), que es la habitual hasta 600.000 € de cifra de negocios del año anterior (art. 30.1 de la Ley del IRPF), o el [régimen de módulos](/glosario/regimen-de-modulos/) en las actividades que lo permiten. El resultado se llama [rendimiento neto](/glosario/rendimiento-neto/).`,
@@ -322,6 +324,9 @@ const IMPUESTOS: GuideDef = {
   ],
   sources: [SRC.LIRPF, SRC.RIRPF, SRC.LIVA, SRC.RIVA, SRC.RGAT, SRC.TRLRHL, SRC.ORDEN_COT, SRC.RDL43],
   links: [
+    { href: `/cierre-de-ano-autonomos/`, label: `Lista de cierre del año, marcable` },
+    { href: `/autonomos/autonomo-societario/`, label: `Autónomo societario: cuota y base mínima` },
+    { href: `/autonomos/pluriactividad/`, label: `Pluriactividad: autónomo y asalariado` },
     { href: `/blog/cierre-ano-fiscal-autonomos/`, label: `Blog: cierre del año fiscal para autónomos` },
     { href: `/blog/renuncia-modulos-2027/`, label: `Blog: renunciar a módulos para 2027` },
     { href: `/autonomos/irpf/`, label: `IRPF de autónomos: tramos y retención` },

@@ -22,7 +22,7 @@ export const CIERRE_GUIDE: GuideDef = {
   consultedAt: "2026-12-02",
   sections: [
     {
-      heading: "Cómo usar esta lista y qué no hace",
+      heading: "Cómo usar la lista de cierre de año",
       body: [
         "Marca cada paso cuando lo hayas hecho: la marca se guarda en este navegador y no se envía a ningún servidor. Cada punto dice cuándo hay que hacerlo, dónde y en qué norma se apoya, y algunos enlazan con la guía o la calculadora que lo desarrolla.",
         "La lista es general. Algunos pasos no te tocarán: el de los módulos solo es para quien tributa en estimación objetiva. Y no presentamos nada por ti: los trámites los haces tú, o tu gestor, en la sede de la Agencia Tributaria o en Import@ss. Para el porqué de cada decisión, el artículo [cierre del año fiscal para autónomos](/blog/cierre-ano-fiscal-autonomos/).",
@@ -59,6 +59,7 @@ export const CIERRE_GUIDE: GuideDef = {
   ],
   sources: CIERRE_SOURCES,
   links: [
+    { href: "/decisiones-autonomo-2027/", label: "Decisiones fiscales de 2027" },
     { href: "/blog/cierre-ano-fiscal-autonomos/", label: "Cierre del año fiscal para autónomos" },
     { href: "/blog/gastos-antes-fin-de-ano-autonomos/", label: "Gastos que puedes adelantar antes del 31 de diciembre" },
     { href: "/blog/declaraciones-enero-cuarto-trimestre/", label: "Cuarto trimestre: qué vence en enero" },
