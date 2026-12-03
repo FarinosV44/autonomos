@@ -54,8 +54,6 @@ export interface Plan {
   description: string;
   /** Disponible hoy. */
   features: string[];
-  /** Anunciado pero aún no disponible: se muestra como «Próximamente» y no se vende como incluido. */
-  upcoming?: string[];
   /** Servicio profesional (personas): se muestra aparte de las herramientas, bajo encargo y sin prometerlo como disponible. */
   advisory?: string[];
   advisoryNote?: string;
@@ -80,6 +78,7 @@ export const PLANS: Plan[] = [
       "Servidor MCP con calculadoras públicas",
       "Registro manual de ingresos y gastos con resumen trimestral",
       "Guardar tus simulaciones en tu cuenta",
+      "Cierre de año guiado, paso a paso",
       "Asistente fiscal con fuentes (10 preguntas al mes)",
     ],
     limits: { aiDocumentsPerMonth: 3, assistantMessagesPerMonth: 10, mcpCallsPerDay: 100, storageMb: 100, savedSimulations: 5, manualOperationsPerMonth: 20, mcpPrivate: false },
@@ -100,9 +99,10 @@ export const PLANS: Plan[] = [
       "«¿Por qué esta cifra?»: fórmula, datos y norma en cada cálculo",
       "«Tu renta de autónomo»: estimación de tu declaración de la renta con las facturas de tu libro y tus pagos del 130",
       "Importador CSV (formato AEAT y mapeo de columnas)",
+      "Hojas de los resúmenes anuales: 390, 347, 190 y 180",
+      "Facturas emitidas y recibidas con avisos de cobro y de pago",
       "Asistente fiscal con fuentes",
     ],
-    upcoming: ["Lectura automática de 50 facturas al mes"],
     limits: { aiDocumentsPerMonth: 50, assistantMessagesPerMonth: 100, mcpCallsPerDay: 500, storageMb: 2048, savedSimulations: 100, manualOperationsPerMonth: null, mcpPrivate: false },
     stripeLookupKey: { monthly: "digital_monthly", yearly: "digital_yearly" },
   },
@@ -113,8 +113,7 @@ export const PLANS: Plan[] = [
     monthly: 19.9,
     yearly: 199,
     description: "Más volumen, informes y automatizaciones.",
-    features: ["Todo lo de Digital", "Asistente de decisiones 2027 con tus datos: IVA anual, pago fraccionado del IRPF, módulos y SL, con plazos", "Informes trimestrales y anuales para imprimir, con exportación a CSV", "Avisos personalizados de plazos, también en tu calendario (.ics)", "Prioridad en las nuevas funciones"],
-    upcoming: ["Lectura automática de 250 facturas al mes", "Acceso a tu cuenta desde tu IA (MCP)"],
+    features: ["Todo lo de Digital", "Asistente de decisiones 2027 con tus datos: IVA anual, pago fraccionado del IRPF, módulos y SL, con plazos", "Informes trimestrales y anuales para imprimir, con exportación a CSV", "Avisos personalizados de plazos, también en tu calendario (.ics)", "Conciliación bancaria con tu extracto (Norma 43 o CSV)", "Cuadro de amortizaciones de tus bienes, con su entrada en el 130 y en la renta", "Prioridad en las nuevas funciones"],
     limits: { aiDocumentsPerMonth: 250, assistantMessagesPerMonth: 500, mcpCallsPerDay: 2000, storageMb: 10240, savedSimulations: 100, manualOperationsPerMonth: null, mcpPrivate: true },
     stripeLookupKey: { monthly: "pro_monthly", yearly: "pro_yearly" },
     highlighted: true,

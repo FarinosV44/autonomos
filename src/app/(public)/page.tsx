@@ -46,9 +46,6 @@ const TRUST: Array<{ title: string; text: string }> = [
   { title: "Tus datos son tuyos", text: "Almacenamiento privado y cifrado. No entrenamos modelos con tus documentos." },
 ];
 
-const UPCOMING = [
-  { title: "Lectura automática de facturas", text: "Una foto o un reenvío y leemos importes, IVA y retenciones. Te pedimos confirmación cuando algo no cuadre." },
-];
 
 // Misma tarjeta en toda la portada: borde fino, esquinas poco redondeadas y sin sombra.
 const CARD = "rounded-md border border-linea bg-blanco";
@@ -348,20 +345,6 @@ export default async function Home() {
             </ul>
           </div>
 
-          {/* Próximamente */}
-          <div className="mt-20">
-            <h3 className="text-xl font-[740]">Lo que llega después</h3>
-            <p className="mt-1 text-tinta-2">Está en desarrollo. Te lo contamos como «próximamente» hasta que funcione de verdad.</p>
-            <ul className="mt-5 grid gap-4 md:grid-cols-2">
-              {UPCOMING.map((u) => (
-                <li key={u.title} className="rounded-md border border-dashed border-linea bg-papel p-5">
-                  <span className="etiqueta-estado etiqueta-proximamente">Próximamente</span>
-                  <p className="mt-3 font-semibold">{u.title}</p>
-                  <p className="mt-1 text-sm text-tinta-2">{u.text}</p>
-                </li>
-              ))}
-            </ul>
-          </div>
         </div>
       </section>
 
@@ -476,14 +459,13 @@ export default async function Home() {
             </p>
           </figure>
         </div>
-        <ul className="mt-14 grid gap-x-10 gap-y-8 border-t border-linea pt-10 md:grid-cols-3">
+        <ul className="mt-14 grid gap-x-10 gap-y-8 border-t border-linea pt-10 md:grid-cols-2">
           {[
             { t: "Cifras con fuentes", d: "Cada respuesta trae el desglose, la norma y la versión del motor. El mismo cálculo da el mismo resultado en la web, en la API y en tu IA.", s: "Disponible hoy" },
             { t: "Sin cuenta ni datos personales", d: "Las herramientas públicas no piden registro y no reciben tus datos personales. Solo calculan.", s: "Disponible hoy" },
-            { t: "Tu cuenta, solo con tu permiso", d: "Que tu IA consulte tu resumen con permisos que concedes y revocas está en preparación. Ninguna IA presentará declaraciones por ti.", s: "Próximamente" },
           ].map((x) => (
             <li key={x.t}>
-              <span className={`etiqueta-estado ${x.s === "Próximamente" ? "etiqueta-proximamente" : ""}`}>{x.s}</span>
+              <span className="etiqueta-estado">{x.s}</span>
               <p className="mt-3 font-semibold">{x.t}</p>
               <p className="mt-1.5 text-tinta-2">{x.d}</p>
             </li>

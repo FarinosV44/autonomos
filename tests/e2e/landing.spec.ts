@@ -36,6 +36,25 @@ test.describe("Landing", () => {
     await expect(banner.getByRole("link", { name: "Empezar gratis" })).toHaveCount(0);
   });
 
+  test("con sesión, la cabecera muestra tu inicial y tu plan junto a «Ir a mi panel» (sin el correo)", async ({ page, context, baseURL, isMobile }) => {
+    await page.route("**/api/cuenta/cabecera", (r) => r.fulfill({ json: { signedIn: true, initial: "A", plan: "Gratis", free: true } }));
+    await context.addCookies([{ name: "sb-prueba-auth-token", value: "x", url: baseURL! }]);
+    await page.goto("/");
+    const link = page.getByRole("banner").getByTestId("header-panel");
+    await expect(link).toHaveAccessibleName("Ir a mi panel (plan Gratis)");
+    if (!isMobile) {
+      await expect(link.getByTestId("header-account")).toContainText("A");
+      await expect(link.getByTestId("header-account")).toContainText("Gratis");
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)).toBe(false);
+  });
+
+  test("el resumen de cabecera exige sesión y nunca se cachea", async ({ request }) => {
+    const r = await request.get("/api/cuenta/cabecera");
+    expect(r.status()).toBe(401);
+    expect(r.headers()["cache-control"]).toContain("no-store");
+  });
+
   test("las imágenes de la landing cargan y tienen texto alternativo descriptivo", async ({ page }) => {
     await page.goto("/");
     const imgs = page.locator("main img");
@@ -81,17 +100,11 @@ test.describe("Landing", () => {
     await expect(page.getByRole("link", { name: /Comparar planes/ })).toHaveAttribute("href", "/precios/");
   });
 
-  test("las funciones próximas se presentan como «Próximamente», no como disponibles", async ({ page }) => {
+  test("la portada no anuncia nada «Próximamente»: solo funciones disponibles", async ({ page }) => {
     await page.goto("/");
-    const upcoming = page.getByRole("heading", { name: "Lo que llega después" }).locator("xpath=..");
-    await expect(upcoming.getByText("Próximamente", { exact: true })).toHaveCount(1);
-    // Lo que ya existe (avisos de plazos, informes, importador, simulaciones y el asistente fiscal) no se anuncia como
-    // próximo; la lectura automática de facturas, sí.
-    await expect(upcoming).not.toContainText("Avisos de plazos");
-    await expect(upcoming).toContainText("Lectura automática de facturas");
-    await expect(upcoming).not.toContainText("Asistente fiscal con fuentes");
+    await expect(page.getByRole("heading", { name: "Lo que llega después" })).toHaveCount(0);
+    await expect(page.locator("main .etiqueta-proximamente")).toHaveCount(0);
     // Los libros registro y la guía de gastos deducibles ya existen: se presentan como disponibles y enlazan el pilar.
-    await expect(upcoming).not.toContainText("libros registro");
     const libros = page.getByRole("heading", { name: "Libros registro y gastos deducibles" }).locator("xpath=..");
     await expect(libros.getByText("Disponible hoy")).toBeVisible();
     await expect(libros.getByRole("link", { name: /guía de gastos deducibles/ })).toHaveAttribute("href", "/gastos-deducibles-autonomos/");

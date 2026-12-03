@@ -24,12 +24,13 @@ test.describe("Planes y precios", () => {
     await expect(page.locator("body")).not.toContainText("Apoyas el desarrollo");
   });
 
-  test("la matriz: tics solo en lo que existe; lo demás, «Próximamente»", async ({ page, isMobile }) => {
+  test("la matriz: solo lo que existe (y el servicio bajo encargo); nada «Próximamente» a la venta", async ({ page, isMobile }) => {
     await page.goto("/precios/");
     const matrix = page.getByTestId("plan-matrix");
     await expect(matrix).toBeVisible();
     const scope = isMobile ? matrix.locator("[data-row-mobile]") : matrix.locator("tr[data-row]");
-    await expect(scope).toHaveCount(23);
+    expect(await scope.count()).toBeGreaterThan(15);
+    await expect(matrix.locator("[data-state=soon]")).toHaveCount(0);
     const row = (id: string) => (isMobile ? matrix.locator(`[data-row-mobile=${id}]`) : matrix.locator(`tr[data-row=${id}]`));
     // Existe: tics y límites.
     await expect(row("calculadoras").locator("[data-state=yes]").first()).toBeVisible();
@@ -37,11 +38,8 @@ test.describe("Planes y precios", () => {
     await expect(row("simulaciones")).toContainText("5");
     await expect(row("operaciones")).toContainText("20/mes");
     await expect(row("almacenamiento")).toContainText("2 GB");
-    // No existe: ni un solo tic.
-    for (const id of ["escaneos-ia", "autocompletado", "masiva", "buzon", "tesoreria", "mcp-privado"]) {
-      await expect(row(id).locator("[data-state=yes]"), id).toHaveCount(0);
-      await expect(row(id).locator("[data-state=soon]").first(), id).toContainText("Próximamente");
-    }
+    // No existe todavía: no se muestra (la lectura con IA solo aparece si está activada en el servidor).
+    for (const id of ["masiva", "buzon", "tesoreria", "mcp-privado"]) await expect(row(id), id).toHaveCount(0);
     // Amortizaciones sí existe (cuadro por bien, #28): tic en Pro y Con asesor.
     await expect(row("amortizaciones").locator("[data-state=yes]").first()).toBeVisible();
     // La conciliación bancaria sí existe (extractos Norma 43 y CSV, #26): tic en Pro y Con asesor.

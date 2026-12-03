@@ -38,10 +38,6 @@ const faq = (digital: Plan): { q: string; a: string }[] => [
     a: "Es una condición que podemos asignar nosotros a clientes concretos del lanzamiento para mantenerles el precio de su suscripción. No es una oferta que se contrate ni se pida y no está garantizada con carácter general: si te la asignamos, lo verás en Plan y suscripción, con el precio de tu suscripción en Stripe. Para más detalles, consúltanos.",
   },
   {
-    q: "¿Qué significa «Próximamente»?",
-    a: "Que la función se está construyendo y todavía no se puede usar. La tabla nunca marca como incluido algo que no existe: cuando esté disponible, se activa en los planes que la lleven sin coste adicional.",
-  },
-  {
     q: "¿Qué es el plan Con asesor?",
     a: "Un servicio profesional (revisión de tus trimestrales y presentación con tu autorización) que se contrata después de hablar con nosotros, con hoja de encargo. Todavía no está abierto: hoy las herramientas las usas tú y presentas tú.",
   },
@@ -54,7 +50,8 @@ const faq = (digital: Plan): { q: string; a: string }[] => [
 export default async function Page() {
   const open = billingEnabled();
   const plans = await loadPlans();
-  const rows = buildMatrix(Object.fromEntries(plans.map((p) => [p.id, p.limits])) as Limits, { assistantEnabled: assistantConfigured(), documentAiEnabled: documentAiConfigured() });
+  // Solo lo que ya se puede usar (y el servicio bajo encargo, que es su propio plan): nada «próximamente» a la venta.
+  const rows = buildMatrix(Object.fromEntries(plans.map((p) => [p.id, p.limits])) as Limits, { assistantEnabled: assistantConfigured(), documentAiEnabled: documentAiConfigured() }).filter((r) => r.built || r.group === "servicio");
   return (
     <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
       <h1 className="text-4xl font-[750] sm:text-5xl">Planes y precios</h1>
@@ -84,14 +81,6 @@ export default async function Page() {
                 <li key={f} className="flex gap-2">
                   <span aria-hidden className="mt-2 size-2 shrink-0 rounded-sm bg-cuadra" />
                   {f}
-                </li>
-              ))}
-              {p.upcoming?.map((f) => (
-                <li key={f} className="flex gap-2 text-tinta-3">
-                  <span aria-hidden className="mt-2 size-2 shrink-0 rounded-sm border border-tinta-3" />
-                  <span>
-                    {f} <span className="text-xs font-medium uppercase tracking-wide">· próximamente</span>
-                  </span>
                 </li>
               ))}
             </ul>
@@ -143,7 +132,7 @@ export default async function Page() {
 
       <section id="comparar" aria-labelledby="h-comparar" className="mt-20 scroll-mt-24">
         <h2 id="h-comparar" className="text-3xl font-[700] tracking-[-0.03em]">Compara todo lo que incluye cada plan</h2>
-        <p className="mt-3 max-w-3xl text-tinta-2">Solo marcamos como incluido lo que ya puedes usar. Lo que estamos construyendo aparece como «Próximamente» y no se vende como disponible.</p>
+        <p className="mt-3 max-w-3xl text-tinta-2">Solo aparece lo que ya puedes usar hoy.</p>
         <div className="mt-6">
           <PlanMatrix rows={rows} plans={plans} />
         </div>
