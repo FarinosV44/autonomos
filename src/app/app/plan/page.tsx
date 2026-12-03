@@ -178,7 +178,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
         <Card id="tu-plan" title="Tu plan" testId="plan-card">
           <p className="flex flex-wrap items-center gap-2">
             <strong className="text-2xl font-[750]" data-testid="plan-name">{plan.name}</strong>
-            {ent.granted && <Pill tone="info">Concedido por nosotros</Pill>}
+            {ent.granted && <Pill tone="info">Cortesía</Pill>}
             {founderHonoured && <Pill tone="ok">Cliente fundador</Pill>}
             {liveSub && row && <Pill tone={cancelling ? "warn" : "ok"}>{cancelling ? "Se cancela" : "Activo"}</Pill>}
           </p>
@@ -189,7 +189,11 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
               <strong>{formatEur(priceBreakdown(plan.monthly).total)}</strong>
             </p>
           )}
-          {ent.granted && <p className="mt-3 text-tinta-2">Este acceso no es una suscripción de pago{ent.overrideExpiresAt ? `: vale hasta el ${day(ent.overrideExpiresAt)}` : ""}.</p>}
+          {ent.granted && (
+            <p className="mt-3 text-tinta-2" data-testid="plan-courtesy">
+              Tienes el plan {plan.name} <strong>por cortesía</strong>{ent.overrideExpiresAt ? <>, hasta el <strong>{day(ent.overrideExpiresAt)}</strong></> : ", sin fecha de fin"}. No es una suscripción de pago: no se te cobra nada por él{ent.overrideExpiresAt ? " y, cuando termine, tu cuenta vuelve a lo que tengas contratado" : ""}.
+            </p>
+          )}
           {founderHonoured && ent.founder && stripePrice && (
             <p className="mt-2 text-tinta-2" data-testid="founder-price">
               Tu precio de fundador: {formatEur(stripePrice.unitAmount / 100)} {stripePrice.interval === "year" ? "al año" : "al mes"} + IVA, el que tiene tu suscripción en Stripe.
@@ -250,7 +254,10 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
                 <div className="mt-auto pt-4">
                   {current ? (
                     <p className="font-semibold text-cuadra-oscuro" data-testid={`current-${p.id}`}>Tu plan actual</p>
-                  ) : p.id === "free" ? null : p.id === "profesional" ? (
+                  ) : p.id === "free" ? null : ent.granted && PLAN_ORDER.indexOf(p.id) < PLAN_ORDER.indexOf(ent.plan) ? (
+                    // No se ofrece pagar lo que ya incluye su cortesía (los planes por encima sí se pueden contratar).
+                    <p className="text-sm text-tinta-2" data-testid={`included-${p.id}`}>Ya lo incluye tu cortesía{ent.overrideExpiresAt ? ` hasta el ${day(ent.overrideExpiresAt)}` : ""}.</p>
+                  ) : p.id === "profesional" ? (
                     <div>
                       <span className="etiqueta-estado etiqueta-proximamente mb-2 block w-fit">Bajo encargo · próximamente</span>
                       <AppLink href="/contacto/" className="btn btn-secundario w-full">Hablar con nosotros</AppLink>

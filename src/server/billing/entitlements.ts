@@ -143,7 +143,9 @@ export function resolveEntitlements(input: { subscription: { plan: PlanId; statu
     subscriptionPlan,
     granted: Boolean(granted) && plan === granted && granted !== subscriptionPlan,
     limits: mergeLimits(base, live ? parseLimits(live.limits) : null),
-    founder: live?.founder ? { lockedMonthly: live.locked_monthly_cents, lockedYearly: live.locked_yearly_cents } : null,
+    // `expires_at` es la caducidad de lo CONCEDIDO (plan y límites de una cortesía). La condición de fundador la marca un pago
+    // (sync.markFounder) y no caduca con una cortesía que comparta la fila.
+    founder: o?.founder ? { lockedMonthly: o.locked_monthly_cents, lockedYearly: o.locked_yearly_cents } : null,
     overrideExpiresAt: live?.expires_at ?? null,
   };
 }

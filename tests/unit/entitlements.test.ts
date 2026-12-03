@@ -93,6 +93,19 @@ describe("derechos del usuario: suscripción + excepción", () => {
     expect(e.founder).toEqual({ lockedMonthly: 790, lockedYearly: 7900 });
   });
 
+  it("fundador con una cortesía caducada: la caducidad quita el plan concedido y sus límites, NO la condición de fundador (pagada)", () => {
+    const e = resolveEntitlements({
+      subscription: { plan: "digital", status: "active" },
+      override: ov({ plan_override: "pro", limits: { savedSimulations: 99 }, founder: true, locked_monthly_cents: 790, locked_yearly_cents: 7900, expires_at: "2026-11-01T00:00:00Z" }),
+      now: NOW,
+    });
+    expect(e.plan).toBe("digital");
+    expect(e.granted).toBe(false);
+    expect(e.limits.savedSimulations).not.toBe(99);
+    expect(e.founder).toEqual({ lockedMonthly: 790, lockedYearly: 7900 });
+    expect(e.overrideExpiresAt).toBeNull();
+  });
+
   it("limitReached: null es sin límite", () => {
     expect(limitReached(null, 1e9)).toBe(false);
     expect(limitReached(20, 19)).toBe(false);
