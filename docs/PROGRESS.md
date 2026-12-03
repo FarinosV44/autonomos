@@ -2,6 +2,14 @@
 
 Documento vivo para retomar el trabajo tras una interrupción. Encargo completo en `docs/MASTER-PROMPT.md` (roadmap en fases 0–7).
 
+## 2026-12-03 (tarde)
+
+- MFA: el QR se ve aunque Supabase lo mande como SVG en bruto; un intento a medias ya no bloquea la activación (c692974). Rol admin re-concedido tras verificar el factor.
+- Menú: bloque de cuenta con plan bajo el correo y «Cerrar sesión» discreto (7791d2d). Cabecera pública con inicial y plan (/api/cuenta/cabecera, sin correo).
+- Portada y precios sin «Próximamente»; planes con las funciones nuevas (30e6458).
+- Velocidad: sesión, plan y cuenta una vez por petición con React cache (1c3ce33). Pendiente de la auditoría: loadAccount carga todo el histórico de facturas (paginado de 500 en serie); loading.tsx por sección; proxy con getUser+getClaims (revisión de seguridad antes de tocarlo); Hostinger con TTFB variable (0,4–1,9 s en un 307).
+- VeriFactu: decidido certificado de cada cliente y Praetoria Tecnológica como productor. Fase 1 (núcleo: numeración, registro encadenado, huella, QR, XML) en curso en un worktree. Fase 2: certificado cifrado + SOAP mTLS a preproducción AEAT + UI de emisión con PDF y QR. Fase 3: declaración responsable y revisión jurídica.
+
 ## Hecho
 
 - **Fase 0 — Investigación**: `docs/COMPETITIVE-ANALYSIS.md`, `docs/REUSE-AND-LICENSE-AUDIT.md`, `docs/research/TAX-PARAMETERS-SOURCES.md`.
