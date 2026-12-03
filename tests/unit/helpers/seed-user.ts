@@ -68,4 +68,5 @@ export async function seedUserData(db: PGlite, u: string, nif: string): Promise<
   const c = (await db.query<{ id: string }>("insert into public.cases (client_id, service_id, title, status) values ($1, 'consulta', 'Consulta', 'closed') returning id", [u])).rows[0].id;
   await db.query("insert into public.case_messages (case_id, author_id, body) values ($1, $2, 'mensaje')", [c, u]);
   await db.query("insert into public.audit_log (actor_kind, actor_id, action, client_id, meta) values ('user', $1, 'profile.updated', $1, '{}')", [u]);
+  await db.query("insert into public.email_log (user_id, kind, dedupe_key, status, provider_id, sent_at) values ($1, 'welcome', 'welcome', 'sent', 're_test', now())", [u]);
 }

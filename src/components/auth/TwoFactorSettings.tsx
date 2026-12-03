@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { notifyMfaChanged } from "@/app/app/ajustes/seguridad/actions";
 import { FormAlert, SubmitButton, TextField } from "@/components/ui/Form";
 import { cancelEnrollment, disableTotp, formatSecret, loadMfaStatus, startEnrollment, translateMfaError, validateTotp, verifyCode, type Enrollment, type MfaStatus } from "@/lib/mfa";
 import { createBrowserSupabase } from "@/lib/supabase/browser";
@@ -73,6 +74,8 @@ export function TwoFactorSettings() {
       setCode("");
       return codeEl.current?.focus();
     }
+    // Aviso por correo: el servidor comprueba el cambio con la sesión verificada; si falla, no afecta a la pantalla.
+    void notifyMfaChanged(mode === "disable" ? factorId : undefined).catch(() => {});
     setBusy(false);
     reset();
     setView({ kind: "status", status: mode === "confirm" ? { kind: "on", factorId } : { kind: "off" }, notice: mode === "confirm" ? "Verificación en dos pasos activada." : "Verificación en dos pasos desactivada." });

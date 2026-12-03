@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { notifyPasswordChanged } from "@/app/app/ajustes/seguridad/actions";
 import { FormAlert, FormSuccess, SubmitButton, TextField } from "@/components/ui/Form";
 import { PASSWORD_MIN, validateEmail, validateNewPassword } from "@/lib/form-validation";
 import { createBrowserSupabase } from "@/lib/supabase/browser";
@@ -66,6 +67,8 @@ export function NewPasswordForm() {
           setLoading(false);
           return setFailed("No se ha podido cambiar. Pide un enlace nuevo.");
         }
+        // Aviso por correo (lo comprueba el servidor con la sesión); un fallo no impide seguir.
+        await notifyPasswordChanged().catch(() => {});
         router.replace("/app/");
       }}
     >

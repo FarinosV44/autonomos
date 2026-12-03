@@ -2,6 +2,13 @@
 
 Documento vivo para retomar el trabajo tras una interrupción. Encargo completo en `docs/MASTER-PROMPT.md` (roadmap en fases 0–7).
 
+## 2026-12-03 (noche) — Correos automáticos (rama worktree-agent-a48c0127a9675cef5, sin fusionar)
+
+- `src/server/email/`: plantilla base de tablas (marino/cuadra, logotipo PNG `/icons/email-96`, modo oscuro, texto plano, preheader, escape), envío por la API HTTP de Resend sin SDK (`RESEND_API_KEY`, `EMAIL_FROM`, `EMAIL_REPLY_TO`; sin clave no envía y no falla), tras responder con `after()`.
+- Correos: bienvenida (una vez por titular, solo cuentas de < 7 días), aviso de inicio de sesión (sesión nueva por `session_id` y `amr`; uno cada 10 min; sin IP), contraseña cambiada, 2FA activada/desactivada y certificado VERI*FACTU guardado/borrado. Todo comprobado en el servidor.
+- Registro `email_log` + `email_log_claim` (migración `20261204000100_email_log.sql`, **sin aplicar**), en la exportación RGPD; política de privacidad con Resend como encargado.
+- Plantillas de Supabase Auth en `supabase/templates/` y pasos del panel (SMTP de Resend, asuntos) en `docs/EMAIL.md`. **Nada configurado ni enviado todavía.**
+
 ## 2026-12-03 (noche) — VeriFactu fase 2-A (rama worktree-agent-a150c2c9cb11ff426, sin fusionar)
 
 - Certificado de cada titular en `/app/ajustes/verifactu/` (subir .p12/.pfx, borrar; código TOTP nuevo obligatorio). Solo FNMT (persona física o representante); NIF del certificado = NIF del perfil o no se guarda. Clave y certificado cifrados con AES-256-GCM (`VERIFACTU_CERT_KEY`); la contraseña no se guarda. Al guardar, la cadena del NIF queda verificada (se levanta `issuer_unverified`).

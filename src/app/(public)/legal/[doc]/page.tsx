@@ -55,7 +55,12 @@ export default async function Page({ params }: { params: Promise<{ doc: string }
             <li>Servicios profesionales: la documentación necesaria para el encargo, con deber de confidencialidad profesional.</li>
             <li>Analítica y publicidad de Google (solo en las páginas públicas y solo si la aceptas en el aviso de cookies): consentimiento, que puedes retirar en cualquier momento. Detalle en la <a href="/legal/cookies/">política de cookies</a>.</li>
             <li>Registros técnicos de seguridad (dirección IP, fecha, recurso): interés legítimo en proteger la plataforma. No incluyen importes ni datos fiscales.</li>
+            <li>Correos de servicio y de seguridad de tu cuenta (bienvenida, aviso de nuevo inicio de sesión, cambios de contraseña, de la verificación en dos pasos o del certificado electrónico): ejecución del contrato e interés legítimo en proteger tu cuenta. No son publicidad.</li>
           </ul>
+          <h2 id="correos">Correos de servicio y seguridad</h2>
+          <p>
+            Los enviamos a través de Resend (Plus Five Five, Inc., que opera como Resend, con sede en Estados Unidos), que actúa como encargado del tratamiento. Recibe tu dirección de correo, tu nombre si lo tenemos y el contenido del mensaje; en el aviso de inicio de sesión, la fecha y hora, el método de acceso y el navegador y sistema aproximados, nunca tu dirección IP. Las transferencias a Estados Unidos se amparan, según el acuerdo de tratamiento de datos que publica Resend, en las cláusulas contractuales tipo aprobadas por la Comisión Europea y en su adhesión al Marco de Privacidad de Datos UE-EE. UU. Guardamos solo un registro de qué aviso se envió y cuándo, sin su contenido.
+          </p>
           {/* TODO(titular): el asistente fiscal ya funciona con Anthropic (EE. UU.). Revisar con asesoría jurídica antes de
               activarlo en producción: nombrar a Anthropic como encargado del tratamiento, la transferencia internacional
               y su garantía (cláusulas tipo / DPF), el plazo de conservación del proveedor y el de las conversaciones.

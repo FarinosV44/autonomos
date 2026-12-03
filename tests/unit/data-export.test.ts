@@ -36,6 +36,7 @@ function world(): Record<string, Row[]> {
     verifactu_chains: [{ issuer_nif: "NIF" + tag, owner_id: u, last_seq: 1, last_hash: "A".repeat(64) }],
     invoice_number_sequences: [{ owner_id: u, series: "E", year: 2026, last_number: 4 }],
     verifactu_certificates: [{ owner_id: u, nif: "NIF" + tag, kind: "persona_fisica", holder_name: "TITULAR " + tag, issuer_name: "AC DE PRUEBAS", fingerprint_sha256: "B".repeat(64), not_before: "2026-01-01T00:00:00Z", not_after: "2027-01-01T00:00:00Z", created_at: "2026-03-01T00:00:00Z", updated_at: "2026-03-01T00:00:00Z" }],
+    email_log: [{ id: "el-" + tag, user_id: u, kind: "welcome", status: "sent", attempts: 1, provider_id: "re_" + tag, created_at: "2026-03-01T00:00:00Z", sent_at: "2026-03-01T00:00:01Z" }],
     bank_statements: [{ id: "bs-" + tag, owner_id: u, source: "norma43", file_name: "extracto.n43", account_label: "···· 6789", period_from: "2026-03-01", period_to: "2026-03-31", movements_count: 1, created_at: "2026-03-31T10:00:00Z" }],
     bank_movements: [{ id: "bm-" + tag, owner_id: u, statement_id: "bs-" + tag, booking_date: "2026-03-05", value_date: "2026-03-05", amount_cents: 12100, concept: "TRANSFERENCIA", reference: "", movement_hash: "h".repeat(64), status: "pending", created_at: "2026-03-31T10:00:00Z" }],
     fixed_assets: [{ id: "fa-" + tag, owner_id: u, name: "Portátil", kind: "equipos_informaticos", in_service_date: "2026-03-15", base_cents: 150000, units: 1 }],

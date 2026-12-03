@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { PRIVACY_POLICY_VERSION } from "@/content/site";
+import { queueWelcomeEmail } from "@/server/email/account-emails";
 import { requireSessionUser } from "@/server/session";
 
 export type AcceptState = { error: "consent" | "rejected" | null };
@@ -15,6 +16,8 @@ export async function acceptTerms(_prev: AcceptState, formData: FormData): Promi
   const { supabase, user } = await requireSessionUser("/aceptar-condiciones/");
   const { data, error } = await supabase.rpc("accept_privacy_policy", { p_version: PRIVACY_POLICY_VERSION });
   if (error) return { error: "rejected" };
+  // Primera aceptación: bienvenida (una sola vez por titular; la clave única del registro de envíos lo garantiza).
+  if (data === true) queueWelcomeEmail(user);
   if (data !== true) {
     // Falso también si ya constaba (doble envío): en ese caso, adelante.
     const { data: p } = await supabase.from("profiles").select("privacy_accepted_at").eq("id", user.id).maybeSingle();

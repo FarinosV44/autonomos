@@ -6,6 +6,8 @@ export interface SessionMfaState {
   /** aal del JWT VERIFICADO (getClaims), no el del cookie. */
   aal: string | null;
   amr: unknown;
+  /** session_id del JWT verificado (cada inicio de sesión tiene uno nuevo; los refrescos lo conservan). */
+  sessionId?: string | null;
   /** Tiene factor verificado y la sesión no es aal2: hay que pasar por /acceso/mfa/. */
   blocked: boolean;
 }
@@ -20,5 +22,5 @@ export async function sessionMfaState(supabase: SupabaseClient): Promise<Session
   const { data: c } = await supabase.auth.getClaims();
   // Si no se pueden verificar las claims, el aal queda en null: con factor verificado, bloqueado (falla cerrado).
   const aal = (c?.claims?.aal as string | undefined) ?? null;
-  return { user: data.user, aal, amr: c?.claims?.amr, blocked: mfaBlocked(data.user.factors, aal) };
+  return { user: data.user, aal, amr: c?.claims?.amr, sessionId: typeof c?.claims?.session_id === "string" ? c.claims.session_id : null, blocked: mfaBlocked(data.user.factors, aal) };
 }
