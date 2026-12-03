@@ -3,8 +3,10 @@
 import { revalidatePath } from "next/cache";
 import { createServiceClient } from "@/lib/supabase/server";
 import { limiters } from "@/server/http";
+import { queueCertificateEmail } from "@/server/email/account-emails";
 import { reauthMethod, verifyReauth } from "@/server/privacy/reauth";
 import { requireSessionUser } from "@/server/session";
+import type { User } from "@supabase/supabase-js";
 import { certKeyFromEnv } from "@/server/verifactu/cert-crypto";
 import { deleteCertificate, installCertificate, supabaseCertificateStore, type InstallFailure } from "@/server/verifactu/certificate";
 import { MAX_PKCS12_BYTES } from "@/server/verifactu/pkcs12";
@@ -43,7 +45,7 @@ const MESSAGES: Record<InstallFailure, string> = {
   store_failed: "No hemos podido guardar el certificado. Inténtalo de nuevo en unos minutos.",
 };
 
-async function guard(form: FormData): Promise<{ ok: true; userId: string } | { ok: false; state: CertificateActionState }> {
+async function guard(form: FormData): Promise<{ ok: true; userId: string; user: User } | { ok: false; state: CertificateActionState }> {
   const { supabase, user, amr } = await requireSessionUser(PATH);
   const rate = limiters.verifactuCertificate.check("verifactu-cert:" + user.id);
   if (!rate.ok) return { ok: false, state: { ok: false, message: "Demasiados intentos seguidos. Espera un minuto." } };
@@ -58,7 +60,7 @@ async function guard(form: FormData): Promise<{ ok: true; userId: string } | { o
   }
   const re = await verifyReauth({ mfa: supabase.auth.mfa, checkPassword: async () => null, now: () => new Date() }, user, { code: form.get("codigo") }, amr);
   if (!re.ok) return { ok: false, state: { ok: false, errors: { codigo: re.message } } };
-  return { ok: true, userId: user.id };
+  return { ok: true, userId: user.id, user };
 }
 
 export async function uploadCertificate(_prev: CertificateActionState, form: FormData): Promise<CertificateActionState> {
@@ -85,6 +87,7 @@ export async function uploadCertificate(_prev: CertificateActionState, form: For
     return field ? { ok: false, errors: { [field]: MESSAGES[result.code] } } : { ok: false, message: MESSAGES[result.code] + detail };
   }
   revalidatePath(PATH);
+  queueCertificateEmail(g.user, { kind: "saved", validUntil: result.status.notAfter ?? null });
   return { ok: true, message: "Certificado guardado. Tus registros de facturación se enviarán a la Agencia Tributaria con él." };
 }
 
@@ -96,6 +99,7 @@ export async function removeCertificate(_prev: CertificateActionState, form: For
   try {
     const removed = await deleteCertificate(db, g.userId);
     revalidatePath(PATH);
+    if (removed) queueCertificateEmail(g.user, { kind: "removed" });
     return removed
       ? { ok: true, message: "Certificado borrado. Tus facturas se siguen registrando, pero no se enviarán a la Agencia Tributaria hasta que subas otro." }
       : { ok: true, message: "No tenías ningún certificado guardado." };

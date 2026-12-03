@@ -47,6 +47,12 @@ const isSecondFactor = (method: string) => method === "totp" || method.startsWit
  * Cuándo se autenticó ESTA sesión: primera y última autenticación PRIMARIA (contraseña, Google, enlace). Los segundos factores
  * no cuentan: quien tiene la sesión puede activar un TOTP propio y verificarlo, y eso no demuestra nada sobre el titular.
  */
+/** Última autenticación PRIMARIA de la sesión (método y milisegundos), p. ej. para el aviso de inicio de sesión. */
+export function lastPrimaryAuth(amr: unknown): { method: string; at: number } | null {
+  const primary = parseAmr(amr).filter((e) => !isSecondFactor(e.method));
+  return primary.length ? primary.reduce((a, b) => (b.at > a.at ? b : a)) : null;
+}
+
 export function sessionAuthTimes(amr: unknown): { startedAt: number; lastAt: number } | null {
   const primary = parseAmr(amr).filter((e) => !isSecondFactor(e.method));
   if (primary.length === 0) return null;

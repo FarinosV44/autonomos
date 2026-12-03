@@ -120,6 +120,15 @@ export const EXPORT_SPECS: readonly TableSpec[] = [
     title: "Claves de API (solo el prefijo visible; el secreto nunca se guarda)",
   },
   {
+    section: "correos_enviados",
+    table: "email_log",
+    // Sin la clave interna de idempotencia (lleva ids de sesión). Nunca se guardan destinatario, asunto ni contenido.
+    columns: "id,user_id,kind,status,attempts,provider_id,created_at,sent_at",
+    ownerColumn: "user_id",
+    order: "created_at,id",
+    title: "Correos de servicio y seguridad que te hemos enviado (tipo, fecha, estado e id del envío; sin el contenido)",
+  },
+  {
     section: "registro_actividad",
     table: "audit_log",
     columns: "id,client_id,at,actor_kind,action,subject_table,subject_id,meta",
