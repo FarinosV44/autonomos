@@ -10,6 +10,11 @@ Documento vivo para retomar el trabajo tras una interrupción. Encargo completo 
 - Velocidad: sesión, plan y cuenta una vez por petición con React cache (1c3ce33). Pendiente de la auditoría: loadAccount carga todo el histórico de facturas (paginado de 500 en serie); loading.tsx por sección; proxy con getUser+getClaims (revisión de seguridad antes de tocarlo); Hostinger con TTFB variable (0,4–1,9 s en un 307).
 - VeriFactu: decidido certificado de cada cliente y Praetoria Tecnológica como productor. Fase 1 (núcleo: numeración, registro encadenado, huella, QR, XML) en curso en un worktree. Fase 2: certificado cifrado + SOAP mTLS a preproducción AEAT + UI de emisión con PDF y QR. Fase 3: declaración responsable y revisión jurídica.
 
+## VERI*FACTU fase 2-B: emisión, ficha y PDF con QR (2026-12-03, rama worktree-agent-aa3403be36bbb8761)
+
+- `/app/facturas/emitir/` (número reservado al emitir, registro encadenado, errores traducidos, bloqueo sin certificado), ficha con estado de remisión, «Anular» con confirmación en la página y «Descargar PDF» (`/app/facturas/{id}/pdf/`, QR según la especificación de la AEAT v0.5.0, apartado 3). Menú: «Emitir factura» y «Certificado y VeriFactu». Detalle en `docs/VERIFACTU.md`.
+- Al integrar: `src/server/verifactu/certificate.ts` es un stub (lo sustituye la unidad de certificado y remisión). Pendiente: domicilio de emisor y cliente en el PDF (art. 6.1.e RD 1619/2012; necesita migración), rectificativas y varias líneas por factura.
+
 ## Hecho
 
 - **Fase 0 — Investigación**: `docs/COMPETITIVE-ANALYSIS.md`, `docs/REUSE-AND-LICENSE-AUDIT.md`, `docs/research/TAX-PARAMETERS-SOURCES.md`.

@@ -26,8 +26,15 @@ describe("menú del área privada (una sola fuente)", () => {
     expect(active("/app/plan/cambiar/")).toEqual(["Plan y suscripción"]);
     expect(active("/app/ajustes/seguridad/")).toEqual(["Ajustes"]);
   });
+  it("la entrada más concreta gana: emitir factura y certificado no encienden también su sección", () => {
+    expect(active("/app/facturas/emitir/")).toEqual(["Emitir factura"]);
+    expect(active("/app/facturas/emitir")).toEqual(["Emitir factura"]);
+    expect(active("/app/facturas/123e4567-e89b-42d3-a456-426614174000/")).toEqual(["Ingresos y gastos"]);
+    expect(active("/app/ajustes/verifactu/")).toEqual(["Certificado y VeriFactu"]);
+    expect(active("/app/ajustes/")).toEqual(["Ajustes"]);
+  });
   it("«IA e integraciones» no está en el menú y las rutas no se rompen", () => {
-    expect(APP_NAV.map((n) => n.label)).toEqual(["Resumen", "Ingresos y gastos", "Impuestos", "Asistente", "Libros e informes", "Avisos", "Plan y suscripción", "Ajustes"]);
+    expect(APP_NAV.map((n) => n.label)).toEqual(["Resumen", "Ingresos y gastos", "Emitir factura", "Impuestos", "Asistente", "Libros e informes", "Avisos", "Plan y suscripción", "Ajustes", "Certificado y VeriFactu"]);
     expect(APP_NAV.some((n) => n.href.includes("integraciones"))).toBe(false);
   });
 });
