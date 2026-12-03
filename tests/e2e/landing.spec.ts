@@ -24,6 +24,18 @@ test.describe("Landing", () => {
     expect(overflow).toBe(false);
   });
 
+  test("con sesión iniciada la cabecera ofrece «Ir a mi panel»; sin ella, Entrar y Empezar gratis", async ({ page, context, baseURL }) => {
+    await page.goto("/");
+    const banner = page.getByRole("banner");
+    await expect(banner.getByRole("link", { name: "Empezar gratis" })).toBeVisible();
+    await expect(banner.getByTestId("header-panel")).toHaveCount(0);
+    // Solo la presencia de la cookie: el contenido no se lee y /app/ sigue validando la sesión en el servidor.
+    await context.addCookies([{ name: "sb-prueba-auth-token", value: "x", url: baseURL! }]);
+    await page.reload();
+    await expect(banner.getByTestId("header-panel")).toHaveAttribute("href", "/app/");
+    await expect(banner.getByRole("link", { name: "Empezar gratis" })).toHaveCount(0);
+  });
+
   test("las imágenes de la landing cargan y tienen texto alternativo descriptivo", async ({ page }) => {
     await page.goto("/");
     const imgs = page.locator("main img");

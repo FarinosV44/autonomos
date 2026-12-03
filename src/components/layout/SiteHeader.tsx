@@ -1,5 +1,6 @@
 import { Logo } from "@/components/brand/Logo";
 import { SiteLink } from "@/components/layout/SiteLink";
+import { HeaderAccount } from "@/components/layout/HeaderAccount";
 import { Icon } from "@/components/ui/Icon";
 import { SITE } from "@/content/site";
 import { MoreMenu } from "./MoreMenu";
@@ -90,12 +91,7 @@ export function SiteHeader() {
             </ul>
           </nav>
           <div className="ml-auto flex items-center gap-2">
-            <SiteLink href="/acceso/" className="hidden rounded-md px-3 py-2 text-tinta-2 hover:text-tinta sm:inline-block">
-              Entrar
-            </SiteLink>
-            <SiteLink href="/registro/" className="btn btn-primario min-h-[40px] whitespace-nowrap px-3 py-2 text-sm sm:px-4 sm:text-base">
-              Empezar gratis
-            </SiteLink>
+            <HeaderAccount />
           </div>
         </div>
         <nav aria-label="Principal móvil" className="border-t border-linea-suave lg:hidden">
