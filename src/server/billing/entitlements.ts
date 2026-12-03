@@ -1,3 +1,4 @@
+import { cache as requestCache } from "react";
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
@@ -154,7 +155,14 @@ export function resolveEntitlements(input: { subscription: { plan: PlanId; statu
  * Derechos del usuario. Con `enforced` falso (cobros cerrados) no se consulta nada: todo abierto, con los límites del plan
  * más alto. Ante un fallo de lectura se aplica el plan gratuito (falla cerrado respecto a lo de pago).
  */
-export async function loadEntitlements(supabase: SupabaseClient, userId: string, enforced: boolean = PRICING_APPROVED): Promise<UserEntitlements> {
+/** Por petición (React cache): el layout y la página comparten el resultado en lugar de repetir las consultas. */
+const loadEntitlementsCached = requestCache(loadEntitlementsUncached);
+/** Normaliza `enforced` para que todas las llamadas de la petición usen la misma clave de caché (React distingue por argumentos). */
+export function loadEntitlements(supabase: SupabaseClient, userId: string, enforced: boolean = PRICING_APPROVED): Promise<UserEntitlements> {
+  return loadEntitlementsCached(supabase, userId, enforced);
+}
+
+async function loadEntitlementsUncached(supabase: SupabaseClient, userId: string, enforced: boolean = PRICING_APPROVED): Promise<UserEntitlements> {
   if (!enforced) return resolveEntitlements({ subscription: { plan: "profesional", status: "active" }, override: null });
   const [subRes, ovRes, plans] = await Promise.all([
     supabase.from("subscriptions").select("plan,status").eq("user_id", userId).maybeSingle<{ plan: PlanId; status: string }>(),

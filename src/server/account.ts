@@ -1,3 +1,4 @@
+import { cache } from "react";
 import "server-only";
 import { SUPPORTED_YEARS, isProvisionalYear, analyzeReceivables, analyzePayables, isInvestmentGood, buildCalendar, buildLedger, LEDGER_QUARTERS, type LedgerBook, type LedgerQuarter, quarterDueDate, calculateModelo130, calculateModelo303FromInvoices, calculateTaxReserve, calculateMoneySplit, calculateRetaRegularization, retaMonthlyFee, LedgerEntrySchema, type LedgerEntryInput, type FiscalYear, type Modelo303FromInvoicesInput, type Region } from "@cuadra/tax-engine";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -566,7 +567,10 @@ export async function loadAllInvoices(supabase: SupabaseClient, userId: string):
 
 export const TRUNCATED_WARNING = `Tienes más de ${MAX_INVOICES.toLocaleString("es-ES")} facturas: solo se han cargado las más recientes y las cifras pueden estar incompletas. Contacta con soporte.`;
 
-export async function loadAccount(supabase: SupabaseClient, userId: string) {
+/** Por petición (React cache): si layout, página o componentes lo piden con el mismo cliente, se carga una vez. */
+export const loadAccount = cache(loadAccountUncached);
+
+async function loadAccountUncached(supabase: SupabaseClient, userId: string) {
   const [{ data: profile }, { invoices, truncated }, loadedAssets] = await Promise.all([
     supabase.from("profiles").select("*").eq("id", userId).single<ProfileRow>(),
     loadAllInvoices(supabase, userId),
