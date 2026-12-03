@@ -79,9 +79,11 @@ export function createGoogleConsent(env: GoogleEnv) {
     // Consent Mode v2 «avanzado» (decisión del titular, 2026-12-01): GTM se carga en todas las páginas públicas con
     // todo denegado por defecto; las etiquetas de Google no escriben cookies hasta que el visitante acepta.
     init();
+    // Con una elección ya guardada, el «update» va ANTES del evento gtm.js: si no, la etiqueta de GA4 se dispara con la
+    // carga de GTM todavía con todo denegado (gcs=G100) aunque el visitante haya aceptado.
+    if (choice !== null) env.gtag("consent", "update", consentUpdateFor(choice));
     load();
     if (choice === null) return;
-    env.gtag("consent", "update", consentUpdateFor(choice));
     if (!choice.analytics || !choice.marketing) env.purgeCookies({ analytics: !choice.analytics, marketing: !choice.marketing });
   }
 

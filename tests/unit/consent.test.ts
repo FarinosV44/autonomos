@@ -101,8 +101,15 @@ describe("carga de GTM en modo avanzado (todo denegado por defecto)", () => {
     const { env } = fakeEnv();
     const g = createGoogleConsent(env);
     g.apply(REJECT_ALL);
-    expect(env.gtag).toHaveBeenLastCalledWith("consent", "update", expect.objectContaining({ analytics_storage: "denied", ad_storage: "denied" }));
+    expect(env.gtag).toHaveBeenCalledWith("consent", "update", expect.objectContaining({ analytics_storage: "denied", ad_storage: "denied" }));
     expect(env.purgeCookies).toHaveBeenCalledWith({ analytics: true, marketing: true });
+  });
+  it("con una elección ya guardada al cargar la página, la actualización va ANTES de gtm.js (la página vista sale con el consentimiento real, no G100)", () => {
+    const { env, calls } = fakeEnv();
+    createGoogleConsent(env).apply(ACCEPT_ALL);
+    expect(calls.indexOf("gtag:consent:default")).toBe(0);
+    expect(calls.indexOf("gtag:consent:update")).toBeLessThan(calls.indexOf("push"));
+    expect(calls.indexOf("push")).toBeLessThan(calls.indexOf(`script:${GTM_SRC}`));
   });
   it("aceptar analítica: carga gtm.js una sola vez, DESPUÉS del consentimiento por defecto y de la actualización", () => {
     const { env, calls } = fakeEnv();
