@@ -133,7 +133,7 @@ test.describe("Cabecera", () => {
     const bar = page.locator("header").first().locator("xpath=preceding-sibling::div[1]");
     await expect(bar.getByRole("link", { name: /960 382 362/ })).toHaveAttribute("href", "tel:+34960382362");
     await expect(bar.getByRole("link", { name: /WhatsApp/ })).toHaveAttribute("href", /^https:\/\/wa\.me\/34687128139/);
-    await expect(bar.getByRole("link", { name: /comercial@praetoriatecnologica\.es/ })).toHaveAttribute("href", "mailto:comercial@praetoriatecnologica.es");
+    await expect(bar.getByRole("link", { name: /comercial@asesoriafiscaldigital.es/ })).toHaveAttribute("href", "mailto:comercial@asesoriafiscaldigital.es");
 
     const more = page.getByRole("button", { name: "Más" });
     await expect(more).toHaveAttribute("aria-expanded", "false");

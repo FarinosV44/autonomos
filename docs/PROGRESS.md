@@ -33,7 +33,7 @@ Documento vivo para retomar el trabajo tras una interrupción. Encargo completo 
   - Registro único de calculadoras compartido por web, API REST v1 (`/api/v1/tools/*`, OpenAPI) y servidor MCP (`/api/mcp`).
   - Autenticación Supabase y área privada inicial (`src/app/app`).
   - Esquema inicial con RLS, almacenamiento privado, auditoría y registro idempotente de webhooks de Stripe (`supabase/migrations/20261130000000_core.sql`).
-  - Contacto (`/contacto/`, pie, aviso legal, JSON-LD, OpenAPI): comercial@praetoriatecnologica.es, tel. 960 382 362 (centralita Praetoria Abogados), WhatsApp 687 128 139. Datos en `src/content/site.ts`.
+  - Contacto (`/contacto/`, pie, aviso legal, JSON-LD, OpenAPI): comercial@asesoriafiscaldigital.es, tel. 960 382 362 (centralita Praetoria Abogados), WhatsApp 687 128 139. Datos en `src/content/site.ts`.
   - SEO técnico: robots, sitemap, manifest PWA, iconos, imagen Open Graph.
   - Pruebas: 57 unitarias (vitest) y 34 end-to-end (Playwright, escritorio + móvil, axe WCAG 2.2 AA) en verde.
 

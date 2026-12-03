@@ -28,7 +28,7 @@ export const SITE = {
   },
   /** Canales de contacto públicos. El teléfono es la centralita de Praetoria Abogados. */
   contact: {
-    email: "comercial@praetoriatecnologica.es",
+    email: "comercial@asesoriafiscaldigital.es",
     phone: "960 382 362",
     phoneIntl: "+34960382362",
     whatsapp: "687 128 139",
@@ -38,6 +38,6 @@ export const SITE = {
     legalName: null as string | null,
     taxId: null as string | null,
     address: null as string | null,
-    email: "comercial@praetoriatecnologica.es" as string | null,
+    email: "comercial@asesoriafiscaldigital.es" as string | null,
   },
 } as const;

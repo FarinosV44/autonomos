@@ -58,7 +58,7 @@ test.describe("Visitante que llega desde Google", () => {
 
 test("la página de contacto ofrece correo, teléfono y WhatsApp", async ({ page }) => {
   await page.goto("/contacto/");
-  await expect(page.getByRole("link", { name: "comercial@praetoriatecnologica.es" }).first()).toHaveAttribute("href", "mailto:comercial@praetoriatecnologica.es");
+  await expect(page.getByRole("link", { name: "comercial@asesoriafiscaldigital.es" }).first()).toHaveAttribute("href", "mailto:comercial@asesoriafiscaldigital.es");
   await expect(page.getByRole("link", { name: "960 382 362" }).first()).toHaveAttribute("href", "tel:+34960382362");
   await expect(page.getByRole("link", { name: "687 128 139" })).toHaveAttribute("href", /^https:\/\/wa\.me\/34687128139/);
   await expect(page.getByRole("contentinfo").getByRole("link", { name: "Contacto" })).toHaveAttribute("href", "/contacto/");
