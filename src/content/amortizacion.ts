@@ -196,7 +196,7 @@ export const AMORT_SECTIONS: ContentSection[] = [
   {
     heading: `Libertad de amortización: elementos nuevos de hasta ${es(FREE_UNIT)} €`,
     body: [
-      `Los elementos nuevos del inmovilizado material cuyo valor unitario no exceda de ${es(FREE_UNIT)} € se pueden deducir enteros en el año en que se ponen en funcionamiento, hasta ${es(FREE_YEAR)} € al año (art. 12.3.e de la Ley del Impuesto sobre Sociedades, aplicable a tu actividad por el art. 28 de la Ley del IRPF). Una silla de ${es(280)} € o veinte teclados de ${es(250)} € entran; un monitor de ${es(320)} €, no.`,
+      `Los elementos nuevos del inmovilizado material cuyo valor unitario no exceda de ${es(FREE_UNIT)} € se pueden deducir enteros en el año en que se ponen en funcionamiento, hasta ${es(FREE_YEAR)} € al año (art. 12.3.e de la Ley del Impuesto sobre Sociedades, aplicable a tu actividad por el art. 28 de la Ley del IRPF). Vale en las dos modalidades de estimación directa, normal y simplificada, como recoge el manual de Renta de la Agencia Tributaria. Una silla de ${es(280)} € o veinte teclados de ${es(250)} € entran; un monitor de ${es(320)} €, no.`,
       "El valor que cuenta es el coste por unidad, sin el IVA que deduces. Un programa informático es inmovilizado intangible y queda fuera de esta regla. Si renuncias a ella o el bien no cumple, se amortiza con la tabla.",
     ],
   },
@@ -265,6 +265,7 @@ export const AMORT_SOURCES = [
   { title: "Orden de 27 de marzo de 1998, tabla de amortización simplificada (BOE núm. 75, de 28/03/1998)", url: "https://www.boe.es/buscar/act.php?id=BOE-A-1998-7200" },
   { title: "Agencia Tributaria: tabla de amortización simplificada", url: "https://sede.agenciatributaria.gob.es/Sede/ayuda/manuales-videos-folletos/manuales-practicos/folleto-actividades-economicas/3-impuesto-sobre-renta-personas-fisicas/3_5-estimacion-directa-simplificada/3_5_4-tabla-amortizacion-simplificada.html" },
   { title: "Ley 37/1992, del IVA (art. 95: limitaciones del derecho a deducir y presunción del 50 % en turismos)", url: "https://www.boe.es/buscar/act.php?id=BOE-A-1992-28740" },
+  { title: "Agencia Tributaria: manual de Renta 2025, supuestos de libertad de amortización en estimación directa normal o simplificada", url: "https://sede.agenciatributaria.gob.es/Sede/ayuda/manuales-videos-folletos/manuales-practicos/irpf-2025/c07-rendimientos-actividades-economicas-estimacion-directa/fase-1-determinacion-rendimiento-neto/amortizaciones-dotaciones-ejercicio-fiscalmente-deducibles/supuestos-libertad-amortizacion.html" },
 ];
 
 export const AMORT_LINKS = [

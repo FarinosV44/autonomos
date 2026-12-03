@@ -24,7 +24,7 @@ export const RENTA_GUIDE: GuideDef = {
     {
       heading: "¿Quién tiene que presentar la renta siendo autónomo?",
       body: [
-        "Estás obligado a declarar si tus rendimientos íntegros del trabajo, del capital y de actividades económicas y tus ganancias patrimoniales superan conjuntamente 1.000 € al año (art. 96.3 de la Ley del IRPF); los límites de 22.000 y 15.000 € son solo para rendimientos del trabajo (art. 96.2). Un autónomo con actividad casi siempre supera ese umbral. La declaración anual es el modelo 100 y se presenta en la campaña de renta del año siguiente; los plazos concretos los fija la Agencia Tributaria cada año y están en el [calendario fiscal](/calendario-fiscal/).",
+        "Si en algún momento del año estuviste de alta en el RETA (o, como trabajador por cuenta propia, en el régimen especial de los trabajadores del mar), estás obligado a presentar la renta en cualquier caso, ganes lo que ganes: el último párrafo del art. 96.2 de la Ley del IRPF, vigente desde 2023, deja fuera para ti los límites que eximen a otros contribuyentes. El umbral de 1.000 € de rendimientos y ganancias (con pérdidas patrimoniales inferiores a 500 €) solo exime a quien tiene ingresos de una actividad sin haber estado de alta en el RETA, por ejemplo un profesional en una mutualidad alternativa. La declaración anual es el modelo 100 y se presenta en la campaña de renta del año siguiente; los plazos concretos los fija la Agencia Tributaria cada año y están en el [calendario fiscal](/calendario-fiscal/).",
       ],
     },
     {

@@ -21,7 +21,7 @@ const n = (v: number) => new Intl.NumberFormat("es-ES", { useGrouping: "always",
 
 const SRC = {
   RFACT: { title: "Real Decreto 1619/2012, Reglamento de facturación (arts. 6 y 7: contenido y numeración correlativa)", url: "https://www.boe.es/buscar/act.php?id=BOE-A-2012-14696" },
-  LIRPF: { title: "Ley 35/2006, del IRPF (arts. 14, 28 y 52)", url: "https://www.boe.es/buscar/act.php?id=BOE-A-2006-20764" },
+  LIRPF: { title: "Ley 35/2006, del IRPF (arts. 14, 28, 31 y 52, y disposición transitoria 32.ª)", url: "https://www.boe.es/buscar/act.php?id=BOE-A-2006-20764" },
   LIS: { title: "Ley 27/2014, del Impuesto sobre Sociedades (art. 12.3.e, libertad de amortización)", url: "https://www.boe.es/buscar/act.php?id=BOE-A-2014-12328" },
   LIVA: { title: "Ley 37/1992, del IVA (arts. 92 a 99, deducciones)", url: "https://www.boe.es/buscar/act.php?id=BOE-A-1992-28740" },
   RD2064: { title: "Real Decreto 2064/1995, Reglamento general sobre cotización (arts. 45 y 46: cambios de base y regularización)", url: "https://www.boe.es/buscar/act.php?id=BOE-A-1996-1579" },
@@ -29,6 +29,8 @@ const SRC = {
   AEAT_CAL: { title: "Agencia Tributaria: calendario del contribuyente 2026, plazos hasta el 1 de febrero de 2027", url: "https://sede.agenciatributaria.gob.es/Sede/ayuda/contenidos-lectura-facil/calendario-contribuyente-2026-simplificado-personas-fisicas/calendario-anual/febrero-2027/hasta-1-febrero-2027.html" },
   AEAT_MODULOS: { title: "Agencia Tributaria: renuncia a la estimación objetiva (módulos) en el IRPF", url: "https://sede.agenciatributaria.gob.es/Sede/empresarios-individuales-profesionales/contribuyentes-modulos/modulos-irpf/renuncia.html" },
   LGT: { title: "Ley 58/2003, General Tributaria (art. 66, prescripción)", url: "https://www.boe.es/buscar/act.php?id=BOE-A-2003-23186" },
+  RIRPF_33: { title: "Real Decreto 439/2007, Reglamento del IRPF (art. 33: renuncia a la estimación objetiva y su revocación)", url: "https://www.boe.es/buscar/act.php?id=BOE-A-2007-6820" },
+  RIVA_33: { title: "Real Decreto 1624/1992, Reglamento del IVA (art. 33.2: renuncia al régimen simplificado y su revocación)", url: "https://www.boe.es/buscar/act.php?id=BOE-A-1992-28925" },
 } satisfies Record<string, ChecklistSource>;
 
 /** Plazos de las declaraciones del cuarto trimestre y de los resúmenes anuales de 2026, ya trasladados al siguiente día hábil (motor). */
@@ -141,6 +143,9 @@ export const CIERRE_SOURCES: ChecklistSource[] = (() => {
   const seen = new Map<string, ChecklistSource>();
   for (const i of CIERRE_ITEMS) seen.set(i.source.url, i.source);
   seen.set(SRC.AEAT_MODULOS.url, SRC.AEAT_MODULOS);
+  // Plazo ordinario de renuncia y revocación (FAQ del Real Decreto-ley 43/2026).
+  seen.set(SRC.RIRPF_33.url, SRC.RIRPF_33);
+  seen.set(SRC.RIVA_33.url, SRC.RIVA_33);
   return [...seen.values()];
 })();
 

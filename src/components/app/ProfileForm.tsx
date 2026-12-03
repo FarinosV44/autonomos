@@ -108,7 +108,7 @@ export function ProfileForm({ profile, submitLabel, showYear = false }: { profil
         </div>
         <div className="mt-5 grid gap-2">
           <Check name="bills_companies" label="Facturo a empresas o a otros profesionales (no solo a particulares)" hint="Si eres profesional, te retienen el 7 % (primeros tres ejercicios) o el 15 % en cada factura." checked={Boolean(profile.bills_companies)} />
-          <Check name="retained_over_70" label="Más del 70 % de mis ingresos del año pasado llevaron retención" hint="Entonces no presentas el modelo 130. Solo vale para actividades profesionales (elige tu epígrafe), si facturas a empresas y no estás en módulos." checked={profile.irpf_regime === "exento_130"} />
+          <Check name="retained_over_70" label="Al menos el 70 % de mis ingresos del año pasado llevaron retención" hint="Entonces no presentas el modelo 130. Solo vale para actividades profesionales (elige tu epígrafe), si facturas a empresas y no estás en módulos." checked={profile.irpf_regime === "exento_130"} />
         </div>
       </fieldset>
 

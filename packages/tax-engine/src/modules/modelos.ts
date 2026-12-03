@@ -123,7 +123,7 @@ export function calculateModelo130(raw: Modelo130Input): CalculationResult<Model
     limitations: [
       "No contempla actividades agrícolas, ganaderas o forestales (pago del 2 %) ni la deducción por adquisición de vivienda (casilla 16).",
       "No sustituye la presentación: es un borrador de cálculo para revisar antes de presentar.",
-      "Están exonerados del modelo 130 quienes en el año anterior tuvieron retención en al menos el 70 % de sus ingresos.",
+      "Están exonerados del modelo 130 quienes ejercen una actividad profesional y en el año anterior tuvieron retención en al menos el 70 % de sus ingresos de esa actividad (art. 109.2 del Reglamento del IRPF); la excepción no alcanza a las actividades empresariales.",
     ],
     warnings: [
       ...(i.laPalma && !laPalmaApplies

@@ -17,7 +17,7 @@ export const CALENDAR_VERSION = "2026.12-c4";
 export const CalendarInputSchema = z.object({
   year: z.number().int().min(2025).max(2028),
   entity: z.enum(["autonomo", "sociedad"]).default("autonomo"),
-  /** Estimación directa (presenta 130), módulos (131) o exento del 130 (más del 70 % con retención). */
+  /** Estimación directa (presenta 130), módulos (131) o exento del 130 (profesional con al menos el 70 % con retención). */
   irpfRegime: z.enum(["directa", "modulos", "exento_130"]).default("directa"),
   vat: z.boolean().default(true).describe("Realiza operaciones sujetas a IVA (303/390)"),
   employees: z.boolean().default(false).describe("Paga nóminas o facturas de profesionales con retención (111/190)"),
@@ -136,7 +136,7 @@ export function buildCalendar(raw: CalendarInput) {
     sources: src("AEAT_CALENDARIO"),
     limitations: [
       "Fechas de fin de plazo orientativas: no incluyen festivos autonómicos ni locales.",
-      "Si domicilias el pago, el plazo termina unos días antes (normalmente el día 15 en trimestrales y el 25 de junio en la renta).",
+      "Si domicilias el pago, el plazo para presentar con domiciliación termina antes y lo fija cada año la Agencia Tributaria (en 2026: el 15 de abril, julio y octubre en los trimestrales; en enero, el 27 para el 303, el 130 y el 131 y el 15 para el 111 y el 115; en la renta, unos días antes del final de la campaña).",
       "No cubre grandes empresas (declaraciones mensuales, SII) ni regímenes especiales.",
     ],
   };

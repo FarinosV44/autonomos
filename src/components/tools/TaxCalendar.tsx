@@ -78,7 +78,7 @@ export function TaxCalendar() {
             <label htmlFor="cal-irpf" className="mb-1 block font-medium">IRPF</label>
             <select id="cal-irpf" className="campo" value={input.irpfRegime} onChange={(e) => setInput({ ...input, irpfRegime: e.target.value as CalendarInput["irpfRegime"] })}>
               <option value="directa">Estimación directa (modelo 130)</option>
-              <option value="exento_130">Más del 70 % de mis ingresos llevan retención</option>
+              <option value="exento_130">Profesional: al menos el 70 % de mis ingresos llevan retención</option>
               <option value="modulos">Módulos (modelo 131)</option>
             </select>
           </div>

@@ -66,7 +66,7 @@ export const SITUATIONS: Situation[] = [
     headline: "Facturas con retención: lo que te quitan en la factura y lo que aún te toca",
     tasks: [
       { title: "Factura con IVA e IRPF", detail: "Calcula el total, la retención y lo que cobras de verdad antes de emitir.", href: toolPath("calculadora-factura") },
-      { model: "130", title: "¿Tienes que presentar el 130?", detail: "Si más del 70 % de tus ingresos del año anterior tuvieron retención, no estás obligado.", href: model("modelo-130") },
+      { model: "130", title: "¿Tienes que presentar el 130?", detail: "Si tu actividad es profesional y al menos el 70 % de sus ingresos del año anterior tuvo retención, no estás obligado (art. 109.2 del Reglamento del IRPF).", href: model("modelo-130") },
       { model: "303", title: "IVA trimestral", detail: "La retención de IRPF no afecta al IVA: sigues presentando el 303.", href: model("modelo-303") },
       { title: "Renta anual", detail: "Las retenciones se descuentan en la renta: simula cuánto te saldrá.", href: toolPath("simulador-irpf") },
     ],

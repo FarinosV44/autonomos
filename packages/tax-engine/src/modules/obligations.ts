@@ -206,7 +206,7 @@ export function obligationsForProfile(raw: ObligationsProfile): ObligationsResul
         title: "Pago fraccionado del IRPF: modelo 130",
         applies: "no",
         periodicity: "trimestral",
-        why: "No presentas el 130 porque más del 70 % de tus ingresos de la actividad llevan retención: tus clientes ya adelantan el IRPF por ti.",
+        why: "No presentas el 130 porque al menos el 70 % de tus ingresos de la actividad profesional llevan retención: tus clientes ya adelantan el IRPF por ti.",
         rule: "Exoneración de los pagos fraccionados en actividades profesionales cuando en el año anterior al menos el 70 % de los ingresos de la actividad tuvo retención o ingreso a cuenta (art. 109.2 RIRPF).",
         sources: [withRef(src("RIRPF")[0], "Art. 109.2"), ...src("AEAT_130")],
       });
