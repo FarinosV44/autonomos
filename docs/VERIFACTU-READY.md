@@ -2,6 +2,8 @@
 
 Estado a 2026-12-01 (migración `20261201000800`, motor 0.8.0). **Este documento describe la preparación de los datos. No dice que la aplicación cumpla ni que vaya a cumplir ninguna obligación de facturación.**
 
+> **Actualización 03/12/2026 (fase 1 del núcleo VERI*FACTU):** ya existen el núcleo puro (huella, registros, XML, QR), las tablas de registros encadenados y la función de servidor que rellena las columnas `vf_*`. Diseño, fuentes y alcance en `docs/VERIFACTU.md`. Sigue sin haber pantalla de emisión ni envío a la AEAT. Lo que sigue describe el estado previo y las reglas que se mantienen.
+
 ## Qué NO se hace ahora
 
 - No hay emisor de facturas: la aplicación **registra** facturas emitidas (a mano o importadas); no las genera, no las firma, no calcula huellas, no genera QR, no genera XML ni envía nada a la AEAT.
@@ -37,9 +39,9 @@ Las cuatro columnas `vf_*` no tienen `GRANT` de inserción ni de actualización 
 ## Lista para el día en que se decida emitir
 
 - [ ] Revisión jurídica del alcance (¿software de facturación propio o recomendar uno ya declarado?) y de la declaración responsable.
-- [ ] Diseño del registro de facturación y de anulación; algoritmo y formato de la huella; reloj y zona horaria.
-- [ ] Reserva atómica de números por serie e índice único (punto 1).
-- [ ] Registro de anulación propio para facturas encadenadas (hoy el cliente no puede anularlas) y pantalla de factura rectificativa (hoy no existe: las emitidas confirmadas solo cambian sus datos de cobro).
+- [x] Diseño del registro de facturación y de anulación; algoritmo y formato de la huella; reloj y zona horaria (`docs/VERIFACTU.md`).
+- [x] Reserva atómica de números por serie e índice único (punto 1; migración `20261203000100`).
+- [ ] Registro de anulación propio para facturas encadenadas (hecho en el servidor: `voidRegisteredInvoice`; falta la pantalla) y pantalla de factura rectificativa (hoy no existe: las emitidas confirmadas solo cambian sus datos de cobro).
 - [ ] Generación de QR, envío a la AEAT (o conservación) y gestión de errores de remisión.
-- [ ] Pruebas de cadena (huella N depende de la N-1), de concurrencia y de recuperación.
+- [x] Pruebas de cadena (huella N depende de la N-1) y de concurrencia. Recuperación tras errores de remisión: fase 2.
 - [ ] Revisión de privacidad: qué datos viajan a la AEAT y cuáles se conservan.

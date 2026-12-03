@@ -16,6 +16,19 @@ export async function seedUserData(db: PGlite, u: string, nif: string): Promise<
   await inv("E-3", "issued", "void", null); // emitida anulada
   await inv("E-4", "issued", "draft", null); // borrador
   await inv("R-1", "received", "confirmed", null); // recibida
+  // Registro VeriFactu (tablas de 20261203000100), cadena de su NIF y una numeración reservada. Huella sintética del formato exigido.
+  const hash = "A".repeat(48) + u.replace(/-/g, "").slice(0, 16).toUpperCase();
+  const e1 = (await db.query<{ id: string }>("select id from public.invoices where owner_id = $1 and number = 'E-1'", [u])).rows[0].id;
+  await db.query("insert into public.verifactu_chains (issuer_nif, owner_id) values ($1, $2)", [nif, u]);
+  const rec = (
+    await db.query<{ id: string }>(
+      `insert into public.verifactu_records (owner_id, issuer_nif, invoice_id, kind, chain_seq, hash, hash_input, num_serie, fecha_expedicion, tipo_factura, cuota_total_cents, importe_total_cents, generated_at, generated_at_text, xml, core_version)
+       values ($1, $2, $3, 'alta', 1, $4, 'IDEmisorFactura=...', 'E-1', '2026-03-10', 'F1', 2100, 12100, '2026-03-10T10:00:00+01:00', '2026-03-10T10:00:00+01:00', '<sf:RegistroAlta/>', '1.0.0') returning id`,
+      [u, nif, e1, hash],
+    )
+  ).rows[0].id;
+  await db.query("update public.verifactu_chains set last_seq = 1, last_record_id = $2, last_hash = $3, last_num_serie = 'E-1', last_fecha_expedicion = '2026-03-10' where issuer_nif = $1", [nif, rec, hash]);
+  await db.query("insert into public.invoice_number_sequences (owner_id, series, year, last_number) values ($1, 'E', 2026, 4)", [u]);
   // una corrección registrada por el disparador
   await db.query("update public.invoices set concept = 'Servicios' where owner_id = $1 and number = 'E-2'", [u]);
   seq++;
