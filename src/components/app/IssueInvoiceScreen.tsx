@@ -4,7 +4,7 @@ import { IssueInvoiceForm } from "./IssueInvoiceForm";
 import { Alert, Card, PageHeader } from "./ui";
 import { AppLink } from "./ui/AppLink";
 
-export type IssueBlocker = "certificate_none" | "certificate_expired" | "certificate_mismatch" | "sif_not_configured" | "profile_incomplete";
+export type IssueBlocker = "certificate_none" | "certificate_expired" | "certificate_mismatch" | "sif_not_configured" | "profile_incomplete" | "cash_basis";
 
 const BLOCKER: Record<IssueBlocker, { title: string; body: string; href?: string; link?: string }> = {
   certificate_none: {
@@ -29,6 +29,12 @@ const BLOCKER: Record<IssueBlocker, { title: string; body: string; href?: string
     title: "La emisión con VERI*FACTU todavía no está activada",
     body: "Estamos terminando de prepararla. Mientras tanto puedes seguir registrando tus ingresos en «Ingresos y gastos».",
   },
+  cash_basis: {
+    title: "Aplicas el régimen especial del criterio de caja",
+    body: "Tus facturas tienen que llevar la mención «Régimen especial del criterio de caja» y la emisión desde aquí todavía no la incluye. Si ya no lo aplicas, cámbialo en Ajustes.",
+    href: "/app/ajustes/",
+    link: "Ir a Ajustes",
+  },
   profile_incomplete: {
     title: "Completa tu nombre y tu NIF",
     body: "Salen en cada factura que emites y en su registro.",
@@ -38,7 +44,19 @@ const BLOCKER: Record<IssueBlocker, { title: string; body: string; href?: string
 };
 
 /** Pantalla de emisión (la usan /app/facturas/emitir/ y su vista previa): avisos que bloquean arriba y el formulario. */
-export function IssueInvoiceScreen({ blockers, action, today }: { blockers: IssueBlocker[]; action: (prev: IssueState, form: FormData) => Promise<IssueState>; today: string }) {
+export function IssueInvoiceScreen({
+  blockers,
+  action,
+  today,
+  requestId,
+  issuerAddress,
+}: {
+  blockers: IssueBlocker[];
+  action: (prev: IssueState, form: FormData) => Promise<IssueState>;
+  today: string;
+  requestId: string;
+  issuerAddress?: string;
+}) {
   return (
     <div className="space-y-6">
       <PageHeader
@@ -62,7 +80,7 @@ export function IssueInvoiceScreen({ blockers, action, today }: { blockers: Issu
         );
       })}
       <Card>
-        <IssueInvoiceForm action={action} today={today} blocked={blockers.length > 0} />
+        <IssueInvoiceForm action={action} today={today} requestId={requestId} issuerAddress={issuerAddress} blocked={blockers.length > 0} />
       </Card>
     </div>
   );

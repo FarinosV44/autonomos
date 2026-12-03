@@ -28,8 +28,10 @@ async function fillValid(page: Page) {
   await page.getByLabel("Serie").fill("A");
   await page.getByLabel("Nombre o razón social").fill("Cliente de Ejemplo, S.L.");
   await page.getByLabel("NIF", { exact: true }).fill("B12345674");
+  await page.getByLabel("Domicilio del cliente").fill("Avenida de Prueba 2, 46021 Valencia");
   await page.getByLabel("Descripción").fill("Diseño de la web corporativa");
-  await page.getByLabel("Base imponible (sin IVA)").fill("1.000,00");
+  await page.getByLabel("Cantidad").fill("2");
+  await page.getByLabel("Precio unitario (sin IVA)").fill("500,00");
 }
 
 test.describe("Emitir factura (vista previa)", () => {
@@ -40,8 +42,11 @@ test.describe("Emitir factura (vista previa)", () => {
     expect(res?.status()).toBe(200);
     await expect(page.getByRole("heading", { level: 1, name: "Emitir factura" })).toBeVisible();
     await expect(page.getByTestId("numero-auto")).toContainText("Se asigna al emitir");
-    await page.getByLabel("Base imponible (sin IVA)").fill("1.000,00");
+    await expect(page.getByLabel("Tu domicilio fiscal")).toHaveValue("Calle Mayor 1, 46001 Valencia"); // del perfil
+    await page.getByLabel("Cantidad").fill("2");
+    await page.getByLabel("Precio unitario (sin IVA)").fill("500,00");
     const totals = page.getByRole("definition");
+    await expect(totals.nth(0)).toContainText("1.000,00");
     await expect(totals.nth(1)).toContainText("210,00");
     await expect(totals.nth(3)).toContainText("1.210,00");
     await expect(page.getByRole("button", { name: "Emitir y registrar factura" })).toBeEnabled();
@@ -60,10 +65,11 @@ test.describe("Emitir factura (vista previa)", () => {
 
   const cases: [string, RegExp][] = [
     ["issuer_unverified", /Sube tu certificado en Ajustes → Certificado y VeriFactu/],
-    ["number_not_unique", /El número reservado ya estaba en otra factura/],
+    ["number_not_unique", /ya está en otra factura emitida.*se ha anulado: su número queda sin usar/],
     ["invalid_series", /La serie no puede llevar guiones/],
-    ["period_filed", /El trimestre de esta factura ya está presentado/],
+    ["period_filed", /El trimestre de esa fecha ya está presentado/],
     ["sif_not_configured", /todavía no está activada/],
+    ["chain_busy", /pendiente de registro/],
   ];
   for (const [code, text] of cases) {
     test(`error del registro traducido: ${code}`, async ({ page }) => {
@@ -73,9 +79,52 @@ test.describe("Emitir factura (vista previa)", () => {
       const msg = page.getByTestId("issue-message");
       await expect(msg).toContainText(text);
       await expect(msg).not.toContainText(code);
+      // Cada mensaje dice lo que de verdad ha pasado con la factura.
+      if (!["number_not_unique", "chain_busy"].includes(code)) await expect(msg).toContainText("No se ha creado ninguna factura.");
       if (code === "issuer_unverified") await expect(msg.getByRole("link", { name: "Ir a Certificado y VeriFactu" })).toHaveAttribute("href", "/app/ajustes/verifactu/");
     });
   }
+
+  test("tras un error no se pierde nada de lo escrito (campos controlados)", async ({ page }) => {
+    await open(page, "/vista-previa/emitir-factura/?error=period_filed&domicilio=no");
+    await fillValid(page);
+    await page.getByLabel("Tu domicilio fiscal").fill("Calle Nueva 5, 46002 Valencia");
+    await page.getByLabel("Fecha de la operación").fill("2026-11-20");
+    await page.getByRole("button", { name: "Emitir y registrar factura" }).click();
+    await expect(page.getByTestId("issue-message")).toContainText("El trimestre de esa fecha ya está presentado");
+    await expect(page.getByLabel("Serie")).toHaveValue("A");
+    await expect(page.getByLabel("Nombre o razón social")).toHaveValue("Cliente de Ejemplo, S.L.");
+    await expect(page.getByLabel("NIF", { exact: true })).toHaveValue("B12345674");
+    await expect(page.getByLabel("Domicilio del cliente")).toHaveValue("Avenida de Prueba 2, 46021 Valencia");
+    await expect(page.getByLabel("Tu domicilio fiscal")).toHaveValue("Calle Nueva 5, 46002 Valencia");
+    await expect(page.getByLabel("Descripción")).toHaveValue("Diseño de la web corporativa");
+    await expect(page.getByLabel("Cantidad")).toHaveValue("2");
+    await expect(page.getByLabel("Precio unitario (sin IVA)")).toHaveValue("500,00");
+    await expect(page.getByLabel("Fecha de la operación")).toHaveValue("2026-11-20");
+    // Y con errores de campo, igual.
+    await page.getByLabel("Serie").fill("A-B");
+    await page.getByRole("button", { name: "Emitir y registrar factura" }).click();
+    await expect(page.locator("#series-error")).toBeVisible();
+    await expect(page.getByLabel("Descripción")).toHaveValue("Diseño de la web corporativa");
+    await expect(page.getByLabel("Serie")).toHaveValue("A-B");
+  });
+
+  test("token de envío: oculto, presente y distinto tras cada respuesta", async ({ page }) => {
+    await open(page, "/vista-previa/emitir-factura/?error=period_filed");
+    const token = page.locator('input[type=hidden][name="request_id"]');
+    const first = await token.inputValue();
+    expect(first).toMatch(/^[0-9a-f-]{36}$/);
+    await fillValid(page);
+    await page.getByRole("button", { name: "Emitir y registrar factura" }).click();
+    await expect(page.getByTestId("issue-message")).toBeVisible();
+    await expect(token).not.toHaveValue(first);
+  });
+
+  test("criterio de caja: aviso y botón desactivado", async ({ page }) => {
+    await page.goto("/vista-previa/emitir-factura/?bloqueo=caja");
+    await expect(page.getByTestId("blocker-cash_basis")).toContainText("criterio de caja");
+    await expect(page.getByRole("button", { name: "Emitir y registrar factura" })).toBeDisabled();
+  });
 
   test("sin certificado: aviso arriba con enlace y botón desactivado", async ({ page }) => {
     await page.goto("/vista-previa/emitir-factura/?bloqueo=certificado");
@@ -137,8 +186,10 @@ test.describe("Factura registrada (vista previa)", () => {
     await open(page, "/vista-previa/factura-registrada/");
     await page.getByTestId("void-open").click();
     const confirm = page.getByTestId("void-confirm");
-    await expect(confirm).toBeFocused();
+    // El foco va a la opción segura.
+    await expect(confirm.getByRole("button", { name: "Cancelar" })).toBeFocused();
     await expect(confirm).toContainText("¿Anular la factura A-2026-0007?");
+    await expect(page.getByTestId("void-confirm-yes")).not.toHaveClass(/btn-primario/);
     await confirm.getByRole("button", { name: "Cancelar" }).click();
     await expect(page.getByTestId("void-confirm")).toHaveCount(0);
     await expect(page.getByTestId("void-open")).toBeFocused();
@@ -146,7 +197,20 @@ test.describe("Factura registrada (vista previa)", () => {
     await a11yAndOverflow(page);
     await page.getByTestId("void-confirm-yes").click();
     await expect(page.getByTestId("void-message")).toContainText("El trimestre de esta factura ya está presentado");
+    await expect(page.getByTestId("void-message")).toContainText("La factura sigue vigente.");
+    await expect(page.getByTestId("void-message").locator("..")).toBeFocused();
     expect(dialogs).toBe(0);
+  });
+
+  test("pendiente de registro: «Reintentar el registro» y, si vuelve a fallar, lo dice con el foco en el mensaje", async ({ page }) => {
+    await open(page, "/vista-previa/factura-registrada/?estado=pendiente_registro");
+    const panel = page.getByTestId("pending-registration");
+    await expect(panel).toContainText("Pendiente de registro en VERI*FACTU");
+    await page.getByTestId("retry-registration").click();
+    const msg = page.getByTestId("retry-message");
+    await expect(msg).toContainText("queda pendiente de registro");
+    await expect(msg.locator("..")).toBeFocused();
+    await a11yAndOverflow(page);
   });
 
   test("Descargar PDF entrega un PDF", async ({ page }) => {

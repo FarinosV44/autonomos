@@ -95,6 +95,16 @@ const hex = (bytes: number[]) => bytes.map((b) => b.toString(16).padStart(2, "0"
 /** Página en construcción: coordenadas en puntos con el origen ARRIBA a la izquierda (y crece hacia abajo). */
 export class PdfPage {
   private ops: string[] = [];
+  private low = 0;
+
+  /** Lo más bajo que se ha dibujado (puntos desde arriba): permite comprobar que nada se sale del margen inferior. */
+  get lowest(): number {
+    return this.low;
+  }
+
+  private mark(y: number): void {
+    if (y > this.low) this.low = y;
+  }
 
   /** Texto con la línea base en (x, y). `align` coloca x a la izquierda, al centro o a la derecha del texto. */
   text(s: string, x: number, y: number, size: number, opts: { font?: FontName; align?: "left" | "center" | "right"; gray?: number } = {}): void {
@@ -102,22 +112,26 @@ export class PdfPage {
     const w = textWidth(s, size, font);
     const x0 = opts.align === "center" ? x - w / 2 : opts.align === "right" ? x - w : x;
     const g = opts.gray ?? 0;
+    this.mark(y + size * 0.25); // trazos que bajan de la línea base
     this.ops.push(`BT ${num(g)} g /${font === "bold" ? "F2" : "F1"} ${num(size)} Tf ${num(x0)} ${num(A4.height - y)} Td <${hex(toWinAnsi(s))}> Tj ET`);
   }
 
   /** Rectángulo relleno de (x, y) arriba a la izquierda, con su ancho y alto. gray: 0 negro, 1 blanco. */
   rect(x: number, y: number, w: number, h: number, gray = 0): void {
+    this.mark(y + h);
     this.ops.push(`${num(gray)} g ${num(x)} ${num(A4.height - y - h)} ${num(w)} ${num(h)} re f`);
   }
 
   /** Línea horizontal fina. */
   hline(x1: number, x2: number, y: number, gray = 0.75, width = 0.6): void {
+    this.mark(y);
     this.ops.push(`${num(gray)} G ${num(width)} w ${num(x1)} ${num(A4.height - y)} m ${num(x2)} ${num(A4.height - y)} l S`);
   }
 
   /** Varios rectángulos de una sola vez (los módulos del QR), en negro. */
   rects(list: ReadonlyArray<readonly [number, number, number, number]>): void {
     if (list.length === 0) return;
+    for (const [, y, , h] of list) this.mark(y + h);
     this.ops.push("0 g " + list.map(([x, y, w, h]) => `${num(x)} ${num(A4.height - y - h)} ${num(w)} ${num(h)} re`).join(" ") + " f");
   }
 
@@ -136,21 +150,29 @@ function infoString(s: string): string {
   return `(${ascii.replace(/[\\()]/g, (c) => `\\${c}`)})`;
 }
 
-/** Documento de una página con las dos fuentes estándar. */
-export function renderPdf(page: PdfPage, info: { title: string; creationDate: Date }): Uint8Array {
-  const content = page.content();
+/** Documento de una o varias páginas A4 con las dos fuentes estándar. */
+export function renderPdf(pages: PdfPage | readonly PdfPage[], info: { title: string; creationDate: Date }): Uint8Array {
+  const list: readonly PdfPage[] = pages instanceof PdfPage ? [pages] : pages;
+  if (list.length === 0) throw new Error("renderPdf: sin páginas");
   const d = info.creationDate;
   const pad = (n: number) => String(n).padStart(2, "0");
   const date = `D:${d.getUTCFullYear()}${pad(d.getUTCMonth() + 1)}${pad(d.getUTCDate())}${pad(d.getUTCHours())}${pad(d.getUTCMinutes())}${pad(d.getUTCSeconds())}Z`;
+  // 1 catálogo, 2 árbol de páginas, 3 y 4 fuentes; por cada página, su objeto Page y su contenido; al final, Info.
+  const pageObj = (i: number) => 5 + i * 2;
   const objects = [
     "<< /Type /Catalog /Pages 2 0 R >>",
-    "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
-    `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${A4.width} ${A4.height}] /Resources << /Font << /F1 4 0 R /F2 5 0 R >> >> /Contents 6 0 R >>`,
+    `<< /Type /Pages /Kids [${list.map((_, i) => `${pageObj(i)} 0 R`).join(" ")}] /Count ${list.length} >>`,
     "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
     "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>",
-    `<< /Length ${latin1(content).length} >>\nstream\n${content}\nendstream`,
-    `<< /Title ${infoString(info.title)} /Producer (asesoriafiscaldigital.es) /CreationDate (${date}) >>`,
   ];
+  list.forEach((page, i) => {
+    const content = page.content();
+    objects.push(
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${A4.width} ${A4.height}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${pageObj(i) + 1} 0 R >>`,
+      `<< /Length ${latin1(content).length} >>\nstream\n${content}\nendstream`,
+    );
+  });
+  objects.push(`<< /Title ${infoString(info.title)} /Producer (asesoriafiscaldigital.es) /CreationDate (${date}) >>`);
   let body = "%PDF-1.4\n%\xE2\xE3\xCF\xD3\n";
   const offsets: number[] = [];
   objects.forEach((o, i) => {

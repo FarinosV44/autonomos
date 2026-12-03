@@ -16,9 +16,12 @@ const URL = qrUrlFromParams({ nif: "89890001K", numserie: "A-2026-0007", fecha: 
 const base: InvoicePdfData = {
   numSerie: "A-2026-0007",
   issueDate: "2026-12-03",
-  issuer: { name: "Ana Pérez Núñez", nif: "89890001K" },
+  operationDate: "2026-11-20",
+  issuer: { name: "Ana Pérez Núñez", nif: "89890001K", address: "Calle de la Paz 3, 46003 Valencia" },
   recipient: { name: "Cliente Ejemplo, S.L.", nif: "B12345674", address: "Calle Mayor 1, 46001 València" },
   description: "Diseño de la web corporativa (noviembre): maquetación, pruebas de accesibilidad y puesta en marcha.",
+  quantity: 2,
+  unitPriceCents: 50_000,
   baseCents: 100_000,
   vatRate: 21,
   vatCents: 21_000,
@@ -98,6 +101,11 @@ describe("PDF de la factura registrada", () => {
   it("lleva los datos obligatorios de una factura completa (RD 1619/2012, art. 6.1)", () => {
     expect(all).toContain("A-2026-0007"); // número y serie
     expect(all).toContain("03/12/2026"); // fecha de expedición
+    expect(all).toContain("Fecha de la operación: 20/11/2026"); // si difiere (letra j)
+    expect(all).toContain("Domicilio: Calle de la Paz 3, 46003 Valencia"); // domicilio del emisor (letra e)
+    expect(all).toContain("Cantidad");
+    expect(all).toContain("Precio unitario");
+    expect(all).toContain("500,00 €");
     expect(all).toContain("Ana Pérez Núñez"); // emisor
     expect(all).toContain("NIF: 89890001K");
     expect(all).toContain("Cliente Ejemplo, S.L."); // destinatario
@@ -164,6 +172,25 @@ describe("PDF de la factura registrada", () => {
       .map((x) => x.s)
       .join(" ");
     expect(exenta).toContain("artículo 20 de la Ley 37/1992");
+  });
+
+  it("sin fecha de operación distinta no la imprime", () => {
+    const s = texts(buildInvoicePdf({ ...base, operationDate: base.issueDate })).map((x) => x.s).join(" ");
+    expect(s).not.toContain("Fecha de la operación");
+  });
+
+  it("nada se sale del margen: una descripción con muchos saltos de línea o muy larga pasa a otra página", () => {
+    const largo = buildInvoicePdf({ ...base, description: Array.from({ length: 120 }, (_, i) => `Línea ${i + 1}`).join(String.fromCharCode(10)), recipient: { ...base.recipient, name: "X ".repeat(300) } });
+    const s = latin1(largo);
+    expect(Number(/\/Count (\d+)/.exec(s)![1])).toBeGreaterThan(1);
+    const tt = texts(largo);
+    expect(Math.min(...tt.map((x) => x.y))).toBeGreaterThanOrEqual(36);
+    expect(Math.max(...tt.map((x) => x.y))).toBeLessThanOrEqual(A4.height - 30);
+    expect(tt.map((x) => x.s)).toContain("Línea 120");
+    expect(tt.filter((x) => x.s === "QR tributario:")).toHaveLength(1); // el QR, una sola vez y en la primera página
+    expect(tt.some((x) => /^Página 2 de \d+$/.test(x.s))).toBe(true);
+    // Lo normal (lo que admite el formulario) cabe en una página.
+    expect(latin1(pdf)).toContain("/Count 1");
   });
 
   it("mención de IVA desde el XML del registro", () => {

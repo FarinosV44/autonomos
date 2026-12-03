@@ -6,21 +6,27 @@ import { Alert } from "./ui/Alert";
 
 /**
  * Anulación de una factura registrada con confirmación EN LA PÁGINA (no un confirm() del navegador): «Anular» abre un paso de
- * confirmación con el foco en él; «Sí, anular» envía (con confirmar=si, que la acción exige) y «Cancelar» vuelve atrás y
- * devuelve el foco al botón. Esc también cancela.
+ * confirmación con el foco en «Cancelar» (la opción segura: un Intro de más no anula nada); «Sí, anular» (estilo de peligro,
+ * secundario) envía con confirmar=si, que la acción exige; «Cancelar» o Esc vuelven atrás y devuelven el foco al botón. Si la
+ * anulación falla, el foco va al mensaje de error.
  */
 export function VoidRegisteredForm({ invoiceId, numSerie, action }: { invoiceId: string; numSerie: string; action: (prev: IssueState, form: FormData) => Promise<IssueState> }) {
   const [state, formAction, pending] = useActionState<IssueState, FormData>(action, { ok: false });
   const [confirming, setConfirming] = useState(false);
-  const confirmRef = useRef<HTMLDivElement>(null);
+  const cancelRef = useRef<HTMLButtonElement>(null);
+  const errorRef = useRef<HTMLDivElement>(null);
   const openRef = useRef<HTMLButtonElement>(null);
   const wasConfirming = useRef(false);
 
   useEffect(() => {
-    if (confirming) confirmRef.current?.focus();
+    if (confirming) cancelRef.current?.focus();
     else if (wasConfirming.current) openRef.current?.focus();
     wasConfirming.current = confirming;
   }, [confirming]);
+
+  useEffect(() => {
+    if (state.message) errorRef.current?.focus();
+  }, [state]);
 
   if (!confirming) {
     return (
@@ -38,12 +44,10 @@ export function VoidRegisteredForm({ invoiceId, numSerie, action }: { invoiceId:
       <input type="hidden" name="id" value={invoiceId} />
       <input type="hidden" name="confirmar" value="si" />
       <div
-        ref={confirmRef}
-        tabIndex={-1}
         role="group"
         aria-labelledby="void-confirm-title"
         aria-describedby="void-confirm-body"
-        className="rounded-xl border border-aviso/35 bg-aviso-claro p-4 outline-none focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-cuadra"
+        className="rounded-xl border border-aviso/35 bg-aviso-claro p-4"
         onKeyDown={(e) => {
           if (e.key === "Escape") setConfirming(false);
         }}
@@ -54,15 +58,19 @@ export function VoidRegisteredForm({ invoiceId, numSerie, action }: { invoiceId:
           Se genera un registro de anulación encadenado que se envía a la AEAT. La factura deja de contar en tus impuestos y su número no se puede volver a usar. No se puede deshacer.
         </p>
         <div className="mt-3 flex flex-col gap-2 sm:flex-row">
-          <button className="btn btn-primario" disabled={pending} aria-busy={pending} data-testid="void-confirm-yes">
+          <button className="btn btn-secundario border-aviso text-aviso hover:border-aviso hover:bg-aviso-claro" disabled={pending} aria-busy={pending} data-testid="void-confirm-yes">
             {pending ? "Anulando…" : "Sí, anular la factura"}
           </button>
-          <button type="button" className="btn btn-secundario" onClick={() => setConfirming(false)} disabled={pending}>
+          <button ref={cancelRef} type="button" className="btn btn-secundario" onClick={() => setConfirming(false)} disabled={pending}>
             Cancelar
           </button>
         </div>
       </div>
-      {state.message && <Alert tone="error" testId="void-message">{state.message}</Alert>}
+      {state.message && (
+        <div ref={errorRef} tabIndex={-1} className="rounded-xl outline-none focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-cuadra">
+          <Alert tone="error" testId="void-message">{state.message}</Alert>
+        </div>
+      )}
     </form>
   );
 }

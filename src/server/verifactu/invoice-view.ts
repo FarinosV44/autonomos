@@ -81,6 +81,11 @@ interface InvoiceForPdf {
   withholding_rate: number | null;
   withholding_cents: number;
   total_cents: number;
+  issuer_address: string | null;
+  counterparty_address: string | null;
+  operation_date: string | null;
+  quantity: number | string | null;
+  unit_price_cents: number | null;
 }
 
 /**
@@ -90,7 +95,7 @@ interface InvoiceForPdf {
 export async function loadInvoicePdfData(supabase: SupabaseClient, ownerId: string, invoiceId: string, now: Date): Promise<InvoicePdfData | null> {
   const { data: inv } = await supabase
     .from("invoices")
-    .select("id,direction,status,counterparty_name,counterparty_tax_id,concept,base_cents,vat_rate,vat_cents,withholding_rate,withholding_cents,total_cents")
+    .select("id,direction,status,counterparty_name,counterparty_tax_id,concept,base_cents,vat_rate,vat_cents,withholding_rate,withholding_cents,total_cents,issuer_address,counterparty_address,operation_date,quantity,unit_price_cents")
     .eq("id", invoiceId)
     .eq("owner_id", ownerId)
     .maybeSingle<InvoiceForPdf>();
@@ -99,13 +104,17 @@ export async function loadInvoicePdfData(supabase: SupabaseClient, ownerId: stri
   const alta = rows.find((r) => r.kind === "alta");
   if (!alta || alta.importe_total_cents === null) return null;
   const environment = aeatEnvironmentFromEnv();
-  // Destinatario, descripción e importes, de la factura: una emitida y confirmada no cambia esos campos (invoices_guard).
+  // Destinatario, domicilios (el del emisor, copiado al emitir), descripción, cantidad, precio e importes, de la factura: una
+  // emitida y confirmada no cambia esos campos (invoices_guard).
   return {
     numSerie: alta.num_serie,
     issueDate: alta.fecha_expedicion,
-    issuer: { name: xmlText(alta.xml, "NombreRazonEmisor") ?? "", nif: alta.issuer_nif },
-    recipient: { name: inv.counterparty_name ?? "", nif: inv.counterparty_tax_id ?? "" },
+    operationDate: inv.operation_date,
+    issuer: { name: xmlText(alta.xml, "NombreRazonEmisor") ?? "", nif: alta.issuer_nif, address: inv.issuer_address },
+    recipient: { name: inv.counterparty_name ?? "", nif: inv.counterparty_tax_id ?? "", address: inv.counterparty_address },
     description: inv.concept ?? "",
+    quantity: inv.quantity === null ? null : Number(inv.quantity),
+    unitPriceCents: inv.unit_price_cents === null ? null : Number(inv.unit_price_cents),
     baseCents: Number(inv.base_cents),
     vatRate: Number(inv.vat_rate),
     vatCents: Number(inv.vat_cents),

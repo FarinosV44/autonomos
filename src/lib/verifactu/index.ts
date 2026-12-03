@@ -10,4 +10,4 @@ export * from "./xml";
 export * from "./qr";
 
 /** Versión de este núcleo: súbela si cambia el formato de la huella, del XML o del QR. */
-export const VERIFACTU_CORE_VERSION = "1.0.0";
+export const VERIFACTU_CORE_VERSION = "1.1.0"; // 1.1.0: FechaOperacion opcional en el alta

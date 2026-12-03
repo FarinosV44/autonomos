@@ -13,7 +13,8 @@ Documento vivo para retomar el trabajo tras una interrupción. Encargo completo 
 ## VERI*FACTU fase 2-B: emisión, ficha y PDF con QR (2026-12-03, rama worktree-agent-aa3403be36bbb8761)
 
 - `/app/facturas/emitir/` (número reservado al emitir, registro encadenado, errores traducidos, bloqueo sin certificado), ficha con estado de remisión, «Anular» con confirmación en la página y «Descargar PDF» (`/app/facturas/{id}/pdf/`, QR según la especificación de la AEAT v0.5.0, apartado 3). Menú: «Emitir factura» y «Certificado y VeriFactu». Detalle en `docs/VERIFACTU.md`.
-- Al integrar: `src/server/verifactu/certificate.ts` es un stub (lo sustituye la unidad de certificado y remisión). Pendiente: domicilio de emisor y cliente en el PDF (art. 6.1.e RD 1619/2012; necesita migración), rectificativas y varias líneas por factura.
+- Revisión independiente corregida: migración `20261203000300_verifactu_emision.sql` (sin aplicar) con `issue_invoice` (una transacción: cadena verificada, trimestre no presentado, importes, número y alta; sin huecos; token contra el doble envío) y columnas de domicilios, fecha de operación, cantidad y precio unitario; si el registro falla de forma pasajera o lanza, la factura queda **pendiente de registro** con «Reintentar»; solo se anula ante errores definitivos y comprobando el resultado; PDF paginado; campos conservados tras un error; criterio de caja bloqueado; `FechaOperacion` en el registro (núcleo 1.1.0).
+- Al integrar: `src/server/verifactu/certificate.ts` es un stub (lo sustituye la unidad de certificado y remisión). Pendiente: rectificativas, varias líneas por factura y mención de criterio de caja.
 
 ## Hecho
 

@@ -47,6 +47,7 @@ function alta(r: RegistroAlta): string[] {
     group("IDFactura", [el("IDEmisorFactura", r.IDFactura.IDEmisorFactura), el("NumSerieFactura", r.IDFactura.NumSerieFactura), el("FechaExpedicionFactura", r.IDFactura.FechaExpedicionFactura)]),
     el("NombreRazonEmisor", r.NombreRazonEmisor),
     el("TipoFactura", r.TipoFactura),
+    ...(r.FechaOperacion ? [el("FechaOperacion", r.FechaOperacion)] : []),
     el("DescripcionOperacion", r.DescripcionOperacion),
     ...(r.Destinatarios.length ? [group("Destinatarios", r.Destinatarios.map((d) => group("IDDestinatario", [el("NombreRazon", d.NombreRazon), el("NIF", d.NIF)])))] : []),
     group(
