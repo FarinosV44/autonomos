@@ -2,6 +2,13 @@
 
 Documento vivo para retomar el trabajo tras una interrupción. Encargo completo en `docs/MASTER-PROMPT.md` (roadmap en fases 0–7).
 
+## 2026-12-03 (noche) — VeriFactu fase 2-A (rama worktree-agent-a150c2c9cb11ff426, sin fusionar)
+
+- Certificado de cada titular en `/app/ajustes/verifactu/` (subir .p12/.pfx, borrar; código TOTP nuevo obligatorio). Solo FNMT (persona física o representante); NIF del certificado = NIF del perfil o no se guarda. Clave y certificado cifrados con AES-256-GCM (`VERIFACTU_CERT_KEY`); la contraseña no se guarda. Al guardar, la cadena del NIF queda verificada (se levanta `issuer_unverified`).
+- Remisión SOAP con TLS mutuo (`submitPendingRecords`, cron `POST /api/verifactu/remision` con `BILLING_CRON_SECRET`, **sin programar**): lotes de hasta 1.000 en orden de cadena, `TiempoEsperaEnvio`, reintentos, duplicados, nunca reenvía un aceptado. Preproducción salvo `VERIFACTU_ENV=production`; no envía nada sin `VERIFACTU_REMISSION_ENABLED=1`. **Nada enviado a la AEAT todavía.**
+- Migración `20261203000200_verifactu_certificados_remision.sql` **sin aplicar**. Dependencia nueva: `node-forge` (BSD-3). Detalle, fuentes y lo no verificado: `docs/VERIFACTU.md`.
+- Pendiente: probar contra la preproducción con un certificado de pruebas (orden expresa), otros prestadores, revocación, subsanaciones, programar el cron.
+
 ## 2026-12-03 (tarde)
 
 - MFA: el QR se ve aunque Supabase lo mande como SVG en bruto; un intento a medias ya no bloquea la activación (c692974). Rol admin re-concedido tras verificar el factor.

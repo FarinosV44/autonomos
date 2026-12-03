@@ -57,6 +57,15 @@ export const EXPORT_SPECS: readonly TableSpec[] = [
   },
   { section: "registros_verifactu", table: "verifactu_records", columns: "*", ownerColumn: "owner_id", order: "issuer_nif,chain_seq", title: "Registros de facturación VERI*FACTU (huella, encadenamiento, XML y estado de remisión)" },
   { section: "cadenas_verifactu", table: "verifactu_chains", columns: "*", ownerColumn: "owner_id", order: "issuer_nif", title: "Último eslabón de tu cadena de registros VERI*FACTU" },
+  {
+    section: "certificado_verifactu",
+    table: "verifactu_certificates",
+    // Solo metadatos: la clave y el certificado cifrados no se exportan (ni el titular tiene permiso de lectura sobre ellos).
+    columns: "owner_id,nif,kind,holder_name,issuer_name,fingerprint_sha256,not_before,not_after,created_at,updated_at",
+    ownerColumn: "owner_id",
+    order: "owner_id",
+    title: "Datos de tu certificado electrónico para VERI*FACTU (sin la clave)",
+  },
   { section: "numeracion_facturas", table: "invoice_number_sequences", columns: "*", ownerColumn: "owner_id", order: "series,year", title: "Último número reservado por serie y año" },
   { section: "saldos", table: "account_balances", columns: "*", ownerColumn: "owner_id", order: "balance_date", title: "Saldos de cuenta indicados por ti" },
   { section: "uso_mensual", table: "usage_counters", columns: "*", ownerColumn: "user_id", order: "period,metric", title: "Uso por mes (lecturas, mensajes, llamadas)" },

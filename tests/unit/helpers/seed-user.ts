@@ -30,6 +30,12 @@ export async function seedUserData(db: PGlite, u: string, nif: string): Promise<
   ).rows[0].id;
   await db.query("update public.verifactu_chains set last_seq = 1, last_record_id = $2, last_hash = $3, last_num_serie = 'E-1', last_fecha_expedicion = '2026-03-10' where issuer_nif = $1", [nif, rec, hash]);
   await db.query("insert into public.invoice_number_sequences (owner_id, series, year, last_number) values ($1, 'E', 2026, 4)", [u]);
+  // Certificado VeriFactu (20261203000200): metadatos y un cifrado ficticio que la exportación NO debe incluir.
+  await db.query(
+    `insert into public.verifactu_certificates (owner_id, nif, kind, holder_name, issuer_name, fingerprint_sha256, not_before, not_after, key_enc, cert_enc)
+     values ($1, $2, 'persona_fisica', 'TITULAR DE PRUEBA', 'AC DE PRUEBAS', $3, now() - interval '1 day', now() + interval '1 year', 'v1.Y2lmcmFkby1jbGF2ZQ==', 'v1.Y2lmcmFkby1jZXJ0')`,
+    [u, nif, "B".repeat(64)],
+  );
   // una corrección registrada por el disparador
   await db.query("update public.invoices set concept = 'Servicios' where owner_id = $1 and number = 'E-2'", [u]);
   seq++;
