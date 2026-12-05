@@ -653,4 +653,97 @@ const VERIFACTU: BlogPost = {
   cta: { href: `/factura-electronica-obligatoria/`, label: `Ver la guía de VeriFactu`, text: `Qué exige la factura electrónica, a quién y desde cuándo, con las fuentes oficiales.` },
 };
 
-export const BLOG_POSTS: BlogPost[] = [CIERRE, ENERO, GASTOS, REGULARIZACION, MODULOS, VERIFACTU];
+/* ------------------------------------------------------------------ */
+/* 7. Requerimiento de Hacienda                                         */
+/* ------------------------------------------------------------------ */
+
+const SRC_REQ = {
+  LGT: { title: `Ley 58/2003, General Tributaria (arts. 66, 93, 99, 136 a 140, 203, 223 y 235)`, url: `https://www.boe.es/buscar/act.php?id=BOE-A-2003-23186` },
+  RGAT: { title: `Real Decreto 1065/2007, Reglamento general de gestión e inspección tributaria (arts. 87, 91 y 163)`, url: `https://www.boe.es/buscar/act.php?id=BOE-A-2007-15984` },
+  LPAC: { title: `Ley 39/2015, del Procedimiento Administrativo Común (arts. 14 y 43, notificaciones electrónicas)`, url: `https://www.boe.es/buscar/act.php?id=BOE-A-2015-10565` },
+};
+
+const REQUERIMIENTO: BlogPost = {
+  slug: `requerimiento-hacienda-autonomo`,
+  title: `Requerimiento de Hacienda`,
+  h1: `Requerimiento de Hacienda siendo autónomo: qué hacer y en qué plazo`,
+  metaTitle: `Requerimiento de Hacienda a un autónomo: qué hacer`,
+  metaDescription: `Te ha llegado un requerimiento de Hacienda: qué tipo de carta es, en qué plazo contestar, cómo pedir más tiempo y qué pasa si no le respondes.`,
+  lead: `Un requerimiento no es una multa. Es la Agencia Tributaria pidiéndote papeles o una explicación, normalmente con diez días hábiles para contestar. Lo que hagas en esos diez días decide casi todo: una respuesta ordenada suele cerrar el asunto, y el silencio lo convierte en una liquidación o en una sanción.`,
+  category: `plazos`,
+  keyword: { term: `requerimiento hacienda`, volume: 260, consultedAt: `2026-12-05` },
+  publishedAt: `2026-12-05`,
+  reviewedAt: `2026-12-05`,
+  consultedAt: `2026-12-05`,
+  sections: [
+    {
+      heading: `Primero, mira qué te han enviado`,
+      body: [
+        `No todas las cartas de Hacienda son iguales y el título del documento te dice mucho. Las tres que más llegan a un autónomo son estas:`,
+        `El requerimiento de información o de documentación te pide que aportes algo: facturas, contratos, extractos o el libro registro de ingresos y gastos. Puede referirse a tus propias declaraciones o a operaciones con terceros (artículo 93 de la Ley General Tributaria).`,
+        `La comunicación de inicio de un procedimiento de comprobación limitada ya es más seria. Hacienda revisa una declaración concreta, por ejemplo el [modelo 303](/modelos/modelo-303/) de un trimestre o tu renta, y suele acompañar una lista de documentos. Si termina con una propuesta de liquidación, tienes un trámite de alegaciones antes de que sea definitiva (artículos 136 a 140).`,
+        `La propuesta de liquidación o la liquidación provisional ya trae números: lo que Hacienda cree que debes pagar, con intereses. Aquí el margen es menor y conviene no dejar correr los plazos.`,
+      ],
+    },
+    {
+      heading: `El plazo: diez días hábiles desde que la abres`,
+      body: [
+        `El plazo habitual para atender un requerimiento es de diez días hábiles contados desde el día siguiente a la notificación; la carta lo dice expresamente. No cuentan sábados, domingos ni festivos nacionales.`,
+        `Ojo con las notificaciones electrónicas. Si estás obligado a recibirlas o te diste de alta en ellas, tienes diez días naturales para abrirla en la sede o en la Dirección Electrónica Habilitada. Si no la abres, se da por notificada igualmente y el plazo de respuesta empieza a correr sin que lo sepas (artículo 43 de la Ley 39/2015). Como persona física puedes elegir el papel, salvo que ejerzas una profesión con colegiación obligatoria y actúes en ese ámbito (artículo 14).`,
+        `Si necesitas más tiempo para reunir los papeles, pide la ampliación antes de que acabe el plazo. Hacienda puede concederte hasta la mitad del plazo inicial, es decir, cinco días hábiles más en un plazo de diez (artículo 91 del Reglamento de gestión e inspección). Pedirla el último día y por escrito es mejor que no pedirla.`,
+      ],
+    },
+    {
+      heading: `Cómo contestar sin complicarte`,
+      steps: [
+        `Lee qué te piden exactamente y de qué periodo. Contesta a eso y no a otra cosa.`,
+        `Reúne los documentos y ordénalos en el mismo orden en que aparecen en el requerimiento.`,
+        `Comprueba que lo que aportas cuadra con lo que declaraste. Si los [gastos deducibles](/gastos-deducibles-autonomos/) que restaste no tienen factura completa, mejor saberlo ahora.`,
+        `Presenta la respuesta en la sede electrónica, en el trámite «Contestar requerimientos o presentar documentación», con el código seguro de verificación (CSV) o la referencia que aparece en la carta.`,
+        `Guarda el justificante de presentación con fecha y hora.`,
+      ],
+      body: [
+        `Una respuesta breve, completa y ordenada se tramita antes que un correo con cuarenta adjuntos sin explicar. Si un documento no existe, dilo y explica por qué; inventar o rehacer facturas a posteriori es mucho peor que reconocer un error.`,
+      ],
+    },
+    {
+      heading: `Qué pasa si no contestas`,
+      body: [
+        `No atender un requerimiento bien notificado es una infracción tributaria por resistencia u obstrucción (artículo 203 de la Ley General Tributaria). La multa empieza en 150 € la primera vez y sube a 300 € y a 600 € si vuelve a pasar, sin contar lo que pueda salir de la propia comprobación.`,
+        `Además, Hacienda resolverá con lo que tenga. En una comprobación limitada eso suele significar que se eliminan los gastos o el IVA soportado que no has justificado y te llega una liquidación con intereses de demora. Y si de ahí sale una cuota a pagar, puede abrirse un expediente sancionador aparte.`,
+        `Tampoco vale esperar a que prescriba. Hacienda tiene cuatro años para revisar cada declaración (artículo 66), contados desde el final del plazo para presentarla. Lo explicamos en [la prescripción de las deudas con Hacienda](/glosario/prescripcion-deudas-hacienda/).`,
+      ],
+    },
+    {
+      heading: `Los errores que más vemos`,
+      body: [
+        `El primero es contestar tarde porque la notificación estaba en la sede y nadie la miró. Si tienes notificaciones electrónicas, activa el aviso por correo y revisa la sede una vez por semana, igual que revisas el banco.`,
+        `El segundo es mandar de más. Si te piden las facturas de gastos del segundo trimestre, aporta esas, no la contabilidad de todo el año. Cada papel que entregas sin que te lo pidan es una puerta abierta a nuevas preguntas.`,
+        `El tercero es tratar la respuesta como un trámite. Lo que escribas queda en el expediente y se usa después en la liquidación y, si llega, en la sanción. Si reconoces un error, explica el motivo y, si puedes, corrígelo con una declaración complementaria antes de que lo haga Hacienda: el recargo es menor que la sanción.`,
+        `Y el cuarto, dejar pasar el trámite de alegaciones de una propuesta de liquidación pensando que ya recurrirás después. Recurrir es posible, pero las alegaciones son la ocasión más barata de que Hacienda cambie de criterio y la que menos gente aprovecha.`,
+      ],
+    },
+    {
+      heading: `Si no estás de acuerdo con el resultado`,
+      body: [
+        `Si al final te llega una liquidación que no compartes, tienes un mes desde la notificación para presentar un recurso de reposición ante el mismo órgano (artículo 223) o una reclamación económico-administrativa ante el tribunal económico-administrativo (artículo 235). Son excluyentes: elige uno.`,
+        `Antes de recurrir, revisa con calma si el error es tuyo. A veces lo más barato es pagar y corregir el criterio en las declaraciones siguientes, por ejemplo ajustando lo que separas cada trimestre con la calculadora de [cuánto reservar para Hacienda](/cuanto-reservar-para-hacienda/).`,
+      ],
+      firmLine: {
+        text: `Si el requerimiento se complica, hay una propuesta de liquidación o una sanción, lo lleva el área de Hacienda de Praetoria Abogados.`,
+        path: `/abogado-hacienda-y-seguridad-social-en-valencia/`,
+      },
+    },
+  ],
+  sources: [SRC_REQ.LGT, SRC_REQ.RGAT, SRC_REQ.LPAC],
+  relatedLinks: [
+    { href: `/calendario-fiscal/`, label: `Calendario fiscal con todos los plazos` },
+    { href: `/gastos-deducibles-autonomos/`, label: `Gastos deducibles de un autónomo` },
+    { href: `/glosario/prescripcion-deudas-hacienda/`, label: `Prescripción de las deudas con Hacienda` },
+    { href: `/autonomos/declaracion-trimestral/`, label: `Declaración trimestral de autónomos` },
+  ],
+  relatedPosts: [`declaraciones-enero-cuarto-trimestre`, `cierre-ano-fiscal-autonomos`],
+  cta: { href: `/calendario-fiscal/`, label: `Ver tus próximos plazos`, text: `Muchos requerimientos empiezan por una declaración presentada tarde o con prisas. Tus fechas, en un calendario que puedes descargar.` },
+};
+
+export const BLOG_POSTS: BlogPost[] = [CIERRE, ENERO, GASTOS, REGULARIZACION, MODULOS, VERIFACTU, REQUERIMIENTO];

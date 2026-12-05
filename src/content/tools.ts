@@ -60,6 +60,11 @@ export interface ContentSection {
    * el nombre del despacho dentro del texto se convierte en el enlace.
    */
   sisterLine?: string;
+  /**
+   * Remisión al despacho que presta el servicio profesional: el nombre de Praetoria Abogados dentro del texto se
+   * convierte en enlace a `path` de su web (PROFESSIONAL_PROVIDER.web). Solo cuando el lector puede necesitar un abogado.
+   */
+  firmLine?: { text: string; path: string };
 }
 
 /** Pregunta frecuente; con `sister`, el nombre del despacho hermano de la respuesta enlaza a su web. */

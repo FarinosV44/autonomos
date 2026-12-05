@@ -2,9 +2,24 @@ import Link from "next/link";
 import { Fragment } from "react";
 import { SisterText } from "@/components/content/SisterReferral";
 import { SiteLink } from "@/components/layout/SiteLink";
+import { PROFESSIONAL_PROVIDER } from "@/content/provider";
 import type { ContentSection, ContentTable } from "@/content/tools";
 import type { Crumb } from "@/components/seo/structured-data";
 import { inlineLinkRegex } from "@/lib/inline-links";
+
+/** Nombre del despacho dentro del texto convertido en enlace a su web. */
+function FirmText({ text, path }: { text: string; path: string }) {
+  const name = PROFESSIONAL_PROVIDER.name;
+  const at = text.lastIndexOf(name);
+  if (at < 0) return <>{text}</>;
+  return (
+    <>
+      {text.slice(0, at)}
+      <a href={`${PROFESSIONAL_PROVIDER.web}${path}`}>{name}</a>
+      {text.slice(at + name.length)}
+    </>
+  );
+}
 
 /** Convierte los enlaces internos [ancla](/ruta/) de un texto en enlaces (SiteLink: <a> si el destino es una ruta con CSP estricta; ver @/lib/inline-links). El resto del texto no se toca. */
 export function RichText({ text }: { text: string }) {
@@ -107,6 +122,11 @@ export function ContentSections({ sections, context = "contenido", anchors }: { 
             </ol>
           )}
           {s.table && <ContentTableView table={s.table} />}
+          {s.firmLine && (
+            <p data-testid="firm-line">
+              <FirmText text={s.firmLine.text} path={s.firmLine.path} />
+            </p>
+          )}
           {s.sisterLine && (
             <p data-testid="sister-line">
               <SisterText text={s.sisterLine} context={context} />

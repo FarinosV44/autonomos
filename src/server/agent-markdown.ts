@@ -7,6 +7,7 @@ import { DECISIONES_CONSULTED, DECISIONES_FAQ, DECISIONES_PAGE, DECISIONES_PATH,
 import { BLOG, BLOG_AUTHOR, BLOG_CATEGORIES, BLOG_PATH, BLOG_RSS_PATH, type BlogPost, blogPostPath, blogReadingMinutes, getBlogPost, relatedBlogPosts } from "@/content/blog";
 import { GUIDES, type GuideDef, getGuide } from "@/content/guides";
 import { SERVICES } from "@/content/services";
+import { PROFESSIONAL_PROVIDER } from "@/content/provider";
 import { SITE } from "@/content/site";
 import { type ContentSection, MODEL_TOOLS, ROOT_TOOLS, type ToolDef, getTool, toolPath } from "@/content/tools";
 import { upcomingDeadlines } from "@/lib/deadlines";
@@ -40,6 +41,7 @@ function sectionsMd(sections: ContentSection[]): string[] {
       out.push(`${s.table.caption}:`, "", `| ${s.table.head.map(cell).join(" | ")} |`, `|${s.table.head.map(() => "---").join("|")}|`);
       out.push(...s.table.rows.map((r) => `| ${r.map(cell).join(" | ")} |`), "");
     }
+    if (s.firmLine) out.push(s.firmLine.text.replace(PROFESSIONAL_PROVIDER.name, `[${PROFESSIONAL_PROVIDER.name}](${PROFESSIONAL_PROVIDER.web}${s.firmLine.path})`), "");
     if (s.sisterLine) out.push(s.sisterLine.replace(SITE.sister.name, `[${SITE.sister.name}](${SITE.sister.url})`), "");
     if (s.bullets) out.push(...s.bullets.map((x) => `- ${mdLinks(x)}`), "");
   }

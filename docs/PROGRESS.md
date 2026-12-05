@@ -2,6 +2,13 @@
 
 Documento vivo para retomar el trabajo tras una interrupción. Encargo completo en `docs/MASTER-PROMPT.md` (roadmap en fases 0–7).
 
+## 2026-12-05 — Enlaces a Praetoria Abogados y entrada «Requerimiento de Hacienda» (rama seo/enlace-praetoria, sin fusionar)
+
+- Petición del titular: que las webs del grupo enlacen a praetoriaabogados.es para darle autoridad. `PROFESSIONAL_PROVIDER.web` (src/content/provider.ts); el nombre del despacho enlaza a su web en la portada (sección de precios) y en el aviso del servicio profesional de las guías (GuidePage).
+- Campo nuevo `firmLine` en `ContentSection` (como `sisterLine`): el nombre del despacho dentro del texto enlaza a una ruta de su web. Se pinta en `Sections.tsx` y en el Markdown para agentes.
+- Entrada nueva `/blog/requerimiento-hacienda-autonomo/` («requerimiento hacienda», 260 búsquedas/mes en DinoRANK, 05/12/2026): tipos de carta, plazo de 10 días hábiles y ampliación (art. 91 RGAT), notificaciones electrónicas (arts. 14 y 43 Ley 39/2015), sanción del art. 203 LGT, recursos. `firmLine` hacia /abogado-hacienda-y-seguridad-social-en-valencia/. Enlazada desde la guía de gastos deducibles. **Revisión del letrado pendiente.**
+- Comprobado: tsc, 2.407 unitarias y next build en verde. Playwright no se pudo ejecutar en este entorno (sin navegadores); lo cubre la CI.
+
 ## 2026-12-03 (noche) — Servicio profesional «Con asesor» abierto (rama worktree-agent-a6b38906f13e3e59f, sin fusionar)
 
 - Lo presta **Praetoria Abogados** (abogado colegiado n.º 13.981 del ICAV); la plataforma sigue siendo del titular del sitio. Datos de profesión regulada (LSSI 10.1.d) y seguro (Ley 17/2009, art. 22) en `src/content/provider.ts` y `ProfessionalProviderDetails`: aviso legal, condiciones, `/precios/`, `/con-asesor/` y hoja de encargo. **Sin nombre de la persona colegiada**: `tests/unit/provider-privacy.test.ts` falla si aparece (huellas SHA-256).

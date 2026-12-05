@@ -200,6 +200,7 @@ const GASTOS: GuideDef = {
     { href: `/calculadora-amortizacion/`, label: `Calculadora de amortización de un bien` },
     { href: `/cierre-de-ano-autonomos/`, label: `Lista de cierre del año, marcable` },
     { href: `/blog/gastos-antes-fin-de-ano-autonomos/`, label: `Blog: gastos que puedes adelantar antes del 31 de diciembre` },
+    { href: `/blog/requerimiento-hacienda-autonomo/`, label: `Blog: qué hacer si Hacienda te envía un requerimiento` },
     { href: `/autonomos/impuestos/`, label: `Qué impuestos paga un autónomo` },
     { href: `/modelos/modelo-130/`, label: `Modelo 130: pago fraccionado del IRPF` },
     { href: `/renta-autonomo/`, label: `La renta del autónomo` },
