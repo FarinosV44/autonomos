@@ -1,4 +1,5 @@
 import { ENGINE_VERSION } from "@cuadra/tax-engine";
+import { PROFESSIONAL_PROVIDER } from "@/content/provider";
 import type { Metadata } from "next";
 import Image from "next/image";
 import { Isotipo } from "@/components/brand/Logo";
@@ -478,7 +479,8 @@ export default async function Home() {
         <div className="mx-auto max-w-6xl px-4 py-24 sm:px-6">
           <Heading id="h-precios" kicker="Precio asequible" title="Una asesoría seria que cabe en tu mes" lead={`Empiezas gratis y, si te compensa, el plan Digital cuesta ${priceFrom} al mes. Sin permanencia: cancelas cuando quieras desde tu cuenta. Los precios no incluyen IVA.`} />
           <p className="mt-4 max-w-3xl text-tinta-2">
-            Las herramientas son de autoservicio: las usas tú. La revisión y presentación por un profesional es un servicio aparte que presta Praetoria Abogados, despacho del mismo grupo: lo solicitas, te respondemos en 24 horas laborables y se contrata con hoja de encargo.
+            Las herramientas son de autoservicio: las usas tú. La revisión y presentación por un profesional es un servicio aparte que presta{" "}
+            <a href={`${PROFESSIONAL_PROVIDER.web}/`} className="underline">Praetoria Abogados, abogados en Valencia</a>, despacho del mismo grupo: lo solicitas, te respondemos en 24 horas laborables y se contrata con hoja de encargo.
           </p>
           {!PRICING_APPROVED && <p className="mt-3 text-sm text-hacienda-fuerte">Las suscripciones de la plataforma todavía no se pagan en línea. El servicio Con asesor sí se contrata ya, con hoja de encargo.</p>}
           <ul className="mt-12 grid gap-4 md:grid-cols-2 lg:grid-cols-4">

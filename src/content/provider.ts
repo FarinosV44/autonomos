@@ -28,6 +28,8 @@ export const PROFESSIONAL_PROVIDER = {
   taxId: "B21810452",
   /** Relación con la plataforma (BUSINESS-SCOPE: mismo grupo, marcas separadas). */
   relation: "despacho del mismo grupo",
+  /** Web del despacho (enlaces normales desde el sitio y el blog). */
+  web: "https://praetoriaabogados.es",
   /** Quién ejerce: sin nombre propio (ver la nota de privacidad de arriba). */
   professional: "abogado colegiado n.º 13.981 del Ilustre Colegio de Abogados de Valencia (ICAV)",
   profession: "Abogacía",

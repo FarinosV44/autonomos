@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { PROFESSIONAL_PROVIDER } from "@/content/provider";
 import { ArticleCover } from "@/components/content/article/ArticleCover";
 import { ArticleLayout, CtaCard, ctaPrimary, type TocItem } from "@/components/content/article/ArticleLayout";
 import type { ArticleCardData } from "@/components/content/article/ArticleCard";
@@ -126,7 +127,7 @@ export function GuidePage({ guide, children, childrenToc }: { guide: GuideDef; c
             </ul>
             {service.active ? (
               <p className="text-base">
-                Lo presta Praetoria Abogados con hoja de encargo y presupuesto cerrado antes de empezar. Te respondemos en 24 horas laborables.
+                Lo presta <a href={PROFESSIONAL_PROVIDER.web + "/"} className="underline">Praetoria Abogados</a> con hoja de encargo y presupuesto cerrado antes de empezar. Te respondemos en 24 horas laborables.
               </p>
             ) : (
               <p className="text-base">
