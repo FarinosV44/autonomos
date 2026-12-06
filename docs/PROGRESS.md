@@ -2,6 +2,16 @@
 
 Documento vivo para retomar el trabajo tras una interrupción. Encargo completo en `docs/MASTER-PROMPT.md` (roadmap en fases 0–7).
 
+## 2026-12-06 — Embudo: medición de conversiones, primera consulta gratuita y decisiones del titular (main)
+
+- **Diagnóstico** («muchas visitas, 0 clientes»): Digital y Pro no se pueden pagar (`BILLING_ENABLED` apagado) y Con asesor es la única vía de ingresos; las calculadoras no llevaban a ella. Competencia (Holded, Quipu, Declarando, Taxdown): prueba o análisis gratis, prueba social y garantías.
+- **Decisiones del titular (2026-12-06)**: abrir el cobro con Stripe (solo configuración: claves live, `BILLING_ENABLED=true`, `STRIPE_TAX_RATE_IVA`, webhook, `scripts/stripe-setup.mjs` con clave live y migraciones aplicadas; lo hace el titular); primera consulta gratuita de 15 minutos; medición con GA4 dentro de GTM; API y MCP en el dominio raíz; el repo de GitHub lo hace privado el titular.
+- **Eventos al dataLayer** (`src/lib/consent/conversion-events.ts`, `ConversionTracker` en el layout raíz): `contact_click` (phone/whatsapp/email), `advisor_cta_click` (`cta_location`: advisor_block, mobile_bar o link; `service`) y `generate_lead` al enviar Con asesor (no si se rellenó el campo trampa). Sin datos personales: ruta sin consulta ni fragmento e ids validados. Nunca en rutas de `isAnalyticsExcludedPath`. **En GTM** (titular): etiqueta GA4 y activadores de evento personalizado; marcar `generate_lead` como conversión.
+- **Política de cookies corregida**: decía que antes de elegir no se hacía ninguna petición a Google, pero desde el 2026-12-01 GTM va en modo avanzado (se carga con todo denegado y puede enviar pings sin cookies). Ahora lo explica, con las acciones medidas. Pendiente del letrado (docs/LEGAL-REVIEW.md). La nota de Consent Mode «básico» más abajo en este documento quedó desfasada.
+- **Primera consulta gratuita** (`PROFESSIONAL_PROVIDER.freeConsultation`): /con-asesor/, bloque de asesor y hoja de encargo (versión 2026-12-06). Pendiente del letrado.
+- **Arreglos de la auditoría fusionados** (ver la entrada de la rama de auditoría): sin redirección http→https en la app (bucle 301 si Hostinger no envía X-Forwarded-Proto; lo hace el hosting), solo www→raíz.
+- **Pendiente**: quitar `NEXT_PUBLIC_MCP_URL`/`NEXT_PUBLIC_API_URL` en producción y recompilar; confirmar que la base de producción tiene aplicada `20261205000100_advisory_requests.sql` (sin ella falla el formulario de Con asesor); lista de espera no hace falta si se abre el cobro.
+
 ## 2026-12-06 — Puerta a «Con asesor» desde calculadoras y guías (rama worktree-agent-ac0f6c1923a0a54a8, sin fusionar)
 
 - Problema: el tráfico llega a calculadoras y guías gratuitas, que solo ofrecían «Guardar simulación»/«Crear cuenta»; el único camino de ingreso es `/con-asesor/`.

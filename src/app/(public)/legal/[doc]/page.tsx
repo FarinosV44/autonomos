@@ -163,8 +163,12 @@ export default async function Page({ params }: { params: Promise<{ doc: string }
 
           <h2>Cookies de analítica (solo con tu consentimiento)</h2>
           <p>
-            Si las aceptas, cargamos Google Tag Manager, que puede activar Google Analytics y otras etiquetas de medición de Google para saber
-            qué páginas se visitan y mejorar el sitio. Antes de que elijas, no se hace ninguna petición a Google. Si las rechazas, tampoco.
+            En las páginas públicas cargamos Google Tag Manager con todas las cookies de Google desactivadas por defecto (modo de consentimiento
+            de Google). Mientras no las aceptes, o si las rechazas, las etiquetas de Google no guardan ni leen cookies en tu navegador, aunque
+            pueden enviar a Google avisos sin cookies ni identificadores para medir de forma agregada. Si las aceptas, Google Analytics usa sus
+            cookies para saber qué páginas se visitan y qué acciones se hacen (pulsar «Llamar», «WhatsApp» o «Pedir presupuesto» y enviar la
+            solicitud del servicio Con asesor) y mejorar el sitio. Nunca enviamos tu nombre, correo, teléfono ni el contenido de los formularios.
+            En el área privada y en las páginas de acceso no se carga nada de Google.
           </p>
           <ul>
             <li>Proveedor: Google. Cookies habituales de Google Analytics: _ga y _ga_&lt;identificador&gt; (hasta 2 años) y _gid (24 horas).</li>

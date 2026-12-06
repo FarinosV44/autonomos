@@ -71,7 +71,9 @@ export const PROFESSIONAL_PROVIDER = {
    */
   freeConsultation: {
     minutes: 15,
-    short: "Primera consulta de 15 minutos gratis",
+    get short() {
+      return `Primera consulta de ${this.minutes} minutos gratis`;
+    },
     detail: "Por teléfono o videollamada, para entender tu caso y decirte qué necesitas antes de cualquier encargo. Sin compromiso.",
   },
 } as const;

@@ -55,10 +55,17 @@ export function AdvisoryRequestForm({ initialTier = "", initialService = "" }: {
     if (Object.keys(found).length) return focusFirst(found);
     startTransition(async () => {
       try {
-        const r = await sendAdvisoryRequest({ ...draft, website: trap.current?.value ?? "" });
+        const website = trap.current?.value ?? "";
+        const r = await sendAdvisoryRequest({ ...draft, website });
         if (r.ok) {
-          pushConversion(leadEvent(window.location.pathname, draft.service, draft.tier));
-          return setDone(true);
+          setDone(true);
+          // Sin evento si se rellenó el campo trampa (el servidor responde ok a los bots); un fallo de medición no afecta al envío.
+          if (!website.trim()) {
+            try {
+              pushConversion(leadEvent(window.location.pathname, draft.service, draft.tier));
+            } catch {}
+          }
+          return;
         }
         if (r.reason === "invalid") {
           setErrors(r.errors);

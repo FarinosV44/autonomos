@@ -1,10 +1,9 @@
 /**
- * Google Tag Manager con Consent Mode v2 en modo básico.
+ * Google Tag Manager con Consent Mode v2 en modo AVANZADO (decisión del titular, 2026-12-01).
  *
  * Reglas (LSSI art. 22.2 + RGPD):
- *  - Antes de la elección NO se hace ninguna petición a Google: solo se prepara `dataLayer` y `gtag` y se
- *    encola el consentimiento por defecto «denegado».
- *  - gtm.js se carga ÚNICAMENTE si el visitante concede analítica o publicidad. Si rechaza, no hay petición.
+ *  - gtm.js se carga en las páginas públicas aunque no haya elección, con todo denegado por defecto: sin consentimiento
+ *    las etiquetas de Google no escriben ni leen cookies (pueden enviar pings sin cookies). Lo explica la política de cookies.
  *  - El consentimiento por defecto se encola SIEMPRE antes de que exista gtm.js.
  *  - Sin script en línea ni iframe `<noscript>` de GTM (cargaría sin consentimiento): todo sale de este módulo
  *    empaquetado. Con CSP estricta ('strict-dynamic') el script que crea nuestro código con nonce queda permitido.

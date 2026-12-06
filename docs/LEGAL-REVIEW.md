@@ -33,3 +33,7 @@ Razón social, NIF y domicilio del titular del sitio siguen pendientes en `SITE.
 ## Primera consulta gratuita de 15 minutos (2026-12-06)
 
 Decisión del titular: se ofrece una primera consulta gratuita de 15 minutos (teléfono o videollamada) para valorar el caso antes de cualquier encargo. Texto en `src/content/provider.ts` (`freeConsultation`), `/con-asesor/`, el bloque «¿Prefieres que lo revise un asesor?» y la hoja de encargo (apartado 3, versión 2026-12-06). **Pendiente de revisión del letrado**: que Praetoria Abogados asume ese tiempo, que la consulta no crea encargo ni relación profesional, el deber de secreto y conflicto de intereses desde ese primer contacto, y si conviene un aviso de que no es asesoramiento vinculante.
+
+## Política de cookies: modo avanzado de Google y eventos de conversión (2026-12-06)
+
+El texto anterior afirmaba que no se hacía ninguna petición a Google antes de elegir o al rechazar; con el modo avanzado de Consent Mode (decisión del 2026-12-01) GTM se carga siempre con todo denegado y puede enviar pings sin cookies. Texto nuevo en `/legal/cookies/` (apartado «Cookies de analítica»), con las acciones medidas. **Revisar**: base jurídica de los pings sin cookies (LSSI art. 22.2 y criterio de la AEPD sobre el modo avanzado) y, si no se acepta, volver al modo básico o exigir `analytics_storage` en las etiquetas de GTM.
