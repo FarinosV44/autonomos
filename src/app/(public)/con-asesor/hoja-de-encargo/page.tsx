@@ -76,7 +76,7 @@ export default function Page() {
         <li>Servicios puntuales: presupuesto cerrado que se fija en la hoja definitiva antes de empezar.</li>
       </ul>
       <p>
-        Los honorarios se pagan por adelantado con el enlace de pago que te enviamos tras aceptar la hoja. Las tasas, aranceles de notaría y registro y demás gastos de terceros no están incluidos y se pagan aparte, con su justificante. Los honorarios no dependen del resultado.
+        Los honorarios se pagan por adelantado con el enlace de pago que te enviamos tras aceptar la hoja. Las tasas, aranceles de notaría y registro y demás gastos de terceros no están incluidos y se pagan aparte, con su justificante. Los honorarios no dependen del resultado. La primera consulta para valorar tu caso ({PROFESSIONAL_PROVIDER.freeConsultation.minutes} minutos, por teléfono o videollamada) es gratuita, no crea encargo y no incluye asesoramiento por escrito.
       </p>
 
       <h2 id="duracion">4. Duración y baja</h2>

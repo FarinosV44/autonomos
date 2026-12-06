@@ -65,6 +65,15 @@ export const PROFESSIONAL_PROVIDER = {
   email: "comercial@asesoriafiscaldigital.es",
   /** Plazo de primera respuesta a una solicitud. */
   responseTime: "24 horas laborables",
+  /**
+   * Primera consulta gratuita (decisión del titular, 2026-12-06): valorar el caso antes de cualquier encargo.
+   * No es asesoramiento por escrito ni crea encargo; pendiente de revisión del letrado (docs/LEGAL-REVIEW.md).
+   */
+  freeConsultation: {
+    minutes: 15,
+    short: "Primera consulta de 15 minutos gratis",
+    detail: "Por teléfono o videollamada, para entender tu caso y decirte qué necesitas antes de cualquier encargo. Sin compromiso.",
+  },
 } as const;
 
 /** «01/07/2027». */
@@ -99,4 +108,4 @@ export function providerFacts(): Array<{ label: string; value: string }> {
 }
 
 /** Versión de la hoja de encargo modelo (/con-asesor/hoja-de-encargo/). Cambiarla cuando cambie su texto. */
-export const ENGAGEMENT_LETTER_VERSION = "2026-12-03";
+export const ENGAGEMENT_LETTER_VERSION = "2026-12-06";

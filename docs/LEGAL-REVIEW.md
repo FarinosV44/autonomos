@@ -29,3 +29,7 @@ Datos en un solo sitio: `src/content/provider.ts` (sociedad prestadora PRAETORIA
 ## Datos del titular de la plataforma
 
 Razón social, NIF y domicilio del titular del sitio siguen pendientes en `SITE.provider` (`src/content/site.ts`) y se muestran como «pendiente» en el aviso legal. No se inventan.
+
+## Primera consulta gratuita de 15 minutos (2026-12-06)
+
+Decisión del titular: se ofrece una primera consulta gratuita de 15 minutos (teléfono o videollamada) para valorar el caso antes de cualquier encargo. Texto en `src/content/provider.ts` (`freeConsultation`), `/con-asesor/`, el bloque «¿Prefieres que lo revise un asesor?» y la hoja de encargo (apartado 3, versión 2026-12-06). **Pendiente de revisión del letrado**: que Praetoria Abogados asume ese tiempo, que la consulta no crea encargo ni relación profesional, el deber de secreto y conflicto de intereses desde ese primer contacto, y si conviene un aviso de que no es asesoramiento vinculante.

@@ -27,7 +27,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const p = PROFESSIONAL_PROVIDER;
   const steps = [
     { t: "Envías la solicitud", d: "Nos dices qué necesitas. No tiene coste ni te compromete." },
-    { t: `Te respondemos en ${p.responseTime}`, d: "Hablamos de tu caso y confirmamos el nivel o el presupuesto cerrado." },
+    { t: `Te respondemos en ${p.responseTime}`, d: `Te ofrecemos una primera consulta gratuita de ${p.freeConsultation.minutes} minutos para entender tu caso y confirmamos el nivel o el presupuesto cerrado.` },
     { t: "Hoja de encargo", d: "Te enviamos la hoja de encargo con el alcance, los honorarios y las condiciones. La revisas con calma." },
     { t: "Aceptas y pagas", d: "Con la hoja aceptada te enviamos el enlace de pago y empezamos. Sin permanencia." },
   ];
@@ -51,6 +51,11 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
       <h1 className="max-w-3xl text-4xl font-[750] sm:text-5xl">Solicita el servicio Con asesor</h1>
       <p className="mt-4 max-w-2xl text-lg text-tinta-2">
         Un abogado revisa y presenta tus impuestos con tu autorización. Las herramientas de la plataforma las sigues usando tú; el servicio profesional lo presta {p.name}, {p.relation}.
+      </p>
+      <p data-testid="free-consultation" className="mt-4 inline-flex max-w-2xl rounded-md border border-cuadra/30 bg-cuadra-claro px-3 py-2 text-tinta">
+        <span>
+          <strong className="font-semibold">{p.freeConsultation.short}.</strong> {p.freeConsultation.detail}
+        </span>
       </p>
 
       <div className="mt-10 grid gap-10 lg:grid-cols-[0.9fr_1.1fr] lg:gap-12">

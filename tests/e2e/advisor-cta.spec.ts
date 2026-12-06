@@ -36,6 +36,7 @@ test.describe("Bloque de asesor", () => {
   test("el enlace lleva al formulario con el servicio elegido", async ({ page }) => {
     await page.goto("/con-asesor/?servicio=trimestrales#solicitud");
     await expect(page.getByLabel("Servicio", { exact: true })).toHaveValue("trimestrales");
+    await expect(page.getByTestId("free-consultation")).toContainText("Primera consulta de 15 minutos gratis");
     await expect(page.getByTestId("advisory-facts")).toContainText("Sin permanencia");
     await expect(page.getByTestId("advisory-facts")).toContainText("24 horas laborables");
     await expect(page.getByTestId("advisory-facts")).toContainText("39,90");
