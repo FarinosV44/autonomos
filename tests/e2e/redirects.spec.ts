@@ -13,12 +13,11 @@ test.describe("Redirecciones del proxy", () => {
     expect(c.status()).toBe(301);
     expect(c.headers()["location"]).toBe("https://asesoriafiscaldigital.es/llms.txt");
   });
-  test("el host canónico y el local no se redirigen; http detrás del proxy inverso sí va a https", async ({ request }) => {
+  test("el host canónico y el local no se redirigen nunca (sin bucle aunque falte o mienta X-Forwarded-Proto)", async ({ request }) => {
     expect((await request.get("/precios/", { maxRedirects: 0 })).status()).toBe(200);
-    const insecure = await request.get("/precios/", { headers: { host: "asesoriafiscaldigital.es", "x-forwarded-proto": "http" }, maxRedirects: 0 });
-    expect(insecure.status()).toBe(301);
-    expect(insecure.headers()["location"]).toBe("https://asesoriafiscaldigital.es/precios/");
-    expect((await request.get("/precios/", { headers: { host: "asesoriafiscaldigital.es", "x-forwarded-proto": "https" }, maxRedirects: 0 })).status()).toBe(200);
+    for (const headers of [{ host: "asesoriafiscaldigital.es" }, { host: "asesoriafiscaldigital.es", "x-forwarded-proto": "http" }, { host: "asesoriafiscaldigital.es", "x-forwarded-proto": "https" }]) {
+      expect((await request.get("/precios/", { headers, maxRedirects: 0 })).status()).toBe(200);
+    }
   });
   test("anónimo en /app/plan/?plan=digital: el login conserva la consulta en next", async ({ request }) => {
     const res = await request.get("/app/plan/?plan=digital", { maxRedirects: 0 });

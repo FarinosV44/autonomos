@@ -19,13 +19,13 @@ describe("redirección al host canónico", () => {
   it("un POST conserva el método (308)", () => {
     expect(go({ host: "www.asesoriafiscaldigital.es", pathname: "/api/mcp", method: "POST" })?.status).toBe(308);
   });
-  it("http → https en el dominio raíz y en www (un salto)", () => {
-    expect(go({ host: "asesoriafiscaldigital.es", proto: "http", pathname: "/precios" })).toEqual({ url: "https://asesoriafiscaldigital.es/precios/", status: 301 });
+  it("http://www → https raíz en un salto", () => {
     expect(go({ host: "www.asesoriafiscaldigital.es", proto: "http" })?.url).toBe("https://asesoriafiscaldigital.es/precios/");
   });
-  it("la petición ya canónica no se redirige", () => {
-    expect(go({ host: "asesoriafiscaldigital.es" })).toBeNull();
-    expect(go({ host: "asesoriafiscaldigital.es", proto: null })).toBeNull();
+  it("el dominio raíz nunca se redirige a sí mismo, venga como venga X-Forwarded-Proto (sin bucle 301)", () => {
+    // Next rellena la cabecera con «http» si el proxy del hosting no la envía: redirigir por ella sería un bucle.
+    for (const proto of ["http", "https", null, "http, https"]) expect(go({ host: "asesoriafiscaldigital.es", proto })).toBeNull();
+    expect(go({ host: "asesoriafiscaldigital.es", proto: "http", pathname: "/precios" })).toBeNull();
   });
   it("otros hosts (local, staging, mcp./api.) no se tocan", () => {
     expect(go({ host: "localhost:3217", proto: "http" })).toBeNull();
