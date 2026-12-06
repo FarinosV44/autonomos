@@ -9,12 +9,13 @@ import { Amortizacion } from "@/components/tools/Amortizacion";
 import { TOOL_SERVICE } from "@/content/advisor";
 import { AMORT_CONSULTED, AMORT_FAQ, AMORT_LINKS, AMORT_PAGE, AMORT_PATH, AMORT_SECTIONS, AMORT_SOURCES, AMORT_UPDATED } from "@/content/amortizacion";
 import { formatDate } from "@/lib/format";
+import { socialMetadata } from "@/lib/og-metadata";
 
 export const metadata: Metadata = {
   title: { absolute: AMORT_PAGE.metaTitle },
   description: AMORT_PAGE.metaDescription,
   alternates: { canonical: AMORT_PATH, types: { "text/markdown": `${AMORT_PATH.replace(/\/$/, "")}.md` } },
-  openGraph: { title: AMORT_PAGE.metaTitle, description: AMORT_PAGE.metaDescription, url: AMORT_PATH },
+  ...socialMetadata({ title: AMORT_PAGE.metaTitle, description: AMORT_PAGE.metaDescription, path: AMORT_PATH }),
 };
 
 export default function Page() {

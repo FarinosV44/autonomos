@@ -15,8 +15,8 @@ import { SELF_SERVE_PLANS } from "@/server/billing/plans";
 import { billingEnabled } from "@/server/billing/stripe";
 
 export const metadata: Metadata = {
-  title: "Planes y precios: gestoría online para autónomos sin permanencia",
-  description: "Planes desde 0 €: calculadoras gratis, libros y cifras de tus impuestos, y un servicio con asesor bajo encargo. Tabla comparativa con lo que incluye cada plan. Sin permanencia.",
+  title: { absolute: "Precios de gestoría online para autónomos, sin permanencia" },
+  description: "Planes desde 0 €: calculadoras gratis, libros y cifras de tus impuestos, y servicio con asesor bajo encargo. Comparativa de planes. Sin permanencia.",
   alternates: { canonical: "/precios/" },
 };
 

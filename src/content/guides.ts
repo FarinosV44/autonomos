@@ -72,7 +72,7 @@ const BASE_GUIDES: GuideDef[] = [
     metaDescription: "Cómo darse de alta como autónomo paso a paso: alta censal con el modelo 036, alta en el RETA, base de cotización, tarifa plana y primeras obligaciones.",
     lead: "Darse de alta como autónomo son dos trámites: el alta censal en Hacienda con el modelo 036 y el alta en el Régimen Especial de Trabajadores Autónomos (RETA) de la Seguridad Social. Los dos deben estar hechos antes de empezar la actividad.",
     publishedAt: "2026-11-30",
-    updatedAt: "2026-11-30",
+    updatedAt: "2026-12-03",
     sections: [
       {
         heading: "Los dos trámites del alta",
@@ -157,7 +157,7 @@ const BASE_GUIDES: GuideDef[] = [
     metaDescription: "Cómo darse de baja como autónomo: baja en el RETA, baja censal con el modelo 036 en el plazo de un mes, últimas declaraciones y qué pasa con tu cuota.",
     lead: "Dejar de ser autónomo también son dos trámites: la baja en el RETA de la Seguridad Social y la baja censal en Hacienda con el modelo 036. Después quedan las últimas declaraciones del trimestre y del año.",
     publishedAt: "2026-11-30",
-    updatedAt: "2026-11-30",
+    updatedAt: "2026-12-03",
     sections: [
       {
         heading: "Los dos trámites de la baja: RETA y Hacienda",
@@ -232,7 +232,7 @@ const BASE_GUIDES: GuideDef[] = [
     metaDescription: "Qué es el modelo 036, quién lo presenta, plazos de alta, modificación y baja, casillas principales y qué pasó con el modelo 037, suprimido en 2025.",
     lead: "El modelo 036 es la declaración censal con la que das de alta, modificas o das de baja tu actividad en el censo de empresarios, profesionales y retenedores de Hacienda. No se paga nada. Desde el 3 de febrero de 2025 sustituye también al modelo 037.",
     publishedAt: "2026-11-30",
-    updatedAt: "2026-11-30",
+    updatedAt: "2026-12-03",
     parent: { href: "/modelos/", label: "Modelos" },
     model: "036",
     hub: {

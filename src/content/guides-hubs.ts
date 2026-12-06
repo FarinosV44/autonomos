@@ -66,7 +66,7 @@ const GASTOS: GuideDef = {
   metaDescription: `Qué gastos puede deducirse un autónomo en el IRPF y el IVA: coche, móvil, comidas, gasolina, ordenador, suministros y cuota, con el artículo de cada caso.`,
   lead: `Un gasto es deducible para un autónomo cuando sirve a su actividad, está justificado con factura y anotado en sus libros, y la ley no lo excluye. En el IRPF el rendimiento neto se calcula con las normas del Impuesto sobre Sociedades y las reglas especiales de los arts. 28 y 30 de la Ley 35/2006; el IVA tiene las suyas (arts. 95 a 97 de la Ley 37/1992), y un mismo gasto puede ser deducible en un impuesto y no en el otro.`,
   publishedAt: `2026-11-30`,
-  updatedAt: `2026-11-30`,
+  updatedAt: `2026-12-05`,
   consultedAt: `2026-11-30`,
   sections: [
     {
@@ -230,7 +230,7 @@ const IMPUESTOS: GuideDef = {
   metaDescription: `Qué paga un autónomo y cuándo: IRPF (modelo 130 y renta), IVA (303 y 390), retenciones, modelos 111, 115 y 347 y cuota de la Seguridad Social.`,
   lead: `Un autónomo en estimación directa paga tres cosas principales: el IRPF (con un pago trimestral y la renta anual), el IVA que cobra a sus clientes y la cuota de la Seguridad Social. Si paga a terceros, se suman las retenciones y alguna declaración informativa. Esta guía explica cada pago, su modelo y su plazo para el territorio común.`,
   publishedAt: `2026-11-30`,
-  updatedAt: `2026-11-30`,
+  updatedAt: `2026-12-03`,
   consultedAt: `2026-11-30`,
   sections: [
     {

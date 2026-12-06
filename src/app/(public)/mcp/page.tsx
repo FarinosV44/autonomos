@@ -7,7 +7,7 @@ import { MCP_SERVER_INFO } from "@/server/mcp-info";
 import { PUBLIC_TOOLS } from "@/server/public-tools";
 
 export const metadata: Metadata = {
-  title: STATIC_PAGES.mcp.title,
+  title: { absolute: STATIC_PAGES.mcp.title },
   description: STATIC_PAGES.mcp.description,
   alternates: { canonical: "/mcp/", types: { "text/markdown": "/mcp.md" } },
 };

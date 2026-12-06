@@ -1,5 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { safeNext } from "@/lib/safe-next";
+import { SESSION_COOKIE_OPTIONS } from "./cookie-options";
 import { supabaseConfig } from "./config";
 import { sessionMfaState } from "./mfa-session";
 
@@ -33,10 +35,11 @@ export async function privateAreaProxy(request: NextRequest, opts: { redirectAno
     url.search = "";
     return privateHeaders(NextResponse.rewrite(url, { request: { headers: request.headers } }));
   };
-  if (!config) return redirectAnonymous ? redirectTo("/acceso/", `?next=${encodeURIComponent(request.nextUrl.pathname)}`) : fixed404();
+  if (!config) return redirectAnonymous ? redirectTo("/acceso/", loginNext(request)) : fixed404();
 
   let response = NextResponse.next({ request });
   const supabase = createServerClient(config.url, config.anonKey, {
+    cookieOptions: SESSION_COOKIE_OPTIONS,
     cookies: {
       getAll: () => request.cookies.getAll(),
       setAll: (toSet, headers) => {
@@ -50,17 +53,22 @@ export async function privateAreaProxy(request: NextRequest, opts: { redirectAno
   const state = await sessionMfaState(supabase);
   if (!state) {
     if (!redirectAnonymous) return fixed404();
-    const redirect = redirectTo("/acceso/", `?next=${encodeURIComponent(request.nextUrl.pathname)}`);
+    const redirect = redirectTo("/acceso/", loginNext(request));
     response.cookies.getAll().forEach((c) => redirect.cookies.set(c));
     return redirect;
   }
   // Segundo factor: con un TOTP verificado solo pasa una sesión aal2 (no basta lo que compruebe el navegador).
   if (redirectAnonymous && state.blocked) {
-    const redirect = redirectTo("/acceso/mfa/", `?next=${encodeURIComponent(request.nextUrl.pathname + request.nextUrl.search)}`);
+    const redirect = redirectTo("/acceso/mfa/", loginNext(request));
     response.cookies.getAll().forEach((c) => redirect.cookies.set(c));
     return redirect;
   }
   return privateHeaders(response);
+}
+
+/** Consulta de /acceso/ y /acceso/mfa/: `next` con ruta Y query (p. ej. /app/plan/?plan=digital), saneado como ruta interna. */
+export function loginNext(request: { nextUrl: { pathname: string; search: string } }): string {
+  return `?next=${encodeURIComponent(safeNext(request.nextUrl.pathname + request.nextUrl.search))}`;
 }
 
 function privateHeaders(response: NextResponse): NextResponse {

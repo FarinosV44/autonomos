@@ -3,24 +3,23 @@
 import { useId, useState } from "react";
 import { SiteLink } from "@/components/layout/SiteLink";
 import { Icon } from "@/components/ui/Icon";
-import { SITUATIONS } from "@/content/situations";
-import { getTool, toolPath } from "@/content/tools";
+import type { SituationView } from "@/content/situations";
 
 /**
  * «¿Cuál es tu situación?»: tarjetas de selección única (radios nativos, con flechas) y un panel
  * con las tareas, los modelos y las calculadoras de esa situación. Todos los paneles están en el
  * HTML (los no elegidos, ocultos), así que el contenido es rastreable y funciona sin JavaScript.
  */
-export function SituationExplorer() {
+export function SituationExplorer({ situations }: { situations: SituationView[] }) {
   const group = useId();
-  const [selected, setSelected] = useState(SITUATIONS[0].id);
+  const [selected, setSelected] = useState(situations[0].id);
 
   return (
     <div>
       <fieldset>
         <legend className="sr-only">Elige la situación que más se parece a la tuya</legend>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {SITUATIONS.map((s) => {
+          {situations.map((s) => {
             const checked = selected === s.id;
             return (
               <label
@@ -46,10 +45,10 @@ export function SituationExplorer() {
       </fieldset>
 
       <p role="status" className="sr-only">
-        Mostrando: {SITUATIONS.find((s) => s.id === selected)?.label}
+        Mostrando: {situations.find((s) => s.id === selected)?.label}
       </p>
       <div className="mt-6">
-        {SITUATIONS.map((s) => (
+        {situations.map((s) => (
           <section key={s.id} hidden={selected !== s.id} aria-label={s.label} className="overflow-hidden rounded-md border border-linea bg-blanco">
             <div className="border-b border-linea-suave bg-marino px-5 py-5 text-white sm:px-8">
               <p className="kicker kicker-claro">{s.label}</p>
@@ -84,12 +83,10 @@ export function SituationExplorer() {
               <div className="flex flex-col">
                 <h4 className="text-sm font-bold uppercase tracking-[0.12em] text-tinta-2">Calcúlalo ahora</h4>
                 <ul className="mt-3 space-y-2">
-                  {s.toolSlugs.map((slug) => {
-                    const t = getTool(slug);
-                    if (!t) return null;
+                  {s.tools.map((t) => {
                     return (
-                      <li key={slug}>
-                        <SiteLink href={toolPath(slug)} className="group flex items-center justify-between gap-3 rounded-md border border-linea bg-papel px-4 py-3 font-semibold transition-colors hover:border-cuadra hover:bg-cuadra-claro">
+                      <li key={t.slug}>
+                        <SiteLink href={t.href} className="group flex items-center justify-between gap-3 rounded-md border border-linea bg-papel px-4 py-3 font-semibold transition-colors hover:border-cuadra hover:bg-cuadra-claro">
                           {t.title}
                           <Icon name="arrowRight" className="size-4 shrink-0 text-cuadra transition-transform group-hover:translate-x-0.5" />
                         </SiteLink>

@@ -8,7 +8,7 @@ import { PROFESSIONAL_PROVIDER } from "@/content/provider";
 import { formatEur } from "@/lib/format";
 
 export const metadata: Metadata = {
-  title: "Servicios fiscales y jurídicos para autónomos con precio cerrado",
+  title: { absolute: "Servicios fiscales para autónomos con precio cerrado" },
   description: "Alta de autónomo, trimestrales, declaración de la renta, requerimientos de Hacienda, recursos, planificación fiscal y constitución de sociedades.",
   alternates: { canonical: "/servicios/" },
 };

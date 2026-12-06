@@ -15,6 +15,28 @@ test.describe("Landing", () => {
     for (const t of ["Organization", "WebSite", "FAQPage"]) expect(ld).toContain(t);
   });
 
+
+  test("el reparto de la factura sale ya calculado y el motor fiscal solo se descarga al mover el control", async ({ page }) => {
+    const scripts: string[] = [];
+    page.on("response", (r) => {
+      if (r.url().includes("/_next/static/chunks/") && r.url().endsWith(".js")) scripts.push(r.url());
+    });
+    await page.goto("/");
+    const section = page.locator("section[aria-labelledby=h-reparto]");
+    const mine = section.locator("dl dd").first();
+    // HTML inicial (sin motor en el navegador): 3.000 €/mes en Madrid.
+    const before = await mine.textContent();
+    expect(before).toMatch(/\d/);
+    await page.waitForLoadState("networkidle");
+    const engineBefore = scripts.length;
+    // Ningún trozo de JS inicial incluye el motor: se cargan al interactuar.
+    const slider = section.getByRole("slider");
+    await slider.focus();
+    await slider.press("End");
+    await expect(mine).not.toHaveText(before!);
+    expect(scripts.length).toBeGreaterThan(engineBefore);
+  });
+
   test("el hero enseña las funciones con ticks, sin desbordar en móvil", async ({ page }) => {
     await page.goto("/");
     const list = page.getByTestId("hero-benefits");

@@ -4,7 +4,7 @@ import { PageShell } from "@/components/content/PageShell";
 import { ENGINE_VERSION, listParamSets } from "@cuadra/tax-engine";
 
 export const metadata: Metadata = {
-  title: "Cómo calculamos: motor fiscal determinista con fuentes oficiales",
+  title: { absolute: "Cómo calculamos: motor fiscal con fuentes oficiales" },
   description: "Así funciona el motor fiscal de Asesoría Fiscal Digital: reglas versionadas, fuentes del BOE y la AEAT, aritmética decimal y revisión de cada cambio normativo.",
   alternates: { canonical: "/metodologia/" },
 };

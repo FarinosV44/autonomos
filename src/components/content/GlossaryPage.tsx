@@ -6,6 +6,7 @@ import { breadcrumbLd, definedTermLd, definedTermSetLd } from "@/components/seo/
 import { STATIC_PAGES } from "@/content/catalog";
 import { GLOSSARY_CONSULTED, GLOSSARY_NAME, GLOSSARY_PATH, GLOSSARY_UPDATED, type GlossaryEntry, glossaryEntryPath, sortedGlossary } from "@/content/glossary";
 import { formatDate } from "@/lib/format";
+import { socialMetadata } from "@/lib/og-metadata";
 
 const INDEX_CRUMBS = [
   { href: `/`, label: `Inicio` },
@@ -18,14 +19,14 @@ export const glossaryIndexMetadata = (): Metadata => ({
   title: { absolute: STATIC_PAGES.glosario.title },
   description: STATIC_PAGES.glosario.description,
   alternates: { canonical: GLOSSARY_PATH, types: { [`text/markdown`]: `/glosario.md` } },
-  openGraph: { type: `website`, title: STATIC_PAGES.glosario.title, description: STATIC_PAGES.glosario.description, url: GLOSSARY_PATH },
+  ...socialMetadata({ title: STATIC_PAGES.glosario.title, description: STATIC_PAGES.glosario.description, path: GLOSSARY_PATH }),
 });
 
 export const glossaryTermMetadata = (e: GlossaryEntry): Metadata => ({
   title: { absolute: e.metaTitle },
   description: e.metaDescription,
   alternates: { canonical: glossaryEntryPath(e.slug), types: { [`text/markdown`]: `/glosario/${e.slug}.md` } },
-  openGraph: { type: `article`, title: e.metaTitle, description: e.metaDescription, url: glossaryEntryPath(e.slug) },
+  ...socialMetadata({ type: `article`, title: e.metaTitle, description: e.metaDescription, path: glossaryEntryPath(e.slug) }),
 });
 
 /** Índice del glosario: una tarjeta por término con su definición en una frase. */

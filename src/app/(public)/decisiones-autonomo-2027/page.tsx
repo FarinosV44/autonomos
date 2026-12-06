@@ -18,12 +18,13 @@ import {
   DECISIONES_UPDATED,
 } from "@/content/decisiones-2027";
 import { formatDate } from "@/lib/format";
+import { socialMetadata } from "@/lib/og-metadata";
 
 export const metadata: Metadata = {
   title: { absolute: DECISIONES_PAGE.metaTitle },
   description: DECISIONES_PAGE.metaDescription,
   alternates: { canonical: DECISIONES_PATH, types: { "text/markdown": `${DECISIONES_PATH.replace(/\/$/, "")}.md` } },
-  openGraph: { title: DECISIONES_PAGE.metaTitle, description: DECISIONES_PAGE.metaDescription, url: DECISIONES_PATH },
+  ...socialMetadata({ title: DECISIONES_PAGE.metaTitle, description: DECISIONES_PAGE.metaDescription, path: DECISIONES_PATH }),
 };
 
 export default function Page() {

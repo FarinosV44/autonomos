@@ -9,6 +9,7 @@ import { breadcrumbLd, faqLd, tableDatasetLd, webApplicationLd } from "@/compone
 import { TOOL_SERVICE } from "@/content/advisor";
 import { TOOLS, type ToolDef, toolPath } from "@/content/tools";
 import { formatDate } from "@/lib/format";
+import { socialMetadata } from "@/lib/og-metadata";
 import { Calculator } from "./Calculator";
 import { ModelDeadlines } from "./ModelDeadlines";
 
@@ -18,7 +19,7 @@ export function toolMetadata(tool: ToolDef): Metadata {
     title: { absolute: tool.metaTitle },
     description: tool.metaDescription,
     alternates: { canonical: path, types: { "text/markdown": `${path.replace(/\/$/, "")}.md` } },
-    openGraph: { title: tool.metaTitle, description: tool.metaDescription, url: path },
+    ...socialMetadata({ title: tool.metaTitle, description: tool.metaDescription, path }),
   };
 }
 

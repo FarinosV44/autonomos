@@ -306,7 +306,7 @@ describe(`Revisión independiente: IVA de uso mixto, equipos, alimentos, retenci
     expect(impuestos.faq.some((f) => f.q.includes(`${es(P.irpf.professionalWithholdingNewRate)} %`))).toBe(true);
   });
   it(`factura rectificativa y epígrafe del IAE son definiciones cortas, sin pasos prácticos`, () => {
-    for (const [slug, titulo] of [[`factura-rectificativa`, `Qué es una factura rectificativa`], [`epigrafe-iae`, `Qué es el epígrafe del IAE`]] as const) {
+    for (const [slug, titulo] of [[`factura-rectificativa`, `Qué es una factura rectificativa`], [`epigrafe-iae`, `Qué es el epígrafe del IAE: definición y las tres secciones`]] as const) {
       const e = entry(slug);
       expect(e.metaTitle).toBe(titulo);
       expect(e.sections).toHaveLength(1);

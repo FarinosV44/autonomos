@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { SITE } from "@/content/site";
+import { canonicalHostRedirect } from "@/lib/security/canonical-host";
 import { buildCsp, createNonce, isAdminAreaPath, isAnalyticsExcludedPath, isPrivateAreaPath, isStrictCspPath } from "@/lib/security/csp";
 import { privateAreaProxy } from "@/lib/supabase/proxy";
 
@@ -14,7 +15,7 @@ function withCsp<T extends NextResponse>(response: T, csp: string | null): T {
 
 /**
  * Enrutado por host (una sola app Next en Hostinger, ver docs/adr/0001):
- *   mcp.<dominio>/mcp      → /api/mcp
+ *   mcp.<dominio>/mcp      → /api/mcp      (hoy no existen en DNS: la API y el MCP se anuncian en el dominio raíz)
  *   api.<dominio>/v1/...   → /api/v1/...
  * Además añade la barra final a las páginas (trailingSlash) sin redirigir las APIs,
  * porque un 308 sobre POST rompe algunos clientes MCP.
@@ -23,6 +24,10 @@ export async function proxy(req: NextRequest) {
   const url = req.nextUrl;
   const host = (req.headers.get("host") ?? "").toLowerCase();
   const path = url.pathname;
+
+  // www → raíz e http → https en un solo salto (301). Antes de cualquier otra lógica.
+  const canonical = canonicalHostRedirect({ siteUrl: SITE.url, host, proto: req.headers.get("x-forwarded-proto"), pathname: path, search: url.search, method: req.method });
+  if (canonical) return NextResponse.redirect(canonical.url, canonical.status);
 
   if (host.startsWith("mcp.")) {
     if (path === "/mcp" || path === "/mcp/") return NextResponse.rewrite(new URL("/api/mcp", url));

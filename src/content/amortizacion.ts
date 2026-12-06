@@ -1,7 +1,7 @@
 /**
  * Calculadora pública de amortización y compra de fin de año (/calculadora-amortizacion/). Texto de la página, campos del
  * formulario y su traducción a la entrada del motor (`calculateAmortization`, la misma que usa /app/informes/amortizaciones/
- * y la API REST POST /v1/tools/amortization). Las cifras de los textos salen de las tablas y del cálculo del motor;
+ * y la API REST POST /api/v1/tools/amortization). Las cifras de los textos salen de las tablas y del cálculo del motor;
  * cada regla se contrastó con el BOE el 02/12/2026 (Ley 27/2014 arts. 12, 101 y 103; Reglamento del IRPF arts. 22 y 30; Ley del
  * IVA art. 95). Aquí no se calcula ningún impuesto: solo se prepara la entrada.
  */
@@ -254,7 +254,7 @@ export const AMORT_FAQ: FaqItem[] = [
   },
   {
     q: "¿Puedo usar esta calculadora desde mi IA o mi programa?",
-    a: "Sí. El mismo cálculo está en la API REST (POST /v1/tools/amortization) y en el servidor MCP como calculate_amortization, con el mismo resultado, el desglose, las fuentes y la versión del motor.",
+    a: "Sí. El mismo cálculo está en la API REST (POST /api/v1/tools/amortization) y en el servidor MCP como calculate_amortization, con el mismo resultado, el desglose, las fuentes y la versión del motor.",
   },
 ];
 

@@ -12,10 +12,12 @@ import { Icon } from "@/components/ui/Icon";
 import { STATIC_PAGES } from "@/content/catalog";
 import { PRICING_APPROVED } from "@/content/pricing";
 import { loadPlans } from "@/server/billing/entitlements";
+import { situationViews } from "@/content/situations";
 import { SITE } from "@/content/site";
 import { TOOLS, toolPath } from "@/content/tools";
 import { formatEur, formatEurGrouped } from "@/lib/format";
 import { HOME_EXAMPLE, homeExample } from "@/lib/home-example";
+import { computeInvoiceSplit, SPLIT_DEFAULT } from "@/lib/invoice-split";
 
 const HOME = STATIC_PAGES.inicio;
 
@@ -162,7 +164,7 @@ export default async function Home() {
           <p className="mt-4 text-lg text-tinta-2">Elige la que más se parezca a la tuya y te enseñamos qué te toca, qué modelos suelen aplicar y qué calcular primero.</p>
         </div>
         <div className="mt-10">
-          <SituationExplorer />
+          <SituationExplorer situations={situationViews()} />
         </div>
       </section>
 
@@ -356,7 +358,7 @@ export default async function Home() {
           <h2 id="h-reparto" className="mt-4 text-3xl font-[700] tracking-[-0.03em] sm:text-[2.5rem] sm:leading-[1.08]">Cuánto de lo que cobras es tuyo y cuánto es de Hacienda</h2>
           <p className="mt-4 text-lg text-tinta-2">Mueve el control con lo que facturas al mes. El reparto entre tu dinero, tus gastos, la cuota de autónomos, el IRPF y el IVA lo calcula el motor fiscal con la normativa de 2026.</p>
         </div>
-        <InvoiceSplit />
+        <InvoiceSplit initial={{ ...SPLIT_DEFAULT, amounts: computeInvoiceSplit(SPLIT_DEFAULT.monthly, SPLIT_DEFAULT.region) }} />
       </section>
 
       {/* Cinco preguntas */}

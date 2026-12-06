@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 
 /**
  * Servidor MCP remoto (Streamable HTTP, sin estado, respuestas JSON).
- * Público: https://mcp.asesoriafiscaldigital.es/mcp (reescrito por src/proxy.ts).
+ * Público: https://asesoriafiscaldigital.es/api/mcp (dominio raíz; los subdominios mcp.* y api.* no existen, ver SITE.mcpUrl).
  * Fase actual: solo herramientas públicas sin datos personales, sin autenticación.
  * Las herramientas de cuenta exigirán OAuth 2.1 (ver docs/MCP.md).
  */
