@@ -9,8 +9,8 @@ import { SITE } from "@/content/site";
 import { MODEL_TOOLS, toolPath } from "@/content/tools";
 
 export const metadata: Metadata = {
-  title: "Calendario fiscal 2026 para autónomos: plazos de cada modelo",
-  description: "Calendario fiscal del contribuyente 2026 personalizado: fechas del 303, 130, 111, 115, 390, 190, 347 y la renta. Descárgalo para tu agenda.",
+  title: { absolute: "Calendario fiscal 2027 para autónomos con todos los plazos" },
+  description: "Calendario fiscal del contribuyente 2027 personalizado: fechas del 303, 130, 111, 115, 390, 190, 347 y la renta. Descárgalo para tu agenda.",
   alternates: { canonical: "/calendario-fiscal/", types: { "text/markdown": "/calendario-fiscal.md" } },
 };
 

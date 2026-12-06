@@ -18,7 +18,7 @@ export const RENTA_GUIDE: GuideDef = {
   metaDescription: "Cómo se calcula la renta de un autónomo en estimación directa: rendimiento neto, retenciones, pagos del 130 y resultado a pagar o a devolver.",
   lead: "La renta de un autónomo parte del rendimiento neto de su actividad: ingresos menos gastos deducibles, cuota de autónomos y gastos de difícil justificación. A la cuota que sale se restan las retenciones que le han practicado y los pagos fraccionados del modelo 130, y el resultado es lo que paga o le devuelven.",
   publishedAt: "2026-12-01",
-  updatedAt: "2026-12-01",
+  updatedAt: "2026-12-06",
   consultedAt: "2026-12-01",
   sections: [
     {
@@ -78,7 +78,7 @@ export const RENTA_GUIDE: GuideDef = {
     { title: "Ley 35/2006, del IRPF (arts. 28, 30, 52, 56 a 61, 79, 96 y disposición adicional 67.ª)", url: "https://www.boe.es/eli/es/l/2006/11/28/35/con" },
     { title: "Real Decreto 439/2007, Reglamento del IRPF (arts. 30, 95 y 110)", url: "https://www.boe.es/eli/es/rd/2007/03/30/439/con" },
     { title: "Real Decreto-ley 43/2026, de 24 de noviembre (BOE núm. 293, de 25/11/2026)", url: "https://www.boe.es/buscar/act.php?id=BOE-A-2026-24701" },
-    { title: "Agencia Tributaria: manual práctico de Renta", url: "https://sede.agenciatributaria.gob.es/Sede/ayuda/manuales-videos-folletos/manuales-practicos.html" },
+    { title: "Agencia Tributaria: manual práctico de Renta", url: "https://sede.agenciatributaria.gob.es/Sede/manuales-practicos.html" },
   ],
   links: [
     { href: "/autonomos/irpf/", label: "IRPF de autónomos: tramos y retención" },

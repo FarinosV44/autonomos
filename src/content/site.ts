@@ -9,8 +9,8 @@ export const SITE = {
   brand: "Asesoría Fiscal Digital",
   domain: "asesoriafiscaldigital.es",
   url: process.env.NEXT_PUBLIC_SITE_URL ?? "https://asesoriafiscaldigital.es",
-  mcpUrl: process.env.NEXT_PUBLIC_MCP_URL ?? "https://mcp.asesoriafiscaldigital.es/mcp",
-  apiUrl: process.env.NEXT_PUBLIC_API_URL ?? "https://api.asesoriafiscaldigital.es/v1",
+  mcpUrl: process.env.NEXT_PUBLIC_MCP_URL ?? "https://asesoriafiscaldigital.es/api/mcp",
+  apiUrl: process.env.NEXT_PUBLIC_API_URL ?? "https://asesoriafiscaldigital.es/api/v1",
   tagline: "Tus impuestos, bajo control.",
   description:
     "Asesoría fiscal online para autónomos: calcula cuánto ganas de verdad, cuánto reservar para Hacienda y qué tienes que presentar cada trimestre. Calculadoras gratuitas con fuentes oficiales.",

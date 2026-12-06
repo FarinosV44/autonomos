@@ -26,6 +26,8 @@ const DA67_ACTIVE = HARD_RATE !== HARD_BASE.edsHardToJustifyRate || HARD_CAP !==
 const CORP = P.corporate;
 const PARENT = { href: `/autonomos/`, label: `Guías para autónomos` };
 const UPDATED = `2026-12-01`;
+/** Última modificación del contenido de cada guía (sitemap y dateModified): el repaso SEO y las correcciones normativas del 2026-12-03. */
+const MODIFIED = `2026-12-03`;
 
 /** Número en formato español con separador de miles siempre (3.005,06; 5.101,20). */
 function n(v: number): string {
@@ -102,7 +104,7 @@ const IRPF: GuideDef = {
   metaDescription: `Cómo tributa un autónomo en el IRPF: rendimiento neto, tramos de ${YEAR}, retención del ${pct(WH)} % o del ${pct(WH_NEW)} %, modelo 130 y renta, con ejemplos calculados.`,
   lead: `Un autónomo paga IRPF por su beneficio, no por lo que factura: ingresos menos gastos deducibles, incluida la cuota de autónomos. Durante el año lo adelanta con la retención de sus facturas a empresas (${pct(WH)} %, o ${pct(WH_NEW)} % los primeros años) o con el modelo 130 (${pct(M130)} % del beneficio acumulado), y en la renta paga o le devuelven la diferencia según la escala progresiva, la misma que la de un asalariado.`,
   publishedAt: UPDATED,
-  updatedAt: UPDATED,
+  updatedAt: MODIFIED,
   consultedAt: UPDATED,
   parent: PARENT,
   sections: [
@@ -209,7 +211,7 @@ const BASE: GuideDef = {
   metaDescription: `Qué base de cotización te toca como autónomo en ${YEAR}, la tabla de bases mínimas y máximas por tramo, cuándo puedes cambiarla y cómo se regulariza.`,
   lead: `La base de cotización es la cifra sobre la que se calcula tu cuota: en ${YEAR}, cuota = base × ${pct(RETA_RATE)} %. La eliges tú dentro de la horquilla del tramo que corresponde a tus rendimientos netos previstos, puedes cambiarla hasta seis veces al año y, cuando Hacienda comunica lo que ganaste de verdad, la Seguridad Social regulariza la diferencia.`,
   publishedAt: UPDATED,
-  updatedAt: UPDATED,
+  updatedAt: MODIFIED,
   consultedAt: UPDATED,
   parent: PARENT,
   sections: [
@@ -291,7 +293,7 @@ const SOCIETARIO: GuideDef = {
   metaDescription: `Quién es autónomo societario, cuándo cotiza en el RETA por controlar su sociedad, base mínima de ${n(CORP_MIN)} € y cuota en ${YEAR}, con ejemplos calculados.`,
   lead: `Es autónomo societario quien trabaja para una sociedad mercantil de la que tiene el control efectivo: el caso típico es el socio y administrador de su propia SL. Cotiza en el RETA, no en el Régimen General, y por sus rendimientos como cualquier autónomo, pero con una base mínima de ${n(CORP_MIN)} € al mes, lo que en ${YEAR} supone una cuota mínima de ${eur(SOC_MIN_FEE)}.`,
   publishedAt: UPDATED,
-  updatedAt: UPDATED,
+  updatedAt: MODIFIED,
   consultedAt: UPDATED,
   parent: PARENT,
   sections: [
@@ -366,7 +368,7 @@ const TRIMESTRAL: GuideDef = {
   metaDescription: `Qué presenta un autónomo cada trimestre (303, 130, 111 y 115), hasta qué día, qué pasa si no has facturado y los recargos por presentar tarde.`,
   lead: `Cada trimestre, un autónomo presenta el IVA con el modelo 303 y el pago a cuenta del IRPF con el modelo 130 (el 131 si está en módulos), y además el 111 y el 115 si retiene a trabajadores, profesionales o al dueño de su local. El plazo va del 1 al 20 de abril, julio y octubre; el cuarto trimestre se presenta en enero, hasta el día 30 el 303 y el 130 y hasta el 20 el 111 y el 115. Si el último día es inhábil, pasa al siguiente.`,
   publishedAt: UPDATED,
-  updatedAt: UPDATED,
+  updatedAt: MODIFIED,
   consultedAt: UPDATED,
   parent: PARENT,
   sections: [
@@ -456,7 +458,7 @@ const SL: GuideDef = {
   metaDescription: `Cómo pasar de autónomo a sociedad limitada: denominación, capital, notaría, Registro Mercantil y NIF, qué cambia en impuestos y cuándo conviene.`,
   lead: `Pasar de autónomo a sociedad limitada suele compensar cuando el beneficio es alto, porque el Impuesto sobre Sociedades tiene un tipo fijo y el IRPF sube por tramos; con beneficios bajos, los costes de la SL se comen el ahorro. Crearla lleva unos pasos fijos (denominación, capital, notaría, Registro Mercantil y NIF) y, desde la Ley 18/2022, el capital mínimo es de 1 €.`,
   publishedAt: UPDATED,
-  updatedAt: UPDATED,
+  updatedAt: MODIFIED,
   consultedAt: UPDATED,
   parent: PARENT,
   sections: [
@@ -531,7 +533,7 @@ const FACTURA_E: GuideDef = {
   metaDescription: `Cuándo será obligatoria la factura electrónica entre empresas y autónomos, qué es VeriFactu, plazos del RD 238/2026 y el RDL 43/2026 y qué hacer hoy.`,
   lead: `Hoy un autónomo no está obligado a enviar facturas electrónicas a otras empresas. La obligación llega con el Real Decreto 238/2026: según la Agencia Tributaria, desde el 6 de octubre de 2027 para quien factura más de 8 millones de euros y desde el 6 de octubre de 2028 para el resto, que es donde están casi todos los autónomos. VeriFactu es otra cosa: los requisitos del programa con el que facturas, que tras el Real Decreto-ley 43/2026 deben cumplirse antes del 6 de octubre de 2028.`,
   publishedAt: UPDATED,
-  updatedAt: UPDATED,
+  updatedAt: MODIFIED,
   consultedAt: UPDATED,
   parent: PARENT,
   sections: [
@@ -609,7 +611,7 @@ const GESTORIA: GuideDef = {
   metaDescription: `Cuánto cuesta un gestor para autónomos en 2026 según los precios publicados, qué debe incluir, qué preguntar antes de contratar y cuándo puedes hacerlo tú.`,
   lead: `Una gestoría online para autónomos que presenta los trimestrales y la renta cuesta entre 30 y 50 € al mes más IVA, según los precios publicados por las principales gestorías online que revisamos el 30 de noviembre de 2026, y muchas cobran la renta aparte o piden permanencia. Por encima de esa cifra pagas un gestor personal o contabilidad completa. Si tu caso es sencillo, también puedes presentar tú los impuestos con ayuda.`,
   publishedAt: UPDATED,
-  updatedAt: UPDATED,
+  updatedAt: MODIFIED,
   consultedAt: UPDATED,
   sections: [
     {
@@ -691,7 +693,7 @@ const ALTA_IAE: GuideDef = {
   metaDescription: `Cómo darse de alta en el IAE siendo autónomo: alta censal con el modelo 036, cómo elegir el epígrafe, por qué no pagas el impuesto y en qué plazo.`,
   lead: `Para un autónomo, darse de alta en el IAE es darse de alta en el censo de Hacienda con el modelo 036 e indicar el epígrafe de su actividad. No paga el impuesto, porque las personas físicas están exentas, y tampoco presenta el modelo 840: el 036 hace las veces de alta en el IAE. Se presenta antes de empezar a trabajar. El alta en la Seguridad Social es un trámite aparte.`,
   publishedAt: UPDATED_P2,
-  updatedAt: UPDATED_P2,
+  updatedAt: MODIFIED,
   consultedAt: UPDATED_P2,
   parent: PARENT,
   sections: [
@@ -791,7 +793,7 @@ const PLURI: GuideDef = {
   metaDescription: `Qué es la pluriactividad, cómo cotiza quien es autónomo y asalariado a la vez, cuándo te devuelve la Seguridad Social parte de la cuota y qué ayudas hay.`,
   lead: `Estás en pluriactividad cuando trabajas por cuenta ajena y, a la vez, como autónomo: cotizas en el Régimen General por tu nómina y en el RETA por tu actividad. La cuota de autónomos no baja por tener nómina, pero si lo que se cotiza por ti en los dos regímenes por contingencias comunes supera la cuantía fijada para ese año (${eur(PLURI_THRESHOLD)} en ${YEAR}), la Seguridad Social te devuelve de oficio la mitad del exceso, con un límite.`,
   publishedAt: UPDATED_P2,
-  updatedAt: UPDATED_P2,
+  updatedAt: MODIFIED,
   consultedAt: UPDATED_P2,
   parent: PARENT,
   sections: [

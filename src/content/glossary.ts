@@ -625,7 +625,7 @@ export const GLOSSARY: GlossaryEntry[] = [
   {
     slug: `epigrafe-iae`,
     term: `Epígrafe del IAE`,
-    metaTitle: `Qué es el epígrafe del IAE`,
+    metaTitle: `Qué es el epígrafe del IAE: definición y las tres secciones`,
     metaDescription: `El epígrafe del IAE es el código que clasifica una actividad económica en las Tarifas del impuesto. Definición y las tres secciones de actividades.`,
     definition: `El epígrafe del IAE es el código con el que las Tarifas del Impuesto sobre Actividades Económicas clasifican una actividad y que se indica al darse de alta en el censo de Hacienda.`,
     sections: [

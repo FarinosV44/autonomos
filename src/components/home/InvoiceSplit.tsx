@@ -1,43 +1,56 @@
 "use client";
 
-import { calculateAutonomoNetIncome, type Region } from "@cuadra/tax-engine";
 import Link from "next/link";
-import { useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { formatEurGrouped } from "@/lib/format";
+import type { InvoiceSplitAmounts, Region } from "@/lib/invoice-split";
+
+/** El motor fiscal (decimal.js) se descarga solo cuando hace falta: al interactuar o al acercarse el puntero. */
+const loadSplit = () => import("@/lib/invoice-split");
 
 /**
  * Pieza central de la home: de lo que cobras cada mes, qué parte es de Hacienda,
  * qué parte de la Seguridad Social, qué parte son gastos y qué parte es tuya.
- * Usa el motor fiscal real (calculateAutonomoNetIncome).
+ * Usa el motor fiscal real (src/lib/invoice-split.ts). El reparto inicial llega calculado desde el servidor (mismo HTML,
+ * sin salto de diseño); el motor se carga en el navegador con import() dinámico al usar el control.
  */
-export function InvoiceSplit() {
+export function InvoiceSplit({ initial }: { initial: { monthly: number; region: Region; amounts: InvoiceSplitAmounts } }) {
   const id = useId();
-  const [monthly, setMonthly] = useState(3000);
-  const [region, setRegion] = useState<Region>("madrid");
+  const [monthly, setMonthly] = useState(initial.monthly);
+  const [region, setRegion] = useState<Region>(initial.region);
+  const [amounts, setAmounts] = useState<InvoiceSplitAmounts>(initial.amounts);
+  const touched = useRef(false);
 
-  const split = useMemo(() => {
-    const expensesMonthly = Math.round(monthly * 0.1);
-    const r = calculateAutonomoNetIncome({ annualRevenue: monthly * 12, annualExpenses: expensesMonthly * 12, region }).result;
-    const vat = monthly * 0.21;
-    const collected = monthly + vat;
-    const irpf = r.irpfAnnual / 12;
-    const ss = r.socialSecurityMonthly;
-    // Mismo neto que la calculadora de autónomos (evita diferencias de redondeo entre páginas).
-    const yours = Math.max(0, r.netIncomeMonthly);
-    return {
-      collected,
-      parts: [
-        { key: "tuyo", label: "Tuyo", amount: yours, className: "bg-cuadra", text: "text-cuadra" },
-        { key: "gastos", label: "Tus gastos", amount: expensesMonthly, className: "bg-tinta-3/50", text: "text-tinta-2" },
-        { key: "ss", label: "Cuota de autónomos", amount: ss, className: "bg-ss", text: "text-ss" },
-        { key: "irpf", label: "IRPF (Hacienda)", amount: irpf, className: "bg-hacienda", text: "text-hacienda-fuerte" },
-        { key: "iva", label: "IVA (Hacienda)", amount: vat, className: "bg-hacienda/55", text: "text-hacienda-fuerte" },
-      ],
+  useEffect(() => {
+    // Sin interacción se conserva el reparto del servidor y no se descarga el motor.
+    if (!touched.current) return;
+    let current = true;
+    loadSplit()
+      .then((m) => {
+        if (current) setAmounts(m.computeInvoiceSplit(monthly, region));
+      })
+      .catch(() => {});
+    return () => {
+      current = false;
     };
   }, [monthly, region]);
 
+  const split = useMemo(
+    () => ({
+      collected: amounts.collected,
+      parts: [
+        { key: "tuyo", label: "Tuyo", amount: amounts.tuyo, className: "bg-cuadra", text: "text-cuadra" },
+        { key: "gastos", label: "Tus gastos", amount: amounts.gastos, className: "bg-tinta-3/50", text: "text-tinta-2" },
+        { key: "ss", label: "Cuota de autónomos", amount: amounts.ss, className: "bg-ss", text: "text-ss" },
+        { key: "irpf", label: "IRPF (Hacienda)", amount: amounts.irpf, className: "bg-hacienda", text: "text-hacienda-fuerte" },
+        { key: "iva", label: "IVA (Hacienda)", amount: amounts.iva, className: "bg-hacienda/55", text: "text-hacienda-fuerte" },
+      ],
+    }),
+    [amounts],
+  );
+
   return (
-    <div className="rounded-md border border-linea bg-blanco p-5 sm:p-7">
+    <div className="rounded-md border border-linea bg-blanco p-5 sm:p-7" onPointerEnter={() => void loadSplit()} onFocusCapture={() => void loadSplit()}>
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0 flex-1">
           <label htmlFor={`${id}-m`} className="text-sm text-tinta-2">
@@ -51,7 +64,10 @@ export function InvoiceSplit() {
           <label htmlFor={`${id}-r`} className="sr-only">
             Comunidad autónoma
           </label>
-          <select id={`${id}-r`} className="campo w-auto text-sm" value={region} onChange={(e) => setRegion(e.target.value as Region)}>
+          <select id={`${id}-r`} className="campo w-auto text-sm" value={region} onChange={(e) => {
+              touched.current = true;
+              setRegion(e.target.value as Region);
+            }}>
             <option value="madrid">Madrid</option>
             <option value="cataluna">Cataluña</option>
             <option value="valencia">C. Valenciana</option>
@@ -67,7 +83,10 @@ export function InvoiceSplit() {
         max={12000}
         step={100}
         value={monthly}
-        onChange={(e) => setMonthly(Number(e.target.value))}
+        onChange={(e) => {
+          touched.current = true;
+          setMonthly(Number(e.target.value));
+        }}
         className="mt-4 w-full accent-[var(--color-cuadra)]"
         aria-valuetext={`${formatEurGrouped(monthly, true)} al mes`}
       />

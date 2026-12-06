@@ -4,7 +4,7 @@ import { SITE } from "@/content/site";
 import { PUBLIC_TOOLS } from "@/server/public-tools";
 
 export const metadata: Metadata = {
-  title: "API fiscal para desarrolladores: IRPF, IVA, autónomos y modelos",
+  title: { absolute: "API fiscal para desarrolladores: IRPF, IVA y autónomos" },
   description: "API REST con cálculos fiscales españoles deterministas y versionados. OpenAPI 3.1, resultados con desglose y fuentes oficiales.",
   alternates: { canonical: "/developers/" },
 };
@@ -34,10 +34,10 @@ export default function Page() {
       <h2>Referencia</h2>
       <ul>
         <li>
-          Especificación OpenAPI 3.1: <a href="/api/v1/openapi.json">/v1/openapi.json</a>
+          Especificación OpenAPI 3.1: <a href="/api/v1/openapi.json">/api/v1/openapi.json</a>
         </li>
         <li>
-          Catálogo con esquemas JSON: <a href="/api/v1/tools">/v1/tools</a>
+          Catálogo con esquemas JSON: <a href="/api/v1/tools">/api/v1/tools</a>
         </li>
         <li>
           Servidor MCP con las mismas herramientas: <a href="/mcp/">cómo conectarlo</a> y su <a href="/.well-known/mcp/server-card.json">MCP server card</a>
@@ -56,7 +56,7 @@ export default function Page() {
         <tbody>
           {PUBLIC_TOOLS.map((t) => (
             <tr key={t.restId} className="border-b border-linea-suave align-top">
-              <td className="py-2 pr-4"><code>POST /v1/tools/{t.restId}</code></td>
+              <td className="py-2 pr-4"><code>POST /api/v1/tools/{t.restId}</code></td>
               <td className="py-2">{t.title}</td>
             </tr>
           ))}

@@ -19,7 +19,7 @@ export const CHECKLIST_GUIDE: GuideDef = {
   metaDescription: "Lista interactiva para el alta, la baja y los cambios de autónomo: modelo 036, RETA, plazos y fuentes oficiales. Marca lo que ya has hecho.",
   lead: "Darse de alta, cambiar datos o dejar la actividad son siempre dos frentes: Hacienda (modelo 036) y la Seguridad Social (RETA). Aquí tienes cada trámite como una lista de pasos con su plazo, dónde se hace y su fuente oficial. Marca los que ya has hecho: tu avance se guarda solo en este navegador.",
   publishedAt: "2026-11-30",
-  updatedAt: "2026-11-30",
+  updatedAt: "2026-12-03",
   consultedAt: "2026-11-30",
   sections: [
     {

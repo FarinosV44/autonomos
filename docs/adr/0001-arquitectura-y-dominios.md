@@ -5,6 +5,8 @@
 
 ## Decisión
 
+> **Enmienda 2026-12-06:** los subdominios `api.` y `mcp.` no existen en DNS (NXDOMAIN). Decisión del titular: anunciar la API y el MCP en el dominio raíz, `https://asesoriafiscaldigital.es/api/v1` y `https://asesoriafiscaldigital.es/api/mcp` (valores por defecto de `SITE.apiUrl` y `SITE.mcpUrl`). El enrutado por host de `src/proxy.ts` se conserva por si algún día se crean, pero hoy no se anuncia.
+
 1. **Una sola aplicación Next.js (app router)** sirve tres hosts y enruta por cabecera `Host` en `src/proxy.ts`:
    - `asesoriafiscaldigital.es`: web pública y área privada (`/app/`).
    - `api.asesoriafiscaldigital.es/v1/...`, reescrito a `/api/v1/...`: API REST con OpenAPI.

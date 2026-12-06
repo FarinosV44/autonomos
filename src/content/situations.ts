@@ -115,3 +115,21 @@ export const SITUATIONS: Situation[] = [
 export function missingTools(): string[] {
   return SITUATIONS.flatMap((s) => s.toolSlugs).filter((slug) => !getTool(slug));
 }
+
+/**
+ * Situación lista para pintar en el navegador: las herramientas ya resueltas (título y ruta). Así el componente de cliente
+ * de la portada no importa el catálogo de herramientas, ni sus guías, ni el motor fiscal (decimal.js).
+ */
+export interface SituationView extends Omit<Situation, "toolSlugs"> {
+  tools: Array<{ slug: string; title: string; href: string }>;
+}
+
+export function situationViews(): SituationView[] {
+  return SITUATIONS.map(({ toolSlugs, ...s }) => ({
+    ...s,
+    tools: toolSlugs.flatMap((slug) => {
+      const t = getTool(slug);
+      return t ? [{ slug, title: t.title, href: toolPath(slug) }] : [];
+    }),
+  }));
+}

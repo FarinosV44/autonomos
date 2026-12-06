@@ -18,7 +18,7 @@ export const CIERRE_GUIDE: GuideDef = {
   metaDescription: "Lista para cerrar el año como autónomo: facturas, gastos, bienes, cuota, módulos y plazos de enero. Márcala, imprímela o compártela en tu navegador.",
   lead: `Esta es la lista corta para el cierre de ${CIERRE_YEAR}: once comprobaciones con su plazo, dónde se hacen y su fuente oficial. Márcalas según avances (se guarda solo en tu navegador), imprímela o compártela con tu gestor. Si quieres entender el porqué de cada punto, lee el artículo del cierre del año fiscal; si quieres que la lista se rellene con tus facturas, crea una cuenta.`,
   publishedAt: "2026-12-02",
-  updatedAt: "2026-12-02",
+  updatedAt: "2026-12-03",
   consultedAt: "2026-12-02",
   sections: [
     {

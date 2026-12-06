@@ -4,6 +4,7 @@ import { createClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
 import { connection } from "next/server";
 import { cache } from "react";
+import { SESSION_COOKIE_OPTIONS } from "./cookie-options";
 import { supabaseConfig } from "./config";
 
 /**
@@ -22,6 +23,7 @@ async function buildSessionClient() {
   if (!config) return null;
   const store = await cookies();
   const client = createServerClient(config.url, config.anonKey, {
+    cookieOptions: SESSION_COOKIE_OPTIONS,
     cookies: {
       getAll: () => store.getAll(),
       setAll: (toSet) => {
