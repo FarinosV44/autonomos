@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AdvisorCta } from "@/components/advisory/AdvisorCta";
-import { ArticleCard,FeaturedArticleCard, type ArticleCardData } from "@/components/content/article/ArticleCard";
+import { ArticleCard, FeaturedArticleCard, type ArticleCardData } from "@/components/content/article/ArticleCard";
 import { ArticleCover } from "@/components/content/article/ArticleCover";
 import { ArticleLayout, CtaCard, ctaPrimary, ctaSecondary } from "@/components/content/article/ArticleLayout";
 import { Breadcrumbs } from "@/components/content/Sections";

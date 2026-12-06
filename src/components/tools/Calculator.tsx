@@ -121,8 +121,8 @@ export function Calculator({ tool }: { tool: Pick<ToolDef, "slug" | "calculatorI
       </section>
 
       {result && (
-        // Móvil: el resultado principal siempre visible mientras se rellenan los datos.
-        <a href="#resultado" className="fixed inset-x-3 bottom-3 z-30 flex items-center justify-between gap-3 rounded-lg border border-linea bg-blanco/95 px-4 py-3 shadow-[0_8px_24px_-12px_rgba(20,35,31,0.35)] backdrop-blur lg:hidden">
+        // Móvil: el resultado principal siempre visible mientras se rellenan los datos, por encima de la barra de contacto (oculta desde md).
+        <a href="#resultado" className="fixed inset-x-3 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-30 md:bottom-3 flex items-center justify-between gap-3 rounded-lg border border-linea bg-blanco/95 px-4 py-3 shadow-[0_8px_24px_-12px_rgba(20,35,31,0.35)] backdrop-blur lg:hidden">
           <span className="text-sm text-tinta-2">{primary.label}</span>
           <span className={`cifra text-xl font-[750] ${TONE_CLASS[primary.tone]}`}>{formatValue(getPath(result.result, primary.path), primary.format)}</span>
         </a>

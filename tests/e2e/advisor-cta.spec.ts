@@ -72,6 +72,21 @@ test.describe("Barra de contacto del móvil", () => {
     expect(footerLast!.y + footerLast!.height).toBeLessThanOrEqual(barBox!.y + 1);
   });
 
+  test("no tapa la píldora de resultado de la calculadora", async ({ page }) => {
+    await page.goto("/modelos/modelo-130/");
+    // El aviso de cookies (z-50) va por encima de todo mientras está abierto: se cierra antes de medir.
+    const consent = page.getByRole("button", { name: "Rechazar", exact: true });
+    await consent.click({ timeout: 5000 }).catch(() => {}); // aparece tras hidratar; si no sale, no hay nada que cerrar
+    await expect(page.getByRole("region", { name: /cookies/i })).toBeHidden();
+    const bar = page.getByTestId("mobile-contact-bar");
+    const pill = page.locator('a.fixed[href="#resultado"]');
+    await expect(bar).toBeVisible();
+    await expect(pill).toBeVisible();
+    const [p, b] = await Promise.all([pill.boundingBox(), bar.boundingBox()]);
+    expect(p!.y + p!.height).toBeLessThanOrEqual(b!.y);
+    await pill.click(); // sin «intercepts pointer events»
+  });
+
   test("no aparece en /con-asesor/ ni en el acceso", async ({ page }) => {
     await page.goto("/con-asesor/");
     await expect(page.getByTestId("mobile-contact-bar")).toHaveCount(0);

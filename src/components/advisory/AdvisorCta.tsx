@@ -31,7 +31,7 @@ export function AdvisorCta({ servicio, className = "" }: { servicio?: string | n
             ¿Prefieres que lo revise un asesor?
           </p>
           <p className="mt-2 text-tinta-2">
-            Un abogado colegiado de {p.name} revisa tu caso y presenta tus impuestos con tu autorización. Presupuesto cerrado antes de empezar y sin permanencia.
+            Un abogado colegiado de {p.name} revisa tus trimestrales y, desde el nivel Completo, presenta tus modelos con tu autorización. Se contrata con hoja de encargo y sin permanencia.
           </p>
           <p className="mt-2 text-sm text-tinta-2">
             Plan Con asesor desde <span className="cifra font-semibold text-tinta">{formatEur(from)}</span> al mes + IVA. Te respondemos en {p.responseTime}; pedir presupuesto no tiene coste ni te compromete.
