@@ -2,6 +2,7 @@
 
 import { useRef, useState, useTransition } from "react";
 import { sendAdvisoryRequest } from "@/app/(public)/con-asesor/actions";
+import { leadEvent, pushConversion } from "@/lib/consent/conversion-events";
 import { CheckField, FormAlert, FormSuccess, SelectField, SubmitButton, TextField } from "@/components/ui/Form";
 import { getPlan } from "@/content/pricing";
 import { PROFESSIONAL_PROVIDER } from "@/content/provider";
@@ -55,7 +56,10 @@ export function AdvisoryRequestForm({ initialTier = "", initialService = "" }: {
     startTransition(async () => {
       try {
         const r = await sendAdvisoryRequest({ ...draft, website: trap.current?.value ?? "" });
-        if (r.ok) return setDone(true);
+        if (r.ok) {
+          pushConversion(leadEvent(window.location.pathname, draft.service, draft.tier));
+          return setDone(true);
+        }
         if (r.reason === "invalid") {
           setErrors(r.errors);
           return focusFirst(r.errors);

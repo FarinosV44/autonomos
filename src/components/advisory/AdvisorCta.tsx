@@ -24,7 +24,7 @@ export function AdvisorCta({ servicio, className = "" }: { servicio?: string | n
     ACTIVE_SERVICES().map((s) => s.id),
   );
   return (
-    <aside aria-labelledby={headingId} data-testid="advisor-cta" className={`no-print rounded-2xl border border-cuadra/30 bg-cuadra-claro p-5 sm:p-6 ${className}`}>
+    <aside aria-labelledby={headingId} data-testid="advisor-cta" data-track-location="advisor_block" className={`no-print rounded-2xl border border-cuadra/30 bg-cuadra-claro p-5 sm:p-6 ${className}`}>
       <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between lg:gap-10">
         <div className="min-w-0 max-w-2xl">
           <p id={headingId} className="text-xl font-[750] leading-tight sm:text-2xl">

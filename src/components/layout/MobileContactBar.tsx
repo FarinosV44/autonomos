@@ -23,7 +23,7 @@ export function MobileContactBar() {
   return (
     <>
       <div aria-hidden="true" className="no-print h-[calc(4.5rem+env(safe-area-inset-bottom))] bg-marino md:hidden" />
-      <nav aria-label="Contacto rápido" data-testid="mobile-contact-bar" className="no-print fixed inset-x-0 bottom-0 z-40 border-t border-linea bg-blanco pb-[env(safe-area-inset-bottom)] shadow-pop md:hidden">
+      <nav aria-label="Contacto rápido" data-testid="mobile-contact-bar" data-track-location="mobile_bar" className="no-print fixed inset-x-0 bottom-0 z-40 border-t border-linea bg-blanco pb-[env(safe-area-inset-bottom)] shadow-pop md:hidden">
         <div className="mx-auto flex max-w-xl items-stretch gap-1 px-2 py-1.5">
           <a href={phoneHref()} className={`${item} text-tinta`}>
             <Icon name="phone" className="size-5" />
