@@ -10,7 +10,7 @@ Documento vivo para retomar el trabajo tras una interrupción. Encargo completo 
 - **Política de cookies corregida**: decía que antes de elegir no se hacía ninguna petición a Google, pero desde el 2026-12-01 GTM va en modo avanzado (se carga con todo denegado y puede enviar pings sin cookies). Ahora lo explica, con las acciones medidas. Pendiente del letrado (docs/LEGAL-REVIEW.md). La nota de Consent Mode «básico» más abajo en este documento quedó desfasada.
 - **Primera consulta gratuita** (`PROFESSIONAL_PROVIDER.freeConsultation`): /con-asesor/, bloque de asesor y hoja de encargo (versión 2026-12-06). Pendiente del letrado.
 - **Arreglos de la auditoría fusionados** (ver la entrada de la rama de auditoría): sin redirección http→https en la app (bucle 301 si Hostinger no envía X-Forwarded-Proto; lo hace el hosting), solo www→raíz.
-- **Pendiente**: quitar `NEXT_PUBLIC_MCP_URL`/`NEXT_PUBLIC_API_URL` en producción y recompilar; confirmar que la base de producción tiene aplicada `20261205000100_advisory_requests.sql` (sin ella falla el formulario de Con asesor); lista de espera no hace falta si se abre el cobro.
+- **Pendiente**: quitar `NEXT_PUBLIC_MCP_URL`/`NEXT_PUBLIC_API_URL` en producción y recompilar. **Base de producción verificada el 2026-12-06**: las 27 migraciones están aplicadas (funciones, columnas y restricciones comprobadas una a una), aunque sin historial en `supabase_migrations` porque se aplicaron a mano; las «sin aplicar» de las entradas anteriores ya lo están; lista de espera no hace falta si se abre el cobro.
 
 ## 2026-12-06 — Puerta a «Con asesor» desde calculadoras y guías (rama worktree-agent-ac0f6c1923a0a54a8, sin fusionar)
 
