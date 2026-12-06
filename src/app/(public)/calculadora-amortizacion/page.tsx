@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { AdvisorCta } from "@/components/advisory/AdvisorCta";
 import { Breadcrumbs, ContentSections, RichText } from "@/components/content/Sections";
 import { SiteLink } from "@/components/layout/SiteLink";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { breadcrumbLd, faqLd, tableDatasetLd, webApplicationLd } from "@/components/seo/structured-data";
 import { Amortizacion } from "@/components/tools/Amortizacion";
+import { TOOL_SERVICE } from "@/content/advisor";
 import { AMORT_CONSULTED, AMORT_FAQ, AMORT_LINKS, AMORT_PAGE, AMORT_PATH, AMORT_SECTIONS, AMORT_SOURCES, AMORT_UPDATED } from "@/content/amortizacion";
 import { formatDate } from "@/lib/format";
 
@@ -45,6 +47,7 @@ export default function Page() {
           </SiteLink>{" "}
           y registra tus bienes: el cuadro entra en tu modelo 130 y en tu renta.
         </p>
+        <AdvisorCta servicio={TOOL_SERVICE["calculadora-amortizacion"]} className="mt-8" />
       </div>
 
       <div className="mx-auto mt-16 grid max-w-6xl gap-12 px-4 sm:px-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">

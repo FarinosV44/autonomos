@@ -3,7 +3,9 @@
 import { useRef, useState, useTransition } from "react";
 import { sendAdvisoryRequest } from "@/app/(public)/con-asesor/actions";
 import { CheckField, FormAlert, FormSuccess, SelectField, SubmitButton, TextField } from "@/components/ui/Form";
+import { getPlan } from "@/content/pricing";
 import { PROFESSIONAL_PROVIDER } from "@/content/provider";
+import { formatEur } from "@/lib/format";
 import { EMPTY_DRAFT, LIMITS, serviceOptions, tierOptions, validateAdvisory, type AdvisoryDraft, type AdvisoryErrors } from "@/lib/advisory-request";
 
 const ORDER: Array<keyof AdvisoryDraft> = ["tier", "service", "name", "email", "phone", "taxId", "message", "consent"];
@@ -76,6 +78,7 @@ export function AdvisoryRequestForm({ initialTier = "", initialService = "" }: {
   }
 
   const hasErrors = Object.values(errors).some(Boolean);
+  const tierPrices = (getPlan("profesional").tiers ?? []).map((t) => t.monthly);
   return (
     <form noValidate onSubmit={submit} aria-label="Solicitar el servicio Con asesor" className="space-y-6">
       <fieldset className="space-y-5">
@@ -150,6 +153,13 @@ export function AdvisoryRequestForm({ initialTier = "", initialService = "" }: {
         Enviar solicitud
       </SubmitButton>
       <p className="text-sm text-tinta-2">Enviar la solicitud no te compromete a nada ni tiene coste.</p>
+      <ul data-testid="advisory-facts" className="space-y-1 rounded-lg bg-cuadra-claro p-3 text-sm text-tinta-2">
+        <li>
+          Plan Con asesor: de <span className="cifra font-semibold text-tinta">{formatEur(Math.min(...tierPrices))}</span> a <span className="cifra font-semibold text-tinta">{formatEur(Math.max(...tierPrices))}</span> al mes + IVA según el nivel.
+        </li>
+        <li>Sin permanencia. Los servicios puntuales, con presupuesto cerrado antes de empezar.</li>
+        <li>Te respondemos en {PROFESSIONAL_PROVIDER.responseTime}.</li>
+      </ul>
     </form>
   );
 }

@@ -3,6 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 /** Entradas del blog (src/content/blog-posts.ts) con su h1. */
 const POSTS: Array<[string, string]> = [
+  [`requerimiento-hacienda-autonomo`, `Requerimiento de Hacienda siendo autónomo: qué hacer y en qué plazo`],
   [`cierre-ano-fiscal-autonomos`, `Cierre del año fiscal para autónomos: qué revisar antes del 31 de diciembre`],
   [`declaraciones-enero-cuarto-trimestre`, `Cuarto trimestre de 2026: cuándo se paga el IVA y qué más vence`],
   [`gastos-antes-fin-de-ano-autonomos`, `Gastos que puedes adelantar antes del 31 de diciembre (y los que no conviene forzar)`],
@@ -48,7 +49,7 @@ test.describe(`Blog`, () => {
       await expect(page.getByText(/Por el equipo editorial de Asesoría Fiscal Digital/)).toBeVisible();
       await expect(page.getByText(/min de lectura/).first()).toBeVisible();
       await expect(page.getByRole(`heading`, { name: `Fuentes oficiales` })).toBeVisible();
-      await expect(page.getByText(/Consultadas el 2 de diciembre de 2026/)).toBeVisible();
+      await expect(page.getByText(/Consultadas el \d{1,2} de diciembre de 2026/)).toBeVisible();
       const official = await page.locator(`a[href^="https://www.boe.es"], a[href^="https://sede.agenciatributaria.gob.es"], a[href^="https://portal.seg-social.gob.es"]`).count();
       expect(official).toBeGreaterThanOrEqual(3);
       await expect(page.getByRole(`navigation`, { name: `Guías y herramientas relacionadas` })).toBeVisible();
@@ -105,7 +106,7 @@ test.describe(`Blog`, () => {
     await page.goto(`/blog/pagina/2/`);
     await expect(page.getByRole(`heading`, { level: 1 })).toHaveText(`Blog para autónomos (página 2)`);
     await expect(page.locator(`link[rel=canonical]`)).toHaveAttribute(`href`, /\/blog\/pagina\/2\/$/);
-    expect(await page.locator(`h2 a[href^="/blog/"]`).count()).toBe(1);
+    expect(await page.locator(`h2 a[href^="/blog/"]`).count()).toBe(2);
     await axe(page);
   });
 

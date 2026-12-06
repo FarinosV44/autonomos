@@ -1,10 +1,12 @@
 import { CALENDAR_VERSION, SOURCES } from "@cuadra/tax-engine";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { AdvisorCta } from "@/components/advisory/AdvisorCta";
 import { Breadcrumbs } from "@/components/content/Sections";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { breadcrumbLd, datasetLd } from "@/components/seo/structured-data";
 import { TaxCalendar } from "@/components/tools/TaxCalendar";
+import { TOOL_SERVICE } from "@/content/advisor";
 import { SITE } from "@/content/site";
 import { MODEL_TOOLS, toolPath } from "@/content/tools";
 
@@ -49,6 +51,7 @@ export default function Page() {
       </p>
       <div className="mt-10">
         <TaxCalendar />
+        <AdvisorCta servicio={TOOL_SERVICE["calendario-fiscal"]} className="mt-8" />
       </div>
       <section className="prosa mt-16" aria-labelledby="calendario-modelos">
         <h2 id="calendario-modelos">Prepara cada modelo con su calculadora</h2>

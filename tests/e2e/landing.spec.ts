@@ -158,12 +158,12 @@ test.describe("Cabecera", () => {
     expect(top).toBe(0);
   });
 
-  test("móvil: el menú son exactamente las cuatro entradas de siempre y no hay barra de contacto", async ({ page, isMobile }) => {
+  test("móvil: el menú son exactamente las cuatro entradas de siempre; la barra de contacto va aparte, fija abajo", async ({ page, isMobile }) => {
     test.skip(!isMobile, "solo móvil");
     await page.goto("/");
     const nav = page.getByRole("navigation", { name: "Principal móvil" });
     await expect(nav.getByRole("link")).toHaveText(["Calculadoras", "Calendario", "Precios", "Integraciones IA"]);
-    await expect(page.getByRole("link", { name: /^WhatsApp/ }).first()).toBeHidden();
+    await expect(page.getByRole("navigation", { name: "Contacto rápido" }).getByRole("link", { name: /^WhatsApp/ })).toBeVisible();
   });
 
   for (const width of [1024, 1280]) {

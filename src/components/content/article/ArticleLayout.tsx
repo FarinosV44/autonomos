@@ -109,6 +109,8 @@ export interface ArticleLayoutProps {
   sources: Array<{ title: string; url: string }>;
   consultedAt?: string;
   ctaCard: React.ReactNode;
+  /** Bloque «¿Prefieres que lo revise un asesor?» (AdvisorCta), tras la tarjeta final. */
+  advisor?: React.ReactNode;
   moreReading: ArticleCardData[];
   /** Grupos de enlaces a guías, modelos y calculadoras (anclas descriptivas). */
   relatedGroups: Array<{ title: string; items: ArticleLink[] }>;
@@ -224,6 +226,7 @@ export function ArticleLayout(p: ArticleLayoutProps) {
             </section>
           </div>
           {p.ctaCard}
+          {p.advisor && <div className="mt-6">{p.advisor}</div>}
         </div>
       </div>
 

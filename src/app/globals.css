@@ -56,6 +56,13 @@
   html {
     -webkit-text-size-adjust: 100%;
     text-rendering: optimizeLegibility;
+    /* Móvil: el foco no queda bajo la barra fija de contacto (WCAG 2.2, 2.4.11). */
+    scroll-padding-bottom: calc(5rem + env(safe-area-inset-bottom));
+  }
+  @media (min-width: 48rem) {
+    html {
+      scroll-padding-bottom: 0;
+    }
   }
   body {
     background: var(--color-papel);
