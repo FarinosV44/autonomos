@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { AdvisorCta } from "@/components/advisory/AdvisorCta";
 import { Breadcrumbs, ContentSections, RichText } from "@/components/content/Sections";
 import { SiteLink } from "@/components/layout/SiteLink";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { breadcrumbLd, faqLd, tableDatasetLd, webApplicationLd } from "@/components/seo/structured-data";
 import { Decisiones2027 } from "@/components/tools/Decisiones2027";
+import { TOOL_SERVICE } from "@/content/advisor";
 import {
   DECISIONES_CONSULTED,
   DECISIONES_FAQ,
@@ -54,6 +56,7 @@ export default function Page() {
           </SiteLink>
           : rellena el formulario con las cifras de tu libro de facturas.
         </p>
+        <AdvisorCta servicio={TOOL_SERVICE["decisiones-autonomo-2027"]} className="mt-8" />
       </div>
 
       <div className="mx-auto mt-16 grid max-w-6xl gap-12 px-4 sm:px-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">

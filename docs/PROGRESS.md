@@ -2,6 +2,15 @@
 
 Documento vivo para retomar el trabajo tras una interrupción. Encargo completo en `docs/MASTER-PROMPT.md` (roadmap en fases 0–7).
 
+## 2026-12-06 — Puerta a «Con asesor» desde calculadoras y guías (rama worktree-agent-ac0f6c1923a0a54a8, sin fusionar)
+
+- Problema: el tráfico llega a calculadoras y guías gratuitas, que solo ofrecían «Guardar simulación»/«Crear cuenta»; el único camino de ingreso es `/con-asesor/`.
+- `AdvisorCta` (`src/components/advisory/AdvisorCta.tsx`, servidor, sin JS): «¿Prefieres que lo revise un asesor?», precio mínimo del plan leído de `getPlan("profesional").tiers`, plazo de `PROFESSIONAL_PROVIDER`, teléfono y WhatsApp de `SITE.contact` (`src/lib/contact-links.ts`), botón a `/con-asesor/?servicio=<id>#solicitud`. El formulario ya leía `?servicio=` (validado contra el catálogo); un id no válido se descarta en el enlace y en el formulario.
+- Colocación: tras el resultado de todas las calculadoras (`ToolPage`, amortización, calendario fiscal, decisiones 2027) y al final de guías (`GuidePage`, con el servicio de la guía) y del blog (`ArticleLayout.advisor`). Servicio contextual por calculadora en `src/content/advisor.ts`.
+- `MobileContactBar` (cliente solo por `usePathname`; se pinta en servidor): Llamar / WhatsApp / Pedir presupuesto, solo < md, z-40 (el aviso de cookies es z-50), espaciador con área segura al final; oculta en `/con-asesor/`, acceso, registro, recuperar, aceptar-condiciones, `/auth` y área privada (`isAnalyticsExcludedPath`).
+- `/con-asesor/`: junto al botón de envío, rango de precios (mín. y máx. de los niveles), «sin permanencia», presupuesto cerrado en puntuales y plazo de respuesta, todo de las fuentes existentes. Sin scripts ni estilos en línea.
+- Pruebas: `tests/unit/advisor-cta.test.ts`, `tests/e2e/advisor-cta.spec.ts` (presencia en calculadora y guía, destino, barra oculta en escritorio y en `/app/`, axe).
+
 ## 2026-12-05 — Enlaces a Praetoria Abogados y entrada «Requerimiento de Hacienda» (rama seo/enlace-praetoria, sin fusionar)
 
 - Petición del titular: que las webs del grupo enlacen a praetoriaabogados.es para darle autoridad. `PROFESSIONAL_PROVIDER.web` (src/content/provider.ts); el nombre del despacho enlaza a su web en la portada (sección de precios) y en el aviso del servicio profesional de las guías (GuidePage).

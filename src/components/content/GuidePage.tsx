@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { AdvisorCta } from "@/components/advisory/AdvisorCta";
 import { PROFESSIONAL_PROVIDER } from "@/content/provider";
 import { ArticleCover } from "@/components/content/article/ArticleCover";
 import { ArticleLayout, CtaCard, ctaPrimary, type TocItem } from "@/components/content/article/ArticleLayout";
@@ -148,6 +149,7 @@ export function GuidePage({ guide, children, childrenToc }: { guide: GuideDef; c
           </CtaCard>
         )
       }
+      advisor={<AdvisorCta servicio={service?.active ? service.id : undefined} />}
       moreReading={postsLinkingTo(path)}
       relatedGroups={relatedGroups}
     />
