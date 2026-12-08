@@ -334,7 +334,7 @@ describe("cambio de año: 2027 provisional y calendario de 2027 y 2028", () => {
   });
 
   it("las versiones quedan registradas", () => {
-    expect(ENGINE_VERSION).toBe("0.14.0");
+    expect(ENGINE_VERSION).toBe("0.15.0");
     expect(CALENDAR_VERSION).toBe("2026.12-c4");
   });
 });

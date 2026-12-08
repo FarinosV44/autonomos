@@ -10,7 +10,7 @@ import {
   type TraceStep,
 } from "./types";
 
-export const ENGINE_VERSION = "0.14.0";
+export const ENGINE_VERSION = "0.15.0";
 
 /** Aplica una escala progresiva a una base. */
 export function applyScale(base: Num, scale: Bracket[]): Dec {

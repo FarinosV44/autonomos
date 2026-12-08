@@ -14,7 +14,7 @@ import { PRICING_APPROVED } from "@/content/pricing";
 import { loadPlans } from "@/server/billing/entitlements";
 import { situationViews } from "@/content/situations";
 import { SITE } from "@/content/site";
-import { TOOLS, toolPath } from "@/content/tools";
+import { TOOLS, isNewTool, toolPath } from "@/content/tools";
 import { formatEur, formatEurGrouped } from "@/lib/format";
 import { HOME_EXAMPLE, homeExample } from "@/lib/home-example";
 import { computeInvoiceSplit, SPLIT_DEFAULT } from "@/lib/invoice-split";
@@ -93,9 +93,10 @@ export default async function Home() {
     engineVersion: ENGINE_VERSION,
     deadlines: ex.deadlines.map((d) => ({ date: shortDate(d.date), period: d.period, models: d.models.join(", ") })),
   };
-  const featured = ["calculadora-autonomos", "cuota-autonomos", "calculadora-iva", "modelo-130", "cuanto-facturar-autonomo", "autonomo-o-sociedad-limitada", "simulador-irpf", "calculadora-sueldo-neto"]
-    .map((s) => TOOLS.find((t) => t.slug === s)!)
-    .filter(Boolean);
+  // Las herramientas nuevas (addedAt reciente) entran primero con la etiqueta «Nuevo»; la rejilla mantiene 8 tarjetas.
+  const featuredSlugs = ["calculadora-autonomos", "cuota-autonomos", "calculadora-iva", "modelo-130", "cuanto-facturar-autonomo", "autonomo-o-sociedad-limitada", "simulador-irpf", "calculadora-sueldo-neto"];
+  const newTools = TOOLS.filter((t) => isNewTool(t) && !featuredSlugs.includes(t.slug));
+  const featured = [...newTools, ...featuredSlugs.map((s) => TOOLS.find((t) => t.slug === s)!).filter(Boolean)].slice(0, 8);
 
   return (
     <>
@@ -335,12 +336,15 @@ export default async function Home() {
 
           {/* Más calculadoras */}
           <div className="mt-20">
-            <h3 className="text-xl font-[740]">Las calculadoras más usadas</h3>
+            <h3 className="text-xl font-[740]">{newTools.length > 0 ? "Calculadoras nuevas y más usadas" : "Las calculadoras más usadas"}</h3>
             <ul className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               {featured.map((t) => (
                 <li key={t.slug}>
                   <SiteLink href={toolPath(t.slug)} className="group flex h-full flex-col rounded-md border border-linea bg-papel p-5 transition-colors hover:border-cuadra hover:bg-white">
-                    <span className="font-semibold">{t.title}</span>
+                    <span className="flex flex-wrap items-center gap-2 font-semibold">
+                      {t.title}
+                      {isNewTool(t) && <span className="etiqueta-estado" data-testid="tool-new-badge">Nuevo</span>}
+                    </span>
                     <span className="mt-2 line-clamp-3 text-sm text-tinta-2">{t.lead}</span>
                   </SiteLink>
                 </li>

@@ -41,6 +41,7 @@ import { Modelo131InputSchema, calculateModelo131 } from "./modules/modelo131";
 import { Modelo111InputSchema, Modelo115InputSchema, calculateModelo111, calculateModelo115 } from "./modules/retenciones";
 import { RetaInputSchema, calculateReta } from "./modules/reta";
 import { FlatRateInputSchema, checkFlatRate } from "./modules/tarifaplana";
+import { TemporaryDisabilityInputSchema, calculateTemporaryDisability } from "./modules/incapacidad";
 
 export * from "./types";
 export * from "./money";
@@ -54,6 +55,7 @@ export * from "./modules/calendar";
 export * from "./modules/company";
 export * from "./modules/decisiones";
 export * from "./modules/employment";
+export * from "./modules/incapacidad";
 export * from "./modules/irpf";
 export * from "./modules/lapalma";
 export * from "./modules/modelo131";
@@ -199,6 +201,15 @@ export const CALCULATORS: CalculatorDefinition[] = [
       "Comprueba si puedes acogerte a la cuota reducida por inicio de actividad (tarifa plana, art. 38 ter de la Ley 20/2007): años sin alta, familiares, discapacidad o violencia de género, segundo periodo según el SMI, y ahorro estimado frente a la cuota ordinaria.",
     inputSchema: FlatRateInputSchema,
     run: checkFlatRate,
+  }),
+  def({
+    id: "temporary-disability",
+    mcpName: "calculate_temporary_disability_benefit",
+    title: "Baja de autónomo: base reguladora y prestación por incapacidad temporal",
+    description:
+      "Calcula la prestación por incapacidad temporal (baja médica) de un autónomo del RETA: base reguladora diaria (base de cotización del mes anterior al mes previo a la baja ÷ 30, art. 318.h LGSS), tramos (enfermedad común o accidente no laboral: nada los 3 primeros días, 60 % del día 4 al 20 y 75 % desde el 21; accidente de trabajo o enfermedad profesional: 75 % desde el día siguiente), total bruto, media mensual, carencia de 180 días y cuota de autónomos a tu cargo hasta el día 60 (art. 309.2 LGSS).",
+    inputSchema: TemporaryDisabilityInputSchema,
+    run: calculateTemporaryDisability,
   }),
   def({
     id: "vat",

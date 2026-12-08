@@ -90,7 +90,7 @@ describe("Renta del autónomo (F11-lite)", () => {
     expect(r.warnings.join(" ")).toContain("pagos fraccionados");
     expect(r.warnings.join(" ")).toContain("cuotas de autónomos");
     expect(r.limitations.join(" ")).toContain("deducciones estatales ni autonómicas");
-    expect(r.engineVersion).toBe("0.14.0");
+    expect(r.engineVersion).toBe("0.15.0");
   });
 
   it("rechaza importes negativos y es determinista", () => {
@@ -384,8 +384,8 @@ describe("Asistente de decisiones 2027: transparencia", () => {
   });
 
   it("la versión del motor es 0.7.0 y el registro expone las dos calculadoras nuevas", () => {
-    expect(ENGINE_VERSION).toBe("0.14.0");
-    expect(r.engineVersion).toBe("0.14.0");
+    expect(ENGINE_VERSION).toBe("0.15.0");
+    expect(r.engineVersion).toBe("0.15.0");
     const names = CALCULATORS.map((c) => c.mcpName);
     expect(names).toEqual(expect.arrayContaining(["compare_decisions_2027", "estimate_renta_autonomo"]));
     expect(getCalculator("decisiones-2027")!.run({ region: "otra", annualRevenue: 40000 })).toBeTruthy();

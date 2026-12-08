@@ -50,7 +50,7 @@ export const STATIC_PAGES = {
 export const AUTONOMOS_HUB_GROUPS: Array<{ id: string; title: string; paths: string[] }> = [
   { id: "empezar", title: "Empezar o dejarlo", paths: ["/alta-autonomo/", "/autonomos/alta-iae/", "/modelos/modelo-036/", "/tarifa-plana-autonomos/", "/alta-baja-cambios-autonomo/", "/baja-autonomo/"] },
   { id: "impuestos", title: "Impuestos", paths: ["/autonomos/impuestos/", "/autonomos/irpf/", "/autonomos/declaracion-trimestral/", "/renta-autonomo/", "/gastos-deducibles-autonomos/", "/cierre-de-ano-autonomos/", "/factura-electronica-obligatoria/"] },
-  { id: "cotizacion", title: "Seguridad Social", paths: ["/cuota-autonomos/", "/autonomos/base-de-cotizacion/", "/autonomos/autonomo-societario/", "/autonomos/pluriactividad/"] },
+  { id: "cotizacion", title: "Seguridad Social", paths: ["/cuota-autonomos/", "/autonomos/base-de-cotizacion/", "/calculadora-baja-autonomo/", "/autonomos/autonomo-societario/", "/autonomos/pluriactividad/"] },
   { id: "crecer", title: "Crecer y delegar", paths: ["/autonomos/pasar-a-sociedad-limitada/", "/autonomo-o-sociedad-limitada/", "/gestoria-autonomos/"] },
 ];
 

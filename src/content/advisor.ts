@@ -11,4 +11,6 @@ export const TOOL_SERVICE: Readonly<Record<string, string>> = {
   "calendario-fiscal": "trimestrales",
   "decisiones-autonomo-2027": "planificacion",
   "calculadora-amortizacion": "planificacion",
+  // La prestación por baja es rendimiento del trabajo en la renta; «baja-autonomo» es el cese de la actividad, otro asunto.
+  "calculadora-baja-autonomo": "renta",
 };

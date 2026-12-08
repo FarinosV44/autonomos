@@ -323,7 +323,7 @@ test.describe("Descubrimiento por IA", () => {
     const m131 = await (await request.post("/api/v1/tools/modelo-131", { data: { quarter: 2, netIncome: 18000, employeeUnits: 0.5, previousYearNetIncome: 8000 } })).json();
     expect(m131.result.amountToPay).toBe(440);
     expect(m131.result.rate).toBe(3);
-    expect(m131.engineVersion).toBe("0.14.0");
+    expect(m131.engineVersion).toBe("0.15.0");
     expect(m131.sources.map((s: { id: string }) => s.id)).toEqual(expect.arrayContaining(["AEAT_131", "RIRPF"]));
     // Un resultado negativo en el 4T se presenta como negativa.
     const neg = await (await request.post("/api/v1/tools/modelo-131", { data: { quarter: 4, netIncome: 3000, employeeUnits: 0, previousYearNetIncome: 5000 } })).json();
@@ -350,7 +350,7 @@ test.describe("Descubrimiento por IA", () => {
     ];
     for (const c of cases) {
       const rest = await (await request.post(`/api/v1/tools/${c.rest}`, { data: c.args })).json();
-      expect(rest.engineVersion).toBe("0.14.0");
+      expect(rest.engineVersion).toBe("0.15.0");
       expect(c.check(rest.result), c.rest).toEqual(c.expected);
       expect(rest.sources.some((s: { id: string; reference?: string }) => s.id === "LIRPF" && (s.reference ?? "").includes("57")), c.rest).toBe(true);
       const mcp = await (

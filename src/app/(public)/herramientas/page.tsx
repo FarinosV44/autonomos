@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { STATIC_PAGES } from "@/content/catalog";
-import { TOOLS, toolPath } from "@/content/tools";
+import { TOOLS, isNewTool, toolPath } from "@/content/tools";
 
 export const metadata: Metadata = {
   title: { absolute: STATIC_PAGES.herramientas.title },
@@ -23,7 +23,8 @@ export default function Page() {
         Gratis, sin registro y con la normativa vigente. Cada una enseña el desglose, las fuentes oficiales y lo que no tiene en cuenta.
       </p>
       {GROUPS.map((g) => {
-        const tools = TOOLS.filter((t) => t.category === g.id);
+        // Las nuevas (addedAt reciente) primero, con la etiqueta «Nuevo»; el resto en el orden del catálogo.
+        const tools = TOOLS.filter((t) => t.category === g.id).sort((a, b) => Number(isNewTool(b)) - Number(isNewTool(a)));
         return (
           <section key={g.id} className="mt-12">
             <h2 className="text-2xl font-[700]">{g.title}</h2>
@@ -31,7 +32,10 @@ export default function Page() {
               {tools.map((t) => (
                 <li key={t.slug}>
                   <Link href={toolPath(t.slug)} className="flex h-full flex-col rounded-lg border border-linea bg-blanco p-5 transition-colors hover:border-cuadra">
-                    <span className="font-semibold">{t.title}</span>
+                    <span className="flex flex-wrap items-center gap-2 font-semibold">
+                      {t.title}
+                      {isNewTool(t) && <span className="etiqueta-estado" data-testid="tool-new-badge">Nuevo</span>}
+                    </span>
                     <span className="mt-2 text-sm text-tinta-2">{t.lead}</span>
                   </Link>
                 </li>

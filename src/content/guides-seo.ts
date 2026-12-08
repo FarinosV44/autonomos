@@ -219,7 +219,7 @@ const BASE: GuideDef = {
       heading: `Cómo se fija tu tramo`,
       body: [
         `Desde 2023 los autónomos cotizan por sus rendimientos reales (art. 308 de la Ley General de la Seguridad Social, en la redacción del Real Decreto-ley 13/2022). El cálculo es este: tomas tu rendimiento neto anual de la actividad sin restar la propia cuota, le restas un ${pct(RETA.genericExpensesRate)} % por gastos genéricos (un ${pct(RETA.genericExpensesRateCorporate)} % si eres [autónomo societario](/autonomos/autonomo-societario/)) y lo divides entre 12. Esa cifra mensual te coloca en uno de los 15 tramos.`,
-        `Dentro del tramo eliges cualquier base entre la mínima y la máxima. La mayoría elige la mínima; cotizar por encima cuesta más cada mes, pero mejora las prestaciones (incapacidad temporal, nacimiento y cuidado de menor, cese de actividad y jubilación), que se calculan sobre tus bases.`,
+        `Dentro del tramo eliges cualquier base entre la mínima y la máxima. La mayoría elige la mínima; cotizar por encima cuesta más cada mes, pero mejora las prestaciones (incapacidad temporal, nacimiento y cuidado de menor, cese de actividad y jubilación), que se calculan sobre tus bases. Cuánto cobrarías de baja médica con cada base te lo dice la [calculadora de baja de autónomo](/calculadora-baja-autonomo/).`,
       ],
     },
     {
@@ -266,12 +266,13 @@ const BASE: GuideDef = {
     { href: `/cierre-de-ano-autonomos/`, label: `Lista de cierre del año, marcable` },
     { href: `/blog/regularizacion-cuota-autonomos/`, label: `Blog: regularización de la cuota de autónomos` },
     { href: `/autonomos/autonomo-societario/`, label: `Autónomo societario: cuota y base mínima` },
+    { href: `/calculadora-baja-autonomo/`, label: `Calculadora de baja de autónomo (base reguladora)` },
     { href: `/tarifa-plana-autonomos/`, label: `Tarifa plana de autónomos` },
     { href: `/alta-autonomo/`, label: `Cómo darse de alta como autónomo` },
     { href: `/autonomos/pluriactividad/`, label: `Pluriactividad: cuota y devolución por exceso` },
     { href: `/autonomos/impuestos/`, label: `Qué impuestos paga un autónomo` },
   ],
-  related: [`cuota-autonomos`, `calculadora-autonomos`, `tarifa-plana-autonomos`],
+  related: [`cuota-autonomos`, `calculadora-baja-autonomo`, `calculadora-autonomos`, `tarifa-plana-autonomos`],
   serviceId: `alta-autonomo`,
 };
 
