@@ -6,6 +6,7 @@ const TERMS: Array<[string, string]> = [
   [`base-imponible`, `Base imponible`],
   [`cuota-tributaria`, `Cuota tributaria`],
   [`devengo`, `Devengo`],
+  [`iva-devengado`, `IVA devengado`],
   [`saldo-deudor-y-acreedor`, `Saldo deudor y saldo acreedor`],
   [`prescripcion-deudas-hacienda`, `Prescripción de deudas con Hacienda`],
   [`libros-contables-obligatorios`, `Libros contables obligatorios`],
@@ -90,7 +91,7 @@ test.describe(`Pilares`, () => {
 });
 
 test.describe(`Glosario`, () => {
-  test(`índice: 16 términos enlazados y DefinedTermSet`, async ({ page }) => {
+  test(`índice: 17 términos enlazados y DefinedTermSet`, async ({ page }) => {
     await page.goto(`/glosario/`);
     await expect(page.getByRole(`heading`, { level: 1 })).toHaveText(`Glosario fiscal para autónomos`);
     await expect(page.getByTestId(`glossary-list`).getByRole(`link`)).toHaveCount(TERMS.length);
