@@ -100,6 +100,24 @@ describe("Cuota de autónomos durante la baja (art. 309.2 LGSS)", () => {
     expect(r.grossMinusContribution).toBe(Math.round((r.totalGross - r.estimatedSelfPaidContribution) * 100) / 100);
   });
 
+  it("sin derecho a prestación (enfermedad común sin carencia) el art. 309.2 no aplica: paga toda la cuota", () => {
+    const r = calculateTemporaryDisability({ ...base, leaveDays: 90, contributionPeriodMet: false }).result;
+    expect(r.selfPaidContributionDays).toBe(90);
+    expect(r.contributionPaidByMutuaDays).toBe(0);
+    expect(r.estimatedSelfPaidContribution).toBe(Math.round(r.monthlyFee * 3 * 100) / 100);
+    expect(r.contributionNote).not.toContain("la paga la mutua");
+    expect(r.contributionNote).toContain("sin derecho a la prestación");
+  });
+
+  it("profesional con 1 día de baja: sin prestación y la cuota de ese día a su cargo", () => {
+    const r = calculateTemporaryDisability({ ...base, contingency: "profesional", leaveDays: 1 }).result;
+    expect(r.segments).toEqual([{ fromDay: 1, toDay: 1, days: 1, rate: 0, dailyAmount: 0, amount: 0 }]);
+    expect(r.totalGross).toBe(0);
+    expect(r.unpaidDays).toBe(1);
+    expect(r.selfPaidContributionDays).toBe(1);
+    expect(r.contributionPaidByMutuaDays).toBe(0);
+  });
+
   it("con tarifa plana, la cuota a su cargo es la reducida", () => {
     const r = calculateTemporaryDisability({ ...base, leaveDays: 30, flatRate: true }).result;
     expect(r.monthlyFee).toBe(getParams(2026).reta.flatRateMonthly);
@@ -165,6 +183,6 @@ describe("Registro en el catálogo de calculadoras (REST y MCP)", () => {
     const b = calculateTemporaryDisability({ ...base, leaveDays: 45 });
     expect(a.calculationId).toBe(b.calculationId);
     expect(a.engineVersion).toBe(ENGINE_VERSION);
-    expect(ENGINE_VERSION).toBe("0.15.0");
+    expect(ENGINE_VERSION).toBe("0.15.1");
   });
 });

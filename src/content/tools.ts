@@ -197,6 +197,8 @@ const IT_DAYS = 30;
 const IT_EX = calculateTemporaryDisability({ fiscalYear: 2026, contributionBase: 1000, leaveDays: IT_DAYS }).result;
 const IT_EX_PROF = calculateTemporaryDisability({ fiscalYear: 2026, contributionBase: 1000, contingency: "profesional", leaveDays: IT_DAYS }).result;
 const IT_EX_MIN = calculateTemporaryDisability({ fiscalYear: 2026, contributionBase: IT_MIN_BASE, leaveDays: IT_DAYS }).result;
+/** 30 días al 75 %: los días 2 a 31 de una baja por accidente de trabajo. */
+const IT_EX_75 = calculateTemporaryDisability({ fiscalYear: 2026, contributionBase: 1000, contingency: "profesional", leaveDays: IT_DAYS + 1 }).result;
 const IT_EX_LONG = calculateTemporaryDisability({ fiscalYear: 2026, contributionBase: 1000, leaveDays: 90 }).result;
 const IT_RATE = (r: typeof IT_EX, rate: number) => r.segments.find((s) => s.rate === rate)?.dailyAmount ?? 0;
 const IT_TABLE_ROWS = [IT_MIN_BASE, 1000, 1500, 2000].map((b) => {
@@ -1506,7 +1508,7 @@ export const TOOLS: ToolDef[] = [
         body: [
           `La base reguladora diaria es tu base de cotización al RETA dividida entre ${IT.baseDivisor}, sea cual sea la causa de la baja. La base que cuenta es la del mes inmediatamente anterior al mes previo al de la baja: si te dan la baja en diciembre, la de octubre (art. 318.h de la Ley General de la Seguridad Social, añadido por el Real Decreto-ley 31/2026 y en vigor desde el 21 de octubre de 2026). Si te diste de alta en el RETA el mes anterior al de la baja, se usa la base de ese mes; si fue en el mismo mes, la de ese mes.`,
           `Con una base de ${n(1000)} € al mes, la base reguladora es de ${n(IT_EX.dailyRegulatoryBase)} € al día. Por eso la base reguladora sale de la [base de cotización](/autonomos/base-de-cotizacion/) que eliges: cotizar por la base mínima abarata la [cuota de autónomos](/cuota-autonomos/), pero también la prestación si te pones enfermo.`,
-          "Antes de ese cambio, el Real Decreto 1273/2003 (art. 6.2) tomaba la base del mes anterior al de la baja. Para bajas que empezaron antes del 21 de octubre de 2026 la calculadora no indica de qué mes es la base.",
+          "Es una regla nueva: para bajas que empezaron antes del 21 de octubre de 2026 la calculadora no indica de qué mes es la base.",
         ],
       },
       {
@@ -1549,7 +1551,7 @@ export const TOOLS: ToolDef[] = [
       {
         heading: "La cuota de autónomos mientras estás de baja",
         body: [
-          `Sigues de alta y sigues pagando la cuota los primeros ${IT.selfPaidContributionDays} días de baja. Pasados ${IT.selfPaidContributionDays} días desde la baja médica, el pago de las cuotas corresponde a la mutua o, en su caso, al Servicio Público de Empleo Estatal (art. 309.2 de la Ley General de la Seguridad Social). La calculadora estima la cuota a tu cargo a prorrata por días; el cargo real va por meses.`,
+          `Sigues de alta y sigues pagando la cuota los primeros ${IT.selfPaidContributionDays} días de baja. Si tienes derecho a la prestación, pasados ${IT.selfPaidContributionDays} días desde la baja médica el pago de las cuotas corresponde a la mutua o, en su caso, al Servicio Público de Empleo Estatal (art. 309.2 de la Ley General de la Seguridad Social); sin derecho a la prestación, las sigues pagando tú. La calculadora estima la cuota a tu cargo a prorrata por días; el cargo real va por meses.`,
         ],
       },
       {
@@ -1579,11 +1581,11 @@ export const TOOLS: ToolDef[] = [
       "No calculamos recaídas, situaciones especiales de incapacidad temporal, pluriactividad, el IRPF de la prestación ni la prestación por cese de actividad.",
     ],
     faq: [
-      { q: "¿Cuánto es el 75 % de la base reguladora?", a: `Tu base de cotización mensual entre ${IT.baseDivisor}, por 0,75. Con una base de ${n(1000)} €, ${n(IT_RATE(IT_EX, 75))} € al día; en un mes de 30 días, ${n(IT_RATE(IT_EX, 75) * 30)} €. Un autónomo cobra el 75 % desde el día 21 de baja si es por enfermedad común o accidente no laboral, y desde el día siguiente al de la baja si es por accidente de trabajo o enfermedad profesional.` },
+      { q: "¿Cuánto es el 75 % de la base reguladora?", a: `Tu base de cotización mensual entre ${IT.baseDivisor}, por 0,75. Con una base de ${n(1000)} €, ${n(IT_RATE(IT_EX, 75))} € al día; en un mes de 30 días, ${n(IT_EX_75.totalGross)} €. Un autónomo cobra el 75 % desde el día 21 de baja si es por enfermedad común o accidente no laboral, y desde el día siguiente al de la baja si es por accidente de trabajo o enfermedad profesional.` },
       { q: "¿Cuánto cobra un autónomo de baja?", a: `Depende de su base de cotización y de los días de baja. Con la base mínima de 2026 (${n(IT_MIN_BASE)} €), un mes de baja por enfermedad común son ${n(IT_EX_MIN.totalGross)} € brutos; con ${n(1000)} € de base, ${n(IT_EX.totalGross)} €. Los meses siguientes, al 75 % todos los días, cobra más.` },
       { q: "¿Cuánto es la base reguladora de 1.000 euros?", a: `${n(IT_EX.dailyRegulatoryBase)} € al día (${n(1000)} ÷ ${IT.baseDivisor}). El 60 % son ${n(IT_RATE(IT_EX, 60))} € al día y el 75 %, ${n(IT_RATE(IT_EX, 75))} €.` },
       { q: "¿Qué base de cotización se usa para la baja?", a: "La del mes inmediatamente anterior al mes previo a la baja (una baja en diciembre usa la base de octubre), dividida entre 30. Es la regla del art. 318.h de la Ley General de la Seguridad Social desde el 21 de octubre de 2026." },
-      { q: "¿Tengo que seguir pagando la cuota de autónomos estando de baja?", a: `Sí, los primeros ${IT.selfPaidContributionDays} días. A partir del día ${IT.selfPaidContributionDays + 1} la paga la mutua o, en su caso, el SEPE (art. 309.2 de la Ley General de la Seguridad Social), y tú sigues de alta.` },
+      { q: "¿Tengo que seguir pagando la cuota de autónomos estando de baja?", a: `Sí, los primeros ${IT.selfPaidContributionDays} días. Si tienes derecho a la prestación, a partir del día ${IT.selfPaidContributionDays + 1} la paga la mutua o, en su caso, el SEPE (art. 309.2 de la Ley General de la Seguridad Social), y tú sigues de alta.` },
       { q: "¿Necesito tener cotizado un tiempo mínimo?", a: `Para una baja por enfermedad común, ${IT.minContributionDays} días en los ${IT.contributionLookbackYears} años anteriores. Para un accidente, laboral o no, o una enfermedad profesional, ninguno.` },
       { q: "¿La prestación por baja tributa en el IRPF?", a: "Sí, como rendimiento del trabajo (art. 17.2.a.1.ª de la Ley del IRPF). No es un ingreso de tu actividad: no va en tus facturas ni en el modelo 130." },
       { q: "¿Es lo mismo que darse de baja como autónomo?", a: "No. Esta calculadora es para la baja médica. Para cerrar la actividad y darte de baja en Hacienda y en el RETA, mira [cómo darse de baja como autónomo](/baja-autonomo/)." },

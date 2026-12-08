@@ -51,6 +51,15 @@ describe("Calculadora de baja de autónomo: página", () => {
     expect(text).toContain("(/autonomos/base-de-cotizacion/)");
   });
 
+  it("revisión: la mutua solo paga la cuota si hay derecho a la prestación; sin art. 6.2 del RD 1273/2003; 75 % de 30 días del motor", () => {
+    expect(text).not.toContain("art. 6.2");
+    const mutua = [...tool.explanation.flatMap((s) => s.body), ...tool.faq.map((f) => f.a)].filter((t) => /mutua/.test(t) && /309\.2/.test(t));
+    expect(mutua.length).toBeGreaterThanOrEqual(2);
+    for (const t of mutua) expect(t.toLowerCase(), t).toContain("si tienes derecho a la prestación");
+    expect(tool.faq.find((f) => f.q === "¿Cuánto es el 75 % de la base reguladora?")!.a).toContain("en un mes de 30 días, 750 €");
+    expect(JSON.stringify(getGuide("baja-autonomo"))).toContain("[calculadora de baja de autónomo](/calculadora-baja-autonomo/)");
+  });
+
   it("enlaces internos a páginas del catálogo y nada fuera de la delimitación del negocio", () => {
     const paths = new Set(catalog().map((e) => e.path));
     for (const l of inlineLinkPaths(text)) expect(paths.has(l), l).toBe(true);

@@ -3,6 +3,9 @@ import Link from "next/link";
 import { STATIC_PAGES } from "@/content/catalog";
 import { TOOLS, isNewTool, toolPath } from "@/content/tools";
 
+/** La etiqueta «Nuevo» depende de la fecha (isNewTool): se regenera a diario para que caduque sin volver a desplegar. */
+export const revalidate = 86400;
+
 export const metadata: Metadata = {
   title: { absolute: STATIC_PAGES.herramientas.title },
   description: STATIC_PAGES.herramientas.description,

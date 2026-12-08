@@ -283,16 +283,18 @@ export function calculateTemporaryDisability(raw: TemporaryDisabilityInput): Cal
   trace.add("IT.TOTAL", "Prestación bruta total", total);
   const averageMonthly = total.div(days).times(30);
 
-  // Cuotas durante la baja (art. 309.2 LGSS).
+  // Cuotas durante la baja: el art. 309.2 LGSS solo traslada el pago a la mutua «en la situación de incapacidad temporal con
+  // derecho a prestación económica». Sin derecho a la prestación, todas las cuotas siguen a cargo del autónomo.
   const monthlyFee = d(retaMonthlyFee(i.fiscalYear, i.contributionBase, i.flatRate));
-  const selfPaidDays = Math.min(days, R.selfPaidContributionDays);
-  const mutuaDays = Math.max(days - R.selfPaidContributionDays, 0);
+  const selfPaidDays = eligible ? Math.min(days, R.selfPaidContributionDays) : days;
+  const mutuaDays = eligible ? Math.max(days - R.selfPaidContributionDays, 0) : 0;
   const selfPaid = cents(monthlyFee.div(30).times(selfPaidDays));
   trace.add("IT.CUOTA", i.flatRate ? "Cuota mensual (tarifa plana)" : `Cuota mensual estimada (${esRate(p.reta.totalRate)} % de la base)`, monthlyFee, "EUR/mes");
   trace.add("IT.CUOTA_A_CARGO", `Cuota a tu cargo, días 1 a ${selfPaidDays} (estimación por días)`, selfPaid);
 
-  const contributionNote =
-    mutuaDays > 0
+  const contributionNote = !eligible
+    ? "Estás sin derecho a la prestación, así que sigues pagando la cuota de autónomos durante toda la baja: la mutua (o el SEPE) solo la asume pasados 60 días cuando hay derecho a la prestación (art. 309.2 LGSS)."
+    : mutuaDays > 0
       ? `Sigues pagando la cuota de autónomos los primeros ${R.selfPaidContributionDays} días de baja; desde el día ${R.selfPaidContributionDays + 1} la paga la mutua (o el SEPE), y sigues de alta (art. 309.2 LGSS).`
       : `Durante toda la baja sigues pagando la cuota de autónomos: la mutua (o el SEPE) solo la asume desde el día ${R.selfPaidContributionDays + 1} (art. 309.2 LGSS).`;
   const irpfNote =
