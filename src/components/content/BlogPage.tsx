@@ -238,7 +238,7 @@ export function BlogIndexView({ page }: { page: number }) {
         h1={page > 1 ? `Blog para autónomos (página ${page})` : `Blog para autónomos`}
         intro="Lo que toca hacer ahora como autónomo: cerrar el año, preparar enero, la cuota y la facturación. Cada artículo cita la norma oficial y enlaza a la guía o la calculadora que lo desarrolla."
       />
-      <BlogCategoryChips current="todos" total={BLOG.length} />
+      <BlogCategoryChips current={page === 1 ? "todos" : undefined} total={BLOG.length} />
       <PostGrid posts={posts} />
 
       {pages > 1 && (

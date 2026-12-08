@@ -474,7 +474,7 @@
 /* Impresión: informes y listados sin menús ni botones, a ancho completo y en blanco y negro. */
 @media print {
   aside,
-  header,
+  header:not(.imprimible),
   footer,
   .no-print {
     display: none !important;

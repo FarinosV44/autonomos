@@ -73,6 +73,12 @@ describe(`Categorías del blog: sitemap, catálogo, llms.txt y Markdown`, () => 
     }
   });
 
+  it(`una categoría sin entradas no tiene página ni chip`, () => {
+    const sin = blogCategoriesWithPosts(BLOG.filter((p) => p.category !== `facturacion`));
+    expect(sin.map((c) => c.id)).not.toContain(`facturacion`);
+    expect(sin.length).toBe(blogCategoriesWithPosts().length - 1);
+  });
+
   it(`las categorías sin entradas no se publican`, () => {
     const published = new Set(catalog().map((e) => e.path));
     const withPosts = new Set(blogCategoriesWithPosts().map((c) => c.id));

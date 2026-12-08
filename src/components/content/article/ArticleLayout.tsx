@@ -255,7 +255,7 @@ export function ArticleLayout(p: ArticleLayoutProps) {
           <Breadcrumbs crumbs={p.crumbs} />
         </div>
 
-        <header className="trama-marino mt-5 text-white">
+        <header className="trama-marino imprimible mt-5 text-white">
           <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 sm:py-14">
             {p.categoryHref ? (
               <Link href={p.categoryHref} className="inline-flex min-h-8 items-center rounded-full bg-cuadra px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-white hover:bg-cuadra-oscuro focus-visible:outline-white">

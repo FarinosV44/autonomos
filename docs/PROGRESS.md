@@ -8,7 +8,7 @@ Documento vivo para retomar el trabajo tras una interrupción. Encargo completo 
 - **Tarjeta** (`ArticleCard`/`ArticleCover`): portada solo CSS (`.trama-marino`, cuadrícula + velo verde), insignia de categoría, titular en blanco (decorativo, `aria-hidden`) y dominio; debajo categoría, fecha, lectura, titular (h2/h3, el enlace), extracto de 2 líneas y «Leer artículo». Se quitó el SVG de portada y el campo `cover`.
 - **Entrada**: `ArticleLayout variant="blog"` (por defecto `guide`: las guías no cambian): migas Inicio › Blog › Categoría › Entrada (4 en JSON-LD), banda de marca de ancho completo (insignia enlazada a la categoría, h1, firma, fecha y lectura), índice «En este artículo» a la izquierda (sticky; `<details>` en móvil), caja de autoría con iniciales «AF», entradilla y CTA.
 - **Categorías** `/blog/categoria/<id>/` (estáticas, solo con ≥ 1 entrada): título, descripción, canónica, Open Graph completo (`socialMetadata`), Markdown `.md`, JSON-LD `CollectionPage` + migas. En el catálogo (`kind: "seccion"`, sitemap, llms.txt apartado Blog). Textos propios en `CATEGORY_DESCRIPTIONS` (`src/content/blog.ts`); una categoría nueva sin texto usa uno genérico. Sin paginación en categorías.
-- Pruebas: `tests/unit/blog-categories.test.ts` (nuevo) y `tests/e2e/blog.spec.ts` (chips, categorías, móvil, sin JS, 404). Capturas en `docs/screenshots/blog-2026-12/`.
+- Pruebas: `tests/unit/blog-categories.test.ts` (nuevo) y `tests/e2e/blog.spec.ts` (chips, categorías, móvil, sin JS, 404). Capturas en `docs/screenshots/blog-2026-12/ (solo en local: la carpeta está en .gitignore)`.
 
 ## 2026-12-06 — Embudo: medición de conversiones, primera consulta gratuita y decisiones del titular (main)
 

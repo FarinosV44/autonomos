@@ -6,7 +6,7 @@ import { BLOG_PATH, type BlogCategoryId, blogCategoriesWithPosts } from "@/conte
  * categoría a su página; el chip de la página actual va relleno y con `aria-current="page"`. Salen de las entradas: una
  * categoría o una entrada nueva aparecen solas.
  */
-export function BlogCategoryChips({ current, total }: { current: BlogCategoryId | "todos"; total: number }) {
+export function BlogCategoryChips({ current, total }: { current?: BlogCategoryId | "todos"; total: number }) {
   const chips = [{ id: "todos" as const, label: "Todos", count: total, href: BLOG_PATH }, ...blogCategoriesWithPosts().map((c) => ({ id: c.id, label: c.label, count: c.posts.length, href: c.path }))];
   return (
     <nav aria-label="Categorías del blog" className="mt-8 no-print">
