@@ -176,10 +176,71 @@ export const GLOSSARY: GlossaryEntry[] = [
     pillar: PILAR_IMPUESTOS,
     related: [
       { href: `/modelos/modelo-303/`, label: `Modelo 303: IVA trimestral` },
+      { href: `/glosario/iva-devengado/`, label: `IVA devengado y deducible` },
       { href: `/calendario-fiscal/`, label: `Calendario fiscal` },
     ],
     sources: [SRC.LGT, SRC.LIVA, SRC.LIRPF],
     updatedAt: UPDATED,
+  },
+  {
+    slug: `iva-devengado`,
+    term: `IVA devengado`,
+    metaTitle: `IVA devengado: qué es y diferencia con el deducible`,
+    metaDescription: `IVA devengado: el que nace con tus ventas y declaras en el 303 aunque no hayas cobrado. Diferencia con el repercutido, el soportado y el deducible.`,
+    definition: `El IVA devengado es el impuesto que corresponde a las ventas y servicios que has realizado en un periodo: nace en el momento del devengo de cada operación (art. 75 de la Ley del IVA) y lo declaras en el modelo 303 de ese trimestre aunque tu cliente todavía no te haya pagado.`,
+    sections: [
+      {
+        heading: `IVA devengado, repercutido, soportado y deducible`,
+        body: [`Son cuatro palabras que aparecen en cada [modelo 303](/modelos/modelo-303/). Dos miran a tus ventas y dos a tus compras:`],
+        bullets: [
+          `Devengado: el IVA de tus operaciones del periodo, el que debes a Hacienda. Nace cuando prestas el servicio o entregas el bien, no cuando cobras (art. 75.Uno).`,
+          `Repercutido: el IVA que cargas a tu cliente en la factura (art. 88). Casi siempre coincide con el devengado.`,
+          `Soportado: el IVA que te cobran tus proveedores en las facturas de compras y gastos.`,
+          `Deducible: la parte del soportado que puedes restar porque el gasto está afectado a tu actividad y tienes factura (arts. 92 a 99). No todo el IVA soportado es deducible.`,
+        ],
+      },
+      {
+        heading: `Cuándo el devengado no coincide con el repercutido`,
+        body: [
+          `En la mayoría de facturas son la misma cifra, pero hay casos en los que devengas IVA sin repercutirlo o antes de facturar:`,
+        ],
+        bullets: [
+          `[Inversión del sujeto pasivo](/glosario/inversion-del-sujeto-pasivo/): tu proveedor te factura sin IVA y eres tú quien declara el IVA devengado (y, si tienes derecho, lo deduces en la misma declaración).`,
+          `Anticipos: si cobras por adelantado, el IVA se devenga en ese cobro por la parte cobrada (art. 75.Dos), aunque el trabajo se haga después.`,
+          `Autoconsumo: si te quedas para uso particular un bien de tu negocio, devengas IVA aunque no haya factura a un cliente (art. 9.1.º).`,
+        ],
+      },
+      {
+        heading: `Ejemplo: cuánto ingresas en el 303`,
+        body: [
+          `Un diseñador autónomo factura ${n(2000)} € más IVA en el trimestre y paga ${n(500)} € más IVA en gastos de la actividad. Su IVA devengado es ${n((2000 * IVA.general) / 100)} € (el ${IVA.general} % de ${n(2000)} €) y su IVA deducible, ${n((500 * IVA.general) / 100)} €. En el modelo 303 ingresa la diferencia: ${n(((2000 - 500) * IVA.general) / 100)} €. Si el resultado sale negativo, lo compensa en los trimestres siguientes o, en el último del año, puede pedir la devolución.`,
+          `Haz tus números con la [calculadora de IVA](/calculadora-iva/) o directamente con el simulador del [modelo 303](/modelos/modelo-303/).`,
+        ],
+      },
+      {
+        heading: `En qué trimestre se declara y si cuenta para el IRPF`,
+        body: [
+          `Se declara en el trimestre del devengo: una factura de diciembre cobrada en febrero va en el 303 del cuarto trimestre. La excepción es el criterio de caja, en el que el IVA se devenga al cobrar (lo explicamos en [devengo](/glosario/devengo/)).`,
+          `En el IRPF en estimación directa, el IVA devengado no se suma a tus ingresos cuando lo declaras en el 303, que es lo habitual en el régimen general: lo cobras por cuenta de Hacienda y tus ingresos se anotan sin IVA. Si estás en un régimen especial en el que no declaras ese IVA, como el recargo de equivalencia, sí forma parte de tus ingresos.`,
+        ],
+      },
+    ],
+    pillar: PILAR_IMPUESTOS,
+    related: [
+      { href: `/modelos/modelo-303/`, label: `Modelo 303: IVA trimestral` },
+      { href: `/calculadora-iva/`, label: `Calculadora de IVA` },
+      { href: `/glosario/devengo/`, label: `Devengo` },
+      { href: `/glosario/prorrata-de-iva/`, label: `Prorrata de IVA` },
+    ],
+    sources: [
+      SRC.LIVA,
+      {
+        title: `Agencia Tributaria, Manual práctico de IRPF 2025: IVA devengado en estimación directa`,
+        url: `https://sede.agenciatributaria.gob.es/Sede/ayuda/manuales-videos-folletos/manuales-practicos/irpf-2025/c07-rendimientos-actividades-economicas-estimacion-directa/fase-1-determinacion-rendimiento-neto/ingresos-integros-computables/iva-devengado.html`,
+      },
+    ],
+    updatedAt: `2026-12-08`,
+    consultedAt: `2026-12-08`,
   },
   {
     slug: `saldo-deudor-y-acreedor`,

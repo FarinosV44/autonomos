@@ -41,7 +41,7 @@ Complementa `docs/SEO-STRATEGY.md` (que sigue siendo la referencia de títulos y
 | 23 | obligación declaración renta / gestores declaración renta | 1.300 / 1.300 | declaración renta autónomos (390) | `/declaracion-renta-autonomos/` | Informativa + servicio | Fuerte (AEAT) | P2 | Pendiente (estacional: publicar antes de marzo) |
 | 24 | saldo deudor | 880 | saldo deudor y acreedor (1.300) | `/glosario/saldo-deudor-y-acreedor/` | Definición | Media | P1 | Existe |
 | 25 | factura proforma qué es | 590 | | `/glosario/factura-proforma/` | Definición | Media | P2 | Nueva (02/12/2026) |
-| 26 | iva devengado y deducible | 390 | | `/glosario/devengo/` (secundaria) | Definición | Media | P2 | Pendiente de reforzar |
+| 26 | iva devengado (1.600) / qué es el iva devengado (480) / iva devengado y deducible (260) | 1.600 | iva repercutido o devengado (140) | `/glosario/iva-devengado/` | Definición | Media | P1 | Nueva (08/12/2026); `/glosario/devengo/` queda para «devengo» y criterio de caja |
 | 27 | autónomo colaborador tiene derecho a paro | 390 | | `/autonomos/autonomo-colaborador/` | Informativa | Media | P3 | Pendiente |
 | 28 | qué es el modelo 200 / calcular impuesto de sociedades | 320 / 260 | | `/modelos/modelo-200/` | Tarea | Media | P3 | Pendiente (microempresas SL) |
 | 29 | comunidad de bienes ventajas y desventajas | 260 | | `/autonomos/comunidad-de-bienes/` | Decisión | Media | P3 | Pendiente |
