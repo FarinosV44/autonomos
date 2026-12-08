@@ -24,6 +24,7 @@ interface O {
   notice?: boolean;
   rateOk?: boolean;
   insertError?: { code?: string; message?: string };
+  storageFull?: boolean;
 }
 
 function deps(o: O = {}) {
@@ -53,6 +54,7 @@ function deps(o: O = {}) {
     heicSupported: async () => Boolean(o.heic),
     schedule: (_u, ids) => void scheduled.push(ids),
     newId: () => "00000000-0000-4000-8000-00000000000" + n++,
+    storage: async () => (o.storageFull ? { ok: false, limit: 50, used: 50, plan: "free", message: "Has llegado al almacenamiento de tu plan Gratis." } : { ok: true }),
   };
   return { d, uploads, scheduled, sessionCalls: session.calls, serviceCalls: service.calls, rateCalls: () => rateCalls };
 }
@@ -71,6 +73,16 @@ async function request(files: Array<{ name: string; bytes: Uint8Array; type?: st
 const png = async () => new Uint8Array(await sharp({ create: { width: 8, height: 8, channels: 3, background: "#fff" } }).png().toBuffer());
 
 describe("POST /api/documentos/subir", () => {
+  it("almacenamiento del plan lleno: 413 con el mensaje del plan y sin subir ni dar de alta nada", async () => {
+    const t = deps({ storageFull: true });
+    const res = await handleDocumentUpload(await request([{ name: "a.png", bytes: await png() }]), t.d);
+    expect(res.status).toBe(413);
+    expect(((await res.json()) as { error: string }).error).toContain("almacenamiento de tu plan");
+    expect(t.uploads).toHaveLength(0);
+    expect(t.serviceCalls.some((c) => c.op === "insert")).toBe(false);
+    expect(t.scheduled).toHaveLength(0);
+  });
+
   it("sin sesión o sin segundo factor verificado: 401", async () => {
     expect((await handleDocumentUpload(await request([{ name: "a.png", bytes: await png() }]), deps({ session: false }).d)).status).toBe(401);
     expect((await handleDocumentUpload(await request([{ name: "a.png", bytes: await png() }]), deps({ blocked: true }).d)).status).toBe(401);

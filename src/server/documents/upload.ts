@@ -29,6 +29,8 @@ export interface UploadDeps {
   /** Lectura en segundo plano tras responder (after() en la ruta). */
   schedule(userId: string, ids: string[]): void;
   newId(): string;
+  /** Tope de almacenamiento del plan (checkStorage): se comprueba con el tamaño real antes de guardar nada. */
+  storage(supabase: SupabaseClient, userId: string, incomingBytes: number): Promise<{ ok: true } | { ok: false; message: string }>;
 }
 
 export interface UploadResult {
@@ -148,6 +150,9 @@ async function upload(req: Request, deps: UploadDeps, supabase: SupabaseClient, 
   const bytes = new Uint8Array(await file.arrayBuffer());
   const check = await checkFile(bytes, deps.heicSupported);
   if (!check.ok) return Response.json({ results: [{ name, ok: false, error: check.error }] }, { status: 422, headers: NO_STORE });
+
+  const room = await deps.storage(supabase, userId, bytes.byteLength);
+  if (!room.ok) return fail(413, room.message);
 
   const sha256 = createHash("sha256").update(bytes).digest("hex");
   const one = (r: UploadResult, status = 201) => Response.json({ results: [r] }, { status, headers: NO_STORE });

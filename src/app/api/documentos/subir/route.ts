@@ -7,6 +7,7 @@ import { documentAiConfigured } from "@/server/documents/config";
 import { runDocumentJobs } from "@/server/documents/jobs";
 import { heicSupported } from "@/server/documents/preprocess";
 import { documentConsents } from "@/server/documents/store";
+import { checkStorage } from "@/server/billing/limits";
 import { handleDocumentUpload } from "@/server/documents/upload";
 import { limiters } from "@/server/http";
 
@@ -29,5 +30,6 @@ export async function POST(req: Request) {
     // La lectura sigue después de responder: el usuario puede cerrar la página y volver luego.
     schedule: (userId, ids) => after(() => runDocumentJobs(userId, ids).then(() => undefined)),
     newId: randomUUID,
+    storage: checkStorage,
   });
 }
