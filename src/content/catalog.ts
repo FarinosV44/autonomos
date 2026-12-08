@@ -4,7 +4,7 @@
  * docs/BUSINESS-SCOPE.md). Una página que no está aquí no se anuncia a buscadores ni a agentes.
  */
 import { AMORT_PAGE, AMORT_PATH } from "./amortizacion";
-import { BLOG, BLOG_DESCRIPTION, BLOG_PATH, BLOG_TITLE, BLOG_UPDATED, blogPostPath } from "./blog";
+import { BLOG, BLOG_DESCRIPTION, BLOG_PATH, BLOG_TITLE, BLOG_UPDATED, blogCategoriesWithPosts, blogPostPath } from "./blog";
 import { GLOSSARY, GLOSSARY_PATH, glossaryEntryPath } from "./glossary";
 import { GUIDES, guidePath } from "./guides";
 import { MODEL_TOOLS, ROOT_TOOLS, toolPath } from "./tools";
@@ -61,7 +61,9 @@ export function catalog(): CatalogEntry[] {
   const guides = GUIDES.map<CatalogEntry>((g) => ({ path: guidePath(g.slug), title: g.metaTitle, description: g.metaDescription, kind: "guia", updatedAt: g.updatedAt, ref: g.slug }));
   const glossary = GLOSSARY.map<CatalogEntry>((g) => ({ path: glossaryEntryPath(g.slug), title: g.metaTitle, description: g.metaDescription, kind: "glosario", updatedAt: g.updatedAt, ref: g.slug }));
   const posts = BLOG.map<CatalogEntry>((p) => ({ path: blogPostPath(p.slug), title: p.metaTitle, description: p.metaDescription, kind: "blog", updatedAt: p.reviewedAt, ref: p.slug }));
-  return [...fixed, ...tools, ...models, ...guides, ...glossary, ...posts];
+  // Páginas de categoría del blog: una por categoría con entradas (sin `ref`, para no confundirlas con una guía o herramienta).
+  const categories = blogCategoriesWithPosts().map<CatalogEntry>((c) => ({ path: c.path, title: c.metaTitle, description: c.metaDescription, kind: "seccion", updatedAt: c.updatedAt }));
+  return [...fixed, ...tools, ...models, ...guides, ...glossary, ...posts, ...categories];
 }
 
 export function catalogEntry(path: string): CatalogEntry | undefined {

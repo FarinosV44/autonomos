@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { AdvisorCta } from "@/components/advisory/AdvisorCta";
 import { PROFESSIONAL_PROVIDER } from "@/content/provider";
-import { ArticleCover } from "@/components/content/article/ArticleCover";
 import { ArticleLayout, CtaCard, ctaPrimary, type TocItem } from "@/components/content/article/ArticleLayout";
 import type { ArticleCardData } from "@/components/content/article/ArticleCard";
 import { SiteLink } from "@/components/layout/SiteLink";
@@ -49,7 +48,6 @@ function postsLinkingTo(path: string): ArticleCardData[] {
       category: BLOG_CATEGORIES[p.category].label,
       date: p.publishedAt,
       minutes: blogReadingMinutes(p),
-      cover: <ArticleCover category={p.category} slug={p.slug} />,
     }));
 }
 

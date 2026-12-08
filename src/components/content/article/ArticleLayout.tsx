@@ -25,9 +25,23 @@ export interface ArticleCta {
 const TOC_MIN_ITEMS = 4;
 const TOC_MIN_WORDS = 550;
 
-/** Índice «En esta página»: enlaces de ancla, sin JavaScript. Plegable en móvil y pegajoso en escritorio. */
-export function ArticleToc({ items, variant }: { items: TocItem[]; variant: "mobile" | "desktop" }) {
-  const list = (
+/**
+ * Índice de apartados: enlaces de ancla, sin JavaScript. Plegable en móvil y pegajoso en escritorio.
+ * Guías (`rail` apagado): «En esta página», tarjeta a la derecha con los apartados numerados.
+ * Blog (`rail`): «En este artículo», lista vertical simple con borde izquierdo, a la izquierda del texto.
+ */
+export function ArticleToc({ items, variant, title = "En esta página", rail = false }: { items: TocItem[]; variant: "mobile" | "desktop"; title?: string; rail?: boolean }) {
+  const list = rail ? (
+    <ol className="border-l border-linea">
+      {items.map((t) => (
+        <li key={t.id}>
+          <a href={`#${t.id}`} className="-ml-px block border-l-2 border-transparent py-1.5 pl-4 pr-2 text-[0.9375rem] leading-snug text-tinta-2 underline-offset-4 hover:border-cuadra hover:text-cuadra-oscuro hover:underline">
+            {t.label}
+          </a>
+        </li>
+      ))}
+    </ol>
+  ) : (
     <ol className="space-y-0.5 text-[0.9375rem]">
       {items.map((t, i) => (
         <li key={t.id}>
@@ -43,21 +57,31 @@ export function ArticleToc({ items, variant }: { items: TocItem[]; variant: "mob
   );
   if (variant === "mobile") {
     return (
-      <nav aria-label="En esta página" className="mb-8 lg:hidden no-print">
+      <nav aria-label={title} className="mb-8 lg:hidden no-print">
         <details className="group rounded-xl border border-linea bg-blanco">
           <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-4 py-2 font-semibold [&::-webkit-details-marker]:hidden">
-            <span>En esta página</span>
+            <span>{title}</span>
             <Icon name="chevronDown" className="size-5 shrink-0 text-tinta-3 transition-transform group-open:rotate-180" />
           </summary>
-          <div className="border-t border-linea-suave p-2">{list}</div>
+          <div className={`border-t border-linea-suave ${rail ? "p-3" : "p-2"}`}>{list}</div>
         </details>
       </nav>
     );
   }
+  if (rail) {
+    return (
+      <nav aria-label={title} className="hidden lg:col-start-1 lg:row-start-1 lg:block no-print">
+        <div className="sticky top-24 max-h-[calc(100dvh-8rem)] overflow-y-auto pr-2">
+          <p className="pb-3 text-xs font-bold uppercase tracking-wider text-tinta-3">{title}</p>
+          {list}
+        </div>
+      </nav>
+    );
+  }
   return (
-    <nav aria-label="En esta página" className="hidden lg:col-start-2 lg:row-start-1 lg:block no-print">
+    <nav aria-label={title} className="hidden lg:col-start-2 lg:row-start-1 lg:block no-print">
       <div className="sticky top-24 max-h-[calc(100dvh-8rem)] overflow-y-auto rounded-xl border border-linea bg-blanco p-3 shadow-[var(--shadow-card)]">
-        <p className="px-2 pb-2 pt-1 text-xs font-bold uppercase tracking-wider text-tinta-3">En esta página</p>
+        <p className="px-2 pb-2 pt-1 text-xs font-bold uppercase tracking-wider text-tinta-3">{title}</p>
         {list}
       </div>
     </nav>
@@ -86,6 +110,14 @@ export const ctaPrimary = "btn btn-claro focus-visible:outline-white";
 export const ctaSecondary = "btn btn-contorno-claro focus-visible:outline-white";
 
 export interface ArticleLayoutProps {
+  /**
+   * `guide` (por defecto): titular sobre fondo claro, franja editorial e índice a la derecha.
+   * `blog`: banda de marca de ancho completo (categoría, titular y firma), índice «En este artículo» a la izquierda y
+   * caja de autoría con la entradilla.
+   */
+  variant?: "guide" | "blog";
+  /** Solo `blog`: destino de la insignia de categoría de la banda (su página de categoría). */
+  categoryHref?: string;
   crumbs: Crumb[];
   jsonLd: object[];
   h1: string;
@@ -97,8 +129,6 @@ export interface ArticleLayoutProps {
   reviewedLabel?: string;
   readingMinutes: number;
   wordCount: number;
-  /** Portada (solo blog). */
-  cover?: React.ReactNode;
   cta: ArticleCta;
   /** Contenido propio de la página antes de las secciones (lista interactiva, aviso…) y su entrada en el índice. */
   intro?: React.ReactNode;
@@ -116,12 +146,60 @@ export interface ArticleLayoutProps {
   relatedGroups: Array<{ title: string; items: ArticleLink[] }>;
 }
 
+/** Bloque «Sigue leyendo» y guías relacionadas, común a las dos variantes. */
+function ArticleMore({ moreReading, relatedGroups }: Pick<ArticleLayoutProps, "moreReading" | "relatedGroups">) {
+  if (moreReading.length === 0 && relatedGroups.length === 0) return null;
+  return (
+    <div className="mt-16 border-t border-linea pt-10 no-print">
+      {moreReading.length > 0 && (
+        <section aria-labelledby="sigue-leyendo">
+          <h2 id="sigue-leyendo" className="text-2xl font-[750]">
+            Sigue leyendo
+          </h2>
+          <ul className="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {moreReading.map((c) => (
+              <li key={c.href}>
+                <ArticleCard {...c} headingLevel={3} as="div" />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {relatedGroups.length > 0 && (
+        <nav aria-label="Guías y herramientas relacionadas" className={moreReading.length > 0 ? "mt-12" : ""}>
+          <h2 className="text-2xl font-[750]">Guías y herramientas relacionadas</h2>
+          <div className="mt-5 grid gap-5 md:grid-cols-2">
+            {relatedGroups.map((g) => (
+              <section key={g.title} className="rounded-xl border border-linea bg-blanco p-5">
+                <h3 className="text-base font-bold">{g.title}</h3>
+                <ul className="mt-3 space-y-1">
+                  {g.items.map((l) => (
+                    <li key={l.href}>
+                      <Link href={l.href} className="group flex items-start gap-2 rounded-md py-1.5 text-cuadra-oscuro underline-offset-4 hover:text-cuadra hover:underline">
+                        <Icon name="arrowRight" className="mt-1 size-4 shrink-0 text-tinta-3 transition-transform group-hover:translate-x-0.5" />
+                        <span>{l.label}</span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ))}
+          </div>
+        </nav>
+      )}
+    </div>
+  );
+}
+
 /**
- * Plantilla común de artículo para las entradas del blog y las guías: migas, titular con entradilla, franja editorial
- * (autoría, revisión, categoría y lectura), portada de proporción fija, índice en las piezas largas, CTA arriba y al
- * final, fuentes, «Sigue leyendo» y guías relacionadas. Solo CSS y anclas: ningún JavaScript de cliente.
+ * Plantilla común de artículo para las entradas del blog y las guías. Solo CSS y anclas: ningún JavaScript de cliente.
+ * - Guías (`variant="guide"`, por defecto): migas, titular con entradilla, franja editorial (autoría, revisión, categoría y
+ *   lectura), índice a la derecha en las piezas largas, CTA arriba y al final, fuentes, «Sigue leyendo» y guías relacionadas.
+ * - Blog (`variant="blog"`): migas, banda de marca de ancho completo (categoría, titular, firma, fecha y lectura) y dos
+ *   columnas: índice «En este artículo» a la izquierda y, a la derecha, caja de autoría, entradilla, CTA y apartados.
  */
 export function ArticleLayout(p: ArticleLayoutProps) {
+  const blog = p.variant === "blog";
   const anchors = sectionAnchors(p.sections, [...(p.introToc?.map((t) => t.id) ?? []), ...RESERVED_ANCHORS]);
   const toc: TocItem[] = [
     ...(p.introToc ?? []),
@@ -130,6 +208,113 @@ export function ArticleLayout(p: ArticleLayoutProps) {
     { id: "fuentes-oficiales", label: "Fuentes oficiales" },
   ];
   const showToc = toc.length >= TOC_MIN_ITEMS && (p.wordCount >= TOC_MIN_WORDS || (p.introToc?.length ?? 0) > 0);
+  const tocTitle = blog ? "En este artículo" : "En esta página";
+
+  const body = (
+    <div className="articulo">
+      <ContentSections sections={p.sections} context={p.sectionContext} anchors={anchors} />
+      {p.faq && p.faq.length > 0 && (
+        <section id="preguntas-frecuentes" className="faq">
+          <h2>Preguntas frecuentes</h2>
+          {p.faq.map((f) => (
+            <div key={f.q}>
+              <h3>{f.q}</h3>
+              <p>
+                <RichText text={f.a} />
+              </p>
+            </div>
+          ))}
+        </section>
+      )}
+      <section id="fuentes-oficiales" className="fuentes">
+        <h2>Fuentes oficiales</h2>
+        {p.consultedAt && (
+          <p>
+            Consultadas el <time dateTime={p.consultedAt}>{formatDate(p.consultedAt)}</time>.
+          </p>
+        )}
+        <ul>
+          {p.sources.map((s) => (
+            <li key={s.url}>
+              <a href={s.url} rel="noopener" target="_blank">
+                {s.title}
+                <span className="sr-only"> (se abre en una pestaña nueva)</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </section>
+    </div>
+  );
+
+  if (blog) {
+    return (
+      <article>
+        <JsonLd data={p.jsonLd} />
+        <div className="mx-auto max-w-6xl px-4 pt-6 sm:px-6">
+          <Breadcrumbs crumbs={p.crumbs} />
+        </div>
+
+        <header className="trama-marino imprimible mt-5 text-white">
+          <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 sm:py-14">
+            {p.categoryHref ? (
+              <Link href={p.categoryHref} className="inline-flex min-h-8 items-center rounded-full bg-cuadra px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-white hover:bg-cuadra-oscuro focus-visible:outline-white">
+                {p.category}
+              </Link>
+            ) : (
+              <span className="inline-flex rounded-full bg-cuadra px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-white">{p.category}</span>
+            )}
+            <h1 className="mt-5 max-w-4xl text-[2.1rem] font-[780] leading-[1.08] text-white sm:text-5xl sm:leading-[1.05] lg:text-[3.25rem]">{p.h1}</h1>
+            <div className="mt-8 flex flex-col gap-1.5 border-t border-white/20 pt-5 text-sm text-white/85 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
+              <p className="font-semibold">{BLOG_AUTHOR}</p>
+              <p>
+                Publicado el <time dateTime={p.publishedAt}>{formatDate(p.publishedAt)}</time> · {p.readingMinutes} min de lectura
+              </p>
+            </div>
+          </div>
+        </header>
+
+        <div className="mx-auto max-w-6xl px-4 pb-16 sm:px-6">
+          <div className={`mt-10 ${showToc ? "lg:grid lg:grid-cols-[14.5rem_minmax(0,44rem)] lg:justify-center lg:gap-14" : ""}`}>
+            {showToc && <ArticleToc items={toc} variant="desktop" title={tocTitle} rail />}
+            <div className={`min-w-0 ${showToc ? "lg:col-start-2 lg:row-start-1" : "mx-auto max-w-[44rem]"}`}>
+              {showToc && <ArticleToc items={toc} variant="mobile" title={tocTitle} rail />}
+              <div className="rounded-xl border border-linea bg-blanco">
+                <div className="flex items-center gap-4 p-4 sm:p-5">
+                  <span aria-hidden className="grid size-12 shrink-0 place-items-center rounded-full bg-marino text-sm font-bold tracking-wide text-white">
+                    AF
+                  </span>
+                  <div className="min-w-0">
+                    <p className="font-semibold leading-snug">Por el {BLOG_AUTHOR.replace(/^Equipo/, "equipo")}</p>
+                    <p className="text-sm text-tinta-3">
+                      Última revisión: <time dateTime={p.reviewedAt}>{formatDate(p.reviewedAt)}</time> · con fuentes oficiales
+                    </p>
+                  </div>
+                </div>
+                <p className="flex items-start gap-2.5 border-t border-linea-suave px-4 py-3 text-sm text-tinta-2 sm:px-5">
+                  <Icon name="shield" className="mt-0.5 size-4 shrink-0 text-tinta-3" />
+                  <span>Información general, pendiente de revisión profesional. No sustituye el asesoramiento sobre tu caso.</span>
+                </p>
+              </div>
+              <p className="mt-8 text-xl leading-relaxed text-tinta-2">{p.lead}</p>
+              <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-3 no-print">
+                <SiteLink href={p.cta.href} className="btn btn-primario">
+                  {p.cta.label}
+                  <Icon name="arrowRight" className="size-5" />
+                </SiteLink>
+                <p className="max-w-md text-sm text-tinta-2">{p.cta.text}</p>
+              </div>
+              {p.intro && <div className="prosa mt-10">{p.intro}</div>}
+              <div className="mt-12">{body}</div>
+              {p.ctaCard}
+              {p.advisor && <div className="mt-6">{p.advisor}</div>}
+            </div>
+          </div>
+          <ArticleMore moreReading={p.moreReading} relatedGroups={p.relatedGroups} />
+        </div>
+      </article>
+    );
+  }
 
   return (
     <article className="mx-auto max-w-6xl px-4 pb-16 pt-6 sm:px-6">
@@ -184,92 +369,18 @@ export function ArticleLayout(p: ArticleLayoutProps) {
         </p>
       </div>
 
-      {p.cover && <div className="mt-8 overflow-hidden rounded-2xl border border-linea shadow-[var(--shadow-card)]">{p.cover}</div>}
-
       <div className={`mt-10 ${showToc ? "lg:grid lg:grid-cols-[minmax(0,44rem)_17.5rem] lg:justify-center lg:gap-14" : ""}`}>
         {showToc && <ArticleToc items={toc} variant="desktop" />}
         <div className={`min-w-0 ${showToc ? "lg:col-start-1 lg:row-start-1" : "mx-auto max-w-[44rem]"}`}>
           {showToc && <ArticleToc items={toc} variant="mobile" />}
           {p.intro && <div className="prosa mb-12">{p.intro}</div>}
-          <div className="articulo">
-            <ContentSections sections={p.sections} context={p.sectionContext} anchors={anchors} />
-            {p.faq && p.faq.length > 0 && (
-              <section id="preguntas-frecuentes" className="faq">
-                <h2>Preguntas frecuentes</h2>
-                {p.faq.map((f) => (
-                  <div key={f.q}>
-                    <h3>{f.q}</h3>
-                    <p>
-                      <RichText text={f.a} />
-                    </p>
-                  </div>
-                ))}
-              </section>
-            )}
-            <section id="fuentes-oficiales" className="fuentes">
-              <h2>Fuentes oficiales</h2>
-              {p.consultedAt && (
-                <p>
-                  Consultadas el <time dateTime={p.consultedAt}>{formatDate(p.consultedAt)}</time>.
-                </p>
-              )}
-              <ul>
-                {p.sources.map((s) => (
-                  <li key={s.url}>
-                    <a href={s.url} rel="noopener" target="_blank">
-                      {s.title}
-                      <span className="sr-only"> (se abre en una pestaña nueva)</span>
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          </div>
+          {body}
           {p.ctaCard}
           {p.advisor && <div className="mt-6">{p.advisor}</div>}
         </div>
       </div>
 
-      {(p.moreReading.length > 0 || p.relatedGroups.length > 0) && (
-        <div className="mt-16 border-t border-linea pt-10 no-print">
-          {p.moreReading.length > 0 && (
-            <section aria-labelledby="sigue-leyendo">
-              <h2 id="sigue-leyendo" className="text-2xl font-[750]">
-                Sigue leyendo
-              </h2>
-              <ul className="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-                {p.moreReading.map((c) => (
-                  <li key={c.href}>
-                    <ArticleCard {...c} headingLevel={3} as="div" />
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-          {p.relatedGroups.length > 0 && (
-            <nav aria-label="Guías y herramientas relacionadas" className={p.moreReading.length > 0 ? "mt-12" : ""}>
-              <h2 className="text-2xl font-[750]">Guías y herramientas relacionadas</h2>
-              <div className="mt-5 grid gap-5 md:grid-cols-2">
-                {p.relatedGroups.map((g) => (
-                  <section key={g.title} className="rounded-xl border border-linea bg-blanco p-5">
-                    <h3 className="text-base font-bold">{g.title}</h3>
-                    <ul className="mt-3 space-y-1">
-                      {g.items.map((l) => (
-                        <li key={l.href}>
-                          <Link href={l.href} className="group flex items-start gap-2 rounded-md py-1.5 text-cuadra-oscuro underline-offset-4 hover:text-cuadra hover:underline">
-                            <Icon name="arrowRight" className="mt-1 size-4 shrink-0 text-tinta-3 transition-transform group-hover:translate-x-0.5" />
-                            <span>{l.label}</span>
-                          </Link>
-                        </li>
-                      ))}
-                    </ul>
-                  </section>
-                ))}
-              </div>
-            </nav>
-          )}
-        </div>
-      )}
+      <ArticleMore moreReading={p.moreReading} relatedGroups={p.relatedGroups} />
     </article>
   );
 }
