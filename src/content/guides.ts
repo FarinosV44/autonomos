@@ -194,7 +194,7 @@ const BASE_GUIDES: GuideDef[] = [
       {
         heading: "Baja de autónomo no es baja por enfermedad",
         body: [
-          "Si lo que buscas es la baja por incapacidad temporal (enfermedad o accidente), es otro trámite: no cesas en la actividad, el parte lo emite tu médico y la prestación la gestiona tu mutua. Esta guía trata solo del cese en la actividad.",
+          "Si lo que buscas es la baja por incapacidad temporal (enfermedad o accidente), es otro trámite: no cesas en la actividad, el parte lo emite tu médico y la prestación la gestiona tu mutua. Cuánto cobrarías te lo dice la [calculadora de baja de autónomo](/calculadora-baja-autonomo/). Esta guía trata solo del cese en la actividad.",
         ],
       },
       {

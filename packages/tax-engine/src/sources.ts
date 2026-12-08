@@ -184,6 +184,32 @@ export const SOURCES = {
     title: "Real Decreto 2064/1995, Reglamento general sobre cotización y liquidación de la Seguridad Social (art. 48)",
     url: "https://www.boe.es/buscar/act.php?id=BOE-A-1996-1579",
   },
+  LGSS_IT: {
+    id: "LGSS_IT",
+    title: "Real Decreto Legislativo 8/2015, Ley General de la Seguridad Social (texto consolidado, última actualización publicada el 25/11/2026): incapacidad temporal",
+    url: "https://www.boe.es/buscar/act.php?id=BOE-A-2015-11724",
+    reference:
+      "Art. 169.1.a (365 días prorrogables otros 180), art. 172 (180 días cotizados en los cinco años anteriores si es enfermedad común; ninguno si es accidente o enfermedad profesional), art. 173.1 (nacimiento del subsidio), art. 174.1 (extinción a los 545 días), art. 309.2 (cuotas a cargo de la mutua o del SEPE pasados 60 días de baja) y art. 318.h (base reguladora del RETA)",
+  },
+  RDL_31_2026: {
+    id: "RDL_31_2026",
+    title: "Real Decreto-ley 31/2026, de 20 de octubre (BOE núm. 261, de 21/10/2026), para la mejora de la acción protectora de la Seguridad Social; convalidado (Resolución de 18 de noviembre de 2026)",
+    url: "https://www.boe.es/buscar/act.php?id=BOE-A-2026-21872",
+    reference: "Art. 1.13: añade la letra h) al art. 318 LGSS (base reguladora de la incapacidad temporal en el RETA). Disposición final cuarta: en vigor el 21/10/2026",
+  },
+  RD_1273_2003: {
+    id: "RD_1273_2003",
+    title: "Real Decreto 1273/2003, de 10 de octubre, cobertura de las contingencias profesionales de los trabajadores del RETA y prestación por incapacidad temporal",
+    url: "https://www.boe.es/buscar/act.php?id=BOE-A-2003-19458",
+    reference:
+      "Art. 10 (nacimiento: desde el cuarto día, o desde el día siguiente al de la baja si es accidente de trabajo o enfermedad profesional), art. 11 (60 % del día 4 al 20 y 75 % desde el 21; 75 % desde el día siguiente en contingencias profesionales) y art. 12 (estar al corriente en el pago de cuotas)",
+  },
+  LIRPF_PRESTACIONES: {
+    id: "LIRPF_PRESTACIONES",
+    title: "Ley 35/2006, del Impuesto sobre la Renta de las Personas Físicas: prestaciones de la Seguridad Social",
+    url: "https://www.boe.es/buscar/act.php?id=BOE-A-2006-20764",
+    reference: "Art. 17.2.a).1.ª (las prestaciones públicas por incapacidad, accidente o enfermedad son rendimientos del trabajo)",
+  },
   AND_IRPF: {
     id: "AND_IRPF",
     title: "Ley 5/2021 de Andalucía, de Tributos Cedidos",

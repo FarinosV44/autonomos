@@ -16,7 +16,9 @@ import {
   d,
   eur,
   calculateReta,
+  calculateTemporaryDisability,
   getParams,
+  TEMPORARY_DISABILITY_RULES,
 } from "@cuadra/tax-engine";
 import { formatDate } from "@/lib/format";
 import { MIXED_USE_VAT } from "./vat-mixed-use";
@@ -93,6 +95,8 @@ export interface ToolDef {
   related: string[];
   cta: { title: string; body: string; href: string; label: string };
   updatedAt: string;
+  /** Fecha de publicación de la herramienta (yyyy-mm-dd): durante NEW_TOOL_DAYS días se marca como «Nuevo» (ver `isNewTool`). */
+  addedAt?: string;
   /** Modelo de Hacienda: la página muestra sus próximos plazos desde el calendario del motor. */
   model?: "111" | "115" | "130" | "131" | "303" | "390" | "347";
 }
@@ -186,6 +190,21 @@ const FLAT_ORDINARY = FLAT.ordinaryMonthlyFee ?? 0;
 const FLAT_SAVINGS_1 = FLAT.firstPeriodSavings ?? 0;
 const FLAT_SAVINGS_TOTAL = FLAT.totalSavings ?? 0;
 const FLAT_RETA_FEE = calculateReta({ fiscalYear: 2026, annualNetIncomeBeforeSocialSecurity: 14000 }).result.monthlyFee;
+const IT = TEMPORARY_DISABILITY_RULES;
+const IT_MIN_BASE = Math.min(...P.reta.brackets.map((b) => b.baseMin));
+const IT_MAX_BASE = Math.max(...P.reta.brackets.map((b) => b.baseMax));
+const IT_DAYS = 30;
+const IT_EX = calculateTemporaryDisability({ fiscalYear: 2026, contributionBase: 1000, leaveDays: IT_DAYS }).result;
+const IT_EX_PROF = calculateTemporaryDisability({ fiscalYear: 2026, contributionBase: 1000, contingency: "profesional", leaveDays: IT_DAYS }).result;
+const IT_EX_MIN = calculateTemporaryDisability({ fiscalYear: 2026, contributionBase: IT_MIN_BASE, leaveDays: IT_DAYS }).result;
+/** 30 días al 75 %: los días 2 a 31 de una baja por accidente de trabajo. */
+const IT_EX_75 = calculateTemporaryDisability({ fiscalYear: 2026, contributionBase: 1000, contingency: "profesional", leaveDays: IT_DAYS + 1 }).result;
+const IT_EX_LONG = calculateTemporaryDisability({ fiscalYear: 2026, contributionBase: 1000, leaveDays: 90 }).result;
+const IT_RATE = (r: typeof IT_EX, rate: number) => r.segments.find((s) => s.rate === rate)?.dailyAmount ?? 0;
+const IT_TABLE_ROWS = [IT_MIN_BASE, 1000, 1500, 2000].map((b) => {
+  const r = calculateTemporaryDisability({ fiscalYear: 2026, contributionBase: b, leaveDays: IT_DAYS }).result;
+  return [`${n(b)} €`, `${n(r.dailyRegulatoryBase)} €`, `${n(IT_RATE(r, 60))} €`, `${n(IT_RATE(r, 75))} €`, `${n(r.totalGross)} €`];
+});
 const M347_EX = checkModelo347({ fiscalYear: 2026, operationType: "purchases", amountQ1: 600, amountQ2: 900, amountQ3: 750, amountQ4: 900 }).result;
 
 /** Número en formato español con separador de miles siempre (1.210, 3.005,06). */
@@ -315,7 +334,7 @@ export const TOOLS: ToolDef[] = [
       { q: "¿Puedo deducirme la cuota de autónomos?", a: "Sí. Es un gasto deducible en tu IRPF y reduce tu rendimiento neto." },
       { q: "¿Qué rendimiento tengo que comunicar?", a: "Una previsión del año. Se regulariza con los datos reales de la renta, así que conviene ajustarla si tus ingresos cambian mucho." },
     ],
-    related: ["calculadora-autonomos", "cuanto-facturar-autonomo", "autonomo-o-sociedad-limitada"],
+    related: ["calculadora-autonomos", "calculadora-baja-autonomo", "cuanto-facturar-autonomo", "autonomo-o-sociedad-limitada"],
     cta: CTA_DIGITAL,
     updatedAt: UPDATED,
   },
@@ -1432,11 +1451,148 @@ export const TOOLS: ToolDef[] = [
       { q: "¿La cuota de la tarifa plana incluye el MEI?", a: "No. El Mecanismo de Equidad Intergeneracional no está bonificado y se paga además de la cuota reducida; esta página compara las cuotas sin MEI para no mezclar conceptos." },
       { q: "¿Se pierde la tarifa plana si contrato a un trabajador?", a: "No. El art. 38 ter.7 dice que se aplica aunque el autónomo emplee a trabajadores por cuenta ajena." },
       { q: "¿Y si me doy de baja antes de terminar los 12 meses?", a: "El derecho a la reducción se extingue con la baja. Para volver a acogerte tendrás que dejar pasar de nuevo los años de baja exigidos: tres si ya la disfrutaste." },
-      { q: "¿La tarifa plana afecta a mis prestaciones?", a: "Mientras la disfrutas, las prestaciones se calculan como si cotizaras por la base mínima del tramo inferior de la tabla general (art. 38 ter.5)." },
+      { q: "¿La tarifa plana afecta a mis prestaciones?", a: "Mientras la disfrutas, las prestaciones se calculan como si cotizaras por la base mínima del tramo inferior de la tabla general (art. 38 ter.5). Cuánto cobrarías de baja con esa base te lo dice la [calculadora de baja de autónomo](/calculadora-baja-autonomo/)." },
     ],
-    related: ["cuota-autonomos", "calculadora-autonomos", "modelo-130", "calculadora-factura"],
+    related: ["cuota-autonomos", "calculadora-baja-autonomo", "calculadora-autonomos", "modelo-130", "calculadora-factura"],
     cta: { title: "¿Te vas a dar de alta?", body: "Te explicamos el alta paso a paso: el 036 en Hacienda y el RETA en la Seguridad Social.", href: "/alta-autonomo/", label: "Guía del alta de autónomo" },
     updatedAt: UPDATED,
+  },
+  {
+    slug: "calculadora-baja-autonomo",
+    calculatorId: "temporary-disability",
+    category: "autonomos",
+    title: "Calculadora de baja de autónomo",
+    h1: "Calculadora de baja de autónomo: base reguladora y prestación por incapacidad temporal",
+    metaTitle: "Calculadora de baja de autónomo y base reguladora 2026",
+    metaDescription: "Calcula cuánto cobras de baja médica como autónomo: base reguladora diaria, tramos del 60 % y del 75 % y la cuota que sigues pagando. Con fuentes del BOE.",
+    lead: "Calcula la base reguladora de tu baja médica como autónomo y cuánto vas a cobrar por incapacidad temporal: los días sin prestación, los tramos del 60 % y del 75 %, la media al mes y la cuota de autónomos que sigues pagando mientras estás de baja.",
+    addedAt: "2026-12-08",
+    fields: [
+      {
+        name: "contingency",
+        label: "Causa de la baja",
+        type: "select",
+        default: "enfermedad_comun",
+        options: [
+          { value: "enfermedad_comun", label: "Enfermedad común" },
+          { value: "accidente_no_laboral", label: "Accidente no laboral" },
+          { value: "profesional", label: "Accidente de trabajo o enfermedad profesional" },
+        ],
+      },
+      {
+        name: "contributionBase",
+        label: "Base de cotización mensual de referencia",
+        type: "money",
+        default: 1000,
+        help: `La del mes anterior al mes previo a la baja: para una baja en diciembre, la de octubre. La base mínima del RETA en 2026 es de ${n(IT_MIN_BASE)} € y la máxima, de ${n(IT_MAX_BASE)} €.`,
+      },
+      { name: "leaveDays", label: "Días de baja", type: "number", default: IT_DAYS, min: 1, max: IT.maxDays, suffix: "días", help: `Días naturales, contando el de la baja médica como el primero. Máximo ${IT.maxDays} (${IT.ordinaryMaxDays} días prorrogables otros ${IT.maxDays - IT.ordinaryMaxDays}).` },
+      { name: "contributionPeriodMet", label: "Tengo al menos 180 días cotizados en los últimos 5 años", type: "boolean", default: true, help: "Solo se exige si la baja es por enfermedad común." },
+      { name: "flatRate", label: "Pago la tarifa plana", type: "boolean", default: false, help: "Cambia la cuota que sigues pagando durante la baja, no la prestación." },
+      { ...YEAR_FIELD, label: "Año de la base de cotización" },
+    ],
+    highlights: [
+      { path: "totalGross", label: "Prestación bruta por toda la baja", tone: "tuyo", primary: true },
+      { path: "segmentLines", label: "Desglose por tramos", tone: "neutral", format: "list" },
+      { path: "dailyRegulatoryBase", label: "Base reguladora diaria", tone: "neutral" },
+      { path: "averageMonthly", label: "Media al mes (30 días)", tone: "tuyo" },
+      { path: "unpaidDays", label: "Días sin prestación", tone: "neutral", format: "text" },
+      { path: "estimatedSelfPaidContribution", label: "Cuota de autónomos a tu cargo (hasta el día 60)", tone: "ss" },
+      { path: "contributionPaidByMutuaDays", label: "Días con la cuota a cargo de la mutua", tone: "neutral", format: "text" },
+      { path: "grossMinusContribution", label: "Prestación menos tu cuota", tone: "tuyo" },
+      { path: "reasons", label: "Qué se ha aplicado", tone: "neutral", format: "list" },
+    ],
+    explanation: [
+      {
+        heading: "Cómo se calcula la base reguladora de un autónomo",
+        body: [
+          `La base reguladora diaria es tu base de cotización al RETA dividida entre ${IT.baseDivisor}, sea cual sea la causa de la baja. La base que cuenta es la del mes inmediatamente anterior al mes previo al de la baja: si te dan la baja en diciembre, la de octubre (art. 318.h de la Ley General de la Seguridad Social, añadido por el Real Decreto-ley 31/2026 y en vigor desde el 21 de octubre de 2026). Si te diste de alta en el RETA el mes anterior al de la baja, se usa la base de ese mes; si fue en el mismo mes, la de ese mes.`,
+          `Con una base de ${n(1000)} € al mes, la base reguladora es de ${n(IT_EX.dailyRegulatoryBase)} € al día. Por eso la base reguladora sale de la [base de cotización](/autonomos/base-de-cotizacion/) que eliges: cotizar por la base mínima abarata la [cuota de autónomos](/cuota-autonomos/), pero también la prestación si te pones enfermo.`,
+          "Es una regla nueva: para bajas que empezaron antes del 21 de octubre de 2026 la calculadora no indica de qué mes es la base.",
+        ],
+      },
+      {
+        heading: "Cuánto cobra un autónomo de baja: los tramos",
+        body: [
+          `Si la baja es por enfermedad común o por un accidente no laboral, los tres primeros días no se cobran; del día 4 al 20, ambos inclusive, cobras el ${IT.common[1]!.rate} % de la base reguladora, y desde el día 21, el ${IT.common[2]!.rate} %. Si es por un accidente de trabajo o una enfermedad profesional, el ${IT.professional[1]!.rate} % desde el día siguiente al de la baja (arts. 10 y 11 del Real Decreto 1273/2003). La cobertura de estas contingencias profesionales es obligatoria para los autónomos (art. 316 de la Ley General de la Seguridad Social).`,
+        ],
+        table: {
+          caption: "Porcentaje de la base reguladora según el día de baja",
+          head: ["Día de baja", "Enfermedad común o accidente no laboral", "Accidente de trabajo o enfermedad profesional"],
+          rows: [
+            ["Día 1 (el de la baja)", "Sin prestación", "Sin prestación"],
+            ["Días 2 y 3", "Sin prestación", `${IT.professional[1]!.rate} %`],
+            ["Días 4 a 20", `${IT.common[1]!.rate} %`, `${IT.professional[1]!.rate} %`],
+            ["Desde el día 21", `${IT.common[2]!.rate} %`, `${IT.professional[1]!.rate} %`],
+          ],
+        },
+      },
+      {
+        heading: "¿Cuánto es el 75 % de la base reguladora?",
+        body: [
+          `Divide tu base de cotización mensual entre ${IT.baseDivisor} y multiplica por 0,75. Con ${n(1000)} € de base: ${n(1000)} ÷ ${IT.baseDivisor} = ${n(IT_EX.dailyRegulatoryBase)} € al día, y el 75 % son ${n(IT_RATE(IT_EX, 75))} € al día (el 60 %, ${n(IT_RATE(IT_EX, 60))} €). La tabla resume varias bases para una baja de ${IT_DAYS} días por enfermedad común, calculadas con nuestro motor fiscal:`,
+        ],
+        table: {
+          caption: `Base reguladora y prestación diaria según la base de cotización (${IT_DAYS} días de baja por enfermedad común)`,
+          head: ["Base de cotización mensual", "Base reguladora diaria", "60 % al día", "75 % al día", `Total ${IT_DAYS} días`],
+          rows: IT_TABLE_ROWS,
+          dataset: { name: "Base reguladora y prestación por incapacidad temporal de autónomos", description: "Base reguladora diaria y prestación por incapacidad temporal de un autónomo del RETA para varias bases de cotización, calculadas con el motor fiscal de Asesoría Fiscal Digital." },
+        },
+      },
+      {
+        heading: "Requisitos para cobrar la baja",
+        bullets: [
+          `Por enfermedad común, haber cotizado ${IT.minContributionDays} días en los ${IT.contributionLookbackYears} años anteriores a la baja. Por accidente, laboral o no, o por enfermedad profesional no se exige un periodo mínimo (art. 172 de la Ley General de la Seguridad Social).`,
+          "Estar al corriente en el pago de las cuotas a la Seguridad Social (art. 12 del Real Decreto 1273/2003).",
+          "Tener la baja médica: la prestación dura mientras estás impedido para trabajar, hasta 365 días prorrogables otros 180 (art. 169 de la Ley General de la Seguridad Social).",
+        ],
+        body: ["Para cobrar la prestación por incapacidad temporal como autónomo necesitas:"],
+      },
+      {
+        heading: "La cuota de autónomos mientras estás de baja",
+        body: [
+          `Sigues de alta y sigues pagando la cuota los primeros ${IT.selfPaidContributionDays} días de baja. Si tienes derecho a la prestación, pasados ${IT.selfPaidContributionDays} días desde la baja médica el pago de las cuotas corresponde a la mutua o, en su caso, al Servicio Público de Empleo Estatal (art. 309.2 de la Ley General de la Seguridad Social); sin derecho a la prestación, las sigues pagando tú. La calculadora estima la cuota a tu cargo a prorrata por días; el cargo real va por meses.`,
+        ],
+      },
+      {
+        heading: "Cómo tributa la prestación",
+        body: [
+          "La prestación por incapacidad temporal tributa en tu IRPF como rendimiento del trabajo, no como ingreso de tu actividad (art. 17.2.a.1.ª de la Ley del IRPF): no la incluyas en tus facturas ni en el [modelo 130](/modelos/modelo-130/). La calculadora da la cuantía bruta y no calcula ese impuesto.",
+        ],
+      },
+      {
+        heading: "Baja médica no es darse de baja como autónomo",
+        body: [
+          "Esta calculadora es para la baja médica (incapacidad temporal): sigues siendo autónomo y cobras una prestación mientras no puedes trabajar. Si lo que quieres es cerrar tu actividad, darte de baja en Hacienda y en el RETA, eso es otro trámite y está en la guía de [cómo darse de baja como autónomo](/baja-autonomo/).",
+        ],
+      },
+    ],
+    example: {
+      title: "Ejemplo: un mes de baja por gripe",
+      body: [
+        `Marta es diseñadora y cotiza por una base de ${n(1000)} € al mes. Coge una gripe y está ${IT_DAYS} días de baja. Su base reguladora es de ${n(IT_EX.dailyRegulatoryBase)} € al día: no cobra los tres primeros días, cobra ${n(IT_EX.segments[1]!.amount)} € por los días 4 a 20 (${IT_EX.segments[1]!.days} × ${n(IT_EX.segments[1]!.dailyAmount)} €) y ${n(IT_EX.segments[2]!.amount)} € por los días 21 a ${IT_DAYS} (${IT_EX.segments[2]!.days} × ${n(IT_EX.segments[2]!.dailyAmount)} €): ${n(IT_EX.totalGross)} € brutos en total. Sigue pagando su cuota de autónomos ese mes.`,
+        `Si la baja fuera por un accidente de trabajo, cobraría el 75 % desde el segundo día: ${n(IT_EX_PROF.totalGross)} €. Y si la baja por enfermedad durase 90 días, cobraría ${n(IT_EX_LONG.totalGross)} € y la mutua pagaría su cuota desde el día ${IT.selfPaidContributionDays + 1}.`,
+      ],
+    },
+    methodology: [
+      "Base reguladora: art. 318.h de la Ley General de la Seguridad Social (Real Decreto Legislativo 8/2015), añadido por el art. 1.13 del Real Decreto-ley 31/2026, de 20 de octubre (BOE de 21/10/2026, convalidado el 18/11/2026).",
+      "Porcentajes y nacimiento del derecho: arts. 10 y 11 del Real Decreto 1273/2003. Carencia: art. 172 LGSS. Duración: arts. 169.1.a y 174.1 LGSS. Cuotas durante la baja: art. 309.2 LGSS. IRPF: art. 17.2.a.1.ª de la Ley 35/2006.",
+      "La base reguladora diaria y el importe de cada día se redondean al céntimo. La cuota a tu cargo se estima con la base indicada y el tipo del año (o la tarifa plana), a prorrata por días.",
+      "No calculamos recaídas, situaciones especiales de incapacidad temporal, pluriactividad, el IRPF de la prestación ni la prestación por cese de actividad.",
+    ],
+    faq: [
+      { q: "¿Cuánto es el 75 % de la base reguladora?", a: `Tu base de cotización mensual entre ${IT.baseDivisor}, por 0,75. Con una base de ${n(1000)} €, ${n(IT_RATE(IT_EX, 75))} € al día; en un mes de 30 días, ${n(IT_EX_75.totalGross)} €. Un autónomo cobra el 75 % desde el día 21 de baja si es por enfermedad común o accidente no laboral, y desde el día siguiente al de la baja si es por accidente de trabajo o enfermedad profesional.` },
+      { q: "¿Cuánto cobra un autónomo de baja?", a: `Depende de su base de cotización y de los días de baja. Con la base mínima de 2026 (${n(IT_MIN_BASE)} €), un mes de baja por enfermedad común son ${n(IT_EX_MIN.totalGross)} € brutos; con ${n(1000)} € de base, ${n(IT_EX.totalGross)} €. Los meses siguientes, al 75 % todos los días, cobra más.` },
+      { q: "¿Cuánto es la base reguladora de 1.000 euros?", a: `${n(IT_EX.dailyRegulatoryBase)} € al día (${n(1000)} ÷ ${IT.baseDivisor}). El 60 % son ${n(IT_RATE(IT_EX, 60))} € al día y el 75 %, ${n(IT_RATE(IT_EX, 75))} €.` },
+      { q: "¿Qué base de cotización se usa para la baja?", a: "La del mes inmediatamente anterior al mes previo a la baja (una baja en diciembre usa la base de octubre), dividida entre 30. Es la regla del art. 318.h de la Ley General de la Seguridad Social desde el 21 de octubre de 2026." },
+      { q: "¿Tengo que seguir pagando la cuota de autónomos estando de baja?", a: `Sí, los primeros ${IT.selfPaidContributionDays} días. Si tienes derecho a la prestación, a partir del día ${IT.selfPaidContributionDays + 1} la paga la mutua o, en su caso, el SEPE (art. 309.2 de la Ley General de la Seguridad Social), y tú sigues de alta.` },
+      { q: "¿Necesito tener cotizado un tiempo mínimo?", a: `Para una baja por enfermedad común, ${IT.minContributionDays} días en los ${IT.contributionLookbackYears} años anteriores. Para un accidente, laboral o no, o una enfermedad profesional, ninguno.` },
+      { q: "¿La prestación por baja tributa en el IRPF?", a: "Sí, como rendimiento del trabajo (art. 17.2.a.1.ª de la Ley del IRPF). No es un ingreso de tu actividad: no va en tus facturas ni en el modelo 130." },
+      { q: "¿Es lo mismo que darse de baja como autónomo?", a: "No. Esta calculadora es para la baja médica. Para cerrar la actividad y darte de baja en Hacienda y en el RETA, mira [cómo darse de baja como autónomo](/baja-autonomo/)." },
+    ],
+    related: ["cuota-autonomos", "tarifa-plana-autonomos", "calculadora-autonomos", "simulador-irpf"],
+    cta: { title: "¿Quieres cotizar por una base más alta?", body: "Subir la base encarece la cuota, pero mejora lo que cobras de baja. Te explicamos cómo elegirla y cuándo cambiarla.", href: "/autonomos/base-de-cotizacion/", label: "Base de cotización de autónomos" },
+    updatedAt: "2026-12-08",
   },
   {
     slug: "calculadora-sueldo-neto",
@@ -1710,6 +1866,18 @@ export const MODEL_TOOLS = () => TOOLS.filter((t) => t.model).sort((a, b) => Num
 
 export function getTool(slug: string) {
   return TOOLS.find((t) => t.slug === slug);
+}
+
+/** Días que una herramienta se marca como «Nuevo» desde su `addedAt`. */
+export const NEW_TOOL_DAYS = 60;
+
+/** ¿Se marca como «Nuevo»? Reloj inyectable: las páginas estáticas lo evalúan al compilar. */
+export function isNewTool(tool: ToolDef, now: Date = new Date()): boolean {
+  if (!tool.addedAt) return false;
+  const added = Date.parse(`${tool.addedAt}T00:00:00Z`);
+  if (Number.isNaN(added)) return false;
+  const age = now.getTime() - added;
+  return age >= 0 && age < NEW_TOOL_DAYS * 86_400_000;
 }
 
 /** Valor por defecto del formulario de una herramienta. */

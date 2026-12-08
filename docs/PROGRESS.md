@@ -2,6 +2,13 @@
 
 Documento vivo para retomar el trabajo tras una interrupción. Encargo completo en `docs/MASTER-PROMPT.md` (roadmap en fases 0–7).
 
+## 2026-12-08 — SEO con DinoRANK, glosario «IVA devengado» y auditoría de funciones por plan (main)
+
+- **DinoRANK**: el dominio no estaba dado de alta; se creó el proyecto (España, castellano, web de servicios), se lanzó el rastreo on page y se pusieron las menciones de marca de SEO en LLMs. **Pendiente del titular**: conectar Search Console y Analytics en DinoRANK (pide permiso de Google) y revisar el campo «Menciones de marca» del proyecto (se coló la descripción del proyecto) y añadir los prompts a seguir (el asistente de DinoRANK no respondía).
+- **Search Console (datos del titular)**: impresiones en posición 59–93 para iva devengado, base reguladora autónomos 2026, IRPF autónomos, sueldo autónomo, IRPF estatal y autonómico, base de cotización, baja de autónomo, declaración trimestral y factura con IVA e IRPF. Las páginas ya existen y casan con la búsqueda: el freno es la autoridad del dominio (DinoRANK: 0 keywords en top 100), no el contenido. Hace falta enlazado externo.
+- **Nuevo**:  (1.600/mes; fuente AEAT para el tratamiento en el IRPF) y FAQ de IRPF estatal y autonómico en .
+- **Funciones por plan** (con ): revisadas páginas, acciones y API. Arreglado: la subida de documentos no respetaba el almacenamiento del plan (ahora , 413) y  no exigía el plan Digital del panel. El admin ya no marca  como «no aplicado». **Pregunta abierta al titular**: el autocompletado documental figura desde Digital, pero los 3 escaneos de prueba de Gratis sí rellenan la factura.
+
 ## 2026-12-08 — Rediseño del blog al estilo de los blogs de referencia (rama worktree-agent-a17eecf034f397082, sin fusionar)
 
 - **Índice** `/blog/`: cabecera con botón principal («Probar las calculadoras gratis»), chips de categoría con recuento (enlaces, sin JS; «Todos» + categorías con entradas, salen de `blog-posts.ts`) y rejilla de 3 columnas (2 en tablet, 1 en móvil). Fuera la tarjeta destacada. `BLOG_PAGE_SIZE` 5 → 6 (dos filas); `/blog/pagina/2/` se mantiene.
@@ -9,6 +16,14 @@ Documento vivo para retomar el trabajo tras una interrupción. Encargo completo 
 - **Entrada**: `ArticleLayout variant="blog"` (por defecto `guide`: las guías no cambian): migas Inicio › Blog › Categoría › Entrada (4 en JSON-LD), banda de marca de ancho completo (insignia enlazada a la categoría, h1, firma, fecha y lectura), índice «En este artículo» a la izquierda (sticky; `<details>` en móvil), caja de autoría con iniciales «AF», entradilla y CTA.
 - **Categorías** `/blog/categoria/<id>/` (estáticas, solo con ≥ 1 entrada): título, descripción, canónica, Open Graph completo (`socialMetadata`), Markdown `.md`, JSON-LD `CollectionPage` + migas. En el catálogo (`kind: "seccion"`, sitemap, llms.txt apartado Blog). Textos propios en `CATEGORY_DESCRIPTIONS` (`src/content/blog.ts`); una categoría nueva sin texto usa uno genérico. Sin paginación en categorías.
 - Pruebas: `tests/unit/blog-categories.test.ts` (nuevo) y `tests/e2e/blog.spec.ts` (chips, categorías, móvil, sin JS, 404). Capturas en `docs/screenshots/blog-2026-12/ (solo en local: la carpeta está en .gitignore)`.
+
+## 2026-12-08 — Calculadora de baja de autónomo (incapacidad temporal) (rama worktree-agent-a643b4bee088de151, sin fusionar)
+
+- Keywords (DinoRANK): «calculadora base reguladora» 1.900, «cuanto es el 75% de la base reguladora» 1.900, «cuanto es la base reguladora de 1.000 euros» 880, «base reguladora autonomos» 590. Ningún competidor la tiene como herramienta.
+- **Motor 0.15.1** (0.15.0 + revisión: sin derecho a la prestación, el art. 309.2 no aplica y toda la cuota sigue a cargo del autónomo), módulo `packages/tax-engine/src/modules/incapacidad.ts` (`calculateTemporaryDisability`, id `temporary-disability`, MCP `calculate_temporary_disability_benefit`). Reglas contrastadas en el BOE el 08/12/2026: base reguladora = base de cotización del mes inmediatamente anterior al mes previo a la baja ÷ 30 (**art. 318.h LGSS, añadido por el RDL 31/2026, en vigor el 21/10/2026**; antes, el art. 6.2 del RD 1273/2003 tomaba el mes anterior); 0 % días 1-3, 60 % días 4-20, 75 % desde el 21 en contingencias comunes y 75 % desde el día siguiente al de la baja en profesionales (RD 1273/2003, arts. 10 y 11); carencia de 180 días en 5 años solo en enfermedad común (art. 172 LGSS); máximo 545 días (arts. 169.1.a y 174.1); cuotas a cargo de la mutua o del SEPE pasados 60 días (art. 309.2); IRPF como rendimiento del trabajo (art. 17.2.a.1.ª LIRPF, solo texto). Fuentes nuevas: `LGSS_IT`, `RDL_31_2026`, `RD_1273_2003`, `LIRPF_PRESTACIONES`.
+- La cuota a cargo del autónomo durante la baja es una **estimación** (cuota mensual ÷ 30 × días hasta el 60, con `retaMonthlyFee`). No verificado y fuera: retención de IRPF de la prestación, recaídas, situaciones especiales, pluriactividad.
+- Web: `/calculadora-baja-autonomo/` en `src/content/tools.ts` (tablas y ejemplos calculados por el motor, FAQ de las keywords, desambiguación con `/baja-autonomo/`), servicio del asesor `renta`. Catálogo, sitemap, llms, Markdown, API y MCP salen solos del registro. Campo nuevo `addedAt` + `isNewTool()` (60 días): etiqueta «Nuevo» en `/herramientas/` y en la portada (las nuevas entran primero entre las 8 destacadas). Enlaces desde la cuota de autónomos, la tarifa plana, la guía de la base de cotización y el índice `/autonomos/`.
+- Pruebas: `tests/unit/tax-engine-incapacidad.test.ts`, `tests/unit/baja-autonomo-tool.test.ts`, `tests/e2e/baja-autonomo.spec.ts`; versión del motor actualizada en las pruebas que la fijaban.
 
 ## 2026-12-06 — Embudo: medición de conversiones, primera consulta gratuita y decisiones del titular (main)
 
