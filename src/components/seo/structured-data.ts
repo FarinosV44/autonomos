@@ -143,6 +143,26 @@ export function blogLd(b: { name: string; description: string; path: string; pos
   };
 }
 
+/** Página de categoría del blog: CollectionPage con la lista de sus entradas, dentro del Blog. */
+export function blogCategoryLd(c: { name: string; description: string; path: string; blog: { name: string; path: string }; posts: Array<{ headline: string; path: string; datePublished: string }> }) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "CollectionPage",
+    name: c.name,
+    description: c.description,
+    url: `${SITE.url}${c.path}`,
+    inLanguage: "es-ES",
+    isPartOf: { "@type": "Blog", name: c.blog.name, url: `${SITE.url}${c.blog.path}` },
+    publisher: ORG,
+    mainEntity: {
+      "@type": "ItemList",
+      numberOfItems: c.posts.length,
+      itemListElement: c.posts.map((x, i) => ({ "@type": "ListItem", position: i + 1, url: `${SITE.url}${x.path}`, name: x.headline })),
+    },
+    hasPart: c.posts.map((x) => ({ "@type": "BlogPosting", headline: x.headline, url: `${SITE.url}${x.path}`, datePublished: x.datePublished, author: ORG })),
+  };
+}
+
 /** Quita los enlaces internos `[ancla](/ruta/)` de un texto y deja solo el ancla (JSON-LD y texto plano). */
 export function plainText(text: string): string {
   return stripInlineLinks(text);

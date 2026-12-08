@@ -4,7 +4,7 @@ import { absolutizeInlineLinks } from "@/lib/inline-links";
 import { GLOSSARY_CONSULTED, GLOSSARY_NAME, type GlossaryEntry, getGlossaryEntry, glossaryEntryPath, sortedGlossary } from "@/content/glossary";
 import { AMORT_CONSULTED, AMORT_FAQ, AMORT_PAGE, AMORT_PATH, AMORT_SECTIONS, AMORT_SOURCES, AMORT_UPDATED } from "@/content/amortizacion";
 import { DECISIONES_CONSULTED, DECISIONES_FAQ, DECISIONES_PAGE, DECISIONES_PATH, DECISIONES_SECTIONS, DECISIONES_SOURCES, DECISIONES_UPDATED } from "@/content/decisiones-2027";
-import { BLOG, BLOG_AUTHOR, BLOG_CATEGORIES, BLOG_PATH, BLOG_RSS_PATH, type BlogPost, blogPostPath, blogReadingMinutes, getBlogPost, relatedBlogPosts } from "@/content/blog";
+import { BLOG, BLOG_AUTHOR, BLOG_CATEGORIES, BLOG_CATEGORY_PATH, BLOG_PATH, BLOG_RSS_PATH, type BlogPost, blogCategoryFromPath, blogPostPath, blogReadingMinutes, getBlogPost, relatedBlogPosts } from "@/content/blog";
 import { GUIDES, type GuideDef, getGuide } from "@/content/guides";
 import { SERVICES } from "@/content/services";
 import { PROFESSIONAL_PROVIDER } from "@/content/provider";
@@ -131,6 +131,8 @@ export function pageMarkdown(rawPath: string): string | null {
     const guide = getGuide(entry.ref);
     if (guide) return guideMarkdown(guide);
   }
+  const category = blogCategoryFromPath(entry.path);
+  if (category) return listMd(category.h1, entry.description, all.filter((e) => e.kind === `blog` && category.posts.some((p) => blogPostPath(p.slug) === e.path)), entry.path);
   switch (entry.path) {
     case "/":
       return llmsTxt();
@@ -189,6 +191,7 @@ export function llmsTxt(): string {
     "",
     ...all.filter((e) => e.path === BLOG_PATH).map(line),
     ...by("blog").map(line),
+    ...all.filter((e) => e.path.startsWith(BLOG_CATEGORY_PATH)).map(line),
     `- [RSS del blog](${abs(BLOG_RSS_PATH)}): entradas nuevas en RSS 2.0.`,
     "",
     "## Para agentes y desarrolladores",
@@ -202,7 +205,7 @@ export function llmsTxt(): string {
     "",
     "## Optional",
     "",
-    ...all.filter((e) => e.kind === "inicio" || e.kind === "pagina" || (e.kind === "seccion" && e.path !== "/modelos/" && e.path !== "/glosario/" && e.path !== "/autonomos/" && e.path !== BLOG_PATH)).map(line),
+    ...all.filter((e) => e.kind === "inicio" || e.kind === "pagina" || (e.kind === "seccion" && e.path !== "/modelos/" && e.path !== "/glosario/" && e.path !== "/autonomos/" && e.path !== BLOG_PATH && !e.path.startsWith(BLOG_CATEGORY_PATH))).map(line),
     "",
   ].join("\n");
 }

@@ -16,8 +16,8 @@ export const BLOG_TITLE = `Blog fiscal para autónomos: plazos y novedades`;
 export const BLOG_DESCRIPTION = `Artículos de temporada para autónomos y microempresas: cierre del año, plazos de enero, cuota de autónomos y facturación, con fuentes oficiales.`;
 /** Firma editorial: la organización, nunca una persona inventada (MASTER-PROMPT §17). */
 export const BLOG_AUTHOR = `Equipo editorial de Asesoría Fiscal Digital`;
-/** Entradas por página del índice. */
-export const BLOG_PAGE_SIZE = 5;
+/** Entradas por página del índice (dos filas de la rejilla de tres columnas). */
+export const BLOG_PAGE_SIZE = 6;
 
 export const BLOG_CATEGORIES = {
   cierre: { label: `Cierre del año` },
@@ -26,6 +26,9 @@ export const BLOG_CATEGORIES = {
   facturacion: { label: `Facturación` },
 } as const;
 export type BlogCategoryId = keyof typeof BLOG_CATEGORIES;
+
+/** Ruta de las páginas de categoría (`/blog/categoria/<id>/`). */
+export const BLOG_CATEGORY_PATH = `${BLOG_PATH}categoria/`;
 
 export interface BlogPost {
   slug: string;
@@ -91,4 +94,66 @@ export function blogPage(page: number, posts: BlogPost[] = BLOG): BlogPost[] {
 
 export function relatedBlogPosts(p: BlogPost): BlogPost[] {
   return p.relatedPosts.map(getBlogPost).filter((x): x is BlogPost => Boolean(x));
+}
+
+/* ---------- Categorías: chips del índice y páginas /blog/categoria/<id>/ (se derivan de las entradas) ---------- */
+
+export const blogCategoryPath = (id: BlogCategoryId) => `${BLOG_CATEGORY_PATH}${id}/`;
+
+/** Texto propio de una categoría; si no lo tiene, se genera uno a partir de su nombre (una categoría nueva ya funciona). */
+const CATEGORY_DESCRIPTIONS: Partial<Record<BlogCategoryId, string>> = {
+  cierre: `Qué revisar antes del 31 de diciembre: gastos que adelantar, módulos, cierre del año fiscal y papeles que ordenar, con la norma oficial en cada paso.`,
+  plazos: `Plazos y modelos de Hacienda que vencen en el trimestre: 303, 130, 111, 390 y más, con las fechas del calendario del motor fiscal y fuentes oficiales.`,
+  cotizacion: `Cómo funciona la cuota de autónomos por ingresos reales: tramos, regularización, cambios de base y qué se sabe de 2027, con fuentes de la Seguridad Social.`,
+  facturacion: `Facturación para autónomos: VeriFactu, factura electrónica y requisitos de los programas de facturación, con los plazos que de verdad te afectan.`,
+};
+
+export interface BlogCategoryView {
+  id: BlogCategoryId;
+  label: string;
+  path: string;
+  /** Titular (h1) de la página de categoría. */
+  h1: string;
+  metaTitle: string;
+  metaDescription: string;
+  /** Entradas de la categoría, de la más reciente a la más antigua. */
+  posts: BlogPost[];
+  updatedAt: string;
+}
+
+export function blogCategoryIds(): BlogCategoryId[] {
+  return Object.keys(BLOG_CATEGORIES) as BlogCategoryId[];
+}
+
+export function isBlogCategoryId(id: string): id is BlogCategoryId {
+  return Object.hasOwn(BLOG_CATEGORIES, id);
+}
+
+export function blogCategory(id: BlogCategoryId, posts: BlogPost[] = BLOG): BlogCategoryView {
+  const label = BLOG_CATEGORIES[id].label;
+  const mine = posts.filter((p) => p.category === id);
+  return {
+    id,
+    label,
+    path: blogCategoryPath(id),
+    h1: `Blog de ${label.toLowerCase()}`,
+    metaTitle: `${label} · Blog para autónomos`,
+    metaDescription: CATEGORY_DESCRIPTIONS[id] ?? `Artículos del blog sobre ${label.toLowerCase()} para autónomos y microempresas, con fuentes oficiales y enlaces a la guía o la calculadora que lo desarrolla.`,
+    posts: mine,
+    updatedAt: mine.map((p) => p.reviewedAt).sort().at(-1) ?? BLOG_UPDATED,
+  };
+}
+
+/** Categorías con al menos una entrada (las únicas con página y chip), en el orden de `BLOG_CATEGORIES`. */
+export function blogCategoriesWithPosts(posts: BlogPost[] = BLOG): BlogCategoryView[] {
+  return blogCategoryIds()
+    .map((id) => blogCategory(id, posts))
+    .filter((c) => c.posts.length > 0);
+}
+
+/** `/blog/categoria/<id>/` → la categoría con entradas, o undefined. */
+export function blogCategoryFromPath(path: string): BlogCategoryView | undefined {
+  if (!path.startsWith(BLOG_CATEGORY_PATH)) return undefined;
+  const id = path.slice(BLOG_CATEGORY_PATH.length).replace(/\/$/, ``);
+  return isBlogCategoryId(id) ? blogCategoriesWithPosts().find((c) => c.id === id) : undefined;
 }
