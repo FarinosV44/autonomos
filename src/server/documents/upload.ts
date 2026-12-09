@@ -27,6 +27,8 @@ export interface UploadDeps {
   rateLimit(userId: string, tier: "any" | "standard"): { ok: boolean; headers: Record<string, string> };
   /** Plan con importación masiva (función `masiva`) y subidas de las últimas 24 h; lanza si no se puede comprobar (503). */
   volume(supabase: SupabaseClient, userId: string): Promise<{ bulk: boolean; usedLast24h: number }>;
+  /** Plan del usuario si se conoce sin consultar (caché en memoria de unos segundos): false = SIN importación masiva. */
+  knownBulk?(userId: string): boolean | undefined;
   consents(supabase: SupabaseClient, userId: string): Promise<{ privacy: boolean; notice: boolean }>;
   heicSupported(): Promise<boolean>;
   /** Lectura en segundo plano tras responder (after() en la ruta). */
@@ -124,6 +126,15 @@ export async function handleDocumentUpload(req: Request, deps: UploadDeps): Prom
   // Límite por usuario justo después de saber quién es: antes de leer el cuerpo ni consultar nada.
   const rate = deps.rateLimit(userId, "any");
   if (!rate.ok) return fail(429, MINUTE_LIMIT, rate.headers, "rate_minute");
+  // Si ya se sabe (memoria, unos segundos) que este usuario NO tiene la importación masiva, su tope estándar por minuto se
+  // aplica ya, antes de las consultas de plan y de recuento: una cuenta gratuita no puede forzar 60 rondas por minuto.
+  // Sin dato en memoria se consulta y se aplica después (misma garantía, un poco más tarde).
+  let standardChecked = false;
+  if (deps.knownBulk?.(userId) === false) {
+    standardChecked = true;
+    const std = deps.rateLimit(userId, "standard");
+    if (!std.ok) return fail(429, MINUTE_LIMIT_STANDARD, std.headers, "rate_minute");
+  }
   const contentType = req.headers.get("content-type") ?? "";
   if (!contentType.toLowerCase().startsWith("multipart/form-data")) return fail(415, "Envía los archivos como formulario");
   const service = deps.serviceClient();
@@ -138,22 +149,26 @@ export async function handleDocumentUpload(req: Request, deps: UploadDeps): Prom
   } catch {
     return fail(503, "No hemos podido comprobar tu límite de subidas. Vuelve a intentarlo en unos segundos.", { "Retry-After": "5" });
   }
-  if (!volume.bulk) {
+  if (!volume.bulk && !standardChecked) {
     const std = deps.rateLimit(userId, "standard");
     if (!std.ok) return fail(429, MINUTE_LIMIT_STANDARD, std.headers, "rate_minute");
   }
-  if (volume.usedLast24h >= (volume.bulk ? UPLOAD_VOLUME.bulk : UPLOAD_VOLUME.standard).perDay) return fail(429, dayLimitMessage(volume.bulk), { "Retry-After": "3600" }, "rate_day");
+  // Tope diario BLANDO: se lee el recuento y luego se inserta (sin bloqueo), y borrar documentos lo libera; basta para
+  // frenar abusos y volúmenes anómalos. Lo duro son el cupo de lecturas, el tope diario de llamadas al modelo y el
+  // almacenamiento del plan (los tres, atómicos o con disparador en base de datos). Se aplica en `upload`, después de
+  // comprobar si el archivo ya estaba subido (un duplicado no crea fila y no debe toparse con él).
+  const dayFull = volume.usedLast24h >= (volume.bulk ? UPLOAD_VOLUME.bulk : UPLOAD_VOLUME.standard).perDay ? dayLimitMessage(volume.bulk) : null;
   if (Number(req.headers.get("content-length") ?? 0) > MAX_REQUEST_BYTES) return fail(413, "El archivo pesa demasiado: como mucho " + MAX_FILE_BYTES / MB + " MB.");
   if (inFlight >= MAX_UPLOADS_IN_FLIGHT) return fail(503, "Hay muchas subidas en curso. Vuelve a intentarlo en unos segundos.", { "Retry-After": "5" });
   inFlight += 1;
   try {
-    return await upload(req, deps, supabase, service, userId, contentType);
+    return await upload(req, deps, supabase, service, userId, contentType, dayFull);
   } finally {
     inFlight -= 1;
   }
 }
 
-async function upload(req: Request, deps: UploadDeps, supabase: SupabaseClient, service: SupabaseClient, userId: string, contentType: string): Promise<Response> {
+async function upload(req: Request, deps: UploadDeps, supabase: SupabaseClient, service: SupabaseClient, userId: string, contentType: string, dayFull: string | null): Promise<Response> {
   const body = await readBytesCapped(req, MAX_REQUEST_BYTES);
   if (body === null) return fail(413, "El archivo pesa demasiado: como mucho " + MAX_FILE_BYTES / MB + " MB.");
   let form: FormData;
@@ -180,6 +195,8 @@ async function upload(req: Request, deps: UploadDeps, supabase: SupabaseClient, 
   // Duplicado exacto (mismo archivo): la tabla ya lo impide con unique (owner_id, sha256); se enlaza el existente.
   const { data: existing } = await supabase.from("documents").select("id").eq("owner_id", userId).eq("sha256", sha256).maybeSingle<{ id: string }>();
   if (existing) return one({ name, ok: true, id: existing.id, status: "duplicate" });
+  // Tope diario de subidas (blando, ver handleDocumentUpload): solo frena documentos NUEVOS, no los duplicados.
+  if (dayFull) return fail(429, dayFull, { "Retry-After": "3600" }, "rate_day");
 
   const path = userId + "/" + deps.newId() + "." + KIND_EXT[check.kind];
   const mime = KIND_MIME[check.kind];

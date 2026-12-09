@@ -140,10 +140,10 @@ test.describe("Importación masiva (vista previa)", () => {
     await page.goto("/vista-previa/escaner/");
     const zone = page.getByTestId("bulk-uploader").first();
     await zone.getByTestId("bulk-input").setInputFiles(files(["f1.png", "f2.png", "f3.png", "f4.png", "f5.png"]));
-    await expect(zone.getByTestId("bulk-overquota")).toContainText("Solo se leerán 3 de los 5");
+    await expect(zone.getByTestId("bulk-overquota")).toContainText("Hoy se leerán 3 de los 5");
     await zone.getByTestId("bulk-start").click();
     await expect(zone.getByTestId("bulk-summary")).toContainText("5 de 5", { timeout: 15_000 });
-    await expect(zone.getByTestId("bulk-summary")).toContainText("5 subidos (2 sin cupo de lectura)");
+    await expect(zone.getByTestId("bulk-summary")).toContainText("5 subidos (2 sin lectura hoy)");
     await expect(zone.getByText("Subido, sin leer")).toHaveCount(2);
     expect(calls).toHaveLength(5);
 
@@ -154,6 +154,54 @@ test.describe("Importación masiva (vista previa)", () => {
     await expect(zone.getByTestId("bulk-summary")).toContainText("4 de 4", { timeout: 15_000 });
     await expect(zone.getByTestId("bulk-summary")).toContainText("1 sin subir");
     expect(calls).toHaveLength(3);
+  });
+
+  test("el tope diario de lecturas manda sobre el cupo: se avisa, y los que no se leerán hoy no dicen «Lo estamos leyendo»", async ({ page }) => {
+    const calls: string[] = [];
+    await mockUpload(page, calls, (name) => ({ status: 201, body: okBody(name) }));
+    await page.goto("/vista-previa/escaner/");
+    const zone = page.getByTestId("bulk-uploader").nth(1);
+    await expect(zone.getByTestId("bulk-quota")).toContainText("Hoy se pueden leer hasta 2 documentos");
+    await zone.getByTestId("bulk-input").setInputFiles(files(["d1.png", "d2.png", "d3.png", "d4.png", "d5.png"]));
+    await expect(zone.getByTestId("bulk-overquota")).toContainText("Hoy se leerán 2 de los 5");
+    await expect(zone.getByTestId("bulk-overquota")).toContainText("a partir de mañana");
+    await expect(zone.getByTestId("bulk-start-readable")).toContainText("Subir solo los 2 que se leerán hoy");
+    await zone.getByTestId("bulk-start").click();
+    await expect(zone.getByTestId("bulk-summary")).toContainText("5 de 5", { timeout: 15_000 });
+    await expect(zone.getByText("Subido, se leerá mañana")).toHaveCount(3);
+    await expect(zone.getByText("Lo estamos leyendo.")).toHaveCount(2);
+  });
+
+  test("foco: al empezar va a «Parar» y al terminar al resumen; «Parar» corta la espera y marca «Sin confirmar» lo que iba en vuelo", async ({ page }) => {
+    const calls: string[] = [];
+    await page.route("**/api/documentos/subir", async (route) => {
+      calls.push(route.request().postData()?.match(/filename="([^"]+)"/)?.[1] ?? "?");
+      await new Promise((r) => setTimeout(r, 600));
+      await route.fulfill({ status: 201, contentType: "application/json", body: JSON.stringify(okBody("x.png")) }).catch(() => {});
+    });
+    await page.goto("/vista-previa/escaner/");
+    const zone = page.getByTestId("bulk-uploader").first();
+    await zone.getByTestId("bulk-input").setInputFiles(files(["p1.png", "p2.png"]));
+    await zone.getByTestId("bulk-start").click();
+    await expect(zone.getByTestId("bulk-stop")).toBeFocused();
+    await expect(zone.getByTestId("bulk-summary")).toContainText("2 de 2", { timeout: 15_000 });
+    await expect(zone.getByTestId("bulk-summary")).toBeFocused();
+
+    // Parar con peticiones en vuelo y más archivos en cola (concurrencia 2).
+    await page.unroute("**/api/documentos/subir");
+    await page.route("**/api/documentos/subir", async (route) => {
+      await new Promise((r) => setTimeout(r, 5_000));
+      await route.fulfill({ status: 201, contentType: "application/json", body: JSON.stringify(okBody("y.png")) }).catch(() => {});
+    });
+    await zone.getByTestId("bulk-input").setInputFiles(files(["s1.png", "s2.png", "s3.png", "s4.png"]));
+    await zone.getByTestId("bulk-start").click();
+    await expect(zone.getByText("Subiendo…")).toHaveCount(2);
+    await zone.getByTestId("bulk-stop").click();
+    await expect(zone.getByTestId("bulk-summary")).toContainText("4 de 4", { timeout: 10_000 });
+    await expect(zone.getByTestId("bulk-summary")).toContainText("2 sin confirmar");
+    await expect(zone.getByText("Puede que se haya subido: revisa la bandeja de documentos.").first()).toBeVisible();
+    await expect(zone.getByText("Parado antes de subirlo.").first()).toBeVisible();
+    await expect(zone.getByTestId("bulk-summary")).toBeFocused();
   });
 
   test("el límite por minuto espera y reintenta; el diario para la cola y deja el resto sin subir", async ({ page }) => {
@@ -181,6 +229,8 @@ test.describe("Importación masiva (vista previa)", () => {
     const many = files(Array.from({ length: 52 }, (_, i) => (i === 0 ? "factura-con-un-nombre-larguisimo-sin-espacios-" + "x".repeat(80) + ".png" : "m" + i + ".png")));
     await zone.getByTestId("bulk-input").setInputFiles(many);
     await expect(zone.getByTestId("bulk-notice")).toContainText("Caben 50 archivos por tanda: 2 se han quedado fuera");
+    // El aviso también llega a la región en vivo (lectores de pantalla).
+    await expect(zone.getByTestId("bulk-live")).toContainText("2 se han quedado fuera");
     await expect(zone.getByTestId("bulk-start")).toContainText("Subir 50 archivos");
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow).toBeLessThanOrEqual(0);

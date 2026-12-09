@@ -119,7 +119,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
       {needsNotice && <DocumentAiNotice back="bandeja" />}
       <DocumentUploader enabled={enabled && consents.notice && consents.privacy} disabledReason={!enabled ? DOCUMENT_AI_UNAVAILABLE : !consents.privacy ? "Acepta la política de privacidad para subir documentos." : "Acepta el aviso de arriba para empezar a escanear."} compact />
       {quotaText && <p className="text-sm text-tinta-2" data-testid="quota">{quotaText} Cuenta cada lectura en la que la IA llega a leer el documento; si el servicio falla sin leerlo, no se descuenta.</p>}
-      <DocumentsResume pendingIds={enabled ? resumableIds(rows) : []} active={enabled && processing} />
+      <DocumentsResume pendingIds={enabled ? resumableIds(rows, new Date(), { quotaLeft: quota ? Math.max(0, quota.limit - quota.used) + (quota.credits ?? 0) : null }) : []} active={enabled && processing} />
 
       <nav aria-label="Estado de los documentos">
         <ul className="flex flex-wrap gap-2">

@@ -37,10 +37,26 @@ export function quotaSplit(total: number, left: number | null): { readable: numb
   return { readable, waiting: total - readable };
 }
 
+/**
+ * Lecturas que se pueden hacer HOY: el menor entre las del cupo (mes o prueba, con paquetes) y las llamadas al modelo que
+ * quedan en el tope diario (DAILY_CALLS, por usuario y día de Madrid). `binding` dice cuál manda, para explicarlo. Una
+ * lectura que se repite con el modelo grande gasta dos llamadas, así que el número es un máximo.
+ */
+export function readBudget(quotaLeft: number | null, dailyLeft: number | null): { left: number | null; binding: "month" | "day" | null } {
+  if (quotaLeft === null && dailyLeft === null) return { left: null, binding: null };
+  if (quotaLeft === null) return { left: Math.max(0, dailyLeft!), binding: "day" };
+  if (dailyLeft === null) return { left: Math.max(0, quotaLeft), binding: "month" };
+  return dailyLeft < quotaLeft ? { left: Math.max(0, dailyLeft), binding: "day" } : { left: Math.max(0, quotaLeft), binding: "month" };
+}
+
 export type SendOutcome =
   | { kind: "uploaded"; id?: string }
   | { kind: "duplicate"; id?: string }
   | { kind: "rejected"; message: string }
+  /** Parado por el usuario antes de enviarlo (o durante la espera de un reintento): seguro que NO se ha guardado. */
+  | { kind: "stopped" }
+  /** Parado con la petición en vuelo: puede haberse guardado o no. */
+  | { kind: "unknown"; message: string }
   /** Límite de subidas de 24 h: no tiene sentido seguir con el resto de la cola. */
   | { kind: "day_limit"; message: string };
 
@@ -48,11 +64,22 @@ type UploadJson = { results?: Array<{ ok: boolean; id?: string; status?: string;
 
 export interface SendDeps {
   fetcher?: typeof fetch;
-  sleep?: (ms: number) => Promise<void>;
+  sleep?: (ms: number, signal?: AbortSignal) => Promise<void>;
   signal?: AbortSignal;
 }
 
-const defaultSleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+/** Espera `ms`; si se aborta la señal, termina enseguida (la cola no sigue dormida tras «Parar»). */
+export const defaultSleep = (ms: number, signal?: AbortSignal) =>
+  new Promise<void>((resolve) => {
+    if (signal?.aborted) return resolve();
+    const done = () => {
+      clearTimeout(timer);
+      signal?.removeEventListener("abort", done);
+      resolve();
+    };
+    const timer = setTimeout(done, ms);
+    signal?.addEventListener("abort", done, { once: true });
+  });
 
 /** Segundos que pide Retry-After (acotados), o un valor prudente. */
 export function retryWait(header: string | null): number {
@@ -65,13 +92,15 @@ export async function sendFile(file: File, deps: SendDeps = {}): Promise<SendOut
   const fetcher = deps.fetcher ?? fetch;
   const sleep = deps.sleep ?? defaultSleep;
   for (let attempt = 0; ; attempt++) {
+    if (deps.signal?.aborted) return { kind: "stopped" };
     let res: Response;
     try {
       const body = new FormData();
       body.append("files", file, file.name || "foto.jpg");
       res = await fetcher("/api/documentos/subir", { method: "POST", body, credentials: "same-origin", signal: deps.signal });
     } catch {
-      return { kind: "rejected", message: deps.signal?.aborted ? "Parado antes de subirlo." : "Sin conexión: vuelve a intentarlo." };
+      if (deps.signal?.aborted) return { kind: "unknown", message: "Puede que se haya subido: revisa la bandeja de documentos." };
+      return { kind: "rejected", message: "Sin conexión: vuelve a intentarlo." };
     }
     const json = (await res.json().catch(() => null)) as UploadJson | null;
     const r = json?.results?.[0];
@@ -82,7 +111,7 @@ export async function sendFile(file: File, deps: SendDeps = {}): Promise<SendOut
     // El 503 de «función apagada» no trae Retry-After (no se arregla esperando); el de «muchas subidas en curso» sí.
     const transient = res.status === 429 || (res.status === 503 && res.headers.has("Retry-After"));
     if (transient && attempt < MAX_RETRIES && !deps.signal?.aborted) {
-      await sleep(retryWait(res.headers.get("Retry-After")) * 1000);
+      await sleep(retryWait(res.headers.get("Retry-After")) * 1000, deps.signal);
       continue;
     }
     return { kind: "rejected", message };

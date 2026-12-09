@@ -1,31 +1,38 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useId, useRef, useState, type DragEvent } from "react";
-import { ACCEPT, BULK_CONCURRENCY, BULK_MAX_FILES, precheckFile, quotaSplit, runQueue, sendFile } from "@/lib/documents/upload-client";
+import { useEffect, useId, useRef, useState, type DragEvent } from "react";
+import { ACCEPT, BULK_CONCURRENCY, BULK_MAX_FILES, precheckFile, quotaSplit, readBudget, runQueue, sendFile } from "@/lib/documents/upload-client";
 import { AppIcon } from "./ui/icons";
 
-type State = "waiting" | "uploading" | "done" | "duplicate" | "error" | "stopped";
+type State = "waiting" | "uploading" | "done" | "duplicate" | "error" | "stopped" | "unknown";
 interface Item {
   name: string;
   file: File | null;
   state: State;
   message?: string;
   id?: string;
-  /** Subido pero sin cupo de lectura: queda pendiente en la bandeja hasta que haya lecturas. */
-  unread?: boolean;
+  /** Subido pero sin lectura hoy: queda pendiente en la bandeja (por cupo agotado o por el tope diario). */
+  unread?: "month" | "day";
 }
 
-const LABEL: Record<State, string> = { waiting: "En cola", uploading: "Subiendo…", done: "Subido", duplicate: "Repetido", error: "No subido", stopped: "Sin subir" };
+const LABEL: Record<State, string> = { waiting: "En cola", uploading: "Subiendo…", done: "Subido", duplicate: "Repetido", error: "No subido", stopped: "Sin subir", unknown: "Sin confirmar" };
+const FINISHED: State[] = ["done", "duplicate", "error", "stopped", "unknown"];
+
+const UNREAD_MESSAGE = {
+  month: "Subido, pero sin lectura: no te quedan lecturas. Quedará pendiente hasta que haya cupo.",
+  day: "Subido. Hoy no se leerá (tope diario de lecturas con IA): se retomará solo al abrir la bandeja a partir de mañana.",
+} as const;
 
 /**
  * Importación documental masiva (plan Pro): elige o arrastra hasta 50 fotos o PDF y se suben como una cola, de dos en
  * dos, al MISMO endpoint de siempre (POST /api/documentos/subir), que vuelve a comprobarlo todo por archivo (sesión,
  * segundo factor, origen, consentimientos, tipo real, PDF, almacenamiento y límites). Antes de empezar se ve cuántas
- * lecturas con IA quedan: los archivos que superen el cupo se pueden subir igualmente, pero quedan pendientes (sin leer)
- * hasta que haya cupo; o se puede subir solo los que se leerán. La lectura sigue en segundo plano.
+ * lecturas con IA se pueden hacer HOY (el menor entre el cupo del plan y el tope diario de llamadas al modelo): los
+ * archivos que lo superen se pueden subir igualmente, pero quedan pendientes (sin leer) hasta que haya cupo o llegue el
+ * día siguiente; o se puede subir solo los que se leerán hoy. La lectura sigue en segundo plano.
  */
-export function BulkDocumentUploader({ enabled, disabledReason, quotaLeft, quotaKind }: { enabled: boolean; disabledReason?: string; quotaLeft: number | null; quotaKind?: "month" | "trial" | null }) {
+export function BulkDocumentUploader({ enabled, disabledReason, quotaLeft, dailyLeft = null, quotaKind }: { enabled: boolean; disabledReason?: string; quotaLeft: number | null; dailyLeft?: number | null; quotaKind?: "month" | "trial" | null }) {
   const router = useRouter();
   const id = useId();
   const [items, setItems] = useState<Item[]>([]);
@@ -36,17 +43,29 @@ export function BulkDocumentUploader({ enabled, disabledReason, quotaLeft, quota
   const stop = useRef(false);
   const abort = useRef<AbortController | null>(null);
   const read = useRef(0);
+  const stopButton = useRef<HTMLButtonElement | null>(null);
+  const summary = useRef<HTMLDivElement | null>(null);
+  const wasRunning = useRef(false);
 
+  // Foco: al empezar, en «Parar»; al terminar o parar, en el resumen (el botón que lo tenía ya no existe).
+  useEffect(() => {
+    if (running) stopButton.current?.focus();
+    else if (wasRunning.current) summary.current?.focus();
+    wasRunning.current = running;
+  }, [running]);
+
+  const budget = readBudget(quotaLeft, dailyLeft);
   const waiting = items.filter((i) => i.state === "waiting");
-  const finished = items.filter((i) => ["done", "duplicate", "error", "stopped"].includes(i.state)).length;
+  const finished = items.filter((i) => FINISHED.includes(i.state)).length;
   const counts = {
     done: items.filter((i) => i.state === "done").length,
     unread: items.filter((i) => i.state === "done" && i.unread).length,
     duplicate: items.filter((i) => i.state === "duplicate").length,
     error: items.filter((i) => i.state === "error").length,
     stopped: items.filter((i) => i.state === "stopped").length,
+    unknown: items.filter((i) => i.state === "unknown").length,
   };
-  const split = quotaSplit(waiting.length, quotaLeft);
+  const split = quotaSplit(waiting.length, budget.left);
   const quotaWord = quotaKind === "trial" ? "documentos de la prueba" : "lecturas este mes";
 
   function addFiles(list: FileList | File[]) {
@@ -62,8 +81,10 @@ export function BulkDocumentUploader({ enabled, disabledReason, quotaLeft, quota
       return problem ? { name: f.name || "foto", file: null, state: "error", message: problem } : { name: f.name || "foto", file: f, state: "waiting" };
     });
     setItems([...base, ...added]);
-    setNotice(chosen.length > room ? "Caben " + BULK_MAX_FILES + " archivos por tanda: " + (chosen.length - room) + " se han quedado fuera. Súbelos en otra tanda." : "");
-    setAnnounce(added.length + " archivos añadidos a la cola.");
+    const over = chosen.length - room;
+    const overText = over > 0 ? "Caben " + BULK_MAX_FILES + " archivos por tanda: " + over + " se han quedado fuera. Súbelos en otra tanda." : "";
+    setNotice(overText);
+    setAnnounce(added.length + " archivos añadidos a la cola." + (overText ? " " + overText : ""));
   }
 
   const patch = (i: number, p: Partial<Item>) => setItems((prev) => prev.map((it, j) => (j === i ? { ...it, ...p } : it)));
@@ -78,7 +99,7 @@ export function BulkDocumentUploader({ enabled, disabledReason, quotaLeft, quota
     abort.current = new AbortController();
     setRunning(true);
     setNotice("");
-    for (const i of left) patch(i, { state: "stopped", message: "No se ha subido: no te quedan lecturas. Vuelve a elegirlo cuando se renueve el cupo." });
+    for (const i of left) patch(i, { state: "stopped", message: "No se ha subido: hoy no se podrían leer. Vuelve a elegirlo cuando haya cupo." });
     let finishedCount = 0;
     const total = todo.length;
     setAnnounce("Empezamos a subir " + total + " archivos.");
@@ -91,9 +112,11 @@ export function BulkDocumentUploader({ enabled, disabledReason, quotaLeft, quota
         const out = await sendFile(file, { signal: abort.current?.signal });
         if (out.kind === "uploaded") {
           read.current += 1;
-          const unread = quotaLeft !== null && read.current > quotaLeft;
-          patch(i, { state: "done", id: out.id, unread, message: unread ? "Subido, pero sin lectura: no te quedan lecturas. Quedará pendiente hasta que haya cupo." : "Subido. Lo estamos leyendo." });
+          const unread = budget.left !== null && read.current > budget.left ? (budget.binding ?? "month") : undefined;
+          patch(i, { state: "done", id: out.id, unread, message: unread ? UNREAD_MESSAGE[unread] : "Subido. Lo estamos leyendo." });
         } else if (out.kind === "duplicate") patch(i, { state: "duplicate", id: out.id, message: "Ya lo habías subido." });
+        else if (out.kind === "stopped") patch(i, { state: "stopped", message: "Parado antes de subirlo." });
+        else if (out.kind === "unknown") patch(i, { state: "unknown", message: out.message });
         else if (out.kind === "day_limit") {
           stop.current = true;
           patch(i, { state: "error", message: out.message });
@@ -125,14 +148,23 @@ export function BulkDocumentUploader({ enabled, disabledReason, quotaLeft, quota
 
   const zoneClass = "mt-4 rounded-xl border-2 border-dashed p-4 transition-colors sm:p-6 " + (dragging ? "border-cuadra bg-cuadra-claro/60" : "border-linea");
   const total = items.length;
+  const dayBinds = budget.binding === "day";
 
   return (
     <section aria-labelledby={id + "-h"} className="min-w-0 rounded-2xl border border-linea bg-blanco p-5 shadow-[0_1px_2px_rgba(20,35,31,0.05)] sm:p-6" data-testid="bulk-uploader">
       <h2 id={id + "-h"} className="text-lg font-[700]">Importación masiva de documentos</h2>
       <p className="mt-1 text-[0.95rem] text-tinta-2">Sube hasta {BULK_MAX_FILES} fotos o PDF de una vez. Se envían en cola, de {BULK_CONCURRENCY} en {BULK_CONCURRENCY}, y los leemos después uno a uno. Nada se registra sin tu confirmación.</p>
-      {quotaLeft !== null && (
+      {budget.left !== null && (
         <p className="mt-3 rounded-xl border border-linea bg-papel px-3 py-2 text-sm" data-testid="bulk-quota">
-          <strong>Te quedan {quotaLeft} {quotaWord}.</strong> Los archivos que superen ese número se subirán igualmente (si quieres), pero se quedarán pendientes, sin leer, hasta que tengas cupo.
+          {dayBinds ? (
+            <>
+              <strong>Hoy se pueden leer hasta {budget.left} documentos</strong> (tope diario de lecturas con IA){quotaLeft !== null ? "; te quedan " + quotaLeft + " " + quotaWord : ""}. Si alguna lectura necesita repetirse, pueden ser menos. Los archivos que superen ese número se subirán igualmente (si quieres) y se leerán a partir de mañana, al abrir la bandeja.
+            </>
+          ) : (
+            <>
+              <strong>Te quedan {budget.left} {quotaWord}.</strong> Los archivos que superen ese número se subirán igualmente (si quieres), pero se quedarán pendientes, sin leer, hasta que tengas cupo.
+            </>
+          )}
         </p>
       )}
       {!enabled ? (
@@ -179,17 +211,17 @@ export function BulkDocumentUploader({ enabled, disabledReason, quotaLeft, quota
       )}
       {total > 0 && (
         <div className="mt-4 space-y-3" data-testid="bulk-queue">
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm" data-testid="bulk-summary">
+          <div ref={summary} tabIndex={-1} className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded text-sm focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-cuadra" data-testid="bulk-summary">
             <progress className="h-2 w-full max-w-xs" max={total} value={finished} aria-label="Progreso de la subida" />
             <span>
-              {finished} de {total} · {counts.done} subidos{counts.unread > 0 ? " (" + counts.unread + " sin cupo de lectura)" : ""} · {counts.duplicate} repetidos · {counts.error} con error{counts.stopped > 0 ? " · " + counts.stopped + " sin subir" : ""}
+              {finished} de {total} · {counts.done} subidos{counts.unread > 0 ? " (" + counts.unread + " sin lectura hoy)" : ""} · {counts.duplicate} repetidos · {counts.error} con error{counts.unknown > 0 ? " · " + counts.unknown + " sin confirmar" : ""}{counts.stopped > 0 ? " · " + counts.stopped + " sin subir" : ""}
             </span>
           </div>
           {waiting.length > 0 && !running && split.waiting > 0 && (
             <p className="rounded-xl border border-hacienda/40 bg-hacienda-claro p-3 text-sm" data-testid="bulk-overquota">
               {split.readable === 0
-                ? "No te quedan lecturas: los " + waiting.length + " archivos se subirían pero quedarían pendientes, sin leer."
-                : "Solo se leerán " + split.readable + " de los " + waiting.length + " archivos. Los otros " + split.waiting + " se subirían pero quedarían pendientes, sin leer, hasta que tengas cupo."}
+                ? "Hoy no se puede leer ninguno: los " + waiting.length + " archivos se subirían pero quedarían pendientes, sin leer" + (dayBinds ? " hasta mañana." : " hasta que tengas cupo.")
+                : "Hoy se leerán " + split.readable + " de los " + waiting.length + " archivos. Los otros " + split.waiting + " se subirían pero quedarían pendientes, sin leer, " + (dayBinds ? "y se leerán a partir de mañana al abrir la bandeja." : "hasta que tengas cupo.")}
             </p>
           )}
           <div className="flex flex-wrap gap-2">
@@ -200,13 +232,13 @@ export function BulkDocumentUploader({ enabled, disabledReason, quotaLeft, quota
                 </button>
                 {split.waiting > 0 && split.readable > 0 && (
                   <button type="button" className="btn btn-secundario" onClick={() => void start(true)} data-testid="bulk-start-readable">
-                    Subir solo los {split.readable} que se leerán
+                    Subir solo los {split.readable} que se leerán hoy
                   </button>
                 )}
               </>
             )}
             {running && (
-              <button type="button" className="btn btn-secundario" onClick={cancel} data-testid="bulk-stop">
+              <button ref={stopButton} type="button" className="btn btn-secundario" onClick={cancel} data-testid="bulk-stop">
                 Parar la subida
               </button>
             )}
@@ -221,7 +253,7 @@ export function BulkDocumentUploader({ enabled, disabledReason, quotaLeft, quota
               <li key={i} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-linea px-3 py-2 text-sm" data-state={it.state}>
                 <span className="romper min-w-0 font-medium">{it.name}</span>
                 <span className={"min-w-0 " + (it.state === "error" ? "font-medium text-tinta" : "text-tinta-2")}>
-                  <strong>{it.state === "done" && it.unread ? "Subido, sin leer" : LABEL[it.state]}</strong>
+                  <strong>{it.state === "done" && it.unread === "month" ? "Subido, sin leer" : it.state === "done" && it.unread === "day" ? "Subido, se leerá mañana" : LABEL[it.state]}</strong>
                   {it.message ? ". " + it.message : null}
                   {it.id && (it.state === "done" || it.state === "duplicate") ? (
                     <a className="ml-2 font-semibold underline underline-offset-2" href={"/app/documentos/" + it.id + "/"}>

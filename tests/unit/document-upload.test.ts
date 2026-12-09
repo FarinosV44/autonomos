@@ -30,6 +30,8 @@ interface O {
   usedToday?: number;
   standardRateOk?: boolean;
   volumeFails?: boolean;
+  /** Plan recordado en memoria (knownBulk): false = sin masiva; ausente = sin dato. */
+  known?: boolean;
 }
 
 function deps(o: O = {}) {
@@ -50,13 +52,16 @@ function deps(o: O = {}) {
   let n = 0;
   let rateCalls = 0;
   const tiers: string[] = [];
+  let volumeCalls = 0;
   const d: UploadDeps = {
     sessionClient: async () => (o.session === false ? null : sessionClient),
     mfaState: async () => ({ user: { id: USER } as never, aal: "aal1", amr: [], blocked: Boolean(o.blocked) }),
     configured: () => o.configured !== false,
     serviceClient: () => serviceClient,
     rateLimit: (_u, tier) => (rateCalls++, tiers.push(tier), { ok: tier === "standard" ? o.standardRateOk !== false : o.rateOk !== false, headers: (tier === "standard" ? { "Retry-After": "30" } : {}) as Record<string, string> }),
+    knownBulk: () => o.known,
     volume: async () => {
+      volumeCalls++;
       if (o.volumeFails) throw new Error("boom");
       return { bulk: o.bulk !== false, usedLast24h: o.usedToday ?? 0 };
     },
@@ -66,7 +71,7 @@ function deps(o: O = {}) {
     newId: () => "00000000-0000-4000-8000-00000000000" + n++,
     storage: async () => (o.storageFull ? { ok: false, limit: 50, used: 50, plan: "free", message: "Has llegado al almacenamiento de tu plan Gratis." } : { ok: true }),
   };
-  return { d, tiers, uploads, scheduled, sessionCalls: session.calls, serviceCalls: service.calls, rateCalls: () => rateCalls };
+  return { d, tiers, volumeCalls: () => volumeCalls, uploads, scheduled, sessionCalls: session.calls, serviceCalls: service.calls, rateCalls: () => rateCalls };
 }
 
 async function request(files: Array<{ name: string; bytes: Uint8Array; type?: string }>, headers: Record<string, string> = {}) {
@@ -214,6 +219,39 @@ describe("POST /api/documentos/subir", () => {
       const bulkFull = deps({ bulk: true, usedToday: UPLOAD_VOLUME.bulk.perDay });
       const b = await handleDocumentUpload(await request([{ name: "a.png", bytes: await png() }]), bulkFull.d);
       expect([b.status, ((await b.json()) as { code: string }).code]).toEqual([429, "rate_day"]);
+    });
+
+    it("un duplicado exacto no se topa con el tope diario (no crea fila): se enlaza el existente", async () => {
+      const t = deps({ bulk: false, usedToday: UPLOAD_VOLUME.standard.perDay, existing: true });
+      const res = await handleDocumentUpload(await request([{ name: "a.png", bytes: await png() }]), t.d);
+      expect(res.status).toBe(201);
+      expect(((await res.json()) as { results: Array<{ status: string }> }).results[0].status).toBe("duplicate");
+      expect(t.uploads).toEqual([]);
+    });
+
+    it("plan ya conocido SIN masiva (memoria): el tope estándar por minuto se aplica ANTES de las consultas de plan y recuento", async () => {
+      const t = deps({ known: false, standardRateOk: false });
+      const res = await handleDocumentUpload(await request([{ name: "a.png", bytes: await png() }]), t.d);
+      expect(res.status).toBe(429);
+      expect(await res.json()).toEqual({ error: MINUTE_LIMIT_STANDARD, code: "rate_minute" });
+      expect(t.volumeCalls()).toBe(0);
+      expect(t.sessionCalls).toEqual([]);
+      expect(t.tiers).toEqual(["any", "standard"]);
+    });
+
+    it("plan conocido sin masiva y dentro del tope: el limitador estándar cuenta UNA vez por petición (no se repite tras la consulta)", async () => {
+      const t = deps({ known: false, bulk: false });
+      expect((await handleDocumentUpload(await request([{ name: "a.png", bytes: await png() }]), t.d)).status).toBe(201);
+      expect(t.tiers).toEqual(["any", "standard"]);
+      expect(t.volumeCalls()).toBe(1);
+    });
+
+    it("plan conocido CON masiva (o sin dato): no se aplica el estándar", async () => {
+      for (const known of [true, undefined]) {
+        const t = deps({ known, bulk: true, standardRateOk: false });
+        expect((await handleDocumentUpload(await request([{ name: "a.png", bytes: await png() }]), t.d)).status).toBe(201);
+        expect(t.tiers).toEqual(["any"]);
+      }
     });
 
     it("los topes del plan masivo son mayores que los del estándar, y el estándar ya no admite lotes de 50 por minuto", () => {

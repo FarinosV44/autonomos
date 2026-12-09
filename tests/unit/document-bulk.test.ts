@@ -3,7 +3,7 @@
  * de lecturas, envío de un archivo con reintento ante el límite por minuto y cola con concurrencia acotada.
  */
 import { describe, expect, it } from "vitest";
-import { BULK_CONCURRENCY, BULK_MAX_FILES, MAX_RETRIES, MAX_WAIT_S, precheckFile, quotaSplit, retryWait, runQueue, sendFile, STANDARD_MAX_FILES } from "@/lib/documents/upload-client";
+import { BULK_CONCURRENCY, BULK_MAX_FILES, defaultSleep, MAX_RETRIES, MAX_WAIT_S, precheckFile, quotaSplit, retryWait, runQueue, sendFile, STANDARD_MAX_FILES } from "@/lib/documents/upload-client";
 
 const file = (name = "a.png", type = "image/png") => new File([new Uint8Array([1, 2, 3])], name, { type });
 const json = (status: number, body: unknown, headers: Record<string, string> = {}) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", ...headers } });
@@ -121,6 +121,47 @@ describe("sendFile (mismo endpoint de siempre, un archivo por petición)", () =>
     let m = 0;
     const busy = await sendFile(file(), { sleep: async () => {}, fetcher: async () => (m++ === 0 ? json(503, { error: "muchas" }, { "Retry-After": "5" }) : json(201, created)) });
     expect(busy.kind).toBe("uploaded");
+  });
+
+  it("«Parar» durante la espera de un reintento: la espera se interrumpe y NO se vuelve a enviar", async () => {
+    const ctl = new AbortController();
+    let sent = 0;
+    const started = Date.now();
+    const out = await sendFile(file(), {
+      signal: ctl.signal,
+      // La espera real (defaultSleep) con un Retry-After largo: abortar la corta al instante.
+      sleep: (ms, signal) => {
+        setTimeout(() => ctl.abort(), 5);
+        return defaultSleep(ms, signal);
+      },
+      fetcher: async () => {
+        sent++;
+        return json(429, { error: "espera", code: "rate_minute" }, { "Retry-After": "60" });
+      },
+    });
+    expect(out).toEqual({ kind: "stopped" });
+    expect(sent).toBe(1);
+    expect(Date.now() - started).toBeLessThan(2_000);
+  });
+
+  it("«Parar» con la petición en vuelo: no es un error, puede haberse subido (revisa la bandeja)", async () => {
+    const ctl = new AbortController();
+    const out = await sendFile(file(), {
+      signal: ctl.signal,
+      fetcher: async () => {
+        ctl.abort();
+        throw new DOMException("aborted", "AbortError");
+      },
+    });
+    expect(out).toEqual({ kind: "unknown", message: "Puede que se haya subido: revisa la bandeja de documentos." });
+  });
+
+  it("defaultSleep termina enseguida si la señal ya está abortada", async () => {
+    const ctl = new AbortController();
+    ctl.abort();
+    const t = Date.now();
+    await defaultSleep(60_000, ctl.signal);
+    expect(Date.now() - t).toBeLessThan(500);
   });
 
   it("sin conexión: rechazado con mensaje, sin lanzar", async () => {

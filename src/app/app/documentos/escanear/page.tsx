@@ -33,6 +33,7 @@ export default async function Page() {
           enabled={enabled && consents.notice && consents.privacy}
           disabledReason={!enabled ? DOCUMENT_AI_UNAVAILABLE : !consents.privacy ? "Acepta la política de privacidad para subir documentos." : "Acepta el aviso de arriba para empezar a escanear."}
           quotaLeft={left}
+          dailyLeft={quota?.dailyCallsLeft ?? null}
           quotaKind={quota?.kind ?? null}
         />
       ) : (
