@@ -50,7 +50,8 @@ export function BulkDocumentUploader({ enabled, disabledReason, quotaLeft, daily
   // Foco: al empezar, en «Parar»; al terminar o parar, en el resumen (el botón que lo tenía ya no existe).
   useEffect(() => {
     if (running) stopButton.current?.focus();
-    else if (wasRunning.current) summary.current?.focus();
+    // Solo si el foco se ha quedado huérfano (estaba en «Parar»): no se lo quitamos a quien ya está en otra parte.
+    else if (wasRunning.current && (document.activeElement === document.body || document.activeElement === null)) summary.current?.focus();
     wasRunning.current = running;
   }, [running]);
 
@@ -112,7 +113,8 @@ export function BulkDocumentUploader({ enabled, disabledReason, quotaLeft, daily
         const out = await sendFile(file, { signal: abort.current?.signal });
         if (out.kind === "uploaded") {
           read.current += 1;
-          const unread = budget.left !== null && read.current > budget.left ? (budget.binding ?? "month") : undefined;
+          // Más allá del cupo mensual no se leerá ni mañana: «month» manda sobre el tope diario.
+          const unread = quotaLeft !== null && read.current > quotaLeft ? "month" : budget.left !== null && read.current > budget.left ? (budget.binding ?? "month") : undefined;
           patch(i, { state: "done", id: out.id, unread, message: unread ? UNREAD_MESSAGE[unread] : "Subido. Lo estamos leyendo." });
         } else if (out.kind === "duplicate") patch(i, { state: "duplicate", id: out.id, message: "Ya lo habías subido." });
         else if (out.kind === "stopped") patch(i, { state: "stopped", message: "Parado antes de subirlo." });

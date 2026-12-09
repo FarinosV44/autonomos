@@ -23,7 +23,7 @@ export default function Page() {
       {/* Importación masiva: el e2e simula /api/documentos/subir con page.route (aquí no hay sesión ni servidor de subida). */}
       <BulkDocumentUploader enabled quotaLeft={3} quotaKind="month" />
       <BulkDocumentUploader enabled quotaLeft={40} dailyLeft={2} quotaKind="month" />
-      <BulkDocumentUploader enabled={false}disabledReason="La lectura automática no está disponible ahora mismo." quotaLeft={null} />
+      <BulkDocumentUploader enabled={false} disabledReason="La lectura automática no está disponible ahora mismo." quotaLeft={null} />
     </main>
   );
 }

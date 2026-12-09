@@ -103,6 +103,8 @@ export async function sendFile(file: File, deps: SendDeps = {}): Promise<SendOut
       return { kind: "rejected", message: "Sin conexión: vuelve a intentarlo." };
     }
     const json = (await res.json().catch(() => null)) as UploadJson | null;
+    // «Parar» mientras se leía la respuesta: el servidor pudo guardarlo.
+    if (json === null && deps.signal?.aborted) return { kind: "unknown", message: "Puede que se haya subido: revisa la bandeja de documentos." };
     const r = json?.results?.[0];
     if (r?.ok && r.status === "duplicate") return { kind: "duplicate", id: r.id };
     if (r?.ok) return { kind: "uploaded", id: r.id };

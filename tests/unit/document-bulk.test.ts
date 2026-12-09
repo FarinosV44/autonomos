@@ -220,3 +220,15 @@ describe("runQueue", () => {
     expect(await runQueue([], async () => {}, 2, () => false)).toEqual([]);
   });
 });
+
+describe("«Parar» mientras se lee la respuesta", () => {
+  it("si se aborta con la respuesta a medias, queda «sin confirmar» (el servidor pudo guardarlo), no «no subido»", async () => {
+    const ctrl = new AbortController();
+    const fetcher = async () => {
+      ctrl.abort();
+      return new Response("{", { status: 201, headers: { "content-type": "application/json" } });
+    };
+    const out = await sendFile(new File([new Uint8Array([1, 2, 3])], "a.png", { type: "image/png" }), { fetcher, signal: ctrl.signal });
+    expect(out.kind).toBe("unknown");
+  });
+});

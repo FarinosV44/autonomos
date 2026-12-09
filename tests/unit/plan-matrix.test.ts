@@ -136,3 +136,12 @@ describe("planes y precios (valores del código)", () => {
     expect(priceBreakdown(0)).toEqual({ net: 0, vat: 0, total: 0 });
   });
 });
+
+describe("autocompletado documental en Gratis", () => {
+  it("con la lectura activada, Gratis lo tiene en sus escaneos de prueba (no un «no» que contradiga la prueba)", () => {
+    const l = defaultLimits();
+    const rows = Object.fromEntries(buildMatrix(l, { assistantEnabled: false, documentAiEnabled: true }).map((r) => [r.id, r]));
+    expect(rows.autocompletado.cells.free).toMatchObject({ state: "limit", text: `En los ${l.free.aiDocumentsPerMonth} de prueba` });
+    expect(rows.autocompletado.cells.digital.state).toBe("yes");
+  });
+});

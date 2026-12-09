@@ -99,8 +99,8 @@ export const MATRIX_ROWS: MatrixRow[] = [
     hint: "Rellena la factura con lo leído",
     group: "ia",
     built: "documents",
-    evidence: "Revisión en /app/documentos/[id]/ con el formulario de alta relleno (activo con DOCUMENT_AI_ENABLED=true)",
-    cells: () => from("digital"),
+    evidence: "Revisión en /app/documentos/[id]/ con el formulario de alta relleno (activo con DOCUMENT_AI_ENABLED=true). En Gratis, los escaneos de prueba también rellenan la factura (decisión del 09/12/2026: es la prueba del producto)",
+    cells: (l) => ({ ...from("digital"), free: text(`En los ${l.free.aiDocumentsPerMonth} de prueba`) }),
   },
   {
     id: "consultas-ia",

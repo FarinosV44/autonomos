@@ -2,6 +2,14 @@
 
 Documento vivo para retomar el trabajo tras una interrupción. Encargo completo en `docs/MASTER-PROMPT.md` (roadmap en fases 0–7).
 
+## 2026-12-09 — Decisiones pendientes cerradas y remates (main)
+
+- **Topes de subida de documentos** (decididos): Pro 60/min y 500 en 24 h; resto 10/min y 30 en 24 h (`UPLOAD_VOLUME`, ajustables por entorno).
+- **Autocompletado en Gratis**: se mantiene en los escaneos de prueba (es la prueba del producto). La matriz de precios ya no dice «no» en Gratis sino «En los N de prueba» (`plan-matrix.ts`, prueba en tests/unit/plan-matrix.test.ts).
+- **Cuota de autónomos en la previsión**: se queda el supuesto del último día hábil (visible en pantalla).
+- **Reanudación de lecturas aplazadas** (`daily_limit`): sigue al abrir la bandeja; no hay tarea programada. Pendiente si algún día se monta un cron.
+- Remates de la revisión de la importación masiva: «Parar» con la respuesta a medias queda «sin confirmar»; la etiqueta de los que superan el cupo mensual dice cupo mensual aunque mande el tope diario; el foco solo va al resumen si estaba huérfano; espacio en la vista previa.
+
 ## 2026-12-09 — Formulario rápido de consulta en la portada
 
 - La foto del hero y sus fichas (HeroVisual) se sustituyen por `QuickAdvisoryForm` (src/components/advisory/), a imagen del presupuesto rápido de European Commerce Compliance: qué necesitas, nombre, teléfono opcional, correo, el caso en una frase y consentimiento. Usa la misma acción `sendAdvisoryRequest`, la misma validación, límites por IP y correo, campo trampa y evento de conversión que /con-asesor/; el nivel del plan va como «sin_decidir». Enlace al formulario completo debajo.
