@@ -2,12 +2,9 @@
 
 import { useRouter } from "next/navigation";
 import { useId, useState, type DragEvent } from "react";
+import { ACCEPT, ACCEPT_EXT, MAX_BYTES, STANDARD_MAX_FILES } from "@/lib/documents/upload-client";
 import { AppIcon } from "./ui/icons";
 
-/** Límites que también comprueba el servidor (aquí solo para avisar antes de subir). */
-const MAX_BYTES = 15 * 1024 * 1024;
-const ACCEPT = "image/*,application/pdf";
-const ACCEPT_EXT = /\.(jpe?g|png|webp|heic|heif|pdf)$/i;
 
 type ItemState = { name: string; state: "waiting" | "uploading" | "done" | "duplicate" | "error"; message?: string; id?: string };
 type UploadJson = { results?: Array<{ ok: boolean; id?: string; status?: string; error?: string }>; error?: string };
@@ -25,10 +22,13 @@ export function DocumentUploader({ enabled, disabledReason, preview = false, com
   const [items, setItems] = useState<ItemState[]>([]);
   const [busy, setBusy] = useState(false);
   const [dragging, setDragging] = useState(false);
+  const [over, setOver] = useState(0);
 
   async function upload(list: FileList | File[]) {
-    const files = Array.from(list).slice(0, 20);
+    const all = Array.from(list);
+    const files = all.slice(0, STANDARD_MAX_FILES);
     if (files.length === 0 || !enabled) return;
+    setOver(all.length - files.length);
     const start = items.length;
     setItems((prev) => [...prev, ...files.map((f) => ({ name: f.name || "foto", state: "waiting" as const }))]);
     setBusy(true);
@@ -131,7 +131,7 @@ export function DocumentUploader({ enabled, disabledReason, preview = false, com
             />
           </div>
           <p className="mt-3 hidden text-center text-sm text-tinta-2 sm:block">o arrastra aquí las fotos o los PDF</p>
-          <p className="mt-2 text-center text-xs text-tinta-2">JPEG, PNG, WebP, HEIC o PDF de hasta 10 páginas. Como mucho 15 MB por archivo.</p>
+          <p className="mt-2 text-center text-xs text-tinta-2">JPEG, PNG, WebP, HEIC o PDF de hasta 10 páginas. Como mucho 15 MB por archivo y {STANDARD_MAX_FILES} archivos de cada vez.</p>
         </div>
       )}
       <ul className="mt-4 space-y-2 empty:hidden" aria-live="polite" aria-label="Archivos subidos">
@@ -150,6 +150,11 @@ export function DocumentUploader({ enabled, disabledReason, preview = false, com
           </li>
         ))}
       </ul>
+      {over > 0 ? (
+        <p className="mt-3 text-sm font-medium" data-testid="uploader-over">
+          Se suben {STANDARD_MAX_FILES} archivos de cada vez: {over} se han quedado fuera. Vuelve a elegirlos cuando termine.
+        </p>
+      ) : null}
       {items.length > 0 && !busy && !preview ? (
         <p className="mt-3 text-sm">
           <a href="/app/documentos/" className="font-semibold text-cuadra-oscuro underline underline-offset-2">

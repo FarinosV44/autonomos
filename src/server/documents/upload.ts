@@ -5,7 +5,7 @@ import { detectFileKind, inspectPdf, KIND_EXT, KIND_MIME, type DocFileKind } fro
 import type { SessionMfaState } from "@/lib/supabase/mfa-session";
 import { sameOrigin } from "@/server/assistant/handler";
 import { planLimitMessage } from "@/server/billing/limits";
-import { DOCUMENT_AI_UNAVAILABLE, MAX_FILE_BYTES, MAX_FILES_PER_REQUEST, MAX_PDF_PAGES, MAX_REQUEST_BYTES, MAX_UPLOADS_IN_FLIGHT } from "./config";
+import { DOCUMENT_AI_UNAVAILABLE, UPLOAD_VOLUME, MAX_FILE_BYTES, MAX_FILES_PER_REQUEST, MAX_PDF_PAGES, MAX_REQUEST_BYTES, MAX_UPLOADS_IN_FLIGHT } from "./config";
 import { HEIC_UNSUPPORTED } from "./preprocess";
 
 /**
@@ -23,7 +23,12 @@ export interface UploadDeps {
   mfaState(supabase: SupabaseClient): Promise<SessionMfaState | null>;
   configured(): boolean;
   serviceClient(): SupabaseClient | null;
-  rateLimit(userId: string): { ok: boolean; headers: Record<string, string> };
+  /** «any»: tope general (el del plan con importación masiva, antes de consultar nada); «standard»: el más bajo de los planes sin ella. */
+  rateLimit(userId: string, tier: "any" | "standard"): { ok: boolean; headers: Record<string, string> };
+  /** Plan con importación masiva (función `masiva`) y subidas de las últimas 24 h; lanza si no se puede comprobar (503). */
+  volume(supabase: SupabaseClient, userId: string): Promise<{ bulk: boolean; usedLast24h: number }>;
+  /** Plan del usuario si se conoce sin consultar (caché en memoria de unos segundos): false = SIN importación masiva. */
+  knownBulk?(userId: string): boolean | undefined;
   consents(supabase: SupabaseClient, userId: string): Promise<{ privacy: boolean; notice: boolean }>;
   heicSupported(): Promise<boolean>;
   /** Lectura en segundo plano tras responder (after() en la ruta). */
@@ -45,8 +50,14 @@ export interface UploadResult {
 export const PRIVACY_REQUIRED = "Acepta la política de privacidad para subir documentos.";
 export const DOCUMENT_NOTICE_REQUIRED = "Antes de escanear, lee y acepta el aviso sobre cómo leemos tus documentos con IA.";
 
+export const MINUTE_LIMIT = "Has subido muchos documentos seguidos: espera un minuto.";
+/** Mensaje de los planes sin importación masiva (solo con el cobro activo puede haber uno): dice qué plan la incluye. */
+export const MINUTE_LIMIT_STANDARD = MINUTE_LIMIT + " Para subir muchos de una vez, la importación masiva está en el plan Pro.";
+export const dayLimitMessage = (bulk: boolean) =>
+  "Has llegado al máximo de " + (bulk ? UPLOAD_VOLUME.bulk : UPLOAD_VOLUME.standard).perDay + " documentos subidos en 24 horas." + (bulk ? "" : " La importación masiva (plan Pro) admite más.") + " Vuelve a intentarlo más tarde.";
+
 const NO_STORE = { "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" } as const;
-const fail = (status: number, error: string, extra: Record<string, string> = {}) => Response.json({ error }, { status, headers: { ...NO_STORE, ...extra } });
+const fail = (status: number, error: string, extra: Record<string, string> = {}, code?: string) => Response.json(code ? { error, code } : { error }, { status, headers: { ...NO_STORE, ...extra } });
 
 /** Lee el cuerpo en streaming y corta en cuanto supera maxBytes (no se fía de Content-Length). */
 export async function readBytesCapped(req: Request, maxBytes: number): Promise<Uint8Array | null> {
@@ -113,8 +124,17 @@ export async function handleDocumentUpload(req: Request, deps: UploadDeps): Prom
   if (!sameOrigin(req)) return fail(403, "Petición no permitida");
   const userId = state.user.id;
   // Límite por usuario justo después de saber quién es: antes de leer el cuerpo ni consultar nada.
-  const rate = deps.rateLimit(userId);
-  if (!rate.ok) return fail(429, "Has subido muchos documentos seguidos: espera un minuto.", rate.headers);
+  const rate = deps.rateLimit(userId, "any");
+  if (!rate.ok) return fail(429, MINUTE_LIMIT, rate.headers, "rate_minute");
+  // Si ya se sabe (memoria, unos segundos) que este usuario NO tiene la importación masiva, su tope estándar por minuto se
+  // aplica ya, antes de las consultas de plan y de recuento: una cuenta gratuita no puede forzar 60 rondas por minuto.
+  // Sin dato en memoria se consulta y se aplica después (misma garantía, un poco más tarde).
+  let standardChecked = false;
+  if (deps.knownBulk?.(userId) === false) {
+    standardChecked = true;
+    const std = deps.rateLimit(userId, "standard");
+    if (!std.ok) return fail(429, MINUTE_LIMIT_STANDARD, std.headers, "rate_minute");
+  }
   const contentType = req.headers.get("content-type") ?? "";
   if (!contentType.toLowerCase().startsWith("multipart/form-data")) return fail(415, "Envía los archivos como formulario");
   const service = deps.serviceClient();
@@ -122,17 +142,33 @@ export async function handleDocumentUpload(req: Request, deps: UploadDeps): Prom
   const consents = await deps.consents(supabase, userId);
   if (!consents.privacy) return fail(403, PRIVACY_REQUIRED);
   if (!consents.notice) return fail(403, DOCUMENT_NOTICE_REQUIRED);
+  // Volumen del plan: la importación masiva (Pro) tiene topes más altos; el resto, los estándar. Lo decide el servidor.
+  let volume: { bulk: boolean; usedLast24h: number };
+  try {
+    volume = await deps.volume(supabase, userId);
+  } catch {
+    return fail(503, "No hemos podido comprobar tu límite de subidas. Vuelve a intentarlo en unos segundos.", { "Retry-After": "5" });
+  }
+  if (!volume.bulk && !standardChecked) {
+    const std = deps.rateLimit(userId, "standard");
+    if (!std.ok) return fail(429, MINUTE_LIMIT_STANDARD, std.headers, "rate_minute");
+  }
+  // Tope diario BLANDO: se lee el recuento y luego se inserta (sin bloqueo), y borrar documentos lo libera; basta para
+  // frenar abusos y volúmenes anómalos. Lo duro son el cupo de lecturas, el tope diario de llamadas al modelo y el
+  // almacenamiento del plan (los tres, atómicos o con disparador en base de datos). Se aplica en `upload`, después de
+  // comprobar si el archivo ya estaba subido (un duplicado no crea fila y no debe toparse con él).
+  const dayFull = volume.usedLast24h >= (volume.bulk ? UPLOAD_VOLUME.bulk : UPLOAD_VOLUME.standard).perDay ? dayLimitMessage(volume.bulk) : null;
   if (Number(req.headers.get("content-length") ?? 0) > MAX_REQUEST_BYTES) return fail(413, "El archivo pesa demasiado: como mucho " + MAX_FILE_BYTES / MB + " MB.");
   if (inFlight >= MAX_UPLOADS_IN_FLIGHT) return fail(503, "Hay muchas subidas en curso. Vuelve a intentarlo en unos segundos.", { "Retry-After": "5" });
   inFlight += 1;
   try {
-    return await upload(req, deps, supabase, service, userId, contentType);
+    return await upload(req, deps, supabase, service, userId, contentType, dayFull);
   } finally {
     inFlight -= 1;
   }
 }
 
-async function upload(req: Request, deps: UploadDeps, supabase: SupabaseClient, service: SupabaseClient, userId: string, contentType: string): Promise<Response> {
+async function upload(req: Request, deps: UploadDeps, supabase: SupabaseClient, service: SupabaseClient, userId: string, contentType: string, dayFull: string | null): Promise<Response> {
   const body = await readBytesCapped(req, MAX_REQUEST_BYTES);
   if (body === null) return fail(413, "El archivo pesa demasiado: como mucho " + MAX_FILE_BYTES / MB + " MB.");
   let form: FormData;
@@ -159,6 +195,8 @@ async function upload(req: Request, deps: UploadDeps, supabase: SupabaseClient, 
   // Duplicado exacto (mismo archivo): la tabla ya lo impide con unique (owner_id, sha256); se enlaza el existente.
   const { data: existing } = await supabase.from("documents").select("id").eq("owner_id", userId).eq("sha256", sha256).maybeSingle<{ id: string }>();
   if (existing) return one({ name, ok: true, id: existing.id, status: "duplicate" });
+  // Tope diario de subidas (blando, ver handleDocumentUpload): solo frena documentos NUEVOS, no los duplicados.
+  if (dayFull) return fail(429, dayFull, { "Retry-After": "3600" }, "rate_day");
 
   const path = userId + "/" + deps.newId() + "." + KIND_EXT[check.kind];
   const mime = KIND_MIME[check.kind];

@@ -44,7 +44,10 @@ test.describe("Planes y precios", () => {
     await expect(row("operaciones")).toContainText("20/mes");
     await expect(row("almacenamiento")).toContainText("2 GB");
     // No existe todavía: no se muestra (la lectura con IA solo aparece si está activada en el servidor).
-    for (const id of ["masiva", "buzon", "tesoreria", "mcp-privado"]) await expect(row(id), id).toHaveCount(0);
+    for (const id of ["buzon", "tesoreria", "mcp-privado"]) await expect(row(id), id).toHaveCount(0);
+    // La importación documental masiva sí existe (subida en cola, solo Pro): tic en Pro y Con asesor.
+    await expect(row("masiva").locator("[data-state=yes]").first()).toBeVisible();
+    await expect(row("masiva").locator("[data-state=soon]")).toHaveCount(0);
     // Amortizaciones sí existe (cuadro por bien, #28): tic en Pro y Con asesor.
     await expect(row("amortizaciones").locator("[data-state=yes]").first()).toBeVisible();
     // La conciliación bancaria sí existe (extractos Norma 43 y CSV, #26): tic en Pro y Con asesor.

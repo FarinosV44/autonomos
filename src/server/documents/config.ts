@@ -42,8 +42,18 @@ export const MAX_ATTEMPTS = 5;
 export const PROCESS_TIMEOUT_MS = 240_000;
 
 const num = (v: string | undefined, d: number) => (v !== undefined && Number.isFinite(Number(v)) ? Number(v) : d);
-/** Subidas por minuto y usuario (en memoria por proceso), además del cupo mensual en base de datos. */
-export const UPLOADS_PER_MINUTE = num(process.env.RATE_LIMIT_DOCUMENTS_PER_MIN, 20);
+/**
+ * Volumen de subida por plan. «Masiva» es la importación documental masiva (función `masiva`, plan Pro): el servidor decide
+ * por el PLAN del usuario, nunca por lo que diga el cliente. Por minuto (en memoria por proceso) y por día móvil de 24 h
+ * (contando las filas de `documents` creadas, en base de datos), además del cupo de lecturas con IA.
+ * Estándar: 10 al minuto y 30 al día (un lote pequeño de fotos). Masiva: 60 al minuto y 500 al día (lotes de 50).
+ */
+export const UPLOAD_VOLUME = {
+  standard: { perMinute: num(process.env.RATE_LIMIT_DOCUMENTS_PER_MIN, 10), perDay: num(process.env.DOCUMENTS_UPLOADS_PER_DAY, 30) },
+  bulk: { perMinute: num(process.env.RATE_LIMIT_DOCUMENTS_BULK_PER_MIN, 60), perDay: num(process.env.DOCUMENTS_BULK_UPLOADS_PER_DAY, 500) },
+} as const;
+/** Tope de subidas por minuto y usuario en cualquier plan (el del plan masivo): primer filtro, sin consultar nada. */
+export const UPLOADS_PER_MINUTE = UPLOAD_VOLUME.bulk.perMinute;
 /** Con los cobros cerrados no hay plan: cupo prudente por usuario y mes. */
 export const DEFAULT_MONTHLY_DOCS = num(process.env.DOCUMENT_AI_DEFAULT_MONTHLY_DOCS, 20);
 /** Cambio aproximado para estimar el coste en euros. */

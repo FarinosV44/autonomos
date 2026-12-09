@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { BulkDocumentUploader } from "@/components/app/BulkDocumentUploader";
 import { DocumentUploader } from "@/components/app/DocumentUploader";
 import { SITE } from "@/content/site";
 
@@ -19,6 +20,10 @@ export default function Page() {
       <h1 className="text-2xl font-[750]">Escanear factura o ticket (vista previa)</h1>
       <DocumentUploader enabled preview />
       <DocumentUploader enabled={false} disabledReason="La lectura automática no está disponible ahora mismo." compact />
+      {/* Importación masiva: el e2e simula /api/documentos/subir con page.route (aquí no hay sesión ni servidor de subida). */}
+      <BulkDocumentUploader enabled quotaLeft={3} quotaKind="month" />
+      <BulkDocumentUploader enabled quotaLeft={40} dailyLeft={2} quotaKind="month" />
+      <BulkDocumentUploader enabled={false}disabledReason="La lectura automática no está disponible ahora mismo." quotaLeft={null} />
     </main>
   );
 }

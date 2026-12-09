@@ -52,7 +52,7 @@ export const ERROR_TEXT: Record<string, string> = {
   disabled: "La lectura automática no está disponible ahora mismo. El documento queda guardado y se leerá cuando vuelva.",
   too_many_attempts: "Lo hemos intentado varias veces sin éxito y no se volverá a intentar. Regístralo a mano.",
   invalid_file: "El archivo guardado no coincide con el que se comprobó al subirlo. Vuelve a subirlo.",
-  daily_limit: "Has llegado al tope diario de lecturas con IA. Se leerá mañana; no se ha descontado de tu cupo.",
+  daily_limit: "Has llegado al tope diario de lecturas con IA. Se leerá cuando abras la bandeja a partir de mañana; no se ha descontado de tu cupo.",
   consent_required: "Acepta el aviso de la lectura con IA para que podamos leer este documento.",
   save_failed: "Lo hemos leído, pero no se ha podido guardar el resultado. Vuelve a intentarlo.",
 };
