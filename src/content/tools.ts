@@ -21,6 +21,7 @@ import {
   TEMPORARY_DISABILITY_RULES,
 } from "@cuadra/tax-engine";
 import { formatDate } from "@/lib/format";
+import { PRAETORIA_ALTA_Y_SOCIEDADES } from "./provider";
 import { MIXED_USE_VAT } from "./vat-mixed-use";
 
 export type FieldDef =
@@ -67,6 +68,11 @@ export interface ContentSection {
    * convierte en enlace a `path` de su web (PROFESSIONAL_PROVIDER.web). Solo cuando el lector puede necesitar un abogado.
    */
   firmLine?: { text: string; path: string };
+  /**
+   * Enlace propio al despacho con texto completo (`label`), a `path` de la web de Praetoria Abogados. Para servicios que
+   * presta el despacho, como el alta de autónomos y la constitución de sociedades.
+   */
+  firmCta?: { label: string; path: string };
 }
 
 /** Pregunta frecuente; con `sister`, el nombre del despacho hermano de la respuesta enlaza a su web. */
@@ -1679,6 +1685,7 @@ export const TOOLS: ToolDef[] = [
           "Con beneficios moderados, los costes fijos de la SL y la cuota más alta del autónomo societario se comen el ahorro.",
           "Si las cifras salen a favor de la sociedad, los trámites para crearla están en [cómo pasar de autónomo a sociedad limitada](/autonomos/pasar-a-sociedad-limitada/), y lo que pagarás de cuota como administrador, en [autónomo societario](/autonomos/autonomo-societario/).",
         ],
+        firmCta: { label: "Constituir una sociedad con Praetoria Abogados", path: PRAETORIA_ALTA_Y_SOCIEDADES },
       },
     ],
     example: {

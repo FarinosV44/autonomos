@@ -127,6 +127,13 @@ export function ContentSections({ sections, context = "contenido", anchors }: { 
               <FirmText text={s.firmLine.text} path={s.firmLine.path} />
             </p>
           )}
+          {s.firmCta && (
+            <p data-testid="firm-cta">
+              <a href={`${PROFESSIONAL_PROVIDER.web}${s.firmCta.path}`} className="font-semibold">
+                {s.firmCta.label}
+              </a>
+            </p>
+          )}
           {s.sisterLine && (
             <p data-testid="sister-line">
               <SisterText text={s.sisterLine} context={context} />

@@ -9,6 +9,7 @@ import { HUB_GUIDES } from "./guides-hubs";
 import { RENTA_GUIDE } from "./guides-renta";
 import { SEO_GUIDES } from "./guides-seo";
 import type { ContentSection } from "./tools";
+import { PRAETORIA_ALTA_Y_SOCIEDADES } from "./provider";
 
 export interface GuideDef {
   slug: string;
@@ -81,6 +82,7 @@ const BASE_GUIDES: GuideDef[] = [
           "En la Seguridad Social te das de alta en el RETA a través de Import@ss. La solicitud se presenta con carácter previo al inicio de la actividad y nunca antes de los 60 días naturales anteriores a la fecha prevista de inicio (art. 32.3.1.º del Real Decreto 84/1996).",
           "Los dos trámites son gratuitos y se hacen en línea con certificado digital, DNI electrónico o Cl@ve.",
         ],
+        firmCta: { label: "Consulta el alta con Praetoria Abogados", path: PRAETORIA_ALTA_Y_SOCIEDADES },
       },
       {
         heading: "Pasos del alta, en orden",
