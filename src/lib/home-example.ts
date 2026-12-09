@@ -34,7 +34,7 @@ export function nextDeadlineGroups(today = madridIso(), count = 3): DeadlineGrou
 }
 
 /**
- * Cifras de las fichas del hero, todas del motor fiscal: neto mensual, y el 130 y el 303 de un
+ * Cifras de ejemplo de la portada (hoy solo se muestra el neto mensual), todas del motor fiscal: neto mensual, y el 130 y el 303 de un
  * trimestre tipo (ingresos y gastos repartidos a partes iguales; la cuota de autónomos cuenta como gasto del 130;
  * gastos con IVA al 21 %).
  */

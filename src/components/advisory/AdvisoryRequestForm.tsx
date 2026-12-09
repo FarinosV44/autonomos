@@ -6,6 +6,7 @@ import { leadEvent, pushConversion } from "@/lib/consent/conversion-events";
 import { CheckField, FormAlert, FormSuccess, SelectField, SubmitButton, TextField } from "@/components/ui/Form";
 import { getPlan } from "@/content/pricing";
 import { PROFESSIONAL_PROVIDER } from "@/content/provider";
+import { ADVISORY_CONSENT_LABEL, AdvisoryPrivacyText } from "@/components/advisory/AdvisoryPrivacy";
 import { formatEur } from "@/lib/format";
 import { EMPTY_DRAFT, LIMITS, serviceOptions, tierOptions, validateAdvisory, type AdvisoryDraft, type AdvisoryErrors } from "@/lib/advisory-request";
 
@@ -142,16 +143,12 @@ export function AdvisoryRequestForm({ initialTier = "", initialService = "" }: {
       <div className="rounded-lg border border-linea bg-papel p-4 text-sm text-tinta-2" id="info-privacidad">
         <p className="font-semibold text-tinta">Información sobre protección de datos</p>
         <p className="mt-1">
-          Responsable: {PROFESSIONAL_PROVIDER.legalName} ({PROFESSIONAL_PROVIDER.name}), NIF {PROFESSIONAL_PROVIDER.taxId}. Usa estos datos solo para estudiar tu solicitud, responderte y preparar la hoja de encargo; no se ceden a otras empresas. Si no hay encargo, se borran 12 meses después del cierre o de la última gestión. Puedes ejercer tus derechos escribiendo a {PROFESSIONAL_PROVIDER.email}. Más detalle en la{" "}
-          <a href="/legal/privacidad/#solicitudes" className="font-semibold text-cuadra underline underline-offset-4">
-            política de privacidad
-          </a>
-          .
+          <AdvisoryPrivacyText />
         </p>
       </div>
       <div data-field="consent">
         <CheckField
-          label={<>He leído la información sobre protección de datos y acepto que {PROFESSIONAL_PROVIDER.name} trate mis datos para atender esta solicitud.</>}
+          label={ADVISORY_CONSENT_LABEL}
           checked={draft.consent}
           onChange={set("consent")}
           error={errors.consent}

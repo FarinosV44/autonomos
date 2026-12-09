@@ -286,3 +286,23 @@ describe("rutas", () => {
     expect(ADMIN_NAV.flatMap((g) => g.items).some((i) => i.href === "/admin/solicitudes/")).toBe(true);
   });
 });
+
+describe("formulario rápido de la portada", () => {
+  it("lo que envía (nivel «sin_decidir», sin NIF ni teléfono) pasa la validación del servidor", () => {
+    const r = parseAdvisory({ ...EMPTY_DRAFT, tier: "sin_decidir", service: "plan", name: "Ana Pérez", email: "ana@ejemplo.es", phone: "", taxId: "", message: "Quiero que me llevéis los trimestrales", consent: true, website: "" });
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(r.value).toMatchObject({ tier: "sin_decidir", serviceId: null, phone: null, taxId: null });
+  });
+
+  it("sin elegir servicio no pasa: el desplegable empieza vacío para que sea una elección real", () => {
+    expect(validateAdvisory({ ...EMPTY_DRAFT, tier: "sin_decidir", service: "", name: "Ana", email: "ana@ejemplo.es", message: "Quiero que me llevéis los trimestrales", consent: true }).service).toBeTruthy();
+  });
+
+  it("los dos formularios comparten el texto de privacidad y consentimiento (misma ADVISORY_CONSENT_VERSION)", () => {
+    for (const f of ["src/components/advisory/AdvisoryRequestForm.tsx", "src/components/advisory/QuickAdvisoryForm.tsx"]) {
+      const src = readFileSync(path.join(process.cwd(), f), "utf8");
+      expect(src).toContain("<AdvisoryPrivacyText />");
+      expect(src).toContain("label={ADVISORY_CONSENT_LABEL}");
+    }
+  });
+});

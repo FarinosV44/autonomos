@@ -55,7 +55,7 @@ test.describe("Landing", () => {
     await form.getByRole("button", { name: "Pedir mi consulta gratis" }).click();
     // Vacío: avisa y lleva el foco al primer campo con error; no se envía nada.
     await expect(form.getByText("Revisa los campos marcados antes de enviar.")).toBeVisible();
-    await expect(form.getByLabel("Nombre", { exact: true })).toBeFocused();
+    await expect(form.getByLabel("Qué necesitas")).toBeFocused();
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
     expect(overflow).toBe(false);
     const results = await new AxeBuilder({ page }).include('[data-testid="quick-advisory"]').analyze();

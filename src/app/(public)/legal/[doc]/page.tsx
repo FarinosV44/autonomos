@@ -72,7 +72,7 @@ export default async function Page({ params }: { params: Promise<{ doc: string }
           </p>
           <h2 id="solicitudes">Solicitudes del servicio profesional (Con asesor)</h2>
           <p>
-            Cuando envías el formulario de <a href="/con-asesor/">Con asesor</a> tratamos tu nombre, tu correo, el nivel y el servicio que eliges, tu mensaje y, si los das, tu teléfono y tu NIF.
+            Cuando envías el formulario de <a href="/con-asesor/">Con asesor</a> o el formulario rápido de la portada tratamos tu nombre, tu correo, el nivel y el servicio que eliges, tu mensaje y, si los das, tu teléfono y tu NIF.
           </p>
           <ul>
             <li><strong>Responsable de estas solicitudes:</strong> {PROFESSIONAL_PROVIDER.legalName} ({PROFESSIONAL_PROVIDER.name}), NIF {PROFESSIONAL_PROVIDER.taxId}, {PROFESSIONAL_PROVIDER.address}. Contacto: {PROFESSIONAL_PROVIDER.email}.</li>
