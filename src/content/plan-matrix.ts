@@ -130,7 +130,7 @@ export const MATRIX_ROWS: MatrixRow[] = [
   { id: "buzon", label: "Buzón de facturas", group: "gestion", built: false, evidence: "No existe el buzón de entrada de facturas por correo.", cells: () => from("pro") },
   { id: "conciliacion", label: "Conciliación bancaria", hint: "Sube el extracto (Norma 43 o CSV) y confirma qué factura cobra o paga cada movimiento", group: "gestion", built: true, evidence: "/app/conciliacion/ (feature conciliacion, plan Pro): lectores src/lib/bank, emparejamiento y confirm_bank_matches (20261202000500); sin conexión directa con el banco", cells: () => from("pro") },
   { id: "optimizacion", label: "Optimización fiscal", hint: "Decisiones 2027 con tus datos: módulos, SL, IVA anual", group: "optimizacion", built: true, evidence: "/app/decisiones/ (feature decisiones, plan Pro)", cells: () => from("pro") },
-  { id: "tesoreria", label: "Predicción de tesorería", group: "optimizacion", built: false, evidence: "No existe proyección de caja.", cells: () => from("pro") },
+  { id: "tesoreria", label: "Predicción de tesorería", hint: "Tu saldo semana a semana las próximas 13 semanas: cobros, pagos, impuestos y cuota en su fecha", group: "optimizacion", built: true, evidence: "/app/tesoreria/ (feature tesoreria, plan Pro) y /api/informes/tesoreria (CSV): motor calculateCashForecast (0.16.0) con el saldo indicado, facturas pendientes, 303/130/111/115 en su plazo y cuota de autónomos; sin conexión con el banco", cells: () => from("pro") },
   { id: "mcp-publico", label: "MCP público", hint: "Calculadoras públicas para tu IA, sin cuenta", group: "integraciones", built: true, evidence: "/api/mcp (servidor MCP público, solo lectura) y /mcp/", cells: () => from("free") },
   {
     id: "mcp-privado",

@@ -4,6 +4,7 @@ import { rateLimitHeaders } from "@cuadra/shared";
 import { parseReportQuery } from "@/lib/report";
 import { sessionMfaState } from "@/lib/supabase/mfa-session";
 import { createSessionClient } from "@/lib/supabase/server";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { loadAccount, resolveFiscalYear, summarize, type ProfileRow } from "@/server/account";
 import { featureAccess, type FeatureId } from "@/server/billing/features";
 import { limiters } from "@/server/http";
@@ -24,9 +25,13 @@ export interface ReportContext {
   invoices: Account["invoices"];
   profile: ProfileRow;
   summary: ReturnType<typeof summarize>;
+  /** Cliente de SESIÓN y titular (para informes que leen algo más que las facturas, p. ej. el saldo de la tesorería). */
+  supabase: SupabaseClient;
+  userId: string;
+  assets: Account["assets"];
 }
 
-export async function csvReportRoute(req: Request, opts: { feature: FeatureId; limiter: string; file: string; build: (ctx: ReportContext) => string; allowQuarter?: boolean }): Promise<Response> {
+export async function csvReportRoute(req: Request, opts: { feature: FeatureId; limiter: string; file: string; build: (ctx: ReportContext) => string | Promise<string>; allowQuarter?: boolean }): Promise<Response> {
   const supabase = await createSessionClient();
   if (!supabase) return fail(401, "Inicia sesión para descargar tus informes");
   const state = await sessionMfaState(supabase);
@@ -46,7 +51,7 @@ export async function csvReportRoute(req: Request, opts: { feature: FeatureId; l
     // Un informe calculado con datos truncados no se entrega como si estuviera completo.
     if (warnings.length > 0 || !profile) return fail(422, "No se ha podido cargar el conjunto completo de tus datos; contacta con soporte");
     const year = query.year as FiscalYear;
-    body = opts.build({ year, quarter: query.quarter, invoices, profile, summary: summarize(profile, invoices, year, undefined, assets) });
+    body = await opts.build({ year, quarter: query.quarter, invoices, profile, summary: summarize(profile, invoices, year, undefined, assets), supabase, userId: state.user.id, assets });
   } catch {
     return fail(500, "No se ha podido generar el informe");
   }

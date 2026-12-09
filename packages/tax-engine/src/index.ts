@@ -76,6 +76,7 @@ export * from "./modules/retenciones-facturas";
 export * from "./modules/gastos";
 export * from "./modules/cobros";
 export * from "./modules/tarifaplana";
+export * from "./modules/tesoreria";
 
 export interface CalculatorDefinition {
   /** Identificador estable (ruta REST: /api/v1/calculations/{id}). */

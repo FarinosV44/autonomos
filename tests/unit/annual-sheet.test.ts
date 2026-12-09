@@ -42,7 +42,7 @@ describe("hoja anual del 390", () => {
     expect(s.result).toEqual({ label: "Resultado anual (informativo)", amount: 8190 });
     expect(s.dueDate).toBe("2027-02-01");
     expect(s.yearInProgress).toBe(false);
-    expect(s.engineVersion).toBe("0.15.1");
+    expect(s.engineVersion).toBe("0.16.0");
   });
 
   it("cada cifra lleva las facturas de las que sale y cuadra con el 303 de cada trimestre", () => {
@@ -184,7 +184,7 @@ describe("CSV de las hojas anuales", () => {
     expect(lines[1]).toContain(";12345678Z;");
     expect(lines[1]).toContain("'=HYPERLINK");
     expect(lines[1]).toContain(";B;4840,00;4840,00;0,00;0,00;0,00;");
-    expect(lines[1]).toContain("0.15.1");
+    expect(lines[1]).toContain("0.16.0");
   });
 
   it("390: una fila por casilla con el importe en euros con coma y el estado de contraste", () => {

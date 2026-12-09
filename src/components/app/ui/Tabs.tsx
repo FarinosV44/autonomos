@@ -40,6 +40,7 @@ export const MOVIMIENTOS_TABS: readonly TabItem[] = [
   { id: "documentos", href: "/app/documentos/", label: "Documentos" },
   { id: "importar", href: "/app/importar/", label: "Importar" },
   { id: "conciliacion", href: "/app/conciliacion/", label: "Conciliación" },
+  { id: "tesoreria", href: "/app/tesoreria/", label: "Tesorería" },
 ];
 
 /** Pestañas fijas de «Libros e informes». */

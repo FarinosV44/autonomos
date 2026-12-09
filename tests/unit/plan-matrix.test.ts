@@ -48,7 +48,7 @@ describe("matriz de planes", () => {
 
   it("lo que NO está construido en esta rama sigue marcado como próximamente", () => {
     const rows = Object.fromEntries(buildMatrix(defaultLimits(), { assistantEnabled: false }).map((r) => [r.id, r]));
-    for (const id of ["escaneos-ia", "autocompletado", "masiva", "buzon", "tesoreria", "mcp-privado"]) {
+    for (const id of ["escaneos-ia", "autocompletado", "masiva", "buzon", "mcp-privado"]) {
       expect(rows[id].built, id).toBe(false);
       expect(rows[id].cells.pro.state, id).toBe("soon");
     }
@@ -69,6 +69,9 @@ describe("matriz de planes", () => {
     // Conciliación bancaria (#26): construida y probada, del plan Pro.
     expect(rows.conciliacion.built).toBe(true);
     expect(IDS.map((id) => rows.conciliacion.cells[id].state)).toEqual(["no", "no", "yes", "yes"]);
+    // Predicción de tesorería (motor 0.16.0, /app/tesoreria/): construida, del plan Pro.
+    expect(rows.tesoreria.built).toBe(true);
+    expect(IDS.map((id) => rows.tesoreria.cells[id].state)).toEqual(["no", "no", "yes", "yes"]);
     expect(rows.optimizacion.cells.free.state).toBe("no");
     expect(rows.optimizacion.cells.pro.state).toBe("yes");
     expect(rows["mcp-publico"].cells.free.state).toBe("yes");
