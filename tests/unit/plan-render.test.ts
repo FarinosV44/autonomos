@@ -22,11 +22,13 @@ describe("PlanMatrix (HTML real)", () => {
 
   it("en las filas sin construir no hay ni un tic (data-state=yes) y sí «Próximamente»", () => {
     const h = html(true);
-    for (const id of ["escaneos-ia", "autocompletado", "buzon", "tesoreria", "mcp-privado", "revision", "presentacion"]) {
+    for (const id of ["escaneos-ia", "autocompletado", "buzon", "mcp-privado", "revision", "presentacion"]) {
       const row = h.match(new RegExp(`<tr data-row="${id}".*?</tr>`, "s"))![0];
       expect(row, id).not.toContain('data-state="yes"');
     }
     expect(h.match(/<tr data-row="escaneos-ia".*?<\/tr>/s)![0]).toContain("Próximamente");
+    // La predicción de tesorería ya está construida (motor 0.16.0): tic en Pro y Con asesor.
+    expect(h.match(/<tr data-row="tesoreria".*?<\/tr>/s)![0]).toContain('data-state="yes"');
   });
 
   it("los tics llevan texto para lectores de pantalla y los guiones también", () => {

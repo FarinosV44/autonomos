@@ -494,12 +494,9 @@ export function summarize(profile: ProfileRow, invoices: InvoiceRow[], year: Fis
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const OPEN_ITEMS_SHOWN = 5;
 
-/**
- * Cobros y pagos pendientes de las facturas confirmadas de cualquier ejercicio (las filas con importes o fechas fuera de
- * rango se omiten, como en el resto del panel). El motor clasifica; `openItems` solo ordena y recorta para enseñarlas.
- */
-export function pendingItems(invoices: readonly InvoiceRow[], todayIso: string) {
-  const usable = (i: InvoiceRow) =>
+/** Factura confirmada pendiente de cobro o de pago con fechas e importes dentro de rango (la que cuenta como pendiente). */
+export function isOpenInvoice(i: InvoiceRow): boolean {
+  return (
     i.status === "confirmed" &&
     i.payment_status === "pending" &&
     ISO_DATE.test(i.issue_date) &&
@@ -507,8 +504,16 @@ export function pendingItems(invoices: readonly InvoiceRow[], todayIso: string) 
     Number.isSafeInteger(Number(i.total_cents)) &&
     Math.abs(Number(i.total_cents)) <= 1e10 &&
     Number.isSafeInteger(Number(i.vat_cents)) &&
-    Math.abs(Number(i.vat_cents)) <= 1e10;
-  const open = invoices.filter(usable);
+    Math.abs(Number(i.vat_cents)) <= 1e10
+  );
+}
+
+/**
+ * Cobros y pagos pendientes de las facturas confirmadas de cualquier ejercicio (las filas con importes o fechas fuera de
+ * rango se omiten, como en el resto del panel). El motor clasifica; `openItems` solo ordena y recorta para enseñarlas.
+ */
+export function pendingItems(invoices: readonly InvoiceRow[], todayIso: string) {
+  const open = invoices.filter(isOpenInvoice);
   const issued = open.filter((i) => i.direction === "issued");
   const received = open.filter((i) => i.direction === "received");
   const receivables = analyzeReceivables({
@@ -603,7 +608,7 @@ export async function loadFixedAssets(supabase: SupabaseClient, userId: string):
  * Retención de un gasto pendiente que aún no figura en ningún 111/115: sin fecha de pago, `withholdingQuarter` lo deja
  * fuera. Al pagarlo se ingresa a Hacienda, así que la liquidez la aparta ya. Con fecha de pago ya cuenta en su trimestre.
  */
-function pendingWithholdingCents(i: InvoiceRow): number {
+export function pendingWithholdingCents(i: InvoiceRow): number {
   if (i.payment_date || (i.withholding_kind !== "profesional" && i.withholding_kind !== "alquiler")) return 0;
   const cents = Number(i.withholding_cents);
   return Number.isSafeInteger(cents) && cents > 0 && cents <= 1e10 ? cents : 0;

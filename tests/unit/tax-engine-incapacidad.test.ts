@@ -183,6 +183,6 @@ describe("Registro en el catálogo de calculadoras (REST y MCP)", () => {
     const b = calculateTemporaryDisability({ ...base, leaveDays: 45 });
     expect(a.calculationId).toBe(b.calculationId);
     expect(a.engineVersion).toBe(ENGINE_VERSION);
-    expect(ENGINE_VERSION).toBe("0.15.1");
+    expect(ENGINE_VERSION).toBe("0.16.0");
   });
 });

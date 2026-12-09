@@ -9,7 +9,7 @@ import { loadEntitlements, PLAN_ORDER } from "./entitlements";
  * ./entitlements.ts). Los límites SOLO se aplican cuando el cobro está activo (PRICING_APPROVED, es decir
  * BILLING_ENABLED=true): con los cobros cerrados todo el área privada está abierta para todos.
  */
-export type FeatureId = "simulaciones" | "panel" | "explicaciones" | "importador" | "informes" | "alertas" | "renta" | "decisiones" | "asistente" | "libros" | "preparacion" | "amortizaciones" | "conciliacion" | "masiva";
+export type FeatureId = "simulaciones" | "panel" | "explicaciones" | "importador" | "informes" | "alertas" | "renta" | "decisiones" | "asistente" | "libros" | "preparacion" | "amortizaciones" | "conciliacion" | "masiva" | "tesoreria";
 
 export const FEATURE_MIN_PLAN: Record<FeatureId, PlanId> = {
   simulaciones: "free",
@@ -26,6 +26,7 @@ export const FEATURE_MIN_PLAN: Record<FeatureId, PlanId> = {
   amortizaciones: "pro",
   conciliacion: "pro",
   masiva: "pro",
+  tesoreria: "pro",
 };
 
 export const FEATURE_NAME: Record<FeatureId, string> = {
@@ -43,6 +44,7 @@ export const FEATURE_NAME: Record<FeatureId, string> = {
   amortizaciones: "El cuadro de amortizaciones",
   conciliacion: "La conciliación bancaria",
   masiva: "La importación documental masiva",
+  tesoreria: "La predicción de tesorería",
 };
 
 const ORDER: PlanId[] = PLAN_ORDER;

@@ -4,6 +4,8 @@ import { rateLimitHeaders } from "@cuadra/shared";
 import { parseReportQuery } from "@/lib/report";
 import { sessionMfaState } from "@/lib/supabase/mfa-session";
 import { createSessionClient } from "@/lib/supabase/server";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { madridIso } from "@/lib/madrid-date";
 import { loadAccount, resolveFiscalYear, summarize, type ProfileRow } from "@/server/account";
 import { featureAccess, type FeatureId } from "@/server/billing/features";
 import { limiters } from "@/server/http";
@@ -23,10 +25,15 @@ export interface ReportContext {
   quarter: 1 | 2 | 3 | 4 | null;
   invoices: Account["invoices"];
   profile: ProfileRow;
-  summary: ReturnType<typeof summarize>;
+  /** Resumen del ejercicio (se calcula solo si el informe lo lee). */
+  readonly summary: ReturnType<typeof summarize>;
+  /** Cliente de SESIÓN y titular (para informes que leen algo más que las facturas, p. ej. el saldo de la tesorería). */
+  supabase: SupabaseClient;
+  userId: string;
+  assets: Account["assets"];
 }
 
-export async function csvReportRoute(req: Request, opts: { feature: FeatureId; limiter: string; file: string; build: (ctx: ReportContext) => string; allowQuarter?: boolean }): Promise<Response> {
+export async function csvReportRoute(req: Request, opts: { feature: FeatureId; limiter: string; file: string; build: (ctx: ReportContext) => string | Promise<string>; allowQuarter?: boolean; /** "today": informe a fecha de hoy (sin ?year= ni ?quarter=; el fichero lleva la fecha). */ period?: "query" | "today" }): Promise<Response> {
   const supabase = await createSessionClient();
   if (!supabase) return fail(401, "Inicia sesión para descargar tus informes");
   const state = await sessionMfaState(supabase);
@@ -37,7 +44,8 @@ export async function csvReportRoute(req: Request, opts: { feature: FeatureId; l
   if (!rate.ok) return fail(429, "Demasiadas descargas seguidas; espera un minuto", rateLimitHeaders(rate));
 
   const url = new URL(req.url);
-  const query = parseReportQuery(url.searchParams.get("year"), opts.allowQuarter === false ? null : url.searchParams.get("quarter"), resolveFiscalYear().year, SUPPORTED_YEARS);
+  const asOfToday = opts.period === "today";
+  const query = asOfToday ? { year: resolveFiscalYear().year, quarter: null } : parseReportQuery(url.searchParams.get("year"), opts.allowQuarter === false ? null : url.searchParams.get("quarter"), resolveFiscalYear().year, SUPPORTED_YEARS);
   if (!query) return fail(400, "Ejercicio o trimestre no válidos");
 
   let body: string;
@@ -46,11 +54,23 @@ export async function csvReportRoute(req: Request, opts: { feature: FeatureId; l
     // Un informe calculado con datos truncados no se entrega como si estuviera completo.
     if (warnings.length > 0 || !profile) return fail(422, "No se ha podido cargar el conjunto completo de tus datos; contacta con soporte");
     const year = query.year as FiscalYear;
-    body = opts.build({ year, quarter: query.quarter, invoices, profile, summary: summarize(profile, invoices, year, undefined, assets) });
+    let summary: ReturnType<typeof summarize> | null = null;
+    body = await opts.build({
+      year,
+      quarter: query.quarter,
+      invoices,
+      profile,
+      supabase,
+      userId: state.user.id,
+      assets,
+      get summary() {
+        return (summary ??= summarize(profile, invoices, year, undefined, assets));
+      },
+    });
   } catch {
     return fail(500, "No se ha podido generar el informe");
   }
   return new Response(body, {
-    headers: { ...NO_STORE, "Content-Type": "text/csv; charset=utf-8", "X-Motor-Fiscal": ENGINE_VERSION, "Content-Disposition": `attachment; filename="${opts.file}-${query.year}${query.quarter ? `-${query.quarter}T` : ""}.csv"` },
+    headers: { ...NO_STORE, "Content-Type": "text/csv; charset=utf-8", "X-Motor-Fiscal": ENGINE_VERSION, "Content-Disposition": `attachment; filename="${opts.file}-${asOfToday ? madridIso() : `${query.year}${query.quarter ? `-${query.quarter}T` : ""}`}.csv"` },
   });
 }

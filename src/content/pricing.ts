@@ -113,7 +113,7 @@ export const PLANS: Plan[] = [
     monthly: 19.9,
     yearly: 199,
     description: "Más volumen, informes y automatizaciones.",
-    features: ["Todo lo de Digital", "Asistente de decisiones 2027 con tus datos: IVA anual, pago fraccionado del IRPF, módulos y SL, con plazos", "Informes trimestrales y anuales para imprimir, con exportación a CSV", "Avisos personalizados de plazos, también en tu calendario (.ics)", "Conciliación bancaria con tu extracto (Norma 43 o CSV)", "Cuadro de amortizaciones de tus bienes, con su entrada en el 130 y en la renta", "Prioridad en las nuevas funciones"],
+    features: ["Todo lo de Digital", "Asistente de decisiones 2027 con tus datos: IVA anual, pago fraccionado del IRPF, módulos y SL, con plazos", "Informes trimestrales y anuales para imprimir, con exportación a CSV", "Avisos personalizados de plazos, también en tu calendario (.ics)", "Conciliación bancaria con tu extracto (Norma 43 o CSV)", "Cuadro de amortizaciones de tus bienes, con su entrada en el 130 y en la renta", "Predicción de tesorería a 13 semanas: cobros, pagos, impuestos y cuota de autónomos en su fecha", "Prioridad en las nuevas funciones"],
     limits: { aiDocumentsPerMonth: 250, assistantMessagesPerMonth: 500, mcpCallsPerDay: 2000, storageMb: 10240, savedSimulations: 100, manualOperationsPerMonth: null, mcpPrivate: true },
     stripeLookupKey: { monthly: "pro_monthly", yearly: "pro_yearly" },
     highlighted: true,

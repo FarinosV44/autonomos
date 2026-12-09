@@ -299,7 +299,7 @@ export default async function Home() {
             <div>
               <span className="etiqueta-estado">Disponible hoy</span>
               <h3 className="mt-4 text-2xl font-[700] tracking-[-0.02em] sm:text-3xl">Tu dinero frente a Hacienda, avisos e informes</h3>
-              <p className="mt-4 text-tinta-2">El resumen de tu cuenta separa lo que es de Hacienda (IVA e IRPF) de lo que es tuyo, te dice cuánto toca pagar en cada plazo y explica de dónde sale cada cifra, con la norma. Puedes importar tus facturas desde otro programa, guardar simulaciones, elegir con cuántos días de antelación te avisamos de cada plazo e imprimir el informe del trimestre.</p>
+              <p className="mt-4 text-tinta-2">El resumen de tu cuenta separa lo que es de Hacienda (IVA e IRPF) de lo que es tuyo, te dice cuánto toca pagar en cada plazo y explica de dónde sale cada cifra, con la norma. Puedes importar tus facturas desde otro programa, guardar simulaciones, elegir con cuántos días de antelación te avisamos de cada plazo e imprimir el informe del trimestre. En el plan Pro, la predicción de tesorería te enseña tu saldo semana a semana durante las próximas 13 semanas, con cada cobro, pago, impuesto y cuota en su fecha, y te avisa si te quedarías en descubierto.</p>
               <div className="mt-6 flex flex-wrap gap-3">
                 <SiteLink href="/registro/" className="btn btn-primario">
                   Crear mi cuenta
