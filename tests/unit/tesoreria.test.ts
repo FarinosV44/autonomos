@@ -110,6 +110,30 @@ describe("entradas de la previsión con los datos del titular", () => {
     expect(noBase.notes).toContain("Tu tarifa plana termina el 31/12/2026 y no has indicado tu base de cotización: desde entonces la previsión no incluye la cuota de autónomos. Indícala en Ajustes.");
   });
 
+  it("regresión: un saldo de otro año (01/12/2025) no quita del horizonte el 303 y el 130 del 4T 2026", () => {
+    const inputs = forecastInputs(profile, invoices, [], { balanceCents: 500_000, balanceDate: "2025-12-01" }, DEC);
+    expect(inputs.input.taxes!.filter((t) => t.period === "4T 2026").map((t) => [t.id, t.dueDate, t.amountCents])).toEqual([
+      ["130-2026-4", "2027-02-01", 286_000],
+      ["303-2026-4", "2027-02-01", 300_300],
+    ]);
+    const f = buildCashForecast(inputs)!;
+    expect(f.result.movements.map((m) => m.key)).toEqual(expect.arrayContaining(["impuesto:130-2026-4", "impuesto:303-2026-4"]));
+    // Más de 12 meses: se revisa desde el 09/12/2025 y se dice que antes hubo más.
+    expect(inputs.input.sinceBalanceFrom).toBe("2025-12-09");
+    expect(f.warnings.some((w) => w.startsWith("Tu saldo es del 01/12/2025: desde el 09/12/2025 vencieron") && w.includes("y antes, otros pagos que no hemos revisado"))).toBe(true);
+  });
+
+  it("un saldo de hace años (01/01/2021) no rompe la previsión: la revisión hacia atrás se limita a 12 meses", () => {
+    const inputs = forecastInputs(profile, invoices, [], { balanceCents: 500_000, balanceDate: "2021-01-01" }, DEC);
+    expect(inputs.input.socialSecurityFees!.length).toBeLessThanOrEqual(16);
+    expect(inputs.input.socialSecurityFees![0].month).toBe("2025-12");
+    const f = buildCashForecast(inputs);
+    expect(f).not.toBeNull();
+    expect(f!.result.opening).toMatchObject({ date: "2021-01-01", stale: true });
+    expect(f!.warnings.some((w) => w.startsWith("Tu saldo es del 01/01/2021:") && w.includes("y antes"))).toBe(true);
+    expect(f!.result.movements.map((m) => m.key)).toContain("impuesto:303-2026-4");
+  });
+
   it("saldo del 12/10: avisa de que desde entonces vencieron el 303 y el 130 del 3T y las cuotas", () => {
     const q3 = [...invoices, inv("issued", "2026-08-10", 1_000, "Cliente del verano", { payment_status: "paid" })];
     const inputs = forecastInputs(profile, q3, [], { balanceCents: 500_000, balanceDate: "2026-10-12" }, DEC);

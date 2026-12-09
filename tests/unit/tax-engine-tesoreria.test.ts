@@ -172,6 +172,19 @@ describe("casos límite", () => {
     expect(calculateCashForecast({ ...BASE, opening: { balanceCents: 1, date: "2026-12-09" } }).warnings.some((w) => w.startsWith("Tu saldo es del"))).toBe(false);
   });
 
+  it("saldo muy antiguo: el aviso cuenta desde `sinceBalanceFrom` y dice que antes hubo más", () => {
+    const r = calculateCashForecast({
+      ...BASE,
+      opening: { balanceCents: 100_000, date: "2021-01-01" },
+      sinceBalanceFrom: "2025-12-09",
+      taxes: [{ id: "303-2026-3", model: "303", period: "3T 2026", dueDate: "2026-10-20", amountCents: 50_000 }],
+      socialSecurityFees: null,
+    });
+    expect(r.warnings).toContain("Tu saldo es del 01/01/2021: desde el 09/12/2025 vencieron el modelo 303 del 3T 2026, y antes, otros pagos que no hemos revisado. Actualiza el saldo para que la previsión parta de la cifra real.");
+    const empty = calculateCashForecast({ ...BASE, opening: { balanceCents: 1, date: "2021-01-01" }, sinceBalanceFrom: "2025-12-09", taxes: [], socialSecurityFees: null });
+    expect(empty.warnings.some((w) => w.startsWith("Tu saldo es del 01/01/2021: es tan antiguo"))).toBe(true);
+  });
+
   it("la cuota puede cambiar de un mes a otro (fin de la tarifa plana) y un mes sin cuota no se carga", () => {
     const r = calculateCashForecast({ ...BASE, socialSecurityFees: [{ month: "2026-12", feeCents: 8_000 }, { month: "2027-01", feeCents: 30_265 }] });
     expect(r.result.movements.filter((m) => m.kind === "cuota").map((m) => [m.date, m.amountCents])).toEqual([

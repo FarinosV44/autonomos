@@ -99,6 +99,11 @@ export const CashForecastInputSchema = z.object({
    * Puede incluir meses anteriores a hoy: sirven para avisar de las cuotas cargadas después de la fecha del saldo.
    */
   socialSecurityFees: z.array(z.object({ month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/), feeCents: PositiveCents })).max(60).nullable(),
+  /**
+   * Con un saldo muy antiguo, quien llama solo revisa lo vencido desde esta fecha (posterior a la del saldo): el aviso de
+   * «desde entonces vencieron…» cuenta desde aquí y dice que antes hubo más.
+   */
+  sinceBalanceFrom: IsoDate.optional(),
 }).refine((v) => !v.opening || v.opening.date <= v.today, { message: "La fecha del saldo no puede ser futura.", path: ["opening", "date"] });
 export type CashForecastInput = z.input<typeof CashForecastInputSchema>;
 
@@ -272,13 +277,17 @@ export function calculateCashForecast(raw: CashForecastInput): CalculationResult
 
   // Pagos que vencieron entre la fecha del saldo y hoy: si ya se pagaron, el saldo indicado no los refleja.
   const sinceBalance: string[] = [];
+  // Con un saldo muy antiguo solo se revisa desde `sinceBalanceFrom` (y se dice que antes hubo más).
+  const gapStart = i.opening && i.sinceBalanceFrom && i.sinceBalanceFrom > i.opening.date ? i.sinceBalanceFrom : (i.opening?.date ?? today);
+  const gapTruncated = gapStart !== (i.opening?.date ?? today);
   if (i.opening && i.opening.date < today) {
-    const after = (date: string) => date > i.opening!.date && date < today;
+    const after = (date: string) => (gapTruncated ? date >= gapStart : date > gapStart) && date < today;
     for (const tax of [...i.taxes].sort((a, b) => a.dueDate.localeCompare(b.dueDate) || a.model.localeCompare(b.model))) {
       if (tax.amountCents > 0 && after(tax.dueDate)) sinceBalance.push(`el modelo ${tax.model} del ${tax.period}`);
     }
-    const months = feeCharges.filter((f) => after(f.date)).map((f) => MONTHS[Number(f.month.slice(5, 7)) - 1]);
-    if (months.length > 0) sinceBalance.push(`la cuota de autónomos de ${listEs([...new Set(months)])}`);
+    const months = [...new Set(feeCharges.filter((f) => after(f.date)).map((f) => f.month))];
+    if (months.length > 3) sinceBalance.push(`${months.length} cuotas de autónomos`);
+    else if (months.length > 0) sinceBalance.push(`la cuota de autónomos de ${listEs(months.map((m) => MONTHS[Number(m.slice(5, 7)) - 1]))}`);
   }
 
   // Orden: por fecha; el mismo día, primero las salidas (prudencia) y después por clase y clave (determinista).
@@ -351,7 +360,8 @@ export function calculateCashForecast(raw: CashForecastInput): CalculationResult
   else if (firstNegative) warnings.push(`Te quedarías en descubierto la semana del ${fmtDate(firstNegative.weekStart)}: el ${fmtDate(firstNegative.date)} el saldo bajaría a ${esAmount(euros(firstNegative.balanceCents))} €.`);
   if (assumedZero) warnings.push("No has indicado el saldo de tu cuenta: la previsión parte de 0 € y solo muestra cuánto sube o baja. Indícalo en el resumen para ver el saldo real.");
   else if (stale) warnings.push(`El saldo del que parte la previsión tiene ${ageDays} días: actualízalo para que sea fiable.`);
-  if (sinceBalance.length > 0) warnings.push(`Tu saldo es del ${fmtDate(i.opening!.date)}; desde entonces vencieron ${listEs(sinceBalance)}: si ya los pagaste, actualiza el saldo para que la previsión parta de la cifra real.`);
+  if (gapTruncated && i.opening) warnings.push(`Tu saldo es del ${fmtDate(i.opening.date)}: ${sinceBalance.length > 0 ? `desde el ${fmtDate(gapStart)} vencieron ${listEs(sinceBalance)}, y antes, otros pagos que no hemos revisado` : "es tan antiguo que la previsión no refleja lo que has cobrado y pagado desde entonces"}. Actualiza el saldo para que la previsión parta de la cifra real.`);
+  else if (sinceBalance.length > 0) warnings.push(`Tu saldo es del ${fmtDate(i.opening!.date)}; desde entonces vencieron ${listEs(sinceBalance)}: si ya los pagaste, actualiza el saldo para que la previsión parta de la cifra real.`);
   if (fees === null) warnings.push("No has indicado tu base de cotización: la previsión no incluye la cuota de autónomos.");
   if (overdueReceivables.length > 0) warnings.push(`Tienes ${overdueReceivables.length === 1 ? "1 cobro que ya debería haber llegado" : `${overdueReceivables.length} cobros que ya deberían haber llegado`} (${esAmount(euros(overdueReceivablesCents))} €): no se cuentan en la previsión hasta que los cobres o les pongas una fecha nueva.`);
   if (movements.some((mv) => mv.provisional)) warnings.push("Algún impuesto es del trimestre en curso: su importe es provisional y cambiará con las facturas que registres hasta el cierre.");

@@ -13,6 +13,17 @@ import type { BalanceRow } from "./liquidity";
  * vía `withholdingQuarter`) y la composición semana a semana también es del motor.
  */
 export const FORECAST_WEEKS = 13;
+/** Meses hacia atrás que se revisan para avisar de lo que venció después de la fecha del saldo. */
+export const GAP_LOOKBACK_MONTHS = 12;
+
+/** Misma fecha `months` meses antes o después (el día se acota al último del mes). */
+function addMonthsIso(iso: string, months: number): string {
+  const total = Number(iso.slice(0, 4)) * 12 + Number(iso.slice(5, 7)) - 1 + months;
+  const y = Math.floor(total / 12);
+  const m = (total % 12) + 1;
+  const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  return `${y}-${String(m).padStart(2, "0")}-${String(Math.min(Number(iso.slice(8, 10)), last)).padStart(2, "0")}`;
+}
 
 type Summary = ReturnType<typeof summarize>;
 const supported = (y: number): y is FiscalYear => (SUPPORTED_YEARS as readonly number[]).includes(y);
@@ -61,16 +72,22 @@ export function forecastInputs(profile: ProfileRow, invoices: InvoiceRow[], asse
       return { id: i.id, label: label(i), issueDate: i.issue_date, dueDate: i.due_date ?? null, amountCents: Number(i.total_cents), withholdingCents: w, withholdingModel: w > 0 ? (i.withholding_kind === "alquiler" ? ("115" as const) : ("111" as const)) : null };
     });
 
-  // Desde cuándo interesan los plazos: hoy o, si el saldo es anterior, su fecha (para avisar de lo que venció entretanto).
-  const from = balance && balance.balanceDate < today ? balance.balanceDate : today;
+  // Lo que venció entre la fecha del saldo y hoy se revisa (para avisar) como mucho en los últimos 12 meses: así las entradas del
+  // motor siempre son válidas aunque el saldo sea muy antiguo, y el aviso lo dice.
+  const lookbackFloor = addMonthsIso(today, -GAP_LOOKBACK_MONTHS);
+  const from = balance && balance.balanceDate < today ? (balance.balanceDate < lookbackFloor ? lookbackFloor : balance.balanceDate) : today;
+  const gapFrom = balance && balance.balanceDate < lookbackFloor ? lookbackFloor : undefined;
 
   // 303 y 130 de los plazos del calendario del perfil hasta el final del horizonte. El 303 solo en régimen general: con
   // criterio de caja o en módulos la cifra del panel (IVA por fecha de factura) no vale y no se estima (igual que en «Tu trimestre»).
+  // Los plazos del horizonte salen SIEMPRE del calendario de hoy (este año y el siguiente); los de antes de hoy, del de `from`.
   const taxes: CashForecastInput["taxes"] = [];
   const unsupportedYears = new Set<number>();
   const vatBlock = vat303EstimateBlocked(profile);
   let vatSkipped = false;
-  for (const d of relevantDeadlines(profile, from)) {
+  const seenKeys = new Set<string>();
+  const deadlines = [...relevantDeadlines(profile, today), ...(from < today ? relevantDeadlines(profile, from).filter((d) => d.date < today) : [])].filter((d) => (seenKeys.has(d.key) ? false : (seenKeys.add(d.key), true)));
+  for (const d of deadlines) {
     if (d.date > horizonEnd) continue;
     const m = /^(303|130)-(\d{4})-([1-4])$/.exec(d.key);
     if (!m) continue;
@@ -125,6 +142,7 @@ export function forecastInputs(profile: ProfileRow, invoices: InvoiceRow[], asse
       payables,
       taxes,
       socialSecurityFees: fees,
+      ...(gapFrom ? { sinceBalanceFrom: gapFrom } : {}),
     },
     summary,
     notes,
