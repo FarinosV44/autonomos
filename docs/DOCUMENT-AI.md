@@ -10,7 +10,7 @@ nunca decide la deducibilidad.
    «Documentos» de Ingresos y gastos, y acceso directo de la app instalada (manifiesto PWA → `/app/documentos/escanear/`).
    Captura (`src/components/app/DocumentUploader.tsx`): `<input type="file" accept="image/*,application/pdf"
    capture="environment">` (cámara trasera del móvil), galería o archivos con selección múltiple y arrastrar y soltar en
-   escritorio. Sube los archivos de uno en uno.
+   escritorio. Sube los archivos de uno en uno (10 de golpe como máximo). La importación masiva (Pro, `BulkDocumentUploader` en `/app/documentos/escanear/`) admite 50 por tanda en una cola de 2 en 2 sobre el mismo endpoint; los demás planes ven un `UpgradeNotice`.
 2. **Subida** (`POST /api/documentos/subir`, `src/server/documents/upload.ts`). Sesión y segundo factor (401) → mismo
    origen (403, CSRF) → límite por minuto y usuario (429) → multipart (415) → función activa (503, falla cerrado) → privacidad y aviso de
    la lectura con IA aceptados (403) → subidas en curso (503) → tamaño (413; un archivo de 15 MB por petición) → tipo REAL por sus primeros bytes (JPEG, PNG,
@@ -117,7 +117,8 @@ Recomendado: un límite de gasto en la consola de Anthropic.
   `document_refund_ocr` devuelve SOLO si el modelo no consumió tokens (errores puros del API o ninguna llamada): cuenta cualquier lectura con consumo, salga bien o mal; un documento
   reintentado tras una lectura con consumo vuelve a contar; antes de reclamar se comprueba el cupo (lectura barata) y sin cupo no se llama al modelo y el documento vuelve a «pendiente» sin
   gastar intento (`document_requeue`).
-- Límite de seguridad por usuario: 20 subidas por minuto (en memoria, por proceso).
+- Volumen de subida POR PLAN (importación documental masiva, función `masiva`, plan Pro; `src/server/documents/volume.ts` y `UPLOAD_VOLUME` en `config.ts`): lo decide el servidor por el plan, nunca el cliente. Plan estándar (Gratis y Digital): 10 subidas por minuto (en memoria, por proceso) y 30 por día móvil de 24 h (filas de `documents` creadas, en base de datos). Pro y Profesional: 60 por minuto y 500 por día. Antes de consultar nada rige un tope general de 60 por minuto. Si no se puede comprobar el plan o el recuento diario, 503 con `Retry-After` (falla cerrado). Los 429 llevan `code`: `rate_minute` (el navegador espera `Retry-After` y reintenta) o `rate_day` (la cola se detiene). Con los cobros cerrados todos tienen masiva, como el resto de funciones.
+- Cupo de lecturas y subida masiva: `process.ts` NO rechaza la subida sin cupo. El archivo queda guardado y el documento «pendiente» con el motivo `quota_exceeded` (la bandeja explica «se leerá cuando tengas cupo»), y se retoma al renovarse el cupo o con un paquete. `/app/documentos/escanear/` enseña las lecturas que quedan antes de empezar, avisa de cuántos archivos de la tanda quedarán sin leer y ofrece «Subir solo los N que se leerán».
 
 ## Seguridad
 
@@ -140,7 +141,9 @@ Recomendado: un límite de gasto en la consola de Anthropic.
 | `ANTHROPIC_API_KEY` | Sí | La misma del asistente. Nunca se registra ni se devuelve. |
 | `SUPABASE_SERVICE_ROLE_KEY` | Sí (ya existe) | Estado del documento, cupo y registro de consumo. |
 | `DOCUMENT_AI_DEFAULT_MONTHLY_DOCS` | No | Cupo mensual con los cobros cerrados (20). |
-| `RATE_LIMIT_DOCUMENTS_PER_MIN` | No | Subidas por minuto y usuario (20). |
+| `RATE_LIMIT_DOCUMENTS_PER_MIN` | No | Subidas por minuto y usuario en planes SIN importación masiva (10). |
+| `RATE_LIMIT_DOCUMENTS_BULK_PER_MIN` | No | Subidas por minuto y usuario con importación masiva, plan Pro (60). |
+| `DOCUMENTS_UPLOADS_PER_DAY`, `DOCUMENTS_BULK_UPLOADS_PER_DAY` | No | Subidas por 24 h y usuario sin y con importación masiva (30 y 500). |
 | `DOCUMENT_AI_USD_EUR` | No | Cambio aproximado para el coste en euros (0,90). |
 | `UI_PREVIEW` | NUNCA en producción | Solo para el e2e: activa `/vista-previa/escaner/` (componente de captura sin sesión). |
 

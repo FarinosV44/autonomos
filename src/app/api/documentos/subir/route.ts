@@ -9,6 +9,7 @@ import { heicSupported } from "@/server/documents/preprocess";
 import { documentConsents } from "@/server/documents/store";
 import { checkStorage } from "@/server/billing/limits";
 import { handleDocumentUpload } from "@/server/documents/upload";
+import { loadUploadVolume } from "@/server/documents/volume";
 import { limiters } from "@/server/http";
 
 export const runtime = "nodejs";
@@ -21,10 +22,11 @@ export async function POST(req: Request) {
     mfaState: sessionMfaState,
     configured: () => documentAiConfigured(),
     serviceClient: createServiceClient,
-    rateLimit: (userId) => {
-      const r = limiters.documents.check("documents:" + userId);
+    rateLimit: (userId, tier) => {
+      const r = tier === "standard" ? limiters.documentsStandard.check("documents-standard:" + userId) : limiters.documents.check("documents:" + userId);
       return { ok: r.ok, headers: rateLimitHeaders(r) };
     },
+    volume: (supabase, userId) => loadUploadVolume(supabase, userId),
     consents: documentConsents,
     heicSupported,
     // La lectura sigue después de responder: el usuario puede cerrar la página y volver luego.

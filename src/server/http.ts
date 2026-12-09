@@ -2,7 +2,7 @@ import "server-only";
 import { RateLimiter, clientIp, rateLimitHeaders } from "@cuadra/shared";
 import { PER_IP_PER_HOUR } from "./advisory/submit";
 import { ASSISTANT_PER_MINUTE } from "./assistant/config";
-import { RETRIES_PER_MINUTE, UPLOADS_PER_MINUTE } from "./documents/config";
+import { RETRIES_PER_MINUTE, UPLOADS_PER_MINUTE, UPLOAD_VOLUME } from "./documents/config";
 
 /** Límites anónimos (por IP). Los autenticados usan cuotas por plan (pendiente: fase 2). */
 export const limiters = {
@@ -12,6 +12,8 @@ export const limiters = {
   assistant: new RateLimiter(ASSISTANT_PER_MINUTE, 60_000),
   /** Subidas de documentos para leer con IA: por USUARIO (clave documents:<id>), además del cupo en base de datos. */
   documents: new RateLimiter(UPLOADS_PER_MINUTE, 60_000),
+  /** Plan sin importación masiva: tope por minuto más bajo (clave documents-standard:<id>), además del anterior. */
+  documentsStandard: new RateLimiter(UPLOAD_VOLUME.standard.perMinute, 60_000),
   /** Reanudar y reintentar lecturas: por USUARIO (clave documents-retry:<id>). */
   documentsRetry: new RateLimiter(RETRIES_PER_MINUTE, 60_000),
   /** Copia completa de los datos (ZIP): por USUARIO (clave data-export:<id>). Es una operación pesada. */

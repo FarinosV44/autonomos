@@ -7,8 +7,8 @@
 import sharp from "sharp";
 import { describe, expect, it } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { DOCUMENT_NOTICE_REQUIRED, handleDocumentUpload, PRIVACY_REQUIRED, type UploadDeps } from "@/server/documents/upload";
-import { DOCUMENT_AI_UNAVAILABLE } from "@/server/documents/config";
+import { dayLimitMessage, DOCUMENT_NOTICE_REQUIRED, handleDocumentUpload, MINUTE_LIMIT_STANDARD, PRIVACY_REQUIRED, type UploadDeps } from "@/server/documents/upload";
+import { DOCUMENT_AI_UNAVAILABLE, UPLOAD_VOLUME } from "@/server/documents/config";
 import { fakeSupabase, type FakeCall } from "./assistant-fakes";
 
 const USER = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
@@ -25,6 +25,11 @@ interface O {
   rateOk?: boolean;
   insertError?: { code?: string; message?: string };
   storageFull?: boolean;
+  /** Plan con importación masiva (por defecto sí, como con los cobros cerrados). */
+  bulk?: boolean;
+  usedToday?: number;
+  standardRateOk?: boolean;
+  volumeFails?: boolean;
 }
 
 function deps(o: O = {}) {
@@ -44,19 +49,24 @@ function deps(o: O = {}) {
   const serviceClient = Object.assign(service.client, { storage: storageOf("service") }) as unknown as SupabaseClient;
   let n = 0;
   let rateCalls = 0;
+  const tiers: string[] = [];
   const d: UploadDeps = {
     sessionClient: async () => (o.session === false ? null : sessionClient),
     mfaState: async () => ({ user: { id: USER } as never, aal: "aal1", amr: [], blocked: Boolean(o.blocked) }),
     configured: () => o.configured !== false,
     serviceClient: () => serviceClient,
-    rateLimit: () => (rateCalls++, { ok: o.rateOk !== false, headers: {} }),
+    rateLimit: (_u, tier) => (rateCalls++, tiers.push(tier), { ok: tier === "standard" ? o.standardRateOk !== false : o.rateOk !== false, headers: (tier === "standard" ? { "Retry-After": "30" } : {}) as Record<string, string> }),
+    volume: async () => {
+      if (o.volumeFails) throw new Error("boom");
+      return { bulk: o.bulk !== false, usedLast24h: o.usedToday ?? 0 };
+    },
     consents: async () => ({ privacy: o.privacy !== false, notice: o.notice !== false }),
     heicSupported: async () => Boolean(o.heic),
     schedule: (_u, ids) => void scheduled.push(ids),
     newId: () => "00000000-0000-4000-8000-00000000000" + n++,
     storage: async () => (o.storageFull ? { ok: false, limit: 50, used: 50, plan: "free", message: "Has llegado al almacenamiento de tu plan Gratis." } : { ok: true }),
   };
-  return { d, uploads, scheduled, sessionCalls: session.calls, serviceCalls: service.calls, rateCalls: () => rateCalls };
+  return { d, tiers, uploads, scheduled, sessionCalls: session.calls, serviceCalls: service.calls, rateCalls: () => rateCalls };
 }
 
 async function request(files: Array<{ name: string; bytes: Uint8Array; type?: string }>, headers: Record<string, string> = {}) {
@@ -167,5 +177,74 @@ describe("POST /api/documentos/subir", () => {
   it("un archivo por petición: con dos, 400", async () => {
     const one = { name: "a.png", bytes: await png() };
     expect((await handleDocumentUpload(await request([one, one]), deps().d)).status).toBe(400);
+  });
+
+  describe("importación masiva: el servidor decide el volumen por el plan, no por el cliente", () => {
+    it("plan con masiva (Pro, o cobros cerrados): solo el tope general por minuto; sube con normalidad", async () => {
+      const t = deps({ bulk: true, standardRateOk: false });
+      const res = await handleDocumentUpload(await request([{ name: "a.png", bytes: await png() }]), t.d);
+      expect(res.status).toBe(201);
+      expect(t.tiers).toEqual(["any"]);
+    });
+
+    it("plan SIN masiva: se aplica además el tope estándar por minuto (429 con el motivo y el plan que lo amplía), sin guardar nada", async () => {
+      const t = deps({ bulk: false, standardRateOk: false });
+      const res = await handleDocumentUpload(await request([{ name: "a.png", bytes: await png() }]), t.d);
+      expect(res.status).toBe(429);
+      expect(res.headers.get("retry-after")).toBe("30");
+      expect(await res.json()).toEqual({ error: MINUTE_LIMIT_STANDARD, code: "rate_minute" });
+      expect(MINUTE_LIMIT_STANDARD).toContain("plan Pro");
+      expect(t.tiers).toEqual(["any", "standard"]);
+      expect(t.uploads).toEqual([]);
+      expect(t.scheduled).toEqual([]);
+    });
+
+    it("tope diario: con el plan estándar a 30 en 24 h responde 429 «rate_day»; con masiva el tope es 500", async () => {
+      const std = deps({ bulk: false, usedToday: UPLOAD_VOLUME.standard.perDay });
+      const a = await handleDocumentUpload(await request([{ name: "a.png", bytes: await png() }]), std.d);
+      expect(a.status).toBe(429);
+      expect(await a.json()).toEqual({ error: dayLimitMessage(false), code: "rate_day" });
+      expect(std.uploads).toEqual([]);
+      // Una subida menos que el tope sí pasa.
+      const ok = deps({ bulk: false, usedToday: UPLOAD_VOLUME.standard.perDay - 1 });
+      expect((await handleDocumentUpload(await request([{ name: "a.png", bytes: await png() }]), ok.d)).status).toBe(201);
+      // Con la misma cuenta de hoy, masiva sigue admitiendo subidas hasta su tope.
+      const bulkOk = deps({ bulk: true, usedToday: UPLOAD_VOLUME.standard.perDay });
+      expect((await handleDocumentUpload(await request([{ name: "a.png", bytes: await png() }]), bulkOk.d)).status).toBe(201);
+      const bulkFull = deps({ bulk: true, usedToday: UPLOAD_VOLUME.bulk.perDay });
+      const b = await handleDocumentUpload(await request([{ name: "a.png", bytes: await png() }]), bulkFull.d);
+      expect([b.status, ((await b.json()) as { code: string }).code]).toEqual([429, "rate_day"]);
+    });
+
+    it("los topes del plan masivo son mayores que los del estándar, y el estándar ya no admite lotes de 50 por minuto", () => {
+      expect(UPLOAD_VOLUME.bulk.perMinute).toBeGreaterThan(UPLOAD_VOLUME.standard.perMinute);
+      expect(UPLOAD_VOLUME.bulk.perDay).toBeGreaterThan(UPLOAD_VOLUME.standard.perDay);
+      expect(UPLOAD_VOLUME.standard.perMinute).toBeLessThan(50);
+      expect(UPLOAD_VOLUME.bulk.perMinute).toBeGreaterThanOrEqual(50);
+      expect(UPLOAD_VOLUME.bulk.perDay).toBeGreaterThanOrEqual(50);
+    });
+
+    it("si no se puede comprobar el plan o el recuento, falla cerrado: 503 con Retry-After y nada guardado", async () => {
+      const t = deps({ volumeFails: true });
+      const res = await handleDocumentUpload(await request([{ name: "a.png", bytes: await png() }]), t.d);
+      expect(res.status).toBe(503);
+      expect(res.headers.get("retry-after")).toBe("5");
+      expect(t.uploads).toEqual([]);
+    });
+
+    it("el cliente no puede pedir más volumen: una cabecera «masiva» no cambia nada", async () => {
+      const t = deps({ bulk: false, standardRateOk: false });
+      const res = await handleDocumentUpload(await request([{ name: "a.png", bytes: await png() }], { "x-upload-batch": "50", "x-bulk": "1" }), t.d);
+      expect(res.status).toBe(429);
+    });
+
+    it("las comprobaciones de siempre siguen en cada archivo de una tanda (tipo real, aviso de la IA, un archivo por petición)", async () => {
+      const t = deps({ bulk: true });
+      const bad = await handleDocumentUpload(await request([{ name: "x.jpg", bytes: new Uint8Array(Buffer.from("<html>")), type: "image/jpeg" }]), t.d);
+      expect(bad.status).toBe(422);
+      expect((await handleDocumentUpload(await request([{ name: "a.png", bytes: await png() }]), deps({ bulk: true, notice: false }).d)).status).toBe(403);
+      const one = { name: "a.png", bytes: await png() };
+      expect((await handleDocumentUpload(await request([one, one]), deps({ bulk: true }).d)).status).toBe(400);
+    });
   });
 });
