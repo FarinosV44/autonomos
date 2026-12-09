@@ -3,7 +3,7 @@ import { PROFESSIONAL_PROVIDER } from "@/content/provider";
 import type { Metadata } from "next";
 import Image from "next/image";
 import { Isotipo } from "@/components/brand/Logo";
-import { HeroVisual, type HeroExample } from "@/components/home/HeroVisual";
+import { QuickAdvisoryForm } from "@/components/advisory/QuickAdvisoryForm";
 import { InvoiceSplit } from "@/components/home/InvoiceSplit";
 import { SituationExplorer } from "@/components/home/SituationExplorer";
 import { JsonLd } from "@/components/seo/JsonLd";
@@ -16,7 +16,7 @@ import { situationViews } from "@/content/situations";
 import { SITE } from "@/content/site";
 import { TOOLS, isNewTool, toolPath } from "@/content/tools";
 import { formatEur, formatEurGrouped } from "@/lib/format";
-import { HOME_EXAMPLE, homeExample } from "@/lib/home-example";
+import { homeExample } from "@/lib/home-example";
 import { computeInvoiceSplit, SPLIT_DEFAULT } from "@/lib/invoice-split";
 
 const HOME = STATIC_PAGES.inicio;
@@ -53,10 +53,6 @@ const TRUST: Array<{ title: string; text: string }> = [
 // Misma tarjeta en toda la portada: borde fino, esquinas poco redondeadas y sin sombra.
 const CARD = "rounded-md border border-linea bg-blanco";
 
-const shortDate = (iso: string) => {
-  const [y, m, d] = iso.split("-").map(Number);
-  return new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(Date.UTC(y, m - 1, d))).replace(/\./g, "");
-};
 
 const faqList = (priceFrom: string) => [
   { q: "¿Las calculadoras son realmente gratis?", a: "Sí, y no piden registro. Se ejecutan en tu navegador con el mismo motor fiscal que usa la plataforma." },
@@ -85,14 +81,6 @@ export default async function Home() {
   const FAQ = faqList(priceFrom);
   const ex = homeExample();
   const net = formatEurGrouped(ex.netMonthly, true);
-  const heroExample: HeroExample = {
-    profile: `Autónomo en Valencia: ${formatEurGrouped(HOME_EXAMPLE.annualRevenue, true)} facturados y ${formatEurGrouped(HOME_EXAMPLE.annualExpenses, true)} de gastos al año.`,
-    netMonthly: net,
-    quarterly130: formatEurGrouped(ex.quarterly130),
-    quarterly303: formatEurGrouped(ex.quarterly303),
-    engineVersion: ENGINE_VERSION,
-    deadlines: ex.deadlines.map((d) => ({ date: shortDate(d.date), period: d.period, models: d.models.join(", ") })),
-  };
   // Las herramientas nuevas (addedAt reciente) entran primero con la etiqueta «Nuevo»; la rejilla mantiene 8 tarjetas.
   const featuredSlugs = ["calculadora-autonomos", "cuota-autonomos", "calculadora-iva", "modelo-130", "cuanto-facturar-autonomo", "autonomo-o-sociedad-limitada", "simulador-irpf", "calculadora-sueldo-neto"];
   const newTools = TOOLS.filter((t) => isNewTool(t) && !featuredSlugs.includes(t.slug));
@@ -141,7 +129,10 @@ export default async function Home() {
             </div>
             <p className="mt-5 text-sm text-tinta-2">Sin tarjeta, sin permanencia y con calculadoras sin registro.</p>
           </div>
-          <HeroVisual example={heroExample} />
+          {/* Captación rápida en lugar de la ilustración, como el presupuesto rápido de European Commerce Compliance. */}
+          <div id="consulta" className="entrada scroll-mt-24 rounded-md border border-linea bg-blanco p-5 sm:p-7">
+            <QuickAdvisoryForm />
+          </div>
         </div>
       </section>
 

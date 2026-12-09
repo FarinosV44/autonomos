@@ -6,7 +6,6 @@ Se descargaron desde `https://unsplash.com/photos/<id>/download?force=true` el 2
 
 | Archivo | Uso | Origen | Autor | Licencia | Tamaño |
 |---|---|---|---|---|---|
-| `public/images/trabajo-estudio.webp` (1040x1280) | Hero de la home (recorte vertical 4:5 del original; las fichas de producto van encima) | https://unsplash.com/photos/woman-working-on-laptop-in-a-minimalist-room-G-XfCWKGHLI | Leonardo Vargas (@leovamexican) | Unsplash License | 65 KB |
 | `public/images/escritorio-calculadora.webp` (1200x800) | Home, función «Calculadoras» | https://unsplash.com/photos/desk-with-calculator-notebook-pencil-and-plant-QfQW294I8sQ | Cht Gsml (@karepesinde) | Unsplash License | 23 KB |
 | `public/images/equipo-pyme.webp` (1200x800) | Home, sección «Pymes y microempresas» | https://unsplash.com/photos/two-women-sitting-at-a-table-with-a-laptop-mlwrIzr7yNs | Creatopy (@creatopy) | Unsplash License | 51 KB |
 

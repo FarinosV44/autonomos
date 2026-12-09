@@ -46,6 +46,22 @@ test.describe("Landing", () => {
     expect(overflow).toBe(false);
   });
 
+  test("el hero trae el formulario rápido de consulta: valida sin enviar y no desborda en móvil", async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 800 });
+    await page.goto("/");
+    const form = page.getByTestId("quick-advisory");
+    await expect(form.getByText("¿Hablamos de tu caso?")).toBeVisible();
+    await expect(form.getByLabel("Qué necesitas")).toBeVisible();
+    await form.getByRole("button", { name: "Pedir mi consulta gratis" }).click();
+    // Vacío: avisa y lleva el foco al primer campo con error; no se envía nada.
+    await expect(form.getByText("Revisa los campos marcados antes de enviar.")).toBeVisible();
+    await expect(form.getByLabel("Nombre", { exact: true })).toBeFocused();
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
+    expect(overflow).toBe(false);
+    const results = await new AxeBuilder({ page }).include('[data-testid="quick-advisory"]').analyze();
+    expect(results.violations).toEqual([]);
+  });
+
   test("con sesión iniciada la cabecera ofrece «Ir a mi panel»; sin ella, Entrar y Empezar gratis", async ({ page, context, baseURL }) => {
     await page.goto("/");
     const banner = page.getByRole("banner");
@@ -88,7 +104,8 @@ test.describe("Landing", () => {
       }
     });
     const n = await imgs.count();
-    expect(n).toBeGreaterThanOrEqual(3);
+    // La foto del hero se sustituyó por el formulario rápido de consulta: quedan las de las secciones.
+    expect(n).toBeGreaterThanOrEqual(2);
     for (let i = 0; i < n; i++) {
       const img = imgs.nth(i);
       expect((await img.getAttribute("alt"))!.length).toBeGreaterThan(20);

@@ -2,6 +2,12 @@
 
 Documento vivo para retomar el trabajo tras una interrupción. Encargo completo en `docs/MASTER-PROMPT.md` (roadmap en fases 0–7).
 
+## 2026-12-09 — Formulario rápido de consulta en la portada
+
+- La foto del hero y sus fichas (HeroVisual) se sustituyen por `QuickAdvisoryForm` (src/components/advisory/), a imagen del presupuesto rápido de European Commerce Compliance: qué necesitas, nombre, teléfono opcional, correo, el caso en una frase y consentimiento. Usa la misma acción `sendAdvisoryRequest`, la misma validación, límites por IP y correo, campo trampa y evento de conversión que /con-asesor/; el nivel del plan va como «sin_decidir». Enlace al formulario completo debajo.
+- Fuera `public/images/trabajo-estudio.webp` (sin uso) y su fila de docs/ASSETS.md.
+- E2E en tests/e2e/landing.spec.ts: valida sin enviar, foco al primer error, sin desbordar a 375 px y axe sin violaciones; la prueba de imágenes baja a ≥2.
+
 ## 2026-12-08 — SEO con DinoRANK, glosario «IVA devengado» y auditoría de funciones por plan (main)
 
 - **DinoRANK**: el dominio no estaba dado de alta; se creó el proyecto (España, castellano, web de servicios), se lanzó el rastreo on page y se pusieron las menciones de marca de SEO en LLMs. **Pendiente del titular**: conectar Search Console y Analytics en DinoRANK (pide permiso de Google) y revisar el campo «Menciones de marca» del proyecto (se coló la descripción del proyecto) y añadir los prompts a seguir (el asistente de DinoRANK no respondía).
