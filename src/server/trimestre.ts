@@ -8,6 +8,7 @@ import { vatRateRecognised } from "@/lib/vat-rates";
 import { findNumberingGaps, quarterRange, type NumberingGap, type Quarter } from "@/lib/quarter-close";
 import { ANNUAL_PERIOD, type AnnualModel } from "@/lib/annual-sheet";
 import { profileToObligations } from "@/lib/year-plan";
+import { VAT_303_BLOCK_NOTE, vat303EstimateBlocked } from "@/lib/vat-303-estimate";
 import { summarize, type InvoiceRow, type ProfileRow } from "./account";
 
 /** Modelos trimestrales que se pueden marcar como presentados (la tabla tax_filings los admite; el 131 con la migración 20261201001100). */
@@ -269,13 +270,10 @@ export function buildQuarterClose(input: {
       if (d.period !== period || !isFilingModel(d.model)) continue;
       let amount: QuarterModel["amount"] = null;
       let amountNote: string | undefined;
-      const cashBasis = profile.vat_regime === "criterio_caja";
-      const modulosVat = profile.estimation_mode === "modulos" || profile.irpf_regime === "modulos";
-      if (d.model === "303" && (cashBasis || modulosVat)) {
+      const vatBlock = vat303EstimateBlocked(profile);
+      if (d.model === "303" && vatBlock) {
         // El cálculo del panel es el del régimen general con IVA devengado en la fecha de la factura: aquí no vale.
-        amountNote = cashBasis
-          ? "Con criterio de caja el IVA se devenga al cobrar y se deduce al pagar: el panel calcula por fecha de factura y no estima este importe."
-          : "En módulos el IVA suele ir por el régimen simplificado, con otro cálculo: el panel no estima este importe.";
+        amountNote = VAT_303_BLOCK_NOTE[vatBlock];
       } else if (d.model === "303" && q303) {
         const r = q303.result.finalResult;
         amount = { euros: Math.abs(r), outcome: r > 0 ? "a_ingresar" : r < 0 ? "a_compensar" : "sin_cuota" };

@@ -7,8 +7,9 @@
  * exacta) y con fechas ISO aaaa-mm-dd sin zona horaria («hoy» lo fija quien llama, en hora de Madrid).
  *
  * Criterios (todos se listan en `assumptions`):
- * - Cobros: en su vencimiento; sin vencimiento pactado, a los 30 días naturales de la factura (plazo legal supletorio,
- *   art. 4.1 de la Ley 3/2004). Un cobro con esa fecha ya pasada NO se da por cobrado: se enseña aparte.
+ * - Cobros: en su vencimiento; sin vencimiento pactado, a los 30 días naturales de la factura. Es un SUPUESTO que toma el
+ *   plazo que la Ley 3/2004 (art. 4.1) fija entre empresas cuando no se pacta otro; no es el plazo real de cada cliente.
+ *   Un cobro con esa fecha ya pasada NO se da por cobrado: se enseña aparte.
  * - Pagos: en su vencimiento (o a los 30 días); uno ya vencido se supone pagado hoy (prudencia: lo debes).
  * - La retención de un gasto aún sin pagar se ingresa en el 111/115 del trimestre en que se paga (art. 78.1 RIRPF).
  * - Cuota de autónomos: la misma cada mes, cargada el último día hábil (festivos nacionales) del mes.
@@ -31,7 +32,7 @@ const PositiveCents = z.number().int().min(0).max(MAX_CENTS);
 const IsoDate = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/, "Fecha ISO yyyy-mm-dd");
 const Label = z.string().min(1).max(200);
 
-/** Plazo de pago supletorio cuando la factura no fija vencimiento (art. 4.1 Ley 3/2004). */
+/** Días que se suponen cuando la factura no fija vencimiento (el plazo entre empresas sin pacto del art. 4.1 Ley 3/2004). */
 export const DEFAULT_PAYMENT_TERM_DAYS = 30;
 export const FORECAST_DEFAULT_WEEKS = 13;
 
@@ -92,7 +93,12 @@ export const CashForecastInputSchema = z.object({
   payables: z.array(ForecastPayableSchema).max(20_000).default([]),
   taxes: z.array(ForecastTaxSchema).max(100).default([]),
   /** Cuota mensual de autónomos en céntimos; null si no se conoce (no se incluye y se avisa). */
-  socialSecurityMonthlyFeeCents: PositiveCents.nullable(),
+  /**
+   * Cuota de autónomos de cada mes (aaaa-mm), en céntimos: permite que cambie (fin de la tarifa plana, tipos de otro año).
+   * Un mes que no aparece no lleva cuota (quien llama avisa del motivo). null: no se conoce ninguna (se avisa).
+   * Puede incluir meses anteriores a hoy: sirven para avisar de las cuotas cargadas después de la fecha del saldo.
+   */
+  socialSecurityFees: z.array(z.object({ month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/), feeCents: PositiveCents })).max(60).nullable(),
 }).refine((v) => !v.opening || v.opening.date <= v.today, { message: "La fecha del saldo no puede ser futura.", path: ["opening", "date"] });
 export type CashForecastInput = z.input<typeof CashForecastInputSchema>;
 
@@ -252,21 +258,27 @@ export function calculateCashForecast(raw: CashForecastInput): CalculationResult
     push({ key: `impuesto:${tax.id}`, kind: "impuesto", date: tax.dueDate, label: `Modelo ${tax.model} del ${tax.period}`, amountCents: -tax.amountCents, ref: tax.id, basis: "plazo_fiscal", ...(tax.provisional ? { provisional: true } : {}) });
   }
 
-  // Cuota de autónomos: último día hábil de cada mes del horizonte.
-  const fee = i.socialSecurityMonthlyFeeCents;
-  if (fee !== null && fee > 0) {
-    let fy = Number(today.slice(0, 4));
-    let fm = Number(today.slice(5, 7));
-    for (;;) {
-      const day = lastBusinessDayOfMonth(fy, fm);
-      if (day > horizonEnd) break;
-      if (day >= today) push({ key: `cuota:${fy}-${pad(fm)}`, kind: "cuota", date: day, label: `Cuota de autónomos de ${MONTHS[fm - 1]} de ${fy}`, amountCents: -fee, ref: `${fy}-${pad(fm)}`, basis: "ultimo_dia_habil" });
-      fm += 1;
-      if (fm === 13) {
-        fm = 1;
-        fy += 1;
-      }
+  // Cuota de autónomos: la de cada mes, el último día hábil del mes, dentro del horizonte.
+  const fees = i.socialSecurityFees;
+  const feeCharges = (fees ?? [])
+    .filter((f) => f.feeCents > 0)
+    .map((f) => ({ ...f, date: lastBusinessDayOfMonth(Number(f.month.slice(0, 4)), Number(f.month.slice(5, 7))) }));
+  const seenMonths = new Set<string>();
+  for (const f of feeCharges) {
+    if (!inHorizon(f.date) || seenMonths.has(f.month)) continue;
+    seenMonths.add(f.month);
+    push({ key: `cuota:${f.month}`, kind: "cuota", date: f.date, label: `Cuota de autónomos de ${MONTHS[Number(f.month.slice(5, 7)) - 1]} de ${f.month.slice(0, 4)}`, amountCents: -f.feeCents, ref: f.month, basis: "ultimo_dia_habil" });
+  }
+
+  // Pagos que vencieron entre la fecha del saldo y hoy: si ya se pagaron, el saldo indicado no los refleja.
+  const sinceBalance: string[] = [];
+  if (i.opening && i.opening.date < today) {
+    const after = (date: string) => date > i.opening!.date && date < today;
+    for (const tax of [...i.taxes].sort((a, b) => a.dueDate.localeCompare(b.dueDate) || a.model.localeCompare(b.model))) {
+      if (tax.amountCents > 0 && after(tax.dueDate)) sinceBalance.push(`el modelo ${tax.model} del ${tax.period}`);
     }
+    const months = feeCharges.filter((f) => after(f.date)).map((f) => MONTHS[Number(f.month.slice(5, 7)) - 1]);
+    if (months.length > 0) sinceBalance.push(`la cuota de autónomos de ${listEs([...new Set(months)])}`);
   }
 
   // Orden: por fecha; el mismo día, primero las salidas (prudencia) y después por clase y clave (determinista).
@@ -335,10 +347,12 @@ export function calculateCashForecast(raw: CashForecastInput): CalculationResult
   if (overdueReceivables.length > 0) t.add("TES.COBROS_VENCIDOS", "Cobros que ya deberían haber llegado (no se cuentan)", euros(overdueReceivablesCents));
 
   const warnings: string[] = [];
-  if (firstNegative) warnings.push(`Te quedarías en descubierto la semana del ${fmtDate(firstNegative.weekStart)}: el ${fmtDate(firstNegative.date)} el saldo bajaría a ${esAmount(euros(firstNegative.balanceCents))} €.`);
+  if (firstNegative && openingCents < 0) warnings.push(`Tu cuenta ya parte en descubierto: el saldo que indicaste el ${fmtDate(i.opening!.date)} es de ${esAmount(euros(openingCents))} €.${lowest.balanceCents < openingCents ? ` Con lo previsto, el punto más bajo sería ${esAmount(euros(lowest.balanceCents))} € el ${fmtDate(lowest.date)}.` : ""}`);
+  else if (firstNegative) warnings.push(`Te quedarías en descubierto la semana del ${fmtDate(firstNegative.weekStart)}: el ${fmtDate(firstNegative.date)} el saldo bajaría a ${esAmount(euros(firstNegative.balanceCents))} €.`);
   if (assumedZero) warnings.push("No has indicado el saldo de tu cuenta: la previsión parte de 0 € y solo muestra cuánto sube o baja. Indícalo en el resumen para ver el saldo real.");
   else if (stale) warnings.push(`El saldo del que parte la previsión tiene ${ageDays} días: actualízalo para que sea fiable.`);
-  if (fee === null) warnings.push("No has indicado tu base de cotización: la previsión no incluye la cuota de autónomos.");
+  if (sinceBalance.length > 0) warnings.push(`Tu saldo es del ${fmtDate(i.opening!.date)}; desde entonces vencieron ${listEs(sinceBalance)}: si ya los pagaste, actualiza el saldo para que la previsión parta de la cifra real.`);
+  if (fees === null) warnings.push("No has indicado tu base de cotización: la previsión no incluye la cuota de autónomos.");
   if (overdueReceivables.length > 0) warnings.push(`Tienes ${overdueReceivables.length === 1 ? "1 cobro que ya debería haber llegado" : `${overdueReceivables.length} cobros que ya deberían haber llegado`} (${esAmount(euros(overdueReceivablesCents))} €): no se cuentan en la previsión hasta que los cobres o les pongas una fecha nueva.`);
   if (movements.some((mv) => mv.provisional)) warnings.push("Algún impuesto es del trimestre en curso: su importe es provisional y cambiará con las facturas que registres hasta el cierre.");
 
@@ -355,7 +369,7 @@ export function calculateCashForecast(raw: CashForecastInput): CalculationResult
     overdueReceivables,
     overdueReceivablesCents,
     later,
-    socialSecurityIncluded: fee !== null && fee > 0,
+    socialSecurityIncluded: movements.some((mv) => mv.kind === "cuota"),
   };
 
   return envelope({
@@ -367,12 +381,12 @@ export function calculateCashForecast(raw: CashForecastInput): CalculationResult
     sources: [LEY_3_2004, RIRPF_78, ...src("LIVA", "LIRPF", "AEAT_CALENDARIO", "LGSS")],
     assumptions: [
       "El saldo de partida es el último que indicaste, como si fuera el de hoy: no leemos tu banco.",
-      `Cada factura emitida pendiente se cobra el día de su vencimiento; sin vencimiento, a los ${DEFAULT_PAYMENT_TERM_DAYS} días de su fecha (plazo legal supletorio, art. 4.1 de la Ley 3/2004).`,
+      `Cada factura emitida pendiente se cobra el día de su vencimiento. Si no tiene vencimiento, suponemos ${DEFAULT_PAYMENT_TERM_DAYS} días desde su fecha: es el plazo que fija la Ley 3/2004 (art. 4.1) entre empresas cuando no se pacta otro, no el plazo real de tu cliente; pon el vencimiento en la factura si lo conoces.`,
       "Los cobros que ya deberían haber llegado no se dan por cobrados: se enseñan aparte.",
       `Cada factura recibida pendiente se paga en su vencimiento (o a los ${DEFAULT_PAYMENT_TERM_DAYS} días de su fecha); las ya vencidas, hoy.`,
       "Los impuestos son los que calcula tu panel con las facturas registradas (303 y 130; 111 y 115 si tienes retenciones), en el último día de su plazo. Los del trimestre en curso cambiarán con las facturas que faltan. Un 303 a compensar no sale de la cuenta.",
       "La retención de un gasto aún sin pagar se ingresa en el 111 o 115 del trimestre en que lo pagues.",
-      "La cuota de autónomos es la de tu base actual, la misma todos los meses, cargada el último día hábil de cada mes.",
+      "La cuota de autónomos de cada mes es la de la tarifa plana mientras dure y, después, la de tu base de cotización actual con los tipos de ese año; se carga el último día hábil del mes.",
       "El mismo día, primero salen los pagos y después entran los cobros.",
     ],
     limitations: [
@@ -382,6 +396,11 @@ export function calculateCashForecast(raw: CashForecastInput): CalculationResult
     ],
     warnings,
   });
+}
+
+/** «a», «a y b», «a, b y c». */
+function listEs(items: readonly string[]): string {
+  return items.length <= 1 ? (items[0] ?? "") : `${items.slice(0, -1).join(", ")} y ${items[items.length - 1]}`;
 }
 
 const MONTHS = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];

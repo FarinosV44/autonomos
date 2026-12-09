@@ -15,7 +15,7 @@ export const KIND_LABEL: Record<ForecastMovement["kind"], string> = {
 
 export const BASIS_LABEL: Record<ForecastMovement["basis"], string> = {
   vencimiento: "Vencimiento de la factura",
-  plazo_legal: "Sin vencimiento: 30 días desde la factura",
+  plazo_legal: "Sin vencimiento: se suponen 30 días desde la factura",
   vencido_hoy: "Ya vencido: se supone pagado hoy",
   plazo_fiscal: "Último día del plazo",
   ultimo_dia_habil: "Último día hábil del mes",

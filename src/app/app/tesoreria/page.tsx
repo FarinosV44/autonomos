@@ -45,9 +45,9 @@ export default async function Page() {
   return (
     <div className="space-y-6">
       {header}
-      <AccountWarnings warnings={[...loadWarnings, ...inputs.summary.warnings, ...inputs.notes]} />
+      <AccountWarnings warnings={[...loadWarnings, ...inputs.summary.warnings]} />
       {forecast ? (
-        <CashForecastView forecast={forecast} csvHref="/api/informes/tesoreria" />
+        <CashForecastView forecast={forecast} notes={inputs.notes} csvHref="/api/informes/tesoreria" />
       ) : (
         <Alert tone="error" testId="forecast-error">No se ha podido calcular la previsión con tus datos. Revisa que tus facturas pendientes tengan fechas e importes correctos o contacta con soporte.</Alert>
       )}

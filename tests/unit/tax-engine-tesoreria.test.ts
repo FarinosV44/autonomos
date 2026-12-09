@@ -32,7 +32,7 @@ const BASE: CashForecastInput = {
     { id: "130-2026-4", model: "130", period: "4T 2026", dueDate: "2027-02-01", amountCents: 0, provisional: true },
     { id: "303-2026-3", model: "303", period: "3T 2026", dueDate: "2026-11-20", amountCents: 99_999 },
   ],
-  socialSecurityMonthlyFeeCents: 30_000,
+  socialSecurityFees: ["2026-12", "2027-01", "2027-02", "2027-03"].map((month) => ({ month, feeCents: 30_000 })),
 };
 
 describe("calendario de la previsión", () => {
@@ -118,7 +118,7 @@ describe("calculateCashForecast", () => {
 
 describe("casos límite", () => {
   it("sin saldo indicado parte de 0 y lo dice; sin base de cotización no hay cuota y lo dice", () => {
-    const r = calculateCashForecast({ ...BASE, opening: null, socialSecurityMonthlyFeeCents: null });
+    const r = calculateCashForecast({ ...BASE, opening: null, socialSecurityFees: null });
     expect(r.result.opening).toMatchObject({ balanceCents: 0, assumedZero: true, date: null });
     expect(r.result.socialSecurityIncluded).toBe(false);
     expect(r.result.movements.some((m) => m.kind === "cuota")).toBe(false);
@@ -133,7 +133,7 @@ describe("casos límite", () => {
       opening: { balanceCents: 0, date: "2026-12-09" },
       receivables: [{ id: "a", label: "Cobro", issueDate: "2026-12-01", dueDate: "2026-12-10", amountCents: 10_000 }],
       payables: [{ id: "b", label: "Pago", issueDate: "2026-12-01", dueDate: "2026-12-10", amountCents: 10_000 }],
-      socialSecurityMonthlyFeeCents: 0,
+      socialSecurityFees: [],
     });
     expect(r.result.lowest).toEqual({ balanceCents: -10_000, date: "2026-12-10", week: 0 });
     expect(r.result.totals.closingCents).toBe(0);
@@ -144,8 +144,43 @@ describe("casos límite", () => {
     const old = calculateCashForecast({ ...BASE, opening: { balanceCents: 100_000, date: "2026-10-01" } });
     expect(old.result.opening.stale).toBe(true);
     expect(old.warnings.some((w) => w.includes("tiene 69 días"))).toBe(true);
-    const neg = calculateCashForecast({ ...BASE, opening: { balanceCents: -1, date: "2026-12-09" }, receivables: [], payables: [], taxes: [], socialSecurityMonthlyFeeCents: null });
+    const neg = calculateCashForecast({ ...BASE, opening: { balanceCents: -1, date: "2026-12-09" }, receivables: [], payables: [], taxes: [], socialSecurityFees: null });
     expect(neg.result.firstNegative).toEqual({ date: "2026-12-09", week: 0, weekStart: "2026-12-09", balanceCents: -1 });
+    // Sin «Te quedarías…»: la cuenta YA está en descubierto.
+    expect(neg.warnings[0]).toMatch(/^Tu cuenta ya parte en descubierto: el saldo que indicaste el 09\/12\/2026 es de .0,01 €\.$/);
+    const negWorse = calculateCashForecast({ ...BASE, opening: { balanceCents: -1_000, date: "2026-12-09" } });
+    expect(negWorse.warnings[0]).toMatch(/^Tu cuenta ya parte en descubierto: .*el punto más bajo sería .* el 26\/02\/2027\.$/);
+  });
+
+  it("saldo anterior a plazos ya vencidos: avisa de lo que venció entretanto (impuestos con importe y cuotas)", () => {
+    const r = calculateCashForecast({
+      ...BASE,
+      opening: { balanceCents: 100_000, date: "2026-10-12" },
+      taxes: [
+        { id: "303-2026-3", model: "303", period: "3T 2026", dueDate: "2026-10-20", amountCents: 50_000 },
+        { id: "130-2026-3", model: "130", period: "3T 2026", dueDate: "2026-10-20", amountCents: 20_000 },
+        { id: "111-2026-3", model: "111", period: "3T 2026", dueDate: "2026-10-20", amountCents: 0 },
+        { id: "303-2026-2", model: "303", period: "2T 2026", dueDate: "2026-07-20", amountCents: 1 },
+      ],
+      socialSecurityFees: ["2026-09", "2026-10", "2026-11", "2026-12"].map((month) => ({ month, feeCents: 30_000 })),
+    });
+    expect(r.warnings).toContain("Tu saldo es del 12/10/2026; desde entonces vencieron el modelo 130 del 3T 2026, el modelo 303 del 3T 2026 y la cuota de autónomos de octubre y noviembre: si ya los pagaste, actualiza el saldo para que la previsión parta de la cifra real.");
+    // Lo vencido antes de hoy no entra en la serie.
+    expect(r.result.movements.filter((m) => m.kind === "impuesto")).toEqual([]);
+    expect(r.result.movements.filter((m) => m.kind === "cuota").map((m) => m.key)).toEqual(["cuota:2026-12"]);
+    // Con el saldo de hoy no hay aviso.
+    expect(calculateCashForecast({ ...BASE, opening: { balanceCents: 1, date: "2026-12-09" } }).warnings.some((w) => w.startsWith("Tu saldo es del"))).toBe(false);
+  });
+
+  it("la cuota puede cambiar de un mes a otro (fin de la tarifa plana) y un mes sin cuota no se carga", () => {
+    const r = calculateCashForecast({ ...BASE, socialSecurityFees: [{ month: "2026-12", feeCents: 8_000 }, { month: "2027-01", feeCents: 30_265 }] });
+    expect(r.result.movements.filter((m) => m.kind === "cuota").map((m) => [m.date, m.amountCents])).toEqual([
+      ["2026-12-31", -8_000],
+      ["2027-01-29", -30_265],
+    ]);
+    expect(r.result.totals.socialSecurityCents).toBe(38_265);
+    expect(r.assumptions.some((a) => a.includes("tarifa plana mientras dure"))).toBe(true);
+    expect(r.assumptions.some((a) => a.includes("entre empresas cuando no se pacta otro"))).toBe(true);
   });
 
   it("la retención de un pago que cae después del plazo del trimestre no entra en el horizonte", () => {

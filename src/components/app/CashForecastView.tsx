@@ -13,11 +13,12 @@ const neg = (c: number) => (c < 0 ? "text-aviso font-semibold" : "");
  * accesible), tablas por semana y por mes, cada línea con su origen, cobros atrasados y supuestos. Server component.
  * `csvHref` solo se pasa cuando la descarga está disponible (página con sesión).
  */
-export function CashForecastView({ forecast, csvHref, balanceHref = "/app/#liquidez" }: { forecast: CalculationResult<CashForecastResult>; csvHref?: string; balanceHref?: string }) {
+export function CashForecastView({ forecast, notes = [], csvHref, balanceHref = "/app/#liquidez" }: { forecast: CalculationResult<CashForecastResult>; notes?: readonly string[]; csvHref?: string; balanceHref?: string }) {
   const r = forecast.result;
   const lines = withRunningBalance(r);
   const overdraft = r.firstNegative ? forecast.warnings[0] : null;
-  const otherWarnings = forecast.warnings.filter((w) => w !== overdraft);
+  // Avisos del cálculo y notas de lo que la previsión no ha podido incluir (régimen de IVA, fin de la tarifa plana…).
+  const otherWarnings = [...forecast.warnings.filter((w) => w !== overdraft), ...notes];
   const max = Math.max(1, ...r.weeks.map((w) => Math.abs(w.closingCents)), Math.abs(r.lowest.balanceCents));
   const anyNegative = r.weeks.some((w) => w.closingCents < 0);
 
@@ -46,7 +47,7 @@ export function CashForecastView({ forecast, csvHref, balanceHref = "/app/#liqui
   ];
   const overdueCols: Column<OverdueReceivable>[] = [
     { key: "factura", header: "Factura", primary: true, rowHeader: true, className: "max-w-[22rem] romper", cell: (o) => o.label },
-    { key: "debia", header: "Debía cobrarse", cell: (o) => `${shortDate(o.expectedDate)}${o.basis === "plazo_legal" ? " (30 días)" : ""}` },
+    { key: "debia", header: "Debía cobrarse", cell: (o) => `${shortDate(o.expectedDate)}${o.basis === "plazo_legal" ? " (supuesto: 30 días)" : ""}` },
     { key: "retraso", header: "Retraso", align: "right", cell: (o) => `${o.daysLate} ${o.daysLate === 1 ? "día" : "días"}` },
     { key: "importe", header: "Importe", align: "right", cell: (o) => formatCents(o.amountCents) },
   ];

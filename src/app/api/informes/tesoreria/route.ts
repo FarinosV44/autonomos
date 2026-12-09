@@ -14,7 +14,7 @@ export async function GET(req: Request) {
     feature: "tesoreria",
     limiter: "informes-tesoreria",
     file: "prevision-de-tesoreria",
-    allowQuarter: false,
+    period: "today",
     build: async (c) => {
       const now = new Date();
       const balance = await loadLatestBalance(c.supabase, c.userId, madridIso(now));

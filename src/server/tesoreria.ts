@@ -1,7 +1,8 @@
 import "server-only";
-import { SUPPORTED_YEARS, addDays, calculateCashForecast, retaMonthlyFee, type CalculationResult, type CashForecastInput, type CashForecastResult, type FiscalYear } from "@cuadra/tax-engine";
+import { SUPPORTED_YEARS, addDays, calculateCashForecast, isProvisionalYear, retaMonthlyFee, type CalculationResult, type CashForecastInput, type CashForecastResult, type FiscalYear } from "@cuadra/tax-engine";
 import type { FixedAssetRow } from "@/lib/fixed-assets";
 import { madridIso } from "@/lib/madrid-date";
+import { vat303EstimateBlocked } from "@/lib/vat-303-estimate";
 import { withholdingQuarter } from "@/lib/withholdings";
 import { isOpenInvoice, pendingWithholdingCents, relevantDeadlines, resolveFiscalYear, summarize, type InvoiceRow, type ProfileRow } from "./account";
 import type { BalanceRow } from "./liquidity";
@@ -60,13 +61,23 @@ export function forecastInputs(profile: ProfileRow, invoices: InvoiceRow[], asse
       return { id: i.id, label: label(i), issueDate: i.issue_date, dueDate: i.due_date ?? null, amountCents: Number(i.total_cents), withholdingCents: w, withholdingModel: w > 0 ? (i.withholding_kind === "alquiler" ? ("115" as const) : ("111" as const)) : null };
     });
 
-  // 303 y 130 de los plazos del calendario del perfil dentro del horizonte.
+  // Desde cuándo interesan los plazos: hoy o, si el saldo es anterior, su fecha (para avisar de lo que venció entretanto).
+  const from = balance && balance.balanceDate < today ? balance.balanceDate : today;
+
+  // 303 y 130 de los plazos del calendario del perfil hasta el final del horizonte. El 303 solo en régimen general: con
+  // criterio de caja o en módulos la cifra del panel (IVA por fecha de factura) no vale y no se estima (igual que en «Tu trimestre»).
   const taxes: CashForecastInput["taxes"] = [];
   const unsupportedYears = new Set<number>();
-  for (const d of relevantDeadlines(profile, today)) {
+  const vatBlock = vat303EstimateBlocked(profile);
+  let vatSkipped = false;
+  for (const d of relevantDeadlines(profile, from)) {
     if (d.date > horizonEnd) continue;
     const m = /^(303|130)-(\d{4})-([1-4])$/.exec(d.key);
     if (!m) continue;
+    if (m[1] === "303" && vatBlock) {
+      if (d.date >= today) vatSkipped = true;
+      continue;
+    }
     const y = Number(m[2]);
     const q = Number(m[3]);
     const s = summaryOf(y);
@@ -74,28 +85,35 @@ export function forecastInputs(profile: ProfileRow, invoices: InvoiceRow[], asse
       unsupportedYears.add(y);
       continue;
     }
-    const provisional = y === Number(today.slice(0, 4)) && q === quarterOf(today);
-    const amount = m[1] === "303" ? Math.max(0, s.m303ByQuarter.get(q)?.result.finalResult ?? 0) : (s.m130ByQuarter.get(q)?.result.amountToPay ?? 0);
     if (m[1] === "303" ? !s.m303ByQuarter.has(q) : !s.m130ByQuarter.has(q)) continue;
+    const provisional = y === Number(today.slice(0, 4)) && q === quarterOf(today);
+    const amount = m[1] === "303" ? Math.max(0, s.m303ByQuarter.get(q)!.result.finalResult) : s.m130ByQuarter.get(q)!.result.amountToPay;
     taxes.push({ id: d.key, model: m[1] as "303" | "130", period: d.period, dueDate: d.date, amountCents: toCents(amount), provisional });
   }
-  // 111 y 115 del trimestre en curso y del anterior (los únicos cuyo plazo puede caer en el horizonte) si tienen importe.
+  if (vatSkipped && vatBlock) notes.push(vatBlock === "criterio_caja" ? "Con criterio de caja el IVA se ingresa según lo que cobras y pagas, no por la fecha de la factura: la previsión no incluye el modelo 303. Apártalo tú en su plazo." : "En módulos el IVA va por el régimen simplificado, con otro cálculo: la previsión no incluye el modelo 303 (ni el 131). Apártalos tú en su plazo.");
+  // 111 y 115 de los trimestres cuyo plazo puede caer entre `from` y el final del horizonte, si tienen importe.
   const thisQ = { y: Number(today.slice(0, 4)), q: quarterOf(today) };
-  const prevQ = thisQ.q === 1 ? { y: thisQ.y - 1, q: 4 as const } : { y: thisQ.y, q: (thisQ.q - 1) as 1 | 2 | 3 };
-  for (const { y, q } of [prevQ, thisQ]) {
+  type Q = { y: number; q: 1 | 2 | 3 | 4 };
+  const next = (k: Q): Q => (k.q === 4 ? { y: k.y + 1, q: 1 } : { y: k.y, q: (k.q + 1) as 2 | 3 | 4 });
+  const quarters: Q[] = [];
+  // Desde el trimestre anterior al de `from` (su plazo vence ya en el de `from`) hasta el en curso; como mucho 12.
+  let k: Q = quarterOf(from) === 1 ? { y: Number(from.slice(0, 4)) - 1, q: 4 } : { y: Number(from.slice(0, 4)), q: (quarterOf(from) - 1) as 1 | 2 | 3 };
+  for (let guard = 0; guard < 12; guard++) {
+    quarters.push(k);
+    if (k.y === thisQ.y && k.q === thisQ.q) break;
+    k = next(k);
+  }
+  for (const { y, q } of quarters) {
     if (!supported(y)) continue;
     for (const model of ["111", "115"] as const) {
       const r = withholdingQuarter(model, invoices, y, q).calc.result;
-      if (r.amountToPay <= 0 || r.dueDate < today || r.dueDate > horizonEnd) continue;
+      if (r.amountToPay <= 0 || r.dueDate < from || r.dueDate > horizonEnd) continue;
       taxes.push({ id: `${model}-${y}-${q}`, model, period: `${q}T ${y}`, dueDate: r.dueDate, amountCents: toCents(r.amountToPay), provisional: y === thisQ.y && q === thisQ.q });
     }
   }
   if (unsupportedYears.size > 0) notes.push(`No se han podido estimar los impuestos de ${[...unsupportedYears].join(" y ")}: el motor aún no tiene los parámetros de ese ejercicio.`);
 
-  // Cuota de autónomos: la de la base indicada (o la tarifa plana vigente). Sin base: desconocida.
-  const onFlatRate = Boolean(profile.flat_rate_until) && (profile.flat_rate_until as string) >= today;
-  const base = profile.reta_base_monthly != null && Number.isFinite(Number(profile.reta_base_monthly)) ? Number(profile.reta_base_monthly) : null;
-  const fee = onFlatRate ? retaMonthlyFee(fy.year, 0, true) : base !== null && base > 0 ? retaMonthlyFee(fy.year, base) : null;
+  const fees = monthlyFees(profile, from, horizonEnd, today, notes);
 
   return {
     input: {
@@ -106,11 +124,53 @@ export function forecastInputs(profile: ProfileRow, invoices: InvoiceRow[], asse
       receivables,
       payables,
       taxes,
-      socialSecurityMonthlyFeeCents: fee === null ? null : toCents(fee),
+      socialSecurityFees: fees,
     },
     summary,
     notes,
   };
+}
+
+/**
+ * Cuota de autónomos de cada mes entre `from` y el final del horizonte: la tarifa plana en los meses hasta el de su fin
+ * (`flat_rate_until`) y, después, la de la base indicada con los tipos de ese año (los del último ejercicio disponible si el
+ * motor aún no tiene ese año). Sin tarifa plana ni base: null (desconocida). Los motivos de lo que falta van a `notes`.
+ */
+export function monthlyFees(profile: Pick<ProfileRow, "flat_rate_until" | "reta_base_monthly">, from: string, horizonEnd: string, today: string, notes: string[]): { month: string; feeCents: number }[] | null {
+  const flatUntil = profile.flat_rate_until && /^\d{4}-\d{2}-\d{2}$/.test(profile.flat_rate_until) ? profile.flat_rate_until : null;
+  const flatActive = flatUntil !== null && flatUntil >= from;
+  const base = profile.reta_base_monthly != null && Number.isFinite(Number(profile.reta_base_monthly)) && Number(profile.reta_base_monthly) > 0 ? Number(profile.reta_base_monthly) : null;
+  if (!flatActive && base === null) return null;
+  const latest = Math.max(...SUPPORTED_YEARS) as FiscalYear;
+  const out: { month: string; feeCents: number }[] = [];
+  const fallbackYears = new Set<number>();
+  const provisionalYears = new Set<number>();
+  let missingAfterFlat = false;
+  let y = Number(from.slice(0, 4));
+  let m = Number(from.slice(5, 7));
+  while (`${y}-${String(m).padStart(2, "0")}` <= horizonEnd.slice(0, 7)) {
+    const month = `${y}-${String(m).padStart(2, "0")}`;
+    const year = supported(y) ? y : latest;
+    const inHorizon = month >= today.slice(0, 7);
+    if (flatUntil !== null && month <= flatUntil.slice(0, 7)) {
+      out.push({ month, feeCents: toCents(retaMonthlyFee(year, 0, true)) });
+    } else if (base !== null) {
+      out.push({ month, feeCents: toCents(retaMonthlyFee(year, base)) });
+    } else if (inHorizon) {
+      missingAfterFlat = true;
+    }
+    if (inHorizon && year !== y) fallbackYears.add(y);
+    if (inHorizon && year === y && isProvisionalYear(y)) provisionalYears.add(y);
+    m += 1;
+    if (m === 13) {
+      m = 1;
+      y += 1;
+    }
+  }
+  if (missingAfterFlat && flatUntil) notes.push(`Tu tarifa plana termina el ${flatUntil.split("-").reverse().join("/")} y no has indicado tu base de cotización: desde entonces la previsión no incluye la cuota de autónomos. Indícala en Ajustes.`);
+  if (fallbackYears.size > 0) notes.push(`Aún no hay tipos de cotización de ${[...fallbackYears].join(" y ")}: la cuota de esos meses se calcula con los de ${latest}.`);
+  if (provisionalYears.size > 0) notes.push(`La cuota de autónomos de ${[...provisionalYears].join(" y ")} usa parámetros provisionales (aún sin publicar en el BOE).`);
+  return out;
 }
 
 /** Previsión calculada por el motor; null si el motor rechaza las entradas (nunca un error 500 en la pantalla). */

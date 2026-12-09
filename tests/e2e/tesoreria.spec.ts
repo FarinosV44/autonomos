@@ -45,7 +45,7 @@ test.describe("Tesorería (vista previa)", () => {
     await expect(lines).toContainText("Cuota de autónomos de enero de 2027");
     await expect(page.getByRole("table", { name: "Cobros atrasados que no se cuentan" })).toContainText("Reformas Lopez");
     await expect(page.getByTestId("forecast-later")).toContainText("1 cobro");
-    await expect(page.getByTestId("forecast-assumptions")).toContainText("art. 4.1 de la Ley 3/2004");
+    await expect(page.getByTestId("forecast-assumptions")).toContainText("Ley 3/2004 (art. 4.1) entre empresas");
     await axe(page);
   });
 

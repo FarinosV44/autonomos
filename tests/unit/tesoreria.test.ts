@@ -31,6 +31,7 @@ const invoices: InvoiceRow[] = [
   inv("issued", "2026-11-15", 700, "Borrador", { status: "draft", payment_status: "pending", due_date: "2026-12-15" }),
 ];
 const DEC = new Date("2026-12-09T10:00:00Z");
+const cents = (eur: number) => Math.round(eur * 100);
 
 const state = { allowed: true, feature: "" as string, balance: null as null | { balanceCents: number; balanceDate: string } };
 vi.mock("next/navigation", () => ({ redirect: (url: string) => { throw new Error(`redirect ${url}`); }, usePathname: () => "/app/tesoreria/" }));
@@ -77,7 +78,47 @@ describe("entradas de la previsión con los datos del titular", () => {
       { id: "130-2026-4", model: "130", period: "4T 2026", dueDate: "2027-02-01", amountCents: 286_000, provisional: true },
       { id: "303-2026-4", model: "303", period: "4T 2026", dueDate: "2027-02-01", amountCents: 300_300, provisional: true },
     ]);
-    expect(input.socialSecurityMonthlyFeeCents).toBe(Math.round(retaMonthlyFee(2026, 960.78) * 100));
+    // Cada mes con los tipos de su año (el saldo es del 07/12: desde diciembre hasta marzo, fin del horizonte).
+    expect(input.socialSecurityFees).toEqual([
+      { month: "2026-12", feeCents: cents(retaMonthlyFee(2026, 960.78)) },
+      ...["2027-01", "2027-02", "2027-03"].map((month) => ({ month, feeCents: cents(retaMonthlyFee(2027, 960.78)) })),
+    ]);
+  });
+
+  it("criterio de caja y módulos: el 303 del panel (por fecha de factura) no se descuenta y se dice por qué", () => {
+    const caja = forecastInputs({ ...profile, vat_regime: "criterio_caja" }, invoices, [], null, DEC);
+    expect(caja.input.taxes!.map((t) => t.id)).toEqual(["130-2026-4"]);
+    expect(caja.notes.some((n) => n.startsWith("Con criterio de caja") && n.includes("no incluye el modelo 303"))).toBe(true);
+    const modulos = forecastInputs({ ...profile, irpf_regime: "modulos", estimation_mode: "modulos" }, invoices, [], null, DEC);
+    expect(modulos.input.taxes!.filter((t) => t.model === "303" || t.model === "130")).toEqual([]);
+    expect(modulos.notes.some((n) => n.startsWith("En módulos") && n.includes("no incluye el modelo 303"))).toBe(true);
+    // Régimen general: sin nota.
+    expect(forecastInputs(profile, invoices, [], null, DEC).notes.some((n) => n.includes("modelo 303"))).toBe(false);
+  });
+
+  it("tarifa plana que termina el 31/12/2026: diciembre con la cuota fija y, desde enero, la de la base con los tipos de 2027", () => {
+    const flat = forecastInputs({ ...profile, flat_rate_until: "2026-12-31" }, invoices, [], null, DEC);
+    expect(flat.input.socialSecurityFees).toEqual([
+      { month: "2026-12", feeCents: cents(retaMonthlyFee(2026, 0, true)) },
+      ...["2027-01", "2027-02", "2027-03"].map((month) => ({ month, feeCents: cents(retaMonthlyFee(2027, 960.78)) })),
+    ]);
+    const f = buildCashForecast(flat)!;
+    expect(f.result.movements.filter((m) => m.kind === "cuota").map((m) => -m.amountCents)).toEqual([cents(retaMonthlyFee(2026, 0, true)), cents(retaMonthlyFee(2027, 960.78)), cents(retaMonthlyFee(2027, 960.78))]);
+    // Sin base de cotización: solo diciembre, y se avisa de que después no hay cuota.
+    const noBase = forecastInputs({ ...profile, flat_rate_until: "2026-12-31", reta_base_monthly: null }, invoices, [], null, DEC);
+    expect(noBase.input.socialSecurityFees).toEqual([{ month: "2026-12", feeCents: cents(retaMonthlyFee(2026, 0, true)) }]);
+    expect(noBase.notes).toContain("Tu tarifa plana termina el 31/12/2026 y no has indicado tu base de cotización: desde entonces la previsión no incluye la cuota de autónomos. Indícala en Ajustes.");
+  });
+
+  it("saldo del 12/10: avisa de que desde entonces vencieron el 303 y el 130 del 3T y las cuotas", () => {
+    const q3 = [...invoices, inv("issued", "2026-08-10", 1_000, "Cliente del verano", { payment_status: "paid" })];
+    const inputs = forecastInputs(profile, q3, [], { balanceCents: 500_000, balanceDate: "2026-10-12" }, DEC);
+    expect(inputs.input.taxes!.filter((t) => t.period === "3T 2026").map((t) => [t.id, t.dueDate, t.amountCents])).toEqual([
+      ["130-2026-3", "2026-10-20", 20_000],
+      ["303-2026-3", "2026-10-20", 21_000],
+    ]);
+    const f = buildCashForecast(inputs)!;
+    expect(f.warnings).toContain("Tu saldo es del 12/10/2026; desde entonces vencieron el modelo 130 del 3T 2026, el modelo 303 del 3T 2026 y la cuota de autónomos de octubre y noviembre: si ya los pagaste, actualiza el saldo para que la previsión parta de la cifra real.");
   });
 
   it("la previsión enseña de dónde sale cada línea y avisa del descubierto", () => {
@@ -95,7 +136,7 @@ describe("entradas de la previsión con los datos del titular", () => {
   it("en enero, el 4T del año anterior sale de su ejercicio y ya no es provisional; sin base de cotización no hay cuota", () => {
     const jan = forecastInputs({ ...profile, reta_base_monthly: null }, invoices, [], null, new Date("2027-01-10T10:00:00Z"));
     expect(jan.input.taxes!.find((t) => t.id === "303-2026-4")).toMatchObject({ amountCents: 300_300, provisional: false });
-    expect(jan.input.socialSecurityMonthlyFeeCents).toBeNull();
+    expect(jan.input.socialSecurityFees).toBeNull();
     expect(jan.input.opening).toBeNull();
   });
 
@@ -144,10 +185,11 @@ describe("control de plan de la predicción de tesorería", () => {
     expect(state.feature).toBe("tesoreria");
     expect(denied.status).toBe(403);
     state.allowed = true;
-    const ok = await GET(new Request("https://x.test/api/informes/tesoreria"));
+    // A fecha de hoy: un ?year= no se usa ni puede dar 400, y el fichero lleva la fecha.
+    const ok = await GET(new Request("https://x.test/api/informes/tesoreria?year=1999"));
     expect(ok.status).toBe(200);
     expect(ok.headers.get("Content-Type")).toContain("text/csv");
-    expect(ok.headers.get("Content-Disposition")).toMatch(/prevision-de-tesoreria-\d{4}\.csv/);
+    expect(ok.headers.get("Content-Disposition")).toMatch(/filename="prevision-de-tesoreria-\d{4}-\d{2}-\d{2}\.csv"/);
     expect(await ok.text()).toContain("Saldo de partida");
   });
 });
