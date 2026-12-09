@@ -111,3 +111,6 @@ export function providerFacts(): Array<{ label: string; value: string }> {
 
 /** Versión de la hoja de encargo modelo (/con-asesor/hoja-de-encargo/). Cambiarla cuando cambie su texto. */
 export const ENGAGEMENT_LETTER_VERSION = "2026-12-06";
+
+/** Sección del despacho para el alta de autónomos y la constitución de sociedades (ruta en PROFESSIONAL_PROVIDER.web). */
+export const PRAETORIA_ALTA_Y_SOCIEDADES = "/derecho-mercantil/#alta-autonomos-y-sociedades";

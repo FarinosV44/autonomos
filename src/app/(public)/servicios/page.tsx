@@ -41,6 +41,11 @@ export default function Page() {
               </Link>
             ))}
             {s.note && <p className="mt-4 text-sm text-tinta-2">{s.note}</p>}
+            {s.firmCta && (
+              <a href={`${PROFESSIONAL_PROVIDER.web}${s.firmCta.path}`} className="mt-3 text-sm font-medium text-cuadra underline underline-offset-4" data-testid="firm-cta">
+                {s.firmCta.label}
+              </a>
+            )}
             <p className="mt-auto pt-5 font-semibold">{s.price ? `${formatEur(s.price)} + IVA` : "Presupuesto cerrado antes de empezar"}</p>
             {s.active && (
               <SiteLink href={`/con-asesor/?servicio=${s.id}#solicitud`} className="btn btn-secundario mt-4" aria-label={`Solicitar presupuesto: ${s.name}`}>

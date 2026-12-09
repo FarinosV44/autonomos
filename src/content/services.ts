@@ -4,6 +4,7 @@
  * «presupuesto cerrado». Lo que queda por confirmar (habilitaciones ante la AEAT y la Seguridad Social) está en
  * docs/LEGAL-REVIEW.md: ningún texto afirma habilitaciones que no estén acreditadas.
  */
+import { PRAETORIA_ALTA_Y_SOCIEDADES } from "./provider";
 export interface ServiceDef {
   id: string;
   name: string;
@@ -17,6 +18,8 @@ export interface ServiceDef {
   active: boolean;
   /** Precisión visible sobre cómo se hace (autorizaciones, límites). */
   note?: string;
+  /** Enlace al despacho que presta el servicio (texto completo y ruta en PROFESSIONAL_PROVIDER.web). */
+  firmCta?: { label: string; path: string };
 }
 
 /** Cómo se presenta ante la AEAT: solo con apoderamiento del cliente (otras habilitaciones, pendientes: docs/LEGAL-REVIEW.md). */
@@ -32,7 +35,7 @@ export const SERVICES: ServiceDef[] = [
   { id: "requerimiento", name: "Requerimientos de Hacienda", summary: "Análisis del requerimiento o propuesta de liquidación y preparación de la respuesta.", scope: ["Lectura y explicación del requerimiento", "Estrategia y plazos", "Escrito de contestación o alegaciones"], documents: ["Notificación recibida", "Documentación relacionada"], requiresEngagementLetter: true, professional: "abogado", price: null, active: true, note: AEAT_FILING_NOTE },
   { id: "recursos-sanciones", name: "Recursos y sanciones tributarias", summary: "Recurso de reposición o reclamación económico-administrativa frente a liquidaciones y sanciones.", scope: ["Análisis de viabilidad", "Redacción y presentación del recurso", "Seguimiento"], documents: ["Resolución recurrida", "Expediente"], requiresEngagementLetter: true, professional: "abogado", price: null, active: true },
   { id: "planificacion", name: "Planificación fiscal", summary: "Revisión de tu situación para pagar lo justo: gastos, régimen, autónomo o sociedad.", scope: ["Sesión de análisis", "Informe con recomendaciones y cifras"], documents: ["Última renta", "Facturación del año"], requiresEngagementLetter: true, professional: "abogado", price: null, active: true },
-  { id: "constitucion-sl", name: "Constitución de sociedad limitada", summary: "Acompañamiento completo para crear tu SL: estatutos, notaría, registro y altas fiscales.", scope: ["Estatutos", "Coordinación con notaría y registro", "Alta censal de la sociedad"], documents: ["DNI de socios", "Denominación social"], requiresEngagementLetter: true, professional: "abogado", price: null, active: true, note: "Los aranceles de notaría y registro y las tasas no están incluidos: se pagan aparte." },
+  { id: "constitucion-sl", name: "Constitución de sociedad limitada", summary: "Acompañamiento completo para crear tu SL: estatutos, notaría, registro y altas fiscales.", scope: ["Estatutos", "Coordinación con notaría y registro", "Alta censal de la sociedad"], documents: ["DNI de socios", "Denominación social"], requiresEngagementLetter: true, professional: "abogado", price: null, active: true, note: "Los aranceles de notaría y registro y las tasas no están incluidos: se pagan aparte.", firmCta: { label: "Constituir una sociedad con Praetoria Abogados", path: PRAETORIA_ALTA_Y_SOCIEDADES } },
 ];
 
 /** Servicios que se pueden solicitar hoy. */

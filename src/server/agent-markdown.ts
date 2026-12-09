@@ -42,6 +42,7 @@ function sectionsMd(sections: ContentSection[]): string[] {
       out.push(...s.table.rows.map((r) => `| ${r.map(cell).join(" | ")} |`), "");
     }
     if (s.firmLine) out.push(s.firmLine.text.replace(PROFESSIONAL_PROVIDER.name, `[${PROFESSIONAL_PROVIDER.name}](${PROFESSIONAL_PROVIDER.web}${s.firmLine.path})`), "");
+    if (s.firmCta) out.push(`[${s.firmCta.label}](${PROFESSIONAL_PROVIDER.web}${s.firmCta.path})`, "");
     if (s.sisterLine) out.push(s.sisterLine.replace(SITE.sister.name, `[${SITE.sister.name}](${SITE.sister.url})`), "");
     if (s.bullets) out.push(...s.bullets.map((x) => `- ${mdLinks(x)}`), "");
   }

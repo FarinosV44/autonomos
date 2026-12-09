@@ -2,6 +2,12 @@
 
 Documento vivo para retomar el trabajo tras una interrupción. Encargo completo en `docs/MASTER-PROMPT.md` (roadmap en fases 0–7).
 
+## 2026-12-09 — Enlaces al alta de autónomos y constitución de sociedades de Praetoria Abogados (rama seo/enlace-praetoria-alta-sociedades)
+
+- Nuevo campo `firmCta` (texto completo + ruta en `PROFESSIONAL_PROVIDER.web`) en secciones de contenido y en servicios; ruta única `PRAETORIA_ALTA_Y_SOCIEDADES` en `src/content/provider.ts`.
+- `/alta-autonomo/`: «Consulta el alta con Praetoria Abogados». `/servicios/` (constitución de SL) y `/autonomo-o-sociedad-limitada/`: «Constituir una sociedad con Praetoria Abogados». Destino: https://praetoriaabogados.es/derecho-mercantil/#alta-autonomos-y-sociedades
+- Prueba: `tests/unit/enlace-praetoria-alta-sociedades.test.ts`. tsc, vitest (151 archivos) y next build en verde; Playwright no se ha podido ejecutar en este entorno (sin navegadores).
+
 ## 2026-12-09 — Decisiones pendientes cerradas y remates (main)
 
 - **Topes de subida de documentos** (decididos): Pro 60/min y 500 en 24 h; resto 10/min y 30 en 24 h (`UPLOAD_VOLUME`, ajustables por entorno).
